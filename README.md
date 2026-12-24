@@ -1,4 +1,4 @@
-<p align="center"><img src="site/img/icon.svg" width="88" alt=""></p>
+<p align="center"><img src="site/img/icon.svg" width="140" alt=""></p>
 <h1 align="center">Pi Remote</h1>
 <p align="center">A desktop for your Raspberry Pi, on your Mac, over SSH.</p>
 
