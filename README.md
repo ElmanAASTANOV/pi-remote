@@ -74,6 +74,10 @@ pnpm app:dmg
 
 To look at it without a Pi, run `pnpm dev:demo` and open http://127.0.0.1:1421. It shows the app with made-up data.
 
+## Landing page
+
+The page is [`site/index.html`](site/index.html), with its styles in [`site/style.css`](site/style.css), its script in [`site/page.js`](site/page.js) and its pictures in [`site/img`](site/img). The demo and the download on it only work after a build: `pnpm site` puts everything together in `dist-site` and shows it at http://127.0.0.1:1422.
+
 ## Use it
 
 | To do this | Do that |
@@ -144,7 +148,7 @@ Their Wi-Fi is a script that plays along: "Neighbour" takes any password with "r
 - `src/folders.ts` and `changes.ts`: what the app shows before the device has answered
 - `src/textSize.ts`: the five text sizes. The styles count in `--px`, which is one pixel at normal size
 - `src/waiting.ts`: counts open questions to the device and how long it takes to answer
-- `site/`: the landing page
+- `site/index.html`: the landing page
 - `src/ui/`: the desktop and its apps. `src/ui/settings/` has one file per page
 
 ## Good to know
