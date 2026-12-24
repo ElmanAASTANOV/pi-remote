@@ -1,0 +1,96 @@
+/** Small helpers for paths and permissions. */
+import type { Entry } from './backend'
+
+/** Stands for the Trash where a window has a folder. Not a path, so it can't clash with a real one. */
+export const TRASH = 'trash:'
+
+export const joinPath = (folder: string, name: string) => (folder === '/' ? `/${name}` : `${folder}/${name}`)
+export const parentOf = (path: string) => path.slice(0, path.lastIndexOf('/')) || '/'
+
+/** What is wrong with a name, or null. The device checks again. */
+export function nameProblem(name: string, taken: Entry[] = []): string | null {
+  if (!name.trim()) return 'Enter a name'
+  if (name === '.' || name === '..') return 'Linux keeps this name for itself'
+  if (name.includes('/') || name.includes('\0')) return "A name can't contain /"
+  if (new TextEncoder().encode(name).length > 255) return 'This name is too long'
+  return taken.some((e) => e.name === name) ? 'Something with this name is already there' : null
+}
+
+/** The parts of a path, each with the full path up to it. */
+export function crumbs(path: string): { name: string; path: string }[] {
+  const parts = path.split('/').filter(Boolean)
+  return [{ name: '/', path: '/' }, ...parts.map((name, i) => ({ name, path: `/${parts.slice(0, i + 1).join('/')}` }))]
+}
+
+/** What opening an entry leads to. Links count as what they point to. */
+export const opensAs = (e: Entry) => (e.kind === 'link' ? e.targetKind : e.kind)
+
+export type Who = 'owner' | 'group' | 'others'
+export type Right = 'read' | 'write' | 'run'
+const SHIFT: Record<Who, number> = { owner: 6, group: 3, others: 0 }
+const BIT: Record<Right, number> = { read: 4, write: 2, run: 1 }
+
+export const hasRight = (mode: string, who: Who, right: Right) => (parseInt(mode, 8) & (BIT[right] << SHIFT[who])) !== 0
+
+/** Flips one right and leaves all others, including the special bits, as they are. */
+export function flipRight(mode: string, who: Who, right: Right): string {
+  return (parseInt(mode, 8) ^ (BIT[right] << SHIFT[who])).toString(8).padStart(3, '0')
+}
+
+/** The way ls writes it, such as rwxr-xr-x. */
+export function modeText(mode: string): string {
+  const bits = parseInt(mode, 8)
+  const special = [bits & 0o4000, bits & 0o2000, bits & 0o1000]
+  return (['owner', 'group', 'others'] as const)
+    .map((who, i) => {
+      const run = hasRight(mode, who, 'run')
+      const letter = i === 2 ? 't' : 's'
+      const last = special[i] ? (run ? letter : letter.toUpperCase()) : run ? 'x' : '-'
+      return (hasRight(mode, who, 'read') ? 'r' : '-') + (hasRight(mode, who, 'write') ? 'w' : '-') + last
+    })
+    .join('')
+}
+
+export type SortKey = 'name' | 'size' | 'modified'
+
+/** Folders first, then by the chosen column. "file10" comes after "file9". */
+export function sortEntries(entries: Entry[], key: SortKey, down: boolean): Entry[] {
+  const byName = (a: Entry, b: Entry) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
+  const order = (a: Entry, b: Entry) => (key === 'name' ? byName(a, b) : a[key] - b[key] || byName(a, b))
+  return entries.toSorted(
+    (a, b) => Number(opensAs(b) === 'folder') - Number(opensAs(a) === 'folder') || (down ? order(b, a) : order(a, b)),
+  )
+}
+
+/** Text boxes turn every line end into \n, so remember the file's own and put it back on saving. */
+export type LineEnds = '\n' | '\r\n' | 'mixed'
+
+export function lineEndsOf(text: string): LineEnds {
+  const windows = text.split('\r\n').length - 1
+  const returns = text.split('\r').length - 1
+  const newlines = text.split('\n').length - 1
+  if (returns === 0) return '\n'
+  return windows === returns && windows === newlines ? '\r\n' : 'mixed'
+}
+
+export const toBox = (text: string) => text.replaceAll('\r\n', '\n')
+export const fromBox = (text: string, ends: LineEnds) => (ends === '\r\n' ? text.replaceAll('\n', '\r\n') : text)
+
+/** What is marked in a list. `from` is where a range starts and `at` is where the arrow keys go on. */
+export interface Picked { names: ReadonlySet<string>; from: string | null; at: string | null }
+export const NOTHING: Picked = { names: new Set(), from: null, at: null }
+
+/** Marks as Finder does: a click takes one, ⌘ adds or drops one, shift takes all in between. */
+export function pick(order: string[], old: Picked, name: string, how: 'one' | 'toggle' | 'range'): Picked {
+  if (how === 'toggle') {
+    const names = new Set(old.names)
+    if (!names.delete(name)) names.add(name)
+    return { names, from: name, at: name }
+  }
+  const start = how === 'range' && old.from !== null ? order.indexOf(old.from) : -1
+  if (start < 0) return { names: new Set([name]), from: name, at: name }
+  const end = order.indexOf(name)
+  return { names: new Set(order.slice(Math.min(start, end), Math.max(start, end) + 1)), from: old.from, at: name }
+}
+
+export const howFrom = (e: { metaKey: boolean; shiftKey: boolean }) => (e.metaKey ? 'toggle' : e.shiftKey ? 'range' : 'one')

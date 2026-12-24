@@ -1,0 +1,57 @@
+import '@xterm/xterm/css/xterm.css'
+import './styles.css'
+import './settings.css'
+import { createRoot } from 'react-dom/client'
+import { backend } from './backend'
+import { watchDrags } from './drag'
+import { frontWindow, lastSession, loadDevices, openApp, openDevice, quit, refresh, requestClose, savers, switchUser, useApp } from './store'
+import { closeTab, newTab } from './tabs'
+import { loadTextSize } from './textSize'
+import { App } from './ui/App'
+import { loadWallpaper } from './wallpaper'
+
+loadTextSize()
+createRoot(document.getElementById('root')!).render(<App />)
+
+backend.onMenu((item) => {
+  const { windows, info } = useApp.getState()
+  const front = frontWindow(windows)
+  if (useApp.getState().question) return // answer that first
+  if (item === 'quit') quit()
+  if (item === 'close' && front) front.app === 'terminal' ? closeTab(front.id) : requestClose(front.id)
+  if (item === 'save' && front) void savers.get(front.id)?.()
+  if (item === 'refresh') void refresh()
+  if (item === 'terminal' && info) openApp('terminal', true)
+  if (item === 'tab' && info) newTab()
+})
+
+// Come back to fresh values, without asking the device anything while the app is in the background.
+window.addEventListener('focus', () => {
+  const { live, takenAt } = useApp.getState()
+  if (live && Date.now() - takenAt > 30_000) void refresh()
+})
+
+// The browser's own right-click menu offers Reload and the like. Keep it only where it helps: in text boxes.
+window.addEventListener('contextmenu', (e) => {
+  if (!(e.target as Element).closest('input, textarea')) e.preventDefault()
+})
+
+watchDrags()
+void loadWallpaper()
+
+const before = lastSession()
+void backend.started().then(loadDevices).then(async () => {
+  const again = before && useApp.getState().devices?.find((d) => d.id === before.device)
+  if (again) {
+    useApp.setState({ settingsPage: before.settingsPage })
+    await openDevice(again, before.windows)
+    return void switchUser(before.as)
+  }
+  const name = await backend.autoOpen()
+  const device = useApp.getState().devices?.find((d) => d.name === name)
+  if (!device) return
+  await openDevice(device)
+  if (!useApp.getState().live) return
+  openApp('terminal')
+  openApp('files')
+})

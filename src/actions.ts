@@ -1,0 +1,234 @@
+/** What you can do with files, shared by the Files windows and the desktop. All of it shows on the screen at once. */
+import { backend, toSshError, type Entry, type Trashed } from './backend'
+import { joinPath, nameProblem, opensAs, parentOf } from './files'
+import { edit, folderNow, knowNew, leaveTrash, moveKnown, newEntry, settledAt } from './folders'
+import { explain } from './ui/errors'
+import { ask, BAD_NEWS_STAYS, desktopFolder, fileName, filesChanged, onDevice, openApp, pathRenamed, tell, trustAgain, useApp, type Upload } from './store'
+
+const { getState: get, setState: set } = useApp
+type As = string | null
+const some = (names: string[]) => (names.length === 1 ? names[0]! : `${names.length} items`)
+const everything = (all: { name: string; message: string }[]) => all.map((f) => `${f.name}: ${f.message}`).join('\n')
+
+export function openEntry(folder: string, e: Entry, as: As, goInto?: (path: string) => void) {
+  const path = joinPath(folder, e.name)
+  const kind = opensAs(e)
+  if (!e.usable) tell({ bad: true, text: "This name is not valid text, so the app can't open it." })
+  else if (kind === 'folder') goInto ? goInto(path) : openApp('files', true, path, as)
+  else if (kind === 'file') openApp('editor', false, path, as)
+  else tell({ bad: true, text: e.kind === 'link' ? `This link points to ${e.target}, which is not there.` : 'This is not a file you can open.' })
+}
+
+/** Returns what is wrong with the name, or null. If the device refuses later, a message says so. */
+export function createItem(folder: string, type: 'file' | 'folder', name: string, as: As): string | null {
+  const wrong = nameProblem(name, folderNow(as, folder)?.entries)
+  if (wrong) return wrong
+  const { info, takenAt } = get()
+  const path = joinPath(folder, name)
+  const make = () => onDevice(as, (on) => (type === 'file' ? backend.newFile : backend.newFolder)(on, folder, name))
+  const forget = type === 'folder' ? knowNew(as, path) : () => {}
+  edit(folder, { kind: 'create', entry: newEntry(type, name, as ?? info!.user, info!.clock.now + Date.now() - takenAt) }, [path], () =>
+    make().catch(async (e) => {
+      if (toSshError(e).kind !== 'missing' || folder !== desktopFolder()) throw e
+      await onDevice(as, (on) => backend.newFolder(on, parentOf(folder), fileName(folder)))
+      await make()
+    }),
+  ).then(filesChanged, (e) => {
+    forget()
+    tell({ bad: true, text: `${name} was not created. ${toSshError(e).message}` })
+    filesChanged()
+  })
+  return null
+}
+
+/** Returns what is wrong with the new name, or null. */
+export function renameItem(folder: string, from: string, to: string, as: As): string | null {
+  if (from === to) return null
+  const wrong = nameProblem(to, folderNow(as, folder)?.entries)
+  if (wrong) return wrong
+  const [old, now] = [joinPath(folder, from), joinPath(folder, to)]
+  pathRenamed(old, now)
+  const back = moveKnown(old, now)
+  edit(folder, { kind: 'rename', from, to }, [old, now], () => onDevice(as, (on) => backend.rename(on, folder, from, to))).then(filesChanged, (e) => {
+    pathRenamed(now, old)
+    back()
+    tell({ bad: true, text: `${from} keeps its name. ${toSshError(e).message}` })
+    filesChanged()
+  })
+  return null
+}
+
+export function changeMode(path: string, mode: string, as: As): Promise<void> {
+  const [folder, name] = [parentOf(path), fileName(path)]
+  return edit(folder, { kind: 'mode', name, mode }, [path], () => onDevice(as, (on) => backend.setMode(on, path, mode))).finally(filesChanged)
+}
+
+/** Takes items out of a list at once. `run` gives back the names that had to stay. */
+const takeOut = (folder: string, names: string[], run: () => Promise<string[]>) =>
+  edit(folder, { kind: 'remove', names }, names.map((n) => joinPath(folder, n)), async () => {
+    const stayed = await run()
+    return stayed.length ? { kind: 'remove', names: names.filter((n) => !stayed.includes(n)) } : undefined
+  })
+
+export async function trashItems(folder: string, names: string[], as: As) {
+  if (names.length === 0) return
+  const old = folderNow(as, folder)?.entries.filter((e) => names.includes(e.name)) ?? []
+  try {
+    await takeOut(folder, names, async () => {
+      const { moved, failed } = await onDevice(as, (on) => backend.trash(on, folder, names))
+      const noTrash = failed.filter((f) => f.kind === 'noTrash').map((f) => f.name)
+      const other = failed.filter((f) => f.kind !== 'noTrash')
+      if (other.length) tell({ bad: true, text: everything(other) })
+      else if (moved.length) {
+        tell({
+          text: `Moved ${some(moved.map((m) => fileName(m.from)))} to the Trash.`,
+          action: { label: 'Put back', run: () => void putBack(moved, as, old) },
+        })
+      }
+      if (noTrash.length) {
+        ask({
+          title: `Delete ${some(noTrash)} for good?`,
+          text: "It can't go to the Trash, because it is on another disk or the disk is full. You can't undo this.",
+          answers: [{ label: 'Delete for good', run: () => void deleteForever(folder, noTrash, as) }, { label: 'Keep' }],
+        })
+      }
+      return failed.map((f) => f.name)
+    })
+  } catch (e) {
+    tell({ bad: true, text: `Not deleted. ${toSshError(e).message}` })
+  }
+  filesChanged()
+}
+
+async function deleteForever(folder: string, names: string[], as: As) {
+  try {
+    await takeOut(folder, names, async () => {
+      const failed = await onDevice(as, (on) => backend.deleteForever(on, folder, names))
+      if (failed.length) tell({ bad: true, text: everything(failed) })
+      return failed.map((f) => f.name)
+    })
+  } catch (e) {
+    tell({ bad: true, text: `Not deleted. ${toSshError(e).message}` })
+  }
+  filesChanged()
+}
+
+/** `old` holds what we know about the items, so they can show up again at once. */
+export async function putBack(items: Trashed[], as: As, old: Entry[] = []) {
+  const one = () => onDevice(as, (on) => backend.putBack(on, items))
+  const work = one()
+  for (const { from } of items) {
+    const entry = old.find((e) => e.name === fileName(from))
+    if (entry) edit(parentOf(from), { kind: 'create', entry }, [from], async () => {
+      if ((await work).some((f) => items.find((i) => i.trashName === f.name)?.from === from)) throw new Error('it stayed in the Trash')
+    }).catch(() => {}) // the message below says why
+  }
+  try {
+    await leaveTrash(as, items.map((i) => i.trashName), async () => {
+      const failed = await work
+      const stayed = failed.map((f) => `${fileName(items.find((i) => i.trashName === f.name)?.from ?? f.name)}: ${f.message}`)
+      tell(failed.length ? { bad: true, text: `Still in the Trash. ${stayed.join('\n')}` } : { text: `Put ${some(items.map((i) => fileName(i.from)))} back.` })
+      return failed.map((f) => f.name)
+    })
+  } catch (e) {
+    tell({ bad: true, text: `Still in the Trash. ${toSshError(e).message}` })
+  }
+  filesChanged()
+}
+
+/** Without names, empties the whole Trash. Always asks first. */
+export function askToEmpty(items: { trashName: string; from: string }[] | null, count: number, as: As) {
+  ask({
+    title: items ? `Delete ${some(items.map((i) => fileName(i.from)))} for good?` : count === 1 ? 'Delete the item in the Trash for good?' : `Delete all ${count} items in the Trash for good?`,
+    text: "You can't undo this.",
+    answers: [
+      {
+        label: 'Delete for good',
+        run: () => {
+          tell(null) // it may still offer to put these back
+          const names = items && items.map((i) => i.trashName)
+          void leaveTrash(as, names, () => onDevice(as, (on) => backend.emptyTrash(on, names)))
+            .catch((e) => tell({ bad: true, text: `Not everything was deleted. ${toSshError(e).message}` }))
+            .finally(filesChanged)
+        },
+      },
+      { label: 'Keep' },
+    ],
+  })
+}
+
+// ---- uploads, one after the other ----
+
+let nextUpload = 1
+let line: Promise<unknown> = Promise.resolve()
+const change = (id: number, part: Partial<Upload>) => set((s) => ({ uploads: s.uploads.map((u) => (u.id === id ? { ...u, ...part } : u)) }))
+export const hideUpload = (id: number) => set((s) => ({ uploads: s.uploads.filter((u) => u.id !== id) }))
+
+export async function startUpload(paths: string[], folder: string, as: As) {
+  const names = paths.map(fileName)
+  // What the screen shows is good enough to ask. If it is old, the device gives the new files a number and loses none.
+  const known = folderNow(as, folder) ?? (await onDevice(as, (on) => backend.listFolder(on, folder)).catch(() => null))
+  const there = new Set(known?.entries.map((e) => e.name))
+  const taken = names.filter((n) => there.has(n))
+  if (taken.length === 0) return addToLine(paths, folder, false, as)
+  ask({
+    title: taken.length === 1 ? `${taken[0]} is already there` : `${taken.length} of these are already there`,
+    text: 'Replace moves the old ones to the Trash. Keep both gives the new ones a number.',
+    answers: [
+      { label: 'Cancel' },
+      { label: 'Replace', run: () => addToLine(paths, folder, true, as) },
+      { label: 'Keep both', run: () => addToLine(paths, folder, false, as) },
+    ],
+  })
+}
+
+function addToLine(paths: string[], folder: string, replace: boolean, as: As) {
+  const id = nextUpload++
+  const device = get().device
+  if (!device) return
+  set((s) => ({ uploads: [...s.uploads, { id, title: some(paths.map(fileName)), folder, as, sent: 0, total: 0, state: 'waiting', slow: false, message: null, retry: null }] }))
+  setTimeout(() => change(id, { slow: true }), 700)
+  const listed = () => get().device === device && get().uploads.some((u) => u.id === id)
+  line = line.then(async () => {
+    if (!listed()) return // stopped while waiting
+    change(id, { state: 'running' })
+    try {
+      await settledAt(folder)
+      const request = { upload: id, paths, folder, create: folder === desktopFolder(), replace }
+      await onDevice(as, (on) => backend.upload(on, request, (sent, total) => change(id, { sent, total })))
+      hideUpload(id) // the new files on screen say enough
+    } catch (e) {
+      const error = toSshError(e)
+      if (error.kind === 'stopped') hideUpload(id)
+      else if (error.kind === 'denied' && as !== 'root') {
+        hideUpload(id)
+        offerUploadAs(paths, folder, replace, error.helper ?? 'root')
+      } else {
+        const problem = explain(error, device)
+        const retry = () => {
+          hideUpload(id)
+          addToLine(paths, folder, replace, as)
+        }
+        const untrusted = error.kind === 'hostKeyUnknown'
+        change(id, { state: 'failed', message: untrusted ? 'The app no longer knows the key of this device. Trust it, then try again.' : problem.known ? `${problem.title}. ${problem.advice}` : error.message, retry })
+        setTimeout(() => hideUpload(id), BAD_NEWS_STAYS)
+        if (untrusted) trustAgain()
+      }
+    }
+    if (get().device === device) filesChanged()
+  })
+}
+
+/** The folder belongs to somebody else, so offer to add the files in their name. */
+function offerUploadAs(paths: string[], folder: string, replace: boolean, helper: string) {
+  ask({
+    title: `You may not add files to ${folder}`,
+    text: helper === 'root' ? 'Only root can. The files will belong to root.' : `It belongs to ${helper}. The files will belong to ${helper} too.`,
+    answers: [{ label: 'Cancel' }, { label: `Upload as ${helper}`, run: () => addToLine(paths, folder, replace, helper) }],
+  })
+}
+
+export function stopUpload(u: Upload) {
+  if (u.state === 'running') backend.stopUpload(u.id)
+  else hideUpload(u.id)
+}

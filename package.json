@@ -1,0 +1,40 @@
+{
+  "name": "pi-remote",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:demo": "VITE_DEMO=1 vite --port 1421",
+    "build": "vite build",
+    "check": "tsc --noEmit",
+    "test": "vitest run",
+    "app": "scripts/with-rust tauri dev",
+    "app:build": "scripts/with-rust tauri build --bundles app",
+    "app:dmg": "CI=true scripts/with-rust tauri build --bundles app,dmg",
+    "test:ssh": "scripts/with-rust cargo test --manifest-path src-tauri/Cargo.toml",
+    "try": "scripts/try",
+    "site:build": "scripts/site",
+    "site": "scripts/site && vite preview --outDir dist-site --port 1422 --host 127.0.0.1",
+    "fake-pi": "test/fake-pi/up.sh",
+    "fake-pi:down": "test/fake-pi/down.sh"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zustand": "^5.1.1"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}

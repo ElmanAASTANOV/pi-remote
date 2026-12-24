@@ -1,0 +1,390 @@
+==pi:78e5dc992a7a1e54== start
+
+==pi:78e5dc992a7a1e54== commands
+ip
+nmcli
+lsblk
+df
+crontab
+systemctl
+sudo
+
+==pi:78e5dc992a7a1e54== clock
+1798119797 +0000 2026-12-24T13:43:17
+
+==pi:78e5dc992a7a1e54== timezone
+Etc/UTC
+
+==pi:78e5dc992a7a1e54== os
+PRETTY_NAME="Debian GNU/Linux 12 (bookworm)"
+NAME="Debian GNU/Linux"
+VERSION_ID="12"
+VERSION="12 (bookworm)"
+VERSION_CODENAME=bookworm
+ID=debian
+HOME_URL="https://www.debian.org/"
+SUPPORT_URL="https://www.debian.org/support"
+BUG_REPORT_URL="https://bugs.debian.org/"
+
+==pi:78e5dc992a7a1e54== model
+
+==pi:78e5dc992a7a1e54== hostname
+fake-pi-old
+
+==pi:78e5dc992a7a1e54== uname
+Linux 7.0.12-linuxkit aarch64
+
+==pi:78e5dc992a7a1e54== uptime
+1974.94 18675.48
+
+==pi:78e5dc992a7a1e54== loadavg
+0.53 0.62 0.47 3/1341 4068
+
+==pi:78e5dc992a7a1e54== meminfo
+MemTotal:        8124516 kB
+MemAvailable:    3543340 kB
+SwapTotal:       1048572 kB
+SwapFree:        1048572 kB
+
+==pi:78e5dc992a7a1e54== cpu
+10
+
+==pi:78e5dc992a7a1e54== temperature
+
+==pi:78e5dc992a7a1e54== user
+pi
+
+==pi:78e5dc992a7a1e54== home
+/home/pi
+
+==pi:78e5dc992a7a1e54== addr
+[{"ifindex":1,"ifname":"lo","flags":["LOOPBACK","UP","LOWER_UP"],"mtu":65536,"qdisc":"noqueue","operstate":"UNKNOWN","group":"default","txqlen":1000,"link_type":"loopback","address":"00:00:00:00:00:00","broadcast":"00:00:00:00:00:00","addr_info":[{"family":"inet","local":"127.0.0.1","prefixlen":8,"scope":"host","label":"lo","valid_life_time":4294967295,"preferred_life_time":4294967295},{"family":"inet6","local":"::1","prefixlen":128,"scope":"host","valid_life_time":4294967295,"preferred_life_time":4294967295}]},{"ifindex":2,"link":null,"ifname":"tunl0","flags":["NOARP"],"mtu":1480,"qdisc":"noop","operstate":"DOWN","group":"default","txqlen":1000,"link_type":"ipip","address":"0.0.0.0","broadcast":"0.0.0.0","addr_info":[]},{"ifindex":3,"link":null,"ifname":"gre0","flags":["NOARP"],"mtu":1476,"qdisc":"noop","operstate":"DOWN","group":"default","txqlen":1000,"link_type":"gre","address":"0.0.0.0","broadcast":"0.0.0.0","addr_info":[]},{"ifindex":4,"link":null,"ifname":"gretap0","flags":["BROADCAST","MULTICAST"],"mtu":1462,"qdisc":"noop","operstate":"DOWN","group":"default","txqlen":1000,"link_type":"ether","address":"00:00:00:00:00:00","broadcast":"ff:ff:ff:ff:ff:ff","addr_info":[]},{"ifindex":5,"link":null,"ifname":"erspan0","flags":["BROADCAST","MULTICAST"],"mtu":1450,"qdisc":"noop","operstate":"DOWN","group":"default","txqlen":1000,"link_type":"ether","address":"00:00:00:00:00:00","broadcast":"ff:ff:ff:ff:ff:ff","addr_info":[]},{"ifindex":6,"link":null,"ifname":"ip_vti0","flags":["NOARP"],"mtu":1480,"qdisc":"noop","operstate":"DOWN","group":"default","txqlen":1000,"link_type":"ipip","address":"0.0.0.0","broadcast":"0.0.0.0","addr_info":[]},{"ifindex":7,"link":null,"ifname":"ip6_vti0","flags":["NOARP"],"mtu":1428,"qdisc":"noop","operstate":"DOWN","group":"default","txqlen":1000,"link_type":"tunnel6","address":"::","broadcast":"::","permaddr":"4e1e:9362:1799::","addr_info":[]},{"ifindex":8,"link":null,"ifname":"sit0","flags":["NOARP"],"mtu":1480,"qdisc":"noop","operstate":"DOWN","group":"default","txqlen":1000,"link_type":"sit","address":"0.0.0.0","broadcast":"0.0.0.0","addr_info":[]},{"ifindex":9,"link":null,"ifname":"ip6tnl0","flags":["NOARP"],"mtu":1452,"qdisc":"noop","operstate":"DOWN","group":"default","txqlen":1000,"link_type":"tunnel6","address":"::","broadcast":"::","permaddr":"9e7f:c394:c526::","addr_info":[]},{"ifindex":10,"link":null,"ifname":"ip6gre0","flags":["NOARP"],"mtu":1448,"qdisc":"noop","operstate":"DOWN","group":"default","txqlen":1000,"link_type":"gre6","address":"::","broadcast":"::","permaddr":"a240:a7f8:cff8::","addr_info":[]},{"ifindex":11,"link_index":84,"ifname":"eth0","flags":["BROADCAST","MULTICAST","UP","LOWER_UP"],"mtu":65535,"qdisc":"noqueue","operstate":"UP","group":"default","link_type":"ether","address":"22:16:47:30:b8:93","broadcast":"ff:ff:ff:ff:ff:ff","link_netnsid":0,"addr_info":[{"family":"inet","local":"172.17.0.2","prefixlen":16,"broadcast":"172.17.255.255","scope":"global","label":"eth0","valid_life_time":4294967295,"preferred_life_time":4294967295}]}]
+
+==pi:78e5dc992a7a1e54== route
+[{"dst":"default","gateway":"172.17.0.1","dev":"eth0","flags":[]},{"dst":"172.17.0.0/16","dev":"eth0","protocol":"kernel","scope":"link","prefsrc":"172.17.0.2","flags":[]}]
+
+==pi:78e5dc992a7a1e54== dns
+nameserver 192.168.65.7
+
+==pi:78e5dc992a7a1e54== wifi
+yes:72:Home\:Net 5G
+
+==pi:78e5dc992a7a1e54== df
+Filesystem     Type    1024-blocks     Used Available Capacity Mounted on
+overlay        overlay   954976684 35900012 870492840       4% /
+tmpfs          tmpfs         65536        0     65536       0% /dev
+shm            tmpfs         65536        0     65536       0% /dev/shm
+tmpfs          tmpfs       4062256       64   4062192       1% /run
+/dev/vda1      ext4      954976684 35900012 870492840       4% /etc/hosts
+tmpfs          tmpfs       4062256        0   4062256       0% /run/lock
+
+==pi:78e5dc992a7a1e54== lsblk
+{
+   "blockdevices": [
+      {
+         "name": "nbd0",
+         "size": 0,
+         "type": "disk",
+         "fstype": null,
+         "mountpoint": null,
+         "model": null,
+         "ro": false,
+         "vendor": null,
+         "tran": null,
+         "rota": false,
+         "rm": false,
+         "label": null
+      },{
+         "name": "nbd1",
+         "size": 0,
+         "type": "disk",
+         "fstype": null,
+         "mountpoint": null,
+         "model": null,
+         "ro": false,
+         "vendor": null,
+         "tran": null,
+         "rota": false,
+         "rm": false,
+         "label": null
+      },{
+         "name": "nbd2",
+         "size": 0,
+         "type": "disk",
+         "fstype": null,
+         "mountpoint": null,
+         "model": null,
+         "ro": false,
+         "vendor": null,
+         "tran": null,
+         "rota": false,
+         "rm": false,
+         "label": null
+      },{
+         "name": "nbd3",
+         "size": 0,
+         "type": "disk",
+         "fstype": null,
+         "mountpoint": null,
+         "model": null,
+         "ro": false,
+         "vendor": null,
+         "tran": null,
+         "rota": false,
+         "rm": false,
+         "label": null
+      },{
+         "name": "nbd4",
+         "size": 0,
+         "type": "disk",
+         "fstype": null,
+         "mountpoint": null,
+         "model": null,
+         "ro": false,
+         "vendor": null,
+         "tran": null,
+         "rota": false,
+         "rm": false,
+         "label": null
+      },{
+         "name": "nbd5",
+         "size": 0,
+         "type": "disk",
+         "fstype": null,
+         "mountpoint": null,
+         "model": null,
+         "ro": false,
+         "vendor": null,
+         "tran": null,
+         "rota": false,
+         "rm": false,
+         "label": null
+      },{
+         "name": "nbd6",
+         "size": 0,
+         "type": "disk",
+         "fstype": null,
+         "mountpoint": null,
+         "model": null,
+         "ro": false,
+         "vendor": null,
+         "tran": null,
+         "rota": false,
+         "rm": false,
+         "label": null
+      },{
+         "name": "nbd7",
+         "size": 0,
+         "type": "disk",
+         "fstype": null,
+         "mountpoint": null,
+         "model": null,
+         "ro": false,
+         "vendor": null,
+         "tran": null,
+         "rota": false,
+         "rm": false,
+         "label": null
+      },{
+         "name": "vda",
+         "size": 994662416384,
+         "type": "disk",
+         "fstype": null,
+         "mountpoint": null,
+         "model": null,
+         "ro": false,
+         "vendor": "0x1af4",
+         "tran": null,
+         "rota": true,
+         "rm": false,
+         "label": null,
+         "children": [
+            {
+               "name": "vda1",
+               "size": 994661367808,
+               "type": "part",
+               "fstype": null,
+               "mountpoint": "/etc/resolv.conf",
+               "model": null,
+               "ro": false,
+               "vendor": null,
+               "tran": null,
+               "rota": true,
+               "rm": false,
+               "label": null
+            }
+         ]
+      },{
+         "name": "vdb",
+         "size": 676458496,
+         "type": "disk",
+         "fstype": null,
+         "mountpoint": null,
+         "model": null,
+         "ro": true,
+         "vendor": "0x1af4",
+         "tran": null,
+         "rota": true,
+         "rm": false,
+         "label": null
+      },{
+         "name": "nbd8",
+         "size": 0,
+         "type": "disk",
+         "fstype": null,
+         "mountpoint": null,
+         "model": null,
+         "ro": false,
+         "vendor": null,
+         "tran": null,
+         "rota": false,
+         "rm": false,
+         "label": null
+      },{
+         "name": "nbd9",
+         "size": 0,
+         "type": "disk",
+         "fstype": null,
+         "mountpoint": null,
+         "model": null,
+         "ro": false,
+         "vendor": null,
+         "tran": null,
+         "rota": false,
+         "rm": false,
+         "label": null
+      },{
+         "name": "nbd10",
+         "size": 0,
+         "type": "disk",
+         "fstype": null,
+         "mountpoint": null,
+         "model": null,
+         "ro": false,
+         "vendor": null,
+         "tran": null,
+         "rota": false,
+         "rm": false,
+         "label": null
+      },{
+         "name": "nbd11",
+         "size": 0,
+         "type": "disk",
+         "fstype": null,
+         "mountpoint": null,
+         "model": null,
+         "ro": false,
+         "vendor": null,
+         "tran": null,
+         "rota": false,
+         "rm": false,
+         "label": null
+      },{
+         "name": "nbd12",
+         "size": 0,
+         "type": "disk",
+         "fstype": null,
+         "mountpoint": null,
+         "model": null,
+         "ro": false,
+         "vendor": null,
+         "tran": null,
+         "rota": false,
+         "rm": false,
+         "label": null
+      },{
+         "name": "nbd13",
+         "size": 0,
+         "type": "disk",
+         "fstype": null,
+         "mountpoint": null,
+         "model": null,
+         "ro": false,
+         "vendor": null,
+         "tran": null,
+         "rota": false,
+         "rm": false,
+         "label": null
+      },{
+         "name": "nbd14",
+         "size": 0,
+         "type": "disk",
+         "fstype": null,
+         "mountpoint": null,
+         "model": null,
+         "ro": false,
+         "vendor": null,
+         "tran": null,
+         "rota": false,
+         "rm": false,
+         "label": null
+      },{
+         "name": "nbd15",
+         "size": 0,
+         "type": "disk",
+         "fstype": null,
+         "mountpoint": null,
+         "model": null,
+         "ro": false,
+         "vendor": null,
+         "tran": null,
+         "rota": false,
+         "rm": false,
+         "label": null
+      }
+   ]
+}
+
+==pi:78e5dc992a7a1e54== cards
+
+==pi:78e5dc992a7a1e54== cron-user
+# keep the photos safe
+30 2 * * * /home/pi/backup.sh --all
+*/15 9-17 * * 1-5 curl -s http://localhost/ping
+@reboot /home/pi/start.sh
+#0 5 * * * /home/pi/old.sh
+
+==pi:78e5dc992a7a1e54== cron-system
+# /etc/crontab: system-wide crontab
+# Unlike any other crontab you don't have to run the `crontab'
+# command to install the new version when you edit this file
+# and files in /etc/cron.d. These files also have username fields,
+# that none of the other crontabs do.
+
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
+
+# Example of job definition:
+# .---------------- minute (0 - 59)
+# |  .------------- hour (0 - 23)
+# |  |  .---------- day of month (1 - 31)
+# |  |  |  .------- month (1 - 12) OR jan,feb,mar,apr ...
+# |  |  |  |  .---- day of week (0 - 6) (Sunday=0 or 7) OR sun,mon,tue,wed,thu,fri,sat
+# |  |  |  |  |
+# *  *  *  *  * user-name command to be executed
+17 *	* * *	root	cd / && run-parts --report /etc/cron.hourly
+25 6	* * *	root	test -x /usr/sbin/anacron || { cd / && run-parts --report /etc/cron.daily; }
+47 6	* * 7	root	test -x /usr/sbin/anacron || { cd / && run-parts --report /etc/cron.weekly; }
+52 6	1 * *	root	test -x /usr/sbin/anacron || { cd / && run-parts --report /etc/cron.monthly; }
+#
+
+==pi:78e5dc992a7a1e54== cron-file /etc/cron.d/check-temp
+SHELL=/bin/sh
+*/5 * * * * root /usr/local/bin/check-temp
+
+==pi:78e5dc992a7a1e54== cron-file /etc/cron.d/e2scrub_all
+30 3 * * 0 root test -e /run/systemd/system || SERVICE_MODE=1 /usr/lib/aarch64-linux-gnu/e2fsprogs/e2scrub_all_cron
+10 3 * * * root test -e /run/systemd/system || SERVICE_MODE=1 /sbin/e2scrub_all -A -r
+
+==pi:78e5dc992a7a1e54== cron-scripts
+daily /etc/cron.daily/apt-compat
+daily /etc/cron.daily/dpkg
+daily /etc/cron.daily/logrotate
+
+==pi:78e5dc992a7a1e54== cron-others
+denied
+
+==pi:78e5dc992a7a1e54== timers
+[{"next":1798137034806168,"left":1798137034806168,"last":0,"passed":0,"unit":"apt-daily.timer","activates":"apt-daily.service"},{"next":1798156800000000,"left":1798156800000000,"last":0,"passed":0,"unit":"dpkg-db-backup.timer","activates":"dpkg-db-backup.service"},{"next":1798156800000000,"left":1798156800000000,"last":0,"passed":0,"unit":"logrotate.timer","activates":"logrotate.service"},{"next":1798179229436837,"left":1798179229436837,"last":0,"passed":0,"unit":"apt-daily-upgrade.timer","activates":"apt-daily-upgrade.service"},{"next":1798205136603062,"left":1798205136603062,"last":1798118736587069,"passed":1798118736587069,"unit":"systemd-tmpfiles-clean.timer","activates":"systemd-tmpfiles-clean.service"},{"next":1798341009796325,"left":1798341009796325,"last":0,"passed":0,"unit":"e2scrub_all.timer","activates":"e2scrub_all.service"},{"next":null,"left":null,"last":0,"passed":0,"unit":"fstrim.timer","activates":"fstrim.service"}]
+
+==pi:78e5dc992a7a1e54== end

@@ -1,0 +1,3 @@
+# Pull requests need an approval from one of these people.
+# The ruleset for main, in the repository settings, lets them push without one.
+* @ElmanAASTANOV @elnurastanov

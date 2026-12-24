@@ -1,0 +1,8 @@
+#!/bin/sh
+# Opens the built app with the two mock Pis in its device list. Your own SSH config and saved devices are not used.
+cd "$(dirname "$0")/.."
+RUN="$PWD/test/fake-pi/.run"
+[ "$(docker ps --format '{{.Names}}' | grep -cE '^pi-remote-fake-pi(-old)?$')" = 2 ] || test/fake-pi/start.sh || exit 1
+APP="$PWD/src-tauri/target/release/bundle/macos/Pi Remote.app/Contents/MacOS/pi-remote"
+[ -x "$APP" ] || { echo 'Build the app first: pnpm app:build'; exit 1; }
+PI_REMOTE_SSH_CONFIG="$RUN/ssh_config" PI_REMOTE_DATA="${PI_REMOTE_DATA:-$RUN/data}" exec "$APP"

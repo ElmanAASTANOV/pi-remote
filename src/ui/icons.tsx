@@ -1,0 +1,140 @@
+import type { AppName } from '../store'
+
+const line = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
+
+const PATHS = {
+  board: <><rect x="2.5" y="5" width="15" height="10" rx="2" /><rect x="6" y="8" width="4" height="4" rx=".6" /><path d="M5 5V3.8M8 5V3.8M11 5V3.8M14 5V3.8M13.5 9h1.5M13.5 11.5h1.5" /></>,
+  network: <><circle cx="10" cy="10" r="7.2" /><path d="M2.8 10h14.4M10 2.8c4 4.2 4 10.2 0 14.4M10 2.8c-4 4.2-4 10.2 0 14.4" /></>,
+  storage: <><rect x="3" y="3.5" width="14" height="13" rx="2.2" /><path d="M3 11.5h14M13.5 14h.5" /></>,
+  wifi: <><path d="M3 8.2a10.2 10.2 0 0 1 14 0M5.6 11a6.4 6.4 0 0 1 8.8 0" /><path d="M8.2 13.7a2.7 2.7 0 0 1 3.6 0" /></>,
+  cable: <path d="M7 3.5v4M13 3.5v4M5 7.5h10V11a5 5 0 0 1-10 0zM10 16v1.5" />,
+  refresh: <path d="M16 6.5V3.2M16 6.5h-3.3M16 6.5A7 7 0 1 0 17 10" />,
+  plus: <path d="M10 4v12M4 10h12" />,
+  chevron: <path d="M7.5 4.5 13 10l-5.5 5.5" />,
+  search: <><circle cx="9" cy="9" r="5" /><path d="m13 13 3.5 3.5" /></>,
+  warning: <path d="M10 3 2.5 16.5h15zM10 8.5v3.5M10 14.3v.1" />,
+  back: <path d="M12.5 4.5 7 10l5.5 5.5" />,
+  up: <path d="M10 16V4.5M5 9l5-5 5 5" />,
+  folder: <path d="M2.5 6.5a2 2 0 0 1 2-2h3l2 2h6a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2z" />,
+  file: <path d="M5 3.5h6L15.5 8v8.5H5zM11 3.5V8h4.5" />,
+  link: <path d="M5 3.5h6L15.5 8v8.5H5zM8 13.5c0-3 1-4 4-4M10.5 7.8 12.2 9.5l-1.7 1.7" />,
+  newFolder: <path d="M17.5 9V8.5a2 2 0 0 0-2-2h-6l-2-2h-3a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2H11M15.5 12v5M13 14.5h5" />,
+  newFile: <path d="M15.5 10V8L11 3.5H5v13h6M11 3.5V8h4.5M15.5 12.5v5M13 15h5" />,
+  home: <path d="M3.5 9.5 10 4l6.5 5.5M5.5 8.5V16h9V8.5" />,
+  gear: <path d="M4 6h12M4 10h12M4 14h12M12.5 4.5v3M7 8.5v3M13.5 12.5v3" />,
+  log: <path d="M4 5h12M4 8.5h12M4 12h8M4 15.5h5" />,
+  trash: <path d="M4 5.5h12M8 5.5V3.8h4v1.7M5.5 5.5l.8 11h7.4l.8-11M8.5 8.5v5M11.5 8.5v5" />,
+  putBack: <path d="M7 4 3.5 7.5 7 11M4 7.5h7.5a4.5 4.5 0 0 1 0 9H8" />,
+  lock: <><rect x="5" y="9" width="10" height="7.5" rx="1.6" /><path d="M7 9V6.8a3 3 0 0 1 6 0V9" /></>,
+  person: <><circle cx="10" cy="7" r="3.2" /><path d="M4 16.5a6 6 0 0 1 12 0" /></>,
+  people: <><circle cx="7.5" cy="7.5" r="2.8" /><path d="M2.5 16a5 5 0 0 1 10 0" /><path d="M12.5 5a2.7 2.7 0 0 1 0 5.2M14.5 12a4.6 4.6 0 0 1 3 4" /></>,
+  copy: <><rect x="7" y="7" width="9.5" height="9.5" rx="2" /><path d="M13 7V5a1.8 1.8 0 0 0-1.8-1.8H5A1.8 1.8 0 0 0 3.2 5v6.2A1.8 1.8 0 0 0 5 13h2" /></>,
+  mac: <><rect x="3.5" y="4" width="13" height="9" rx="1.6" /><path d="M1.8 16h16.4" /></>,
+  router: <><rect x="2.5" y="10.5" width="15" height="6" rx="1.8" /><path d="M5.8 13.5v.1M8.6 13.5v.1M14 10.5V6.8M11.2 5.2a4 4 0 0 1 5.6 0" /></>,
+  dots: <path d="M4.5 10v.1M10 10v.1M15.5 10v.1" strokeWidth={2.6} />,
+  clock: <><circle cx="10" cy="10" r="7" /><path d="M10 6v4l2.8 1.8" /></>,
+  picture: <><rect x="2.5" y="4" width="15" height="12" rx="2" /><path d="m3 14 4-4 3 3 2.5-2.5L17 14.5M13 7.5v.1" /></>,
+  check: <path d="m4.5 10.5 3.5 3.5 7.5-8" />,
+  gauge: <><path d="M3.2 14.5a7.5 7.5 0 1 1 13.6 0" /><path d="m10 11.5 3-4" /><circle cx="10" cy="11.8" r=".6" /></>,
+  cpu: <><rect x="5" y="5" width="10" height="10" rx="1.8" /><path d="M8 8h4v4H8zM7.5 5V2.8M12.5 5V2.8M7.5 17.2V15M12.5 17.2V15M5 7.5H2.8M5 12.5H2.8M17.2 7.5H15M17.2 12.5H15" /></>,
+  memory: <path d="M2.8 6h14.4v8H2.8zM5.8 8.5v3M8.6 8.5v3M11.4 8.5v3M14.2 8.5v3M5 14v2M8.3 14v2M11.7 14v2M15 14v2" />,
+  tree: <path d="M3.5 4.5h5M6 4.5v11h3M6 10h3M11.5 10h5M11.5 15.5h5" />,
+  list: <path d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13" />,
+  pause: <path d="M7.5 5v10M12.5 5v10" />,
+  play: <path d="M7 4.8v10.4l8-5.2z" />,
+  heat: <><path d="M8 11.6V4.8a2 2 0 0 1 4 0v6.8a3.4 3.4 0 1 1-4 0z" /><path d="M10 8v6" /></>,
+  halfMoon: <><circle cx="10" cy="10" r="7" /><path d="M10 3v14a7 7 0 0 0 0-14z" fill="currentColor" /></>,
+  close: <path d="m5 5 10 10M15 5 5 15" />,
+} as const
+
+export type IconName = keyof typeof PATHS
+
+/** Signs grow with the text beside them. */
+export const square = (size: number) => ({ width: `calc(${size} * var(--px))`, height: `calc(${size} * var(--px))` })
+
+export const Icon = ({ name, size = 18 }: { name: IconName; size?: number }) => (
+  <svg style={square(size)} viewBox="0 0 20 20" aria-hidden="true" {...line}>{PATHS[name]}</svg>
+)
+
+/** The Wi-Fi sign with as many bows lit as the signal is worth. */
+export const WifiIcon = ({ signal, size = 16 }: { signal: number; size?: number }) => (
+  <svg style={square(size)} viewBox="0 0 20 20" aria-hidden="true" {...line}>
+    <path d="M3 8.2a10.2 10.2 0 0 1 14 0" opacity={signal >= 65 ? 1 : 0.28} />
+    <path d="M5.6 11a6.4 6.4 0 0 1 8.8 0" opacity={signal >= 35 ? 1 : 0.28} />
+    <path d="M8.2 13.7a2.7 2.7 0 0 1 3.6 0" opacity={signal > 0 ? 1 : 0.28} />
+  </svg>
+)
+
+export const APPS: Record<AppName, { title: string }> = {
+  files: { title: 'Files' },
+  monitor: { title: 'System Monitor' },
+  editor: { title: 'Text Editor' },
+  settings: { title: 'Settings' },
+  jobs: { title: 'Scheduled Jobs' },
+  terminal: { title: 'Terminal' },
+}
+
+export function AppIcon({ app }: { app: AppName }) {
+  return (
+    <svg className={`app-icon ${app}`} viewBox="0 0 64 64" aria-hidden="true">
+      <rect className="plate" x="3" y="3" width="58" height="58" rx="14" />
+      {app === 'files' && (
+        <g strokeLinejoin="round"><path d="M13 22a4 4 0 0 1 4-4h9l5 5h16a4 4 0 0 1 4 4v3H13z" fill="#fbe3b8" /><rect x="13" y="26" width="38" height="22" rx="4" fill="#fff6e3" /></g>
+      )}
+      {app === 'editor' && (
+        <g strokeLinecap="round"><path d="M18 21h28M18 30h28M18 39h15" stroke="#93a1ab" strokeWidth="3.4" /><path d="m36 47 2-7 12-12 5 5-12 12z" fill="#d9622b" /></g>
+      )}
+      {app === 'monitor' && (
+        <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 23h40M12 33h40M12 43h40" stroke="#ffffff1f" strokeWidth="1.6" />
+          <path d="M12 38h8l5-15 8 24 6-17 4 8h9" stroke="#5fd0d6" strokeWidth="4" />
+        </g>
+      )}
+      {app === 'settings' && (
+        <g stroke="#fff" strokeWidth="4" strokeLinecap="round">
+          <path d="M15 21h34M15 32h34M15 43h34" opacity=".55" />
+          <g fill="#fff" stroke="none"><circle cx="40" cy="21" r="5.5" /><circle cx="23" cy="32" r="5.5" /><circle cx="35" cy="43" r="5.5" /></g>
+        </g>
+      )}
+      {app === 'jobs' && (
+        <g fill="none" stroke="#2c3440" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="32" cy="32" r="18" /><path d="M32 21v11" /><path d="m32 32 8 5" stroke="#d9622b" />
+        </g>
+      )}
+      {app === 'terminal' && (
+        <g fill="none" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round">
+          <path d="m17 22 10 9-10 9" stroke="#f2a65a" /><path d="M32 42h14" stroke="#e8eef2" />
+        </g>
+      )}
+    </svg>
+  )
+}
+
+/** A bin as in the Mac's own Dock, with paper in it when it holds something. */
+export function TrashIcon({ full }: { full: boolean }) {
+  return (
+    <svg className="app-icon" viewBox="0 0 64 64" aria-hidden="true">
+      {full && (
+        <g stroke="#0000002e" strokeLinejoin="round">
+          <path d="m17 17 3-9 9-3 7 6-3 8z" fill="#fff" /><path d="m30 17 4-11 10 1 4 11z" fill="#f1efe9" /><path d="m24 18 6-9 9 3 1 7z" fill="#fffdf6" />
+        </g>
+      )}
+      <path d="M12 16h40l-4.6 41a4.5 4.5 0 0 1-4.5 4H21.1a4.5 4.5 0 0 1-4.5-4z" fill="#dfe6eaeb" stroke="#00000024" />
+      <path d="M22 24l2.2 29M32 24v29M42 24l-2.2 29" fill="none" stroke="#8d9aa3" strokeWidth="2.6" strokeLinecap="round" />
+      <rect x="9.5" y="13" width="45" height="6.5" rx="3.25" fill="#f7f9fa" stroke="#0000002e" />
+    </svg>
+  )
+}
+
+export function ItemIcon({ folder, link }: { folder: boolean; link: boolean }) {
+  return (
+    <svg className="item-icon" viewBox="0 0 64 56" aria-hidden="true">
+      {folder ? (
+        <><path d="M6 12a5 5 0 0 1 5-5h13l6 6h23a5 5 0 0 1 5 5v5H6z" fill="#c47a2c" /><rect x="6" y="18" width="52" height="33" rx="5" fill="#eba750" /></>
+      ) : (
+        <><path d="M15 7a4 4 0 0 1 4-4h18l12 12v34a4 4 0 0 1-4 4H19a4 4 0 0 1-4-4z" fill="#fdfcf8" stroke="#00000026" /><path d="M37 3v9a3 3 0 0 0 3 3h9z" fill="#d9d5ca" /><path d="M22 25h20M22 32h20M22 39h13" stroke="#a9b3ba" strokeWidth="2.6" strokeLinecap="round" /></>
+      )}
+      {link && <><circle cx="16" cy="44" r="9" fill="#1f6f78" /><path d="M12.5 47.5 19 41M14 40.5h5.5V46" stroke="#fff" strokeWidth="2.2" fill="none" strokeLinecap="round" /></>}
+    </svg>
+  )
+}

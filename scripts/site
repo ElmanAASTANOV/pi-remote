@@ -1,0 +1,7 @@
+#!/bin/sh
+# Puts the website together in dist-site: the page, the app with made-up data to try, and the DMG.
+cd "$(dirname "$0")/.." || exit 1
+DMG=$(ls -t src-tauri/target/release/bundle/dmg/*.dmg 2>/dev/null | head -n 1)
+[ -n "$DMG" ] || { echo 'Build the DMG first: pnpm app:dmg'; exit 1; }
+VITE_DEMO=1 node_modules/.bin/vite build --base ./ --outDir dist-site/demo --emptyOutDir --logLevel warn || exit 1
+cp -R site/. dist-site/ && cp "$DMG" dist-site/Pi-Remote.dmg && echo "The website is in dist-site"

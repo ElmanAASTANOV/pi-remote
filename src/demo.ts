@@ -1,0 +1,259 @@
+/**
+ * Made-up answers for `pnpm dev:demo`, to work on the screens in a browser without a device.
+ * ?fail=<kind> makes reading fail, ?saved starts with a saved copy, ?slow takes 3 seconds,
+ * ?open=<device> connects at once, as the website does,
+ * ?ping=<ms> makes each answer take that long, as on a slow line,
+ * ?password makes the device ask for one (it is "raspberry"), ?model=<name> gives it another model (empty for a PC).
+ */
+import type { Backend, Device, DragEvent, Entry, Look, Snapshot, SshError, Target, TrashItem } from './backend'
+import { demoMonitor } from './demoMonitor'
+import { demoPeople } from './demoPeople'
+import made from './probe/fixtures/made-up-zero2.txt?raw'
+
+const query = new URLSearchParams(location.search)
+const more = made
+  .replace('30015896 6114320  22607016      22% /', '30015896 11114320 17607016 39% /') // the same as in demoMonitor.ts
+  .replace('"mountpoint": "[SWAP]", "model": null, "ro": false}]}', '"mountpoint": "[SWAP]", "model": null, "ro": false}, {"name": "sda", "size": 512110190592, "type": "disk", "model": "Portable SSD T7", "vendor": "Samsung", "tran": "usb", "rota": false, "rm": false, "ro": false, "children": [{"name": "sda1", "size": 400000000000, "type": "part", "fstype": "ext4", "label": "photos", "mountpoint": "/mnt/disk"}, {"name": "sda2", "size": 60000000000, "type": "part", "fstype": "exfat", "label": "BACKUP", "mountpoint": null}]}]}\n\n==pi:demo== cards\nmmcblk0 SD 03/2023 0x000003 SR32G')
+  .replace('16% /boot/firmware', '16% /boot/firmware\n/dev/sda1 ext4 384000000 291000000 73400000 80% /mnt/disk')
+const text = query.has('model') ? more.replace('Raspberry Pi Zero 2 W Rev 1.0', query.get('model')!) : more
+let fail = query.get('fail')
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
+const ping = Number(query.get('ping') ?? 0)
+const snapshot = (age: number): Snapshot => ({ text, takenAt: Date.now() - age, elapsedMs: 640 })
+const devices: Device[] = [
+  { id: 'saved:1', name: 'Pi Zero 2', target: 'raspberrypi.local', user: 'pi', port: null, source: 'saved' },
+  { id: 'config:attic', name: 'attic', target: 'attic', user: null, port: null, source: 'config' },
+]
+
+interface Node extends Omit<Entry, 'name' | 'usable' | 'size'> { text: string }
+const node = (kind: Entry['kind'], text = '', mode = kind === 'folder' ? '755' : '644', owner = 'pi', target: string | null = null): Node => ({
+  kind, text, mode, owner, group: owner, target, targetKind: target ? 'folder' : null, modified: Date.now() - text.length * 3600_000,
+})
+const disk = new Map<string, Node>([
+  ['/', node('folder', '', '755', 'root')],
+  ['/root', node('folder', '', '700', 'root')],
+  ['/etc', node('folder', '', '755', 'root')],
+  ['/etc/hostname', node('file', 'pi-zero\n', '644', 'root')],
+  ['/home', node('folder', '', '755', 'root')],
+  ['/home/anna', node('folder', '', '700', 'anna')],
+  ['/home/anna/diary.txt', node('file', 'Dear diary\n', '600', 'anna')],
+  ['/home/pi', node('folder')],
+  ['/home/pi/.bashrc', node('file', '# settings\n')],
+  ['/home/pi/backup.sh', node('file', '#!/bin/sh\n# Copies the photos every night\nrsync -a ~/photos/ /mnt/disk/photos/\n', '755')],
+  ['/home/pi/logs', node('link', '', '777', 'pi', '/var/log')],
+  ['/home/pi/notes.txt', node('file', 'Water the plants\r\nBuy a memory card\r\n')],
+  ['/home/pi/photos', node('folder')],
+  ['/home/pi/photos/cat.jpg', node('file', '\0'.repeat(48_213))],
+  ['/var/log', node('folder', '', '755', 'root')],
+])
+const failWith = (kind: SshError['kind'], message: string) => Promise.reject({ kind, message } satisfies SshError)
+const join = (folder: string, name: string) => (folder === '/' ? `/${name}` : `${folder}/${name}`)
+const taken = () => failWith('exists', 'Something with this name is already there')
+const denied = (helper = 'root') => Promise.reject({ kind: 'denied', message: 'Your user on the device is not allowed to do this', helper } satisfies SshError)
+
+const bin: (TrashItem & { items: [string, Node][] })[] = []
+let wallpaper: ArrayBuffer | null = null
+let look: Look = 'auto'
+let trusted = false // only asked for by files with "no key" in their name
+const stopped = new Set<number>()
+let passwordGiven = !query.has('password')
+const me = (on: Target) => on.as ?? 'pi'
+/** Fails the way the device does if this user may not do it. */
+function check(on: Target, path: string, right: 'open' | 'change') {
+  if (on.as && !passwordGiven) return failWith('needsPassword', 'The device asks for your password first')
+  if (me(on) === 'root') return
+  for (let p = path; p; p = p.slice(0, p.lastIndexOf('/'))) {
+    const item = disk.get(p)
+    if (item && item.owner !== me(on) && !Number(item.mode.at(-1))) return denied(item.owner)
+  }
+  if (right === 'change' && disk.has(path) && disk.get(path)!.owner !== me(on)) return denied(disk.get(path)!.owner)
+}
+const mine = (on: Target, path: string) => me(on) === 'root' || disk.get(path)?.owner === me(on)
+/** Who could do it instead. */
+const helper = (on: Target, path: string) => {
+  const owner = disk.get(path)?.owner ?? 'root'
+  return owner === me(on) ? 'root' : owner
+}
+const under = (path: string) => [...disk].filter(([p]) => p === path || p.startsWith(`${path}/`))
+
+const answers: Backend = {
+  async trash(on, folder, names) {
+    await check(on, folder, 'change')
+    const moved = [], failed = []
+    for (const name of names) {
+      const from = join(folder, name)
+      if (name.startsWith('usb')) {
+        failed.push({ name, kind: 'noTrash' as const, message: "It can't go to the Trash, because it is on another disk or the disk is full" })
+        continue
+      }
+      const items = under(from)
+      items.forEach(([p]) => disk.delete(p))
+      const trashName = `${name} ${bin.length}`
+      bin.unshift({ trashName, from, deleted: '2026-12-24T10:38:00', isFolder: items[0]![1].kind === 'folder', items })
+      moved.push({ trashName, from })
+    }
+    return { moved, failed }
+  },
+  async deleteForever(_on, folder, names) {
+    names.forEach((n) => under(join(folder, n)).forEach(([p]) => disk.delete(p)))
+    return []
+  },
+  listTrash: async (on) => {
+    await check(on, '/', 'open')
+    return bin.map(({ items: _, ...item }) => item)
+  },
+  async putBack(_on, items) {
+    const failed = []
+    for (const { trashName, from } of items) {
+      if (disk.has(from)) {
+        failed.push({ name: trashName, kind: 'exists' as const, message: 'Something with this name is already there' })
+        continue
+      }
+      const at = bin.findIndex((i) => i.trashName === trashName)
+      bin.splice(at, 1)[0]!.items.forEach(([p, n]) => disk.set(p, n))
+    }
+    return failed
+  },
+  async emptyTrash(_on, names) {
+    for (let i = bin.length - 1; i >= 0; i--) if (!names || names.includes(bin[i]!.trashName)) bin.splice(i, 1)
+  },
+  async upload(on, { upload, paths, folder, create, replace }, onProgress) {
+    await check(on, folder, 'change')
+    if (paths[0]!.includes('no key') && !trusted) return failWith('hostKeyUnknown', 'No ED25519 host key is known')
+    for (let i = 0; i <= 10; i++) {
+      if (stopped.has(upload)) return failWith('stopped', 'You stopped the upload')
+      onProgress(i, 10)
+      await wait(query.has('slow') ? 300 : 40)
+    }
+    if (create && !disk.has(folder)) disk.set(folder, node('folder'))
+    return paths.map((p) => {
+      let name = p.slice(p.lastIndexOf('/') + 1)
+      if (disk.has(join(folder, name)) && !replace) name += ' 2'
+      disk.set(join(folder, name), node(name.includes('.') ? 'file' : 'folder', 'uploaded', undefined, me(on)))
+      return name
+    })
+  },
+  stopUpload: (upload) => void stopped.add(upload),
+  // Screen tests drag with: demoDrag({ type: 'drop', x, y, paths: ['/Users/me/Downloads/a.txt'] })
+  onDrag: (handler) => void Object.assign(window, { demoDrag: (e: DragEvent) => handler(e) }),
+  saveWallpaper: async (jpeg) => void (wallpaper = jpeg.slice().buffer),
+  loadWallpaper: async () => wallpaper ?? Promise.reject('none'),
+  // Only remembered. The browser decides which colours the demo gets.
+  look: async () => look,
+  setLook: async (to) => void (look = to),
+  started: async () => {},
+  async listFolder(on, path) {
+    path ||= me(on) === 'root' ? '/root' : `/home/${me(on)}`
+    if (path === '/home/pi/logs') path = '/var/log'
+    await wait(60)
+    await check(on, path, 'open')
+    if (!disk.has(path)) return failWith('missing', 'It is no longer there')
+    const prefix = join(path, '')
+    const names = [...disk.keys()].filter((p) => p !== '/' && p.startsWith(prefix) && !p.slice(prefix.length).includes('/'))
+    return {
+      path,
+      writable: mine(on, path),
+      helper: mine(on, path) ? null : helper(on, path),
+      more: false,
+      entries: names.map((p) => {
+        const { text, ...rest } = disk.get(p)!
+        return { ...rest, name: p.slice(prefix.length), size: text.length, usable: true }
+      }),
+    }
+  },
+  async newFile(on, folder, name) {
+    await check(on, folder, 'change')
+    if (!disk.has(folder)) return failWith('missing', 'It is no longer there')
+    if (disk.has(join(folder, name))) return taken()
+    disk.set(join(folder, name), node('file', '', undefined, me(on)))
+  },
+  async newFolder(on, folder, name) {
+    await check(on, folder, 'change')
+    if (!disk.has(folder)) return failWith('missing', 'It is no longer there')
+    if (disk.has(join(folder, name))) return taken()
+    disk.set(join(folder, name), node('folder', '', undefined, me(on)))
+  },
+  async rename(on, folder, from, to) {
+    const [old, next] = [join(folder, from), join(folder, to)]
+    await check(on, folder, 'change')
+    if (!disk.has(old)) return failWith('missing', 'It is no longer there')
+    if (disk.has(next)) return taken()
+    for (const [path, item] of [...disk]) {
+      if (path !== old && !path.startsWith(`${old}/`)) continue
+      disk.delete(path)
+      disk.set(next + path.slice(old.length), item)
+    }
+  },
+  async setMode(on, path, mode) {
+    const item = disk.get(path)!
+    if (!mine(on, path)) return denied()
+    item.mode = mode
+  },
+  async readText(on, path) {
+    await wait(60)
+    await check(on, path, 'open')
+    const item = disk.get(path)
+    if (!item) return failWith('missing', 'It is no longer there')
+    if (item.text.includes('\0')) return failWith('notText', "This is not a text file, so it can't be edited here")
+    return { text: item.text, version: item.text, writable: mine(on, path), helper: mine(on, path) ? null : helper(on, path) }
+  },
+  async writeText(on, path, text, version, force) {
+    await wait(60)
+    const item = disk.get(path)!
+    if (item.text !== version && !force) return failWith('changed', 'The file changed on the device since you opened it')
+    Object.assign(item, { text, modified: Date.now() })
+    return { version: text, backup: on.as === 'root' ? `/var/backups/pi-remote/${path.slice(path.lastIndexOf('/') + 1)}.20261224-103800` : null }
+  },
+  async givePassword(_on, password) {
+    await wait(60)
+    if (password !== 'raspberry') return failWith('wrongPassword', 'That password is not right')
+    passwordGiven = true
+  },
+  ...demoMonitor(() => passwordGiven),
+  ...demoPeople(),
+  setUnsaved: () => {},
+  quit: () => {},
+  listDevices: async () => [...devices],
+  addDevice: async (d) => {
+    if (/[^\w.:%-]/.test(d.target) || !d.target) throw 'Enter a host name or address, such as raspberrypi.local'
+    const device: Device = { ...d, id: `saved:${d.target}`, name: d.name || d.target, source: 'saved' }
+    devices.unshift(device)
+    return device
+  },
+  removeDevice: async (id) => void devices.splice(devices.findIndex((d) => d.id === id), 1),
+  savedSnapshot: async () => (query.has('saved') ? snapshot(2 * 3600_000) : null),
+  async readDevice() {
+    await wait(query.has('slow') ? 3000 : 400)
+    if (fail) throw { kind: fail, message: `ssh: made-up ${fail} error` }
+    return snapshot(0)
+  },
+  scanHostKey: async () => ({ host: 'raspberrypi.local', fingerprints: ['ED25519 SHA256:9kQ0b1m2v3x4z5A6s7D8f9G0h1J2k3L4q5W6e7R8t9Y'] }),
+  trustHostKey: async () => {
+    fail = null
+    trusted = true
+  },
+  disconnect: async () => {},
+  async openShell(on, _cols, _rows, onData, onClosed) {
+    const say = (s: string) => onData(new TextEncoder().encode(s))
+    const prompt = `\x1b]0;${me(on)}@pi-zero: ~\x07\x1b[1;32m${me(on)}@pi-zero\x1b[0m:\x1b[1;34m~\x1b[0m $ `
+    say(`Demo shell. It repeats what you type.\r\n${prompt}`)
+    return {
+      write: (d) => (d === '\x04' ? onClosed(0) : say(d === '\r' ? `\r\n${prompt}` : d === '\x7f' ? '\b \b' : d)),
+      resize: () => {},
+      close: () => {},
+    }
+  },
+  onMenu: () => {},
+  autoOpen: async () => query.get('open'),
+  report: () => {},
+}
+
+/** What the device itself answers. All else the Mac does without asking it. */
+const FAR = ['readDevice', 'listFolder', 'newFile', 'newFolder', 'rename', 'setMode', 'readText', 'writeText', 'trash', 'deleteForever', 'listTrash', 'putBack', 'emptyTrash', 'givePassword', 'openShell', 'upload', 'processDetails', 'processLog', 'endProcesses', 'wifi', 'wifiDetails', 'wifiPassword', 'editWifi', 'saveWifi', 'setWifiPassword', 'changeWifi', 'joinWifi', 'users', 'addUser', 'setUserPassword', 'setAdmin', 'deleteUser', 'space'] as const
+
+export const demo: Backend = ping
+  ? { ...answers, ...Object.fromEntries(FAR.map((name) => [name, async (...all: unknown[]) => { await wait(ping); return (answers[name] as (...all: unknown[]) => unknown)(...all) }])) }
+  : answers
+
+// Lets the screen tests act as somebody else on the device.
+Object.assign(window, { demoDisk: disk })

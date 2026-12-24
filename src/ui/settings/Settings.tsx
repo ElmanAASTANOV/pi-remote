@@ -1,0 +1,48 @@
+import { useApp, type SettingsPage } from '../../store'
+import { BoardView } from '../BoardView'
+import type { IconName } from '../icons'
+import { About } from './About'
+import { LookPage } from './Looks'
+import { NetworkPage } from './NetworkPage'
+import { Tile, type Tint } from './parts'
+import { StoragePage } from './StoragePage'
+import { UsersPage } from './UsersPage'
+
+export function Settings() {
+  const info = useApp((s) => s.info)!
+  const page = useApp((s) => s.settingsPage)
+  const groups: { id: SettingsPage; name: string; icon: IconName; tint: Tint; shown: boolean }[][] = [
+    [
+      { id: 'about', name: 'About', icon: 'board', tint: 'teal', shown: true },
+      { id: 'network', name: 'Network', icon: 'network', tint: 'blue', shown: info.network !== null },
+      { id: 'storage', name: 'Storage', icon: 'storage', tint: 'amber', shown: info.volumes.length + info.disks.length > 0 },
+      { id: 'users', name: 'Users', icon: 'people', tint: 'berry', shown: true },
+    ],
+    [{ id: 'look', name: 'Appearance', icon: 'picture', tint: 'orange', shown: true }],
+  ]
+  const current = groups.flat().some((p) => p.id === page && p.shown) ? page : 'about'
+  const show = (settingsPage: SettingsPage) => useApp.setState({ settingsPage })
+  return (
+    <div className="split settings">
+      <nav className="sidebar">
+        <button className="device-card" aria-label={`About ${info.host}`} onClick={() => show('about')}>
+          <BoardView model={info.model} />
+          <b>{info.host}</b>
+          <small>{info.model?.replace(/^Raspberry /, '').replace(/ Rev .*/, '') ?? info.os}</small>
+        </button>
+        {groups.map((group, i) => (
+          <div key={i}>
+            {group.filter((p) => p.shown).map((p) => (
+              <button key={p.id} aria-current={p.id === current ? 'page' : undefined} onClick={() => show(p.id)}><Tile icon={p.icon} tint={p.tint} size={23} /> {p.name}</button>
+            ))}
+          </div>
+        ))}
+      </nav>
+      {current === 'about' && <About info={info} />}
+      {current === 'network' && <NetworkPage network={info.network!} host={info.host} />}
+      {current === 'storage' && <StoragePage info={info} />}
+      {current === 'users' && <UsersPage />}
+      {current === 'look' && <LookPage />}
+    </div>
+  )
+}

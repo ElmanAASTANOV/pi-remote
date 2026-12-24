@@ -1,0 +1,106 @@
+==pi:demo== start
+
+==pi:demo== commands
+ip
+nmcli
+lsblk
+df
+crontab
+systemctl
+sudo
+vcgencmd
+raspi-config
+
+==pi:demo== clock
+1798105060 +0100 2026-12-24T10:37:40
+
+==pi:demo== timezone
+Europe/Berlin
+
+==pi:demo== os
+PRETTY_NAME="Debian GNU/Linux 13 (trixie)"
+ID=debian
+
+==pi:demo== model
+Raspberry Pi Zero 2 W Rev 1.0
+
+==pi:demo== hostname
+pi-zero
+
+==pi:demo== uname
+Linux 6.12.47+rpt-rpi-v8 aarch64
+
+==pi:demo== uptime
+273840.11 1010000.02
+
+==pi:demo== loadavg
+0.12 0.08 0.05 1/142 2210
+
+==pi:demo== meminfo
+MemTotal:         425812 kB
+MemAvailable:     263904 kB
+SwapTotal:        437244 kB
+SwapFree:         431000 kB
+
+==pi:demo== cpu
+4
+
+==pi:demo== temperature
+44546
+
+==pi:demo== user
+pi
+
+==pi:demo== home
+/home/pi
+
+==pi:demo== addr
+[{"ifname": "lo", "operstate": "UNKNOWN", "link_type": "loopback", "address": "00:00:00:00:00:00", "addr_info": [{"family": "inet", "local": "127.0.0.1"}]}, {"ifname": "wlan0", "operstate": "UP", "link_type": "ether", "address": "d8:3a:dd:12:34:56", "addr_info": [{"family": "inet", "local": "192.168.1.42", "prefixlen": 24}, {"family": "inet6", "local": "fe80::1a2b:3c4d:5e6f:7081", "prefixlen": 64}]}]
+
+==pi:demo== route
+[{"dst":"default","gateway":"192.168.1.1","dev":"wlan0"}]
+
+==pi:demo== dns
+nameserver 192.168.1.1
+
+==pi:demo== wifi
+yes:72:Home Net
+
+==pi:demo== df
+Filesystem     Type     1024-blocks    Used Available Capacity Mounted on
+udev           devtmpfs       87892       0     87892       0% /dev
+/dev/mmcblk0p2 ext4        30015896 6114320  22607016      22% /
+tmpfs          tmpfs         212904       0    212904       0% /dev/shm
+/dev/mmcblk0p1 vfat          516204   78124    438080      16% /boot/firmware
+
+==pi:demo== lsblk
+{"blockdevices": [{"name": "mmcblk0", "size": 31914983424, "type": "disk", "fstype": null, "mountpoint": null, "model": null, "ro": false, "children": [{"name": "mmcblk0p1", "size": 536870912, "type": "part", "fstype": "vfat", "mountpoint": "/boot/firmware"}, {"name": "mmcblk0p2", "size": 31373918208, "type": "part", "fstype": "ext4", "mountpoint": "/"}]}, {"name": "zram0", "size": 447741952, "type": "disk", "fstype": "swap", "mountpoint": "[SWAP]", "model": null, "ro": false}]}
+
+==pi:demo== cron-user
+30 2 * * * /home/pi/backup.sh --all
+*/15 9-17 * * 1-5 curl -s http://localhost/ping
+@reboot /home/pi/start.sh
+
+==pi:demo== cron-system
+17 *	* * *	root	cd / && run-parts --report /etc/cron.hourly
+25 6	* * *	root	test -x /usr/sbin/anacron || { cd / && run-parts --report /etc/cron.daily; }
+
+==pi:demo== cron-file /etc/cron.d/check-temp
+*/5 * * * * root /usr/local/bin/check-temp
+
+==pi:demo== cron-scripts
+daily /etc/cron.daily/apt-compat
+daily /etc/cron.daily/dpkg
+daily /etc/cron.daily/logrotate
+
+==pi:demo== cron-others
+allowed
+
+==pi:demo== cron-of anna
+0 0 1 * * /home/anna/report.sh
+
+==pi:demo== timers
+[{"next": 1798106140000000, "left": 0, "last": 0, "passed": 0, "unit": "systemd-tmpfiles-clean.timer", "activates": "systemd-tmpfiles-clean.service"}, {"next": 1798137460000000, "left": 0, "last": 0, "passed": 0, "unit": "apt-daily.timer", "activates": "apt-daily.service"}, {"next": 1798153300000000, "left": 0, "last": 0, "passed": 0, "unit": "logrotate.timer", "activates": "logrotate.service"}, {"next": 1798443460000000, "left": 0, "last": 0, "passed": 0, "unit": "fstrim.timer", "activates": "fstrim.service"}]
+
+==pi:demo== end
+

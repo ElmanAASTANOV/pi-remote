@@ -1,0 +1,564 @@
+//! Talks to devices through macOS's own `ssh`, so keys, agent and ~/.ssh/config work as usual.
+//! The first command opens one shared connection. Later commands and terminals reuse it.
+//!
+//! The device may be far away, so what counts is how often something has to go there and back. A new session on the
+//! open connection takes one trip and running a command in it a second one. So the app always keeps a few sessions
+//! open that wait for their command. Then each click takes a single trip. tests/far_away.rs counts them.
+
+use crate::devices::{Device, RunAs};
+use serde::Serialize;
+use std::collections::{HashMap, VecDeque};
+use std::fs::{self, OpenOptions};
+use std::io::Write;
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Output, Stdio};
+use std::sync::{Arc, Condvar, Mutex};
+use std::time::{Duration, Instant};
+
+const PROBE: &str = include_str!("probe.sh");
+const AFTER_PASSWORD: &str = "pi-remote-input-starts";
+const PASSWORD_NOT_USED: i32 = 30;
+
+/// What a session runs while it waits. It takes the length of a command line and then the line itself, and leaves the
+/// rest of the input to that command. The mark at the end tells that the line is whole: when the connection breaks
+/// half way, half a command must never run.
+const WAIT: &str = r##"IFS= read -r n && l=$(head -c "$n") && case $l in *"#whole") eval "$l" ;; *) exit 255 ;; esac"##;
+/// Sessions kept open ahead of time.
+const SPARES: usize = 2;
+/// Commands that run at the same time. sshd allows 10 sessions, and terminals, readings and spare ones need some too.
+const AT_ONCE: usize = 4;
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ErrorKind {
+    HostKeyUnknown,
+    HostKeyChanged,
+    Auth,
+    NotFound,
+    Unreachable,
+    Dropped,
+    // From files.rs
+    Missing,
+    Denied,
+    Exists,
+    Changed,
+    NotText,
+    TooLarge,
+    NoTrash,
+    NeedsPassword,
+    WrongPassword,
+    NoAdmin,
+    Stopped,
+    Other,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct SshError {
+    pub kind: ErrorKind,
+    pub message: String,
+    /// The user who may do what this one may not.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub helper: Option<String>,
+}
+
+impl SshError {
+    pub(crate) fn new(kind: ErrorKind, message: impl Into<String>) -> Self {
+        SshError { kind, message: message.into(), helper: None }
+    }
+
+    pub(crate) fn missing(message: &str) -> Self {
+        Self::new(ErrorKind::Missing, message)
+    }
+
+    pub fn other(message: impl Into<String>) -> Self {
+        Self::new(ErrorKind::Other, message)
+    }
+
+    pub(crate) fn from_stderr(stderr: &str) -> Self {
+        let has = |s: &str| stderr.contains(s);
+        let kind = if has("REMOTE HOST IDENTIFICATION HAS CHANGED") {
+            ErrorKind::HostKeyChanged
+        } else if has("Host key verification failed") {
+            ErrorKind::HostKeyUnknown
+        } else if has("Permission denied") || has("Too many authentication failures") {
+            ErrorKind::Auth
+        } else if has("Could not resolve hostname") {
+            ErrorKind::NotFound
+        } else if has("timed out") || has("refused") || has("No route to host") || has("unreachable")
+            || has("Host is down")
+        {
+            ErrorKind::Unreachable
+        } else if has("Connection closed by") || has("Connection reset by") {
+            ErrorKind::Dropped
+        } else {
+            ErrorKind::Other
+        };
+        let message = stderr.trim();
+        let message = if message.is_empty() { "ssh stopped without saying why" } else { message };
+        Self::new(kind, message)
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Snapshot {
+    /// The raw text the device sent back. The screen side splits and reads it.
+    pub text: String,
+    /// When it was read, in milliseconds since 1970.
+    pub taken_at: u64,
+    pub elapsed_ms: u64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HostKey {
+    pub host: String,
+    pub fingerprints: Vec<String>,
+    /// The exact lines to save if the user trusts them. Never sent to the screen side.
+    #[serde(skip)]
+    lines: String,
+    #[serde(skip)]
+    file: PathBuf,
+}
+
+pub struct Ssh {
+    /// Another SSH config to use instead of ~/.ssh/config. Tests use this.
+    config: Option<PathBuf>,
+    sockets: PathBuf,
+    /// Different for each start of the app.
+    run: String,
+    lines: Mutex<HashMap<PathBuf, Arc<Line>>>,
+    running: Mutex<usize>,
+    one_ended: Condvar,
+}
+
+/// The shared connection to one device.
+#[derive(Default)]
+struct Line {
+    /// Held while the connection opens.
+    opening: Mutex<Opening>,
+    spares: Mutex<VecDeque<Child>>,
+}
+
+#[derive(Default)]
+struct Opening {
+    /// How the last try ended, for those that waited for it.
+    failed: Option<SshError>,
+}
+
+impl Ssh {
+    pub fn new(config: Option<PathBuf>, sockets: PathBuf) -> std::io::Result<Self> {
+        fs::DirBuilder::new().recursive(true).mode(0o700).create(&sockets)?;
+        let run = format!("{} {}", std::process::id(), now_ms());
+        Ok(Ssh { config, sockets, run, lines: Mutex::default(), running: Mutex::new(0), one_ended: Condvar::new() })
+    }
+
+    fn socket(&self, device: &Device) -> PathBuf {
+        // New for each start of the app. A connection left over from a crash would skip the host key check.
+        // macOS allows about 100 characters for a socket path, so the name stays short.
+        self.sockets.join(format!("{:016x}", fnv1a(&format!("{} {}", self.run, device.id))))
+    }
+
+    fn base_args(&self, device: &Device) -> Vec<String> {
+        let mut args = Vec::new();
+        if let Some(config) = &self.config {
+            args.extend(["-F".into(), config.display().to_string()]);
+        }
+        for option in [
+            "BatchMode=yes",
+            "StrictHostKeyChecking=yes",
+            "ConnectTimeout=15",
+            "ServerAliveInterval=10",
+            "ServerAliveCountMax=3",
+            "Compression=yes", // most of what comes back is text, and packs to a fifth or less
+            "RemoteCommand=none",
+            "ClearAllForwardings=yes",
+        ] {
+            args.extend(["-o".into(), option.into()]);
+        }
+        args.extend(["-o".into(), format!("ControlPath={}", self.socket(device).display())]);
+        if let Some(port) = device.port {
+            args.extend(["-p".into(), port.to_string()]);
+        }
+        if let Some(user) = &device.user {
+            args.extend(["-l".into(), user.clone()]);
+        }
+        args
+    }
+
+    /// A new session on the shared connection, opening that connection first if needed.
+    pub(crate) fn session(&self, device: &Device, remote_command: &str) -> Command {
+        let mut command = Command::new("/usr/bin/ssh");
+        command
+            .args(self.base_args(device))
+            .args(["-T", "-o", "ControlMaster=auto", "-o", "ControlPersist=600", "--"])
+            .args([&device.target, remote_command]);
+        command
+    }
+
+    fn line(&self, device: &Device) -> Arc<Line> {
+        Arc::clone(self.lines.lock().unwrap().entry(self.socket(device)).or_default())
+    }
+
+    /// Opens sessions ahead of time, but only on a connection that stands.
+    fn keep_spares(&self, device: &Device) {
+        if !self.socket(device).exists() {
+            return;
+        }
+        let line = self.line(device);
+        let mut spares = line.spares.lock().unwrap();
+        spares.retain_mut(|c| matches!(c.try_wait(), Ok(None)));
+        while spares.len() < SPARES {
+            let mut command = Command::new("/usr/bin/ssh");
+            // If the shared connection takes no more sessions, ssh would open another connection. The proxy stops that.
+            command.args(["-T", "-o", "ControlMaster=no", "-o", "ProxyCommand=/usr/bin/false"]);
+            command.args(self.base_args(device)).args(["--", &device.target, &waiting()]);
+            match command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn() {
+                Ok(child) => spares.push_back(child),
+                Err(_) => return,
+            }
+        }
+    }
+
+    /// Runs a command line in a session on the shared connection. Its input has to begin with the bytes given back.
+    pub fn start(&self, device: &Device, command_line: &str) -> Result<(Child, Vec<u8>), SshError> {
+        let line = self.line(device);
+        let spare = {
+            let mut spares = line.spares.lock().unwrap();
+            spares.retain_mut(|c| matches!(c.try_wait(), Ok(None))); // they end when the connection breaks
+            spares.pop_front()
+        };
+        let child = match spare {
+            Some(child) => child,
+            None => self.new_session(device, &line)?,
+        };
+        self.keep_spares(device);
+        let whole = format!("{command_line} #whole");
+        Ok((child, format!("{}\n{whole}", whole.len()).into_bytes()))
+    }
+
+    /// If the connection does not stand yet, the first one to come here opens it. The others wait and share the result,
+    /// so that five clicks don't open five connections, or wait for five that fail one after the other.
+    fn new_session(&self, device: &Device, line: &Line) -> Result<Child, SshError> {
+        let open = || {
+            let mut command = self.session(device, &waiting());
+            let command = command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+            command.spawn().map_err(|e| SshError::other(format!("Can't run ssh: {e}")))
+        };
+        let socket = self.socket(device);
+        if socket.exists() {
+            return open();
+        }
+        let mut opening = match line.opening.try_lock() {
+            Ok(mine) => mine,
+            Err(_) => {
+                let opening = line.opening.lock().unwrap();
+                match &opening.failed {
+                    _ if socket.exists() => return open(),
+                    Some(error) => return Err(error.clone()),
+                    None => opening,
+                }
+            }
+        };
+        opening.failed = None;
+        let mut child = open()?;
+        let started = Instant::now();
+        while !socket.exists() && started.elapsed() < Duration::from_secs(90) {
+            if !matches!(child.try_wait(), Ok(None)) {
+                let output = child.wait_with_output().map_err(|e| SshError::other(e.to_string()))?;
+                let error = SshError::from_stderr(&String::from_utf8_lossy(&output.stderr));
+                opening.failed = Some(error.clone());
+                return Err(error);
+            }
+            std::thread::sleep(Duration::from_millis(8));
+        }
+        Ok(child)
+    }
+
+    /// Runs a command line to its end. If many come at once, some wait for their turn.
+    fn run_line(&self, device: &Device, command_line: &str, input: &[u8]) -> Result<Output, SshError> {
+        struct Turn<'a>(&'a Ssh);
+        impl Drop for Turn<'_> {
+            fn drop(&mut self) {
+                *self.0.running.lock().unwrap() -= 1;
+                self.0.one_ended.notify_one();
+            }
+        }
+        *self.one_ended.wait_while(self.running.lock().unwrap(), |n| *n >= AT_ONCE).unwrap() += 1;
+        let _turn = Turn(self);
+        let (child, start) = self.start(device, command_line)?;
+        finish(child, &[&start, input].concat())
+    }
+
+    /// A connection of its own for long transfers, so they don't hold up clicks on the shared one.
+    /// The command to run on the device goes in as the last argument.
+    pub(crate) fn own_connection(&self, device: &Device) -> Command {
+        let mut command = Command::new("/usr/bin/ssh");
+        // ssh takes the first value it sees, so these win over the ones in base_args.
+        command.args(["-T", "-o", "ControlPath=none", "-o", "ControlMaster=no", "-o", "Compression=no"]);
+        command.args(self.base_args(device)).args(["--", &device.target]);
+        command
+    }
+
+    /// The command line for a script and its arguments, each safely quoted.
+    pub(crate) fn script_line(device: &Device, script: &str, args: &[&str]) -> String {
+        let script = format!("LC_ALL=C; export LC_ALL{script}");
+        let mut line = match &device.run_as {
+            None => format!("sh -c {} sh", quote(&script)),
+            Some(RunAs { user, password: None }) => {
+                format!("LC_ALL=C sudo -n -H -u {} sh -c {} sh", quote(user), quote(&script))
+            }
+            // sudo takes the password from the first line of the input. If it did not want one, that line would end up
+            // in the script's input, so the script first checks that the line after the password comes next.
+            Some(RunAs { user, password: Some(_) }) => format!(
+                "LC_ALL=C sudo -k -S -p '' -H -u {} sh -c {} sh",
+                quote(user),
+                quote(&format!("IFS= read -r l; [ \"$l\" = {AFTER_PASSWORD} ] || exit {PASSWORD_NOT_USED}\n{script}"))
+            ),
+        };
+        for arg in args {
+            line += &format!(" {}", quote(arg));
+        }
+        line
+    }
+
+    /// What has to go into the input before the script's own.
+    pub(crate) fn input_start(device: &Device) -> Vec<u8> {
+        match &device.run_as {
+            Some(RunAs { password: Some(password), .. }) => format!("{password}\n{AFTER_PASSWORD}\n").into_bytes(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// Runs a script with arguments and input. A failing script is not an error here, a failing connection is.
+    pub fn script(&self, device: &Device, script: &str, args: &[&str], input: &[u8]) -> Result<Output, SshError> {
+        let line = Self::script_line(device, script, args);
+        let output = self.run_line(device, &line, &[&Self::input_start(device), input].concat())?;
+        let code = output.status.code();
+        // ssh's own code for a failed connection. None of our scripts use it.
+        if matches!(code, Some(255) | None) {
+            return Err(SshError::from_stderr(&String::from_utf8_lossy(&output.stderr)));
+        }
+        if let Some(run_as) = &device.run_as {
+            if code == Some(PASSWORD_NOT_USED) && run_as.password.is_some() {
+                let run_as = Some(RunAs { password: None, ..run_as.clone() });
+                return self.script(&Device { run_as, ..device.clone() }, script, args, input);
+            }
+            if let Some(error) = sudo_error(code, &String::from_utf8_lossy(&output.stderr)) {
+                return Err(error);
+            }
+        }
+        Ok(output)
+    }
+
+    /// The device with the password left out if its sudo does not want one. For input that can only be sent once.
+    pub(crate) fn settle_access(&self, device: &Device) -> Result<Device, SshError> {
+        let Some(RunAs { user, password: Some(_) }) = &device.run_as else {
+            self.check_access(device)?;
+            return Ok(device.clone());
+        };
+        let without = Device { run_as: Some(RunAs { user: user.clone(), password: None }), ..device.clone() };
+        match self.check_access(&without) {
+            Ok(()) => Ok(without),
+            Err(e) if e.kind == ErrorKind::NeedsPassword => self.check_access(device).map(|()| device.clone()),
+            Err(e) => Err(e),
+        }
+    }
+
+    fn check_access(&self, device: &Device) -> Result<(), SshError> {
+        if device.run_as.is_some() {
+            self.script(device, "\ntrue", &[], b"")?;
+        }
+        Ok(())
+    }
+
+    /// Reads everything the desktop needs, in one trip.
+    pub fn probe(&self, device: &Device) -> Result<Snapshot, SshError> {
+        let started = Instant::now();
+        let marker = format!("==pi:{:016x}==", fnv1a(&format!("{:?}{}", started, now_ms())));
+        let script = PROBE.replace("@@MARKER@@", &marker);
+        let output = self.run_line(device, "sh -s", script.as_bytes())?;
+        let text = String::from_utf8_lossy(&output.stdout);
+        let start = text.find(&format!("{marker} start"));
+        let complete = text.contains(&format!("{marker} end"));
+        match start {
+            Some(start) if complete => Ok(Snapshot {
+                text: text[start..].to_string(),
+                taken_at: now_ms(),
+                elapsed_ms: started.elapsed().as_millis() as u64,
+            }),
+            _ => Err(SshError::from_stderr(&String::from_utf8_lossy(&output.stderr))),
+        }
+    }
+
+    /// Asks the device for its host keys, for the user to check. Saves nothing.
+    pub fn scan_host_key(&self, device: &Device) -> Result<HostKey, SshError> {
+        let mut resolve = Command::new("/usr/bin/ssh");
+        resolve.arg("-G").args(self.base_args(device)).args(["--", &device.target]);
+        let resolved = run(resolve, b"")?;
+        let resolved = String::from_utf8_lossy(&resolved.stdout).into_owned();
+        let get = |key: &str| {
+            resolved.lines().find_map(|l| l.strip_prefix(key)?.strip_prefix(' ')).filter(|v| *v != "none")
+        };
+        if get("proxyjump").is_some() || get("proxycommand").is_some() {
+            return Err(SshError::other(
+                "This device is reached through another host. Connect once with ssh in Terminal to trust its key.",
+            ));
+        }
+        let host = get("hostname").unwrap_or(&device.target);
+        let port = get("port").unwrap_or("22");
+
+        // ssh-keyscan opens one connection per key type and never logs in. Newer SSH servers block an
+        // address that does this a lot, so ask for the usual type first and the older ones only if needed.
+        let mut found = String::new();
+        for kind in ["ed25519", "ecdsa", "rsa"] {
+            let mut scan = Command::new("/usr/bin/ssh-keyscan");
+            scan.args(["-T", "15", "-t", kind, "-p", port, "--", host]);
+            let scan = run(scan, b"")?;
+            found = String::from_utf8_lossy(&scan.stdout).into_owned();
+            let refused = SshError::from_stderr(&String::from_utf8_lossy(&scan.stderr)).kind;
+            if !found.is_empty() || matches!(refused, ErrorKind::Unreachable | ErrorKind::NotFound) {
+                break;
+            }
+        }
+        let mut lines = String::new();
+        for line in found.lines().filter(|l| !l.starts_with('#')) {
+            match (get("hostkeyalias"), line.split_once(' ')) {
+                (Some(alias), Some((_, key))) => lines += &format!("{alias} {key}\n"),
+                _ => lines += &format!("{line}\n"),
+            }
+        }
+        if lines.is_empty() {
+            return Err(SshError::new(ErrorKind::Unreachable, format!("{host} did not send a host key")));
+        }
+
+        let mut print = Command::new("/usr/bin/ssh-keygen");
+        print.args(["-l", "-f", "-"]);
+        let print = run(print, lines.as_bytes())?;
+        let mut fingerprints: Vec<String> = String::from_utf8_lossy(&print.stdout)
+            .lines()
+            .filter_map(|l| {
+                let mut words = l.split_whitespace();
+                let hash = words.nth(1)?;
+                Some(format!("{} {hash}", words.last()?.trim_matches(['(', ')'])))
+            })
+            .collect();
+        fingerprints.sort();
+
+        let file = get("userknownhostsfile").and_then(|f| f.split_whitespace().next()).unwrap_or("~/.ssh/known_hosts");
+        Ok(HostKey { host: host.to_string(), fingerprints, lines, file: expand_home(file) })
+    }
+
+    /// The arguments for an interactive shell, on the shared connection or one of its own. For another user, sudo itself asks for the
+    /// password there if it wants one.
+    pub fn shell_args(&self, device: &Device, user: Option<&str>, shared: bool) -> Vec<String> {
+        let mut args = Vec::new();
+        if !shared {
+            args.extend(["-o".into(), "ControlPath=none".into()]); // the first value counts
+        }
+        args.extend(self.base_args(device));
+        args.extend(["-tt".into(), "-o".into(), "ControlMaster=no".into(), "--".into(), device.target.clone()]);
+        args.extend(user.map(|u| format!("sudo -i -u {}", quote(u))));
+        args
+    }
+
+    /// Closes the shared connection. It's fine if there is none.
+    pub fn disconnect(&self, device: &Device) {
+        if let Some(line) = self.lines.lock().unwrap().remove(&self.socket(device)) {
+            for mut child in std::mem::take(&mut *line.spares.lock().unwrap()) {
+                let _ = child.kill();
+                let _ = child.wait();
+            }
+        }
+        if !self.socket(device).exists() {
+            return;
+        }
+        let _ = Command::new("/usr/bin/ssh")
+            .args(self.base_args(device))
+            .args(["-O", "exit", "--", &device.target])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
+}
+
+impl HostKey {
+    /// Saves exactly the keys the user saw.
+    pub fn trust(&self) -> std::io::Result<()> {
+        if let Some(dir) = self.file.parent().filter(|d| !d.exists()) {
+            fs::DirBuilder::new().recursive(true).mode(0o700).create(dir)?;
+        }
+        let ends_clean = fs::read(&self.file).map_or(true, |b| b.is_empty() || b.ends_with(b"\n"));
+        let mut file = OpenOptions::new().create(true).append(true).mode(0o600).open(&self.file)?;
+        let gap = if ends_clean { "" } else { "\n" };
+        file.write_all(format!("{gap}{}", self.lines).as_bytes())
+    }
+}
+
+/// Why sudo itself refused, if it did.
+pub(crate) fn sudo_error(code: Option<i32>, stderr: &str) -> Option<SshError> {
+    let has = |s: &str| stderr.contains(s);
+    if code != Some(1) {
+        return None;
+    }
+    let (kind, message) = if has("sudo: a password is required") {
+        (ErrorKind::NeedsPassword, "The device asks for your password first")
+    } else if has("incorrect password") || has("no password was provided") || has("Sorry, try again") {
+        (ErrorKind::WrongPassword, "That password is not right")
+    } else if has("not in the sudoers") || has("is not allowed to") || has("may not run sudo") {
+        (ErrorKind::NoAdmin, "Your user on the device has no right to act as others")
+    } else if has("sudo: unknown user") {
+        (ErrorKind::Missing, "This user no longer exists on the device")
+    } else if has("sudo: not found") || has("sudo: command not found") {
+        (ErrorKind::NoAdmin, "The device has no sudo, so the app can't act as others there")
+    } else {
+        return None;
+    };
+    Some(SshError::new(kind, message))
+}
+
+/// Quotes text so the shell on the device takes it as one word, whatever it contains.
+fn quote(text: &str) -> String {
+    format!("'{}'", text.replace('\'', r"'\''"))
+}
+
+/// The command for a session that waits, for whatever shell the user has on the device.
+fn waiting() -> String {
+    format!("sh -c {}", quote(WAIT))
+}
+
+fn run(mut command: Command, input: &[u8]) -> Result<Output, SshError> {
+    let child = command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn();
+    finish(child.map_err(|e| SshError::other(format!("Can't run ssh: {e}")))?, input)
+}
+
+fn finish(mut child: Child, input: &[u8]) -> Result<Output, SshError> {
+    let failed = |e: std::io::Error| SshError::other(format!("Can't run ssh: {e}"));
+    let stdin = child.stdin.take();
+    std::thread::scope(|scope| {
+        // Write on the side while reading, so a long text can't block both ends.
+        // If ssh fails early the pipe is closed. The reason is in stderr, so ignore the write error.
+        scope.spawn(move || stdin.map(|mut pipe| pipe.write_all(input)));
+        child.wait_with_output().map_err(failed)
+    })
+}
+
+fn expand_home(path: &str) -> PathBuf {
+    match (path.strip_prefix("~/"), std::env::var_os("HOME")) {
+        (Some(rest), Some(home)) => Path::new(&home).join(rest),
+        _ => PathBuf::from(path),
+    }
+}
+
+pub fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64)
+}
+
+/// A short, stable name for a device. Not for security.
+pub fn fnv1a(text: &str) -> u64 {
+    text.bytes().fold(0xcbf29ce484222325, |h, b| (h ^ b as u64).wrapping_mul(0x100000001b3))
+}

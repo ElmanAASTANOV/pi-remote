@@ -1,0 +1,215 @@
+//! What runs on the device: a steady stream of readings, the details and log of one process, and ending processes.
+
+use crate::devices::{Device, RunAs};
+use crate::files::error_for;
+use crate::ssh::{sudo_error, Ssh, SshError};
+use crate::upload::{read_all, Job};
+use serde::Serialize;
+use std::io::{Read, Write};
+
+// Runs until the connection closes: then the next line it writes ends it. It starts few programs per round, because
+// each start costs a Zero about a millisecond. src/probe/monitor.ts reads the lines. Names, ports and folders change
+// seldom and cost more, so they come only every $2 rounds.
+const WATCH: &str = r#"
+echo "@start $$ $(getconf CLK_TCK 2>/dev/null || echo 100) $(getconf PAGESIZE 2>/dev/null || echo 4096)"
+n=0
+while :; do
+  echo @time; read -r l < /proc/uptime; echo "$l"
+  echo @load; read -r l < /proc/loadavg; echo "$l"
+  echo @temp; for f in /sys/class/thermal/thermal_zone*; do
+    [ -r "$f/temp" ] && read -r l < "$f/temp" 2>/dev/null && read -r t < "$f/type" && echo "$l $t"; done
+  [ -d /sys/class/thermal/thermal_zone0 ] || { command -v vcgencmd >/dev/null && vcgencmd measure_temp 2>/dev/null; }
+  echo @clock; for f in /sys/devices/system/cpu/cpu[0-9]*; do
+    [ -r "$f/cpufreq/scaling_cur_freq" ] && read -r l < "$f/cpufreq/scaling_cur_freq" && echo "${f##*/cpu} $l"; done
+  echo @cpu; grep '^cpu' /proc/stat
+  echo @mem; cat /proc/meminfo
+  echo @net; cat /proc/net/dev
+  echo @disk; cat /proc/diskstats 2>/dev/null
+  echo @procs; cat /proc/[0-9]*/stat 2>/dev/null
+  echo @io; grep -H -e '^read_bytes' -e '^write_bytes' /proc/[0-9]*/io 2>/dev/null
+  echo @sockets; ss -Htinp 2>/dev/null
+  if [ $((n % $2)) = 0 ]; then
+    echo @names; LC_ALL=C.UTF-8 ps -ewwo pid=,user:32=,args= 2>/dev/null
+    echo @ports; ss -Htulnp 2>/dev/null
+    echo @places; find /proc/[0-9]*/cwd -maxdepth 0 -printf '%h %l\n' 2>/dev/null
+    echo @df; df -PTk 2>/dev/null
+    echo @power; command -v vcgencmd >/dev/null && vcgencmd get_throttled 2>/dev/null
+    echo @units; grep -H -e '^0:' -e name=systemd /proc/[0-9]*/cgroup 2>/dev/null
+  fi
+  echo @end || exit
+  n=$((n + 1))
+  # Rates need two readings, so the second one comes soon.
+  if [ $n = 1 ]; then sleep 1; else sleep "$1"; fi
+done
+"#;
+/// Seconds between two readings of what changes seldom.
+const SELDOM: u32 = 6;
+
+// A process number may be given to a new process later. The start time tells them apart.
+// After the last ")" in stat come the state and, as the 20th value, the start time.
+const SAME: &str = r#"
+same() {
+  s=$(cat "/proc/${1%:*}/stat" 2>/dev/null) || return 1
+  s=${s##*") "}
+  set -- "$1" $s
+  [ "${21}" = "${1#*:}" ] && [ "$2" != Z ]
+}
+"#;
+
+const DETAILS: &str = r#"
+same "$1" || exit 12
+p=/proc/${1%:*}
+echo @exe; readlink "$p/exe" 2>/dev/null
+echo @cwd; readlink "$p/cwd" 2>/dev/null
+echo @args; tr '\000' '\n' < "$p/cmdline" 2>/dev/null; echo
+echo @status; cat "$p/status" 2>/dev/null
+echo @io; cat "$p/io" 2>/dev/null
+echo @files; find "$p/fd" -type l -printf '%f %l\n' 2>/dev/null | grep '^[0-9]* /' | grep -v ' /dev/' | head -n 200
+echo @links; ss -Htunap 2>/dev/null | grep "pid=${1%:*}," | head -n 60
+exit 0
+"#;
+
+const LOG: &str = r#"
+case "$1" in
+  unit) set -- journalctl -u "$2" ;;
+  user-unit) set -- journalctl "_SYSTEMD_USER_UNIT=$2" ;;
+  process) set -- journalctl "_PID=$2" ;;
+  container) docker logs --timestamps --tail 400 -- "$2" 2>&1 | tail -c 300000; exit 0 ;;
+  file) [ -e "$2" ] || exit 12; [ -f "$2" ] || exit 21; [ -r "$2" ] || exit 13; tail -n 400 -- "$2" | tail -c 300000; exit 0 ;;
+  *) exit 2 ;;
+esac
+command -v journalctl >/dev/null || exit 31
+"$@" -n 400 --no-pager -q -o short-iso 2>&1 | tail -c 300000
+"#;
+
+const END: &str = r#"
+how=$1; shift; found=
+for i; do
+  case "$i" in 0:*|1:*|*[!0-9:]*|:*|*:) exit 2 ;; esac
+  same "$i" || continue
+  found=1
+  kill -s "$how" "${i%:*}" 2>/dev/null || ! same "$i" || exit 13
+done
+[ "$found" ] || exit 12
+n=0
+while :; do
+  left=
+  for i; do same "$i" && left="$left ${i%:*}"; done
+  [ "$left" ] && [ $n -lt 15 ] || break
+  n=$((n + 1)); sleep 0.2
+done
+echo $left
+"#;
+
+#[derive(Debug, Serialize)]
+pub struct Ended {
+    /// Processes that got the signal but still run after three seconds.
+    pub left: Vec<u32>,
+}
+
+fn is_process(text: &str) -> bool {
+    let number = |s: &str| !s.is_empty() && s.len() < 21 && s.bytes().all(|b| b.is_ascii_digit());
+    text.split_once(':').is_some_and(|(pid, start)| number(pid) && number(start) && pid.parse::<u32>().is_ok_and(|p| p > 1))
+}
+
+fn check(processes: &[String]) -> Result<(), SshError> {
+    match processes.iter().find(|p| !is_process(p)) {
+        Some(p) => Err(SshError::other(format!("The app can't do this with process {p}"))),
+        None if processes.is_empty() => Err(SshError::other("No process was given")),
+        None => Ok(()),
+    }
+}
+
+impl Ssh {
+    /// Sends readings until `job` is stopped or the connection breaks.
+    pub fn watch(&self, device: &Device, job: &Job, seconds: u32, on_reading: impl Fn(String)) -> Result<(), SshError> {
+        // Whether sudo wants the password has to be known before. If there is none, the script itself will tell.
+        let device = &match &device.run_as {
+            Some(RunAs { password: Some(_), .. }) => self.settle_access(device)?,
+            _ => device.clone(),
+        };
+        let seconds = seconds.max(1);
+        let line = Self::script_line(device, WATCH, &[&seconds.to_string(), &(SELDOM / seconds).max(1).to_string()]);
+        job.check()?;
+        let (child, start) = self.start(device, &line)?;
+        let child = job.add(child);
+        let (mut from, mut says) = job.with(child, |c| {
+            let _ = c.stdin.take().unwrap().write_all(&[start, Self::input_start(device)].concat());
+            (c.stdout.take().unwrap(), c.stderr.take().unwrap())
+        });
+        if job.check().is_err() {
+            job.stop();
+        }
+        let says = std::thread::spawn(move || read_all(&mut says));
+
+        const END_OF_READING: &[u8] = b"\n@end\n";
+        let mut waiting: Vec<u8> = Vec::new();
+        let mut buffer = vec![0u8; 64 * 1024];
+        while let Ok(n) = from.read(&mut buffer) {
+            if n == 0 {
+                break;
+            }
+            let mut seen = waiting.len().saturating_sub(END_OF_READING.len());
+            waiting.extend_from_slice(&buffer[..n]);
+            while let Some(at) = waiting[seen..].windows(END_OF_READING.len()).position(|w| w == END_OF_READING) {
+                let rest = waiting.split_off(seen + at + END_OF_READING.len());
+                on_reading(String::from_utf8_lossy(&waiting).into_owned());
+                waiting = rest;
+                seen = 0;
+            }
+        }
+        let status = job.wait(child)?;
+        job.check()?;
+        let says = says.join().unwrap_or_default();
+        Err(match sudo_error(status.code(), &says) {
+            Some(error) if device.run_as.is_some() => error,
+            _ => SshError::from_stderr(&says),
+        })
+    }
+
+    /// `process` is "<number>:<start time>".
+    pub fn process_details(&self, device: &Device, process: &str) -> Result<String, SshError> {
+        check(&[process.to_string()])?;
+        self.process_script(device, DETAILS, &[process])
+    }
+
+    pub fn process_log(&self, device: &Device, kind: &str, name: &str) -> Result<String, SshError> {
+        if name.starts_with('-') || name.is_empty() {
+            return Err(SshError::other("There is no such log"));
+        }
+        self.process_script(device, LOG, &[kind, name])
+    }
+
+    /// Asks processes to quit, or with `force` ends them at once.
+    pub fn end_processes(&self, device: &Device, processes: &[String], force: bool) -> Result<Ended, SshError> {
+        check(processes)?;
+        let mut args = vec![if force { "KILL" } else { "TERM" }];
+        args.extend(processes.iter().map(String::as_str));
+        let left = self.process_script(device, END, &args)?;
+        Ok(Ended { left: left.split_whitespace().filter_map(|p| p.parse().ok()).collect() })
+    }
+
+    fn process_script(&self, device: &Device, script: &str, args: &[&str]) -> Result<String, SshError> {
+        let output = self.script(device, &format!("{SAME}{script}"), args, b"")?;
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        match output.status.code().unwrap_or(1) {
+            0 => Ok(String::from_utf8_lossy(&output.stdout).into_owned()),
+            12 => Err(SshError::missing("It has already ended")),
+            31 => Err(SshError::other("This device keeps no system journal")),
+            code => Err(error_for(code, &stderr).unwrap_or_else(|| SshError::other(stderr.trim().to_string()))),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_takes_real_processes() {
+        assert!(is_process("42:123456"));
+        for bad in ["1:0", "0:5", "42", "42:", ":5", "-1:5", "4 2:5", "42:5;reboot", "99999999999:5"] {
+            assert!(!is_process(bad), "{bad}");
+        }
+    }
+}

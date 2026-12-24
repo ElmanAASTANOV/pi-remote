@@ -1,0 +1,169 @@
+<p align="center"><img src="site/img/icon.svg" width="88" alt=""></p>
+<h1 align="center">Pi Remote</h1>
+<p align="center">A desktop for your Raspberry Pi, on your Mac, over SSH.</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="site/img/hero-dark.webp">
+    <img src="site/img/hero-light.webp" width="920" alt="The desktop of a Pi with the System Monitor, Files and a Terminal open">
+  </picture>
+</p>
+
+Pi Remote is a light Mac app that opens a macOS style desktop for a Raspberry Pi. The Mac draws everything. The Pi only runs small shell scripts, and nothing gets installed on it. Connecting only reads. Files, users, networks and processes change only when you say so.
+
+It also works with other Linux machines you reach over SSH. Debian and systems made from it fit best.
+
+> [!NOTE]
+> Version 0.1 is an early build. So far it has been tested on Debian 12 and 13 in containers that act like a Pi. Tests on real boards come next.
+
+## What it does
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/processes-dark.webp"><img src="site/img/processes-light.webp" alt="The process tree with details of one process"></picture>
+      <h3>Processes</h3>
+      CPU, memory, network, ports and folder of each one, as a tree or a list. Quit a process or read its log.
+    </td>
+    <td width="50%" valign="top">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/memory-dark.webp"><img src="site/img/memory-light.webp" alt="Memory drawn as a stick of RAM"></picture>
+      <h3>Live readings</h3>
+      CPU and each core, RAM, storage, network and temperature, and which process uses the most.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/storage-dark.webp"><img src="site/img/storage-light.webp" alt="The storage page with the memory card and a map of folders"></picture>
+      <h3>Storage</h3>
+      What is on the memory card, its partitions, and a map of the largest folders.
+    </td>
+    <td valign="top">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/network-dark.webp"><img src="site/img/network-light.webp" alt="The network page"></picture>
+      <h3>Wi-Fi</h3>
+      Join, save and change networks. If your Mac can't find the Pi on the new one within a minute, the Pi goes back.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/files-dark.webp"><img src="site/img/files-light.webp" alt="A Files window with permissions"></picture>
+      <h3>Files</h3>
+      Drag files and folders in from the Mac. Rename, edit, change permissions, and use the Trash.
+    </td>
+    <td valign="top">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/users-dark.webp"><img src="site/img/users-light.webp" alt="The users page"></picture>
+      <h3>Users</h3>
+      See, add, change and delete accounts, or open a window as somebody else.
+    </td>
+  </tr>
+</table>
+
+## Install it
+
+You need a Mac with an Apple chip, SSH access to the device with a key, and to build the app: [Node.js](https://nodejs.org), [pnpm](https://pnpm.io) and [Rust](https://rustup.rs).
+
+```sh
+git clone https://github.com/ElmanAASTANOV/pi-remote.git
+cd pi-remote
+pnpm install
+pnpm app:dmg
+```
+
+1. Open the DMG file in `src-tauri/target/release/bundle/dmg` and drag the app into Applications.
+2. The app is not signed with an Apple Developer account. If macOS stops the first start, click Done, then "Open Anyway" under System Settings, Privacy & Security.
+3. Choose your Pi. Hosts from your SSH config are in the list. For others, click "Add device". If the Pi does not know your key yet, run `ssh-copy-id pi@raspberrypi.local` first.
+
+To look at it without a Pi, run `pnpm dev:demo` and open http://127.0.0.1:1421. It shows the app with made-up data.
+
+## Use it
+
+| To do this | Do that |
+|---|---|
+| Upload files or folders | Drag them from Finder onto the desktop, a Files window or a folder in it |
+| Delete | Cmd-Backspace, or right-click and Move to Trash. Open the Trash in the Dock to put things back or empty it |
+| Mark several items | Cmd-click, Shift-click or Cmd-A |
+| Create a file or folder | Right-click on the desktop or in Files |
+| Open a folder that belongs to somebody else | Click "Open as anna" (or root) in the window. "Back to pi" ends it |
+| Change the wallpaper or the text size, choose light or dark | Settings, Appearance. A right-click on the desktop also opens it |
+| Join a Wi-Fi network | Click the Wi-Fi sign in the menu bar, or Settings, Network |
+| See the Wi-Fi password and all settings, or change them | Settings, Network. For other saved networks, click the name in the list |
+| Set up a Wi-Fi network without joining it | Settings, Network. "Save…" next to one nearby, or "Add network…" |
+| See, add, change or delete users | Settings, Users |
+| Use the desktop as another user | Click your name in the menu bar and choose one |
+| See what takes up the space, and the disks and their parts | Settings, Storage |
+| Open more shells | Cmd-T for a tab, Cmd-1 to 9 to choose one, Cmd-W to close it. Cmd-N for another window |
+| See CPU, memory, storage, network and temperature | Open System Monitor in the Dock, or click the temperature in the menu bar |
+| See which process uses a port or folder | System Monitor, Processes. Search for the port, folder or name |
+| Choose how often the System Monitor reads | "Refresh every" at its top: 1 to 30 seconds, or pause |
+| End a process or read its log | Click it, then Quit or Show log. A right-click also offers to end its subprocesses |
+| Move around in the process list | Arrow keys. Left and Right close and open a branch, Cmd-Backspace asks to end it |
+
+## Work on it
+
+| Command | What it does |
+|---|---|
+| `pnpm install` | Get the web packages |
+| `pnpm app` | Run it for development, with live reload |
+| `pnpm app:build` | Build `src-tauri/target/release/bundle/macos/Pi Remote.app` |
+| `pnpm app:dmg` | The same, and a DMG file in `src-tauri/target/release/bundle/dmg` to pass on. It is for Macs with an Apple chip and not signed with an Apple Developer account, so other Macs must allow it once under System Settings, Privacy & Security |
+| `pnpm try` | Open the built app with the two mock Pis (needs Docker) |
+| `pnpm dev:demo` | Work on the screens in a browser with made-up data, at http://127.0.0.1:1421. `?open=Pi%20Zero%202` opens a device at once, `?ping=800` makes the line slow |
+| `pnpm site` | Build the landing page with the demo and the DMG, and show it at http://127.0.0.1:1422. Needs `pnpm app:dmg` first |
+| `pnpm site:build` | Only build it. `dist-site` then holds all a web server needs |
+
+## Test it
+
+| Command | What it checks |
+|---|---|
+| `pnpm check` | Types |
+| `pnpm test` | Reading the device's answers, the System Monitor's sums and process tree, Wi-Fi, users, disks, the folder map, changes that wait for the device, cron schedules, permissions, line ends |
+| `pnpm fake-pi`, then `pnpm test:ssh` | SSH, host keys, the terminal, file actions, Trash, uploads, acting as others, live readings, logs, ending processes, Wi-Fi and users, against the mock Pis. `far_away` puts a line with 400 ms delay in between and counts the trips. It empties the Trash on `fake-pi` |
+| `PI_REMOTE_OPEN=fake-pi pnpm try` | Opens that device at once and prints the timings |
+
+## Mock Pis
+
+| Name | System | `sudo` |
+|---|---|---|
+| `fake-pi` | Debian 13, claims to be a Zero 2 W | No password |
+| `fake-pi-old` | Debian 12 | Asks for a password: `raspberry` |
+
+They run in Docker at the speed of the Mac. Model, memory size, cores, temperature and Wi-Fi of `fake-pi` are made up. Its CPU and memory use are what the container really uses. `fake-pi-old` shows the cores and memory of Docker's own Linux. Two small services, `weather` and `photo-sync`, give the System Monitor something to show. `pnpm try` starts them again if they are stopped, and files on them stay. `pnpm fake-pi` builds both anew, so files you put there are lost. `pnpm fake-pi:down` removes them.
+
+Their Wi-Fi is a script that plays along: "Neighbour" takes any password with "right" in it, and "Cafe guests" cuts the Mac off, so the device goes back by itself. An address by hand works if it starts with 192.168.1 and the router is 192.168.1.1. Any other cuts the Mac off too. The memory card and the USB drive of `fake-pi` are made up too.
+
+## Where things are
+
+- `src-tauri/src/probe.sh`: the script that runs on the device at connect
+- `src-tauri/src/ssh.rs`: the shared SSH connection and host key checks
+- `src-tauri/src/files.rs`: the file actions, one short script each
+- `src-tauri/src/trash.rs` and `upload.rs`: the Trash on the device, and sending files to it
+- `src-tauri/src/wifi.rs`: reads, saves and joins Wi-Fi networks
+- `src-tauri/src/users.rs`: the accounts on the device
+- `src-tauri/src/monitor.rs`: the live readings, process details, logs and ending processes
+- `src/probe/`: turns the script's answer into values
+- `src/board/`: the 3D models of the boards. `boards.ts` says which part sits where, `render.ts` draws them
+- `src/folders.ts` and `changes.ts`: what the app shows before the device has answered
+- `src/textSize.ts`: the five text sizes. The styles count in `--px`, which is one pixel at normal size
+- `src/waiting.ts`: counts open questions to the device and how long it takes to answer
+- `site/`: the landing page
+- `src/ui/`: the desktop and its apps. `src/ui/settings/` has one file per page
+
+## Good to know
+
+- Sign in with an SSH key. Password sign-in is not built.
+- The editor opens text files up to 2 MB. If a file changed on the device since you opened it, saving asks first.
+- File actions run as your own user, until you click "Act as root" or "Open as anna". Then that one window uses `sudo` on the device. If the device asks for your password, the app keeps it in memory until you disconnect.
+- Saving as root asks first and keeps the old version in `/var/backups/pi-remote` on the device.
+- The desktop shows `~/Desktop` on the device. The app creates that folder when you first put something there.
+- An upload never overwrites. It asks, and Replace moves the old item to the Trash. A stopped upload leaves nothing behind.
+- On a slow line the app shows a change at once, marks it as sent, and takes it back with a message if the device refuses. The menu bar says what it waits for. Typing in the Terminal still shows up only after one trip there and back.
+- The System Monitor reads every 2 seconds unless you choose otherwise, and only while its window is open and visible. It asks as root if `sudo` needs no password. If not, it shows what your user may see and offers "Show everything".
+- The model in the Overview comes from the name the device gives itself. A device without one, such as a PC, shows as a server. The models are simplified, not exact copies.
+- A Raspberry Pi has one temperature sensor for all cores. For a process, 100% CPU means one full core.
+- Network use of a process counts TCP only. Linux keeps no count for UDP.
+- Joining a Wi-Fi network runs on the device by itself. If this Mac can't reach the device on the new network within a minute, the device goes back to the old one. This needs NetworkManager, which Raspberry Pi OS uses since version 12. The app sends Wi-Fi and user passwords as input, never as part of a command, and does not keep them.
+- New settings for the Wi-Fi in use are tried on a copy. If this Mac can't reach the device with them, the device takes the old ones again and the copy goes away.
+- Seeing a saved Wi-Fi password needs admin rights on the device. It hides again after a minute. If Raspberry Pi Imager set up the network, the device may hold only a key of 64 digits made from the password. The key works in its place.
+- Counting what takes up the space reads the size of every file on the main disk once, with low priority. The result stays until you disconnect or click "Count again".
+- An SD card's maker and date come from the card itself. Cheap copies may lie.
+- Quitting from the Dock's menu does not ask about unsaved text. Cmd-Q and the red button do.
+- The last values read are kept in `~/Library/Application Support/dev.piremote.desktop`, readable only by you. They include cron lines, so a password written in a cron job would be in there too.

@@ -1,0 +1,117 @@
+#!/bin/sh
+# Made-up Wi-Fi, printed the way nmcli -t does. The stand-in has no radio.
+# What you save and join is kept in /run, so it is gone after a restart of the stand-in. For trying things out:
+#   Neighbour      any password with "right" in it works
+#   Cafe guests    joins, but from there this Mac can't reach the stand-in, so it comes back after a minute
+#   Found by scan  only shows up after a new search
+#   an address set by hand works in 192.168.1.x with the router 192.168.1.1. With any other this Mac is cut off
+umask 000 # all users of the stand-in share it
+S=/run/fake-nmcli
+if [ ! -d $S/saved ]; then
+  mkdir -p $S/saved || exit
+  put() { printf 'name=%s\nssid=%s\nauto=%s\nused=%s\npsk=%s\n' "$2" "$3" "$4" "$5" "$6" > "$S/saved/$1"; }
+  put 11111111-aaaa preconfigured 'Home:Net 5G' yes 1766570000 right-one
+  put 33333333-cccc 'Phone: hotspot' 'My phone' no 0 right-one
+  echo 11111111-aaaa > $S/active
+  chmod -R a+rwX $S
+fi
+setting() { v=$(get "$1" "$2"); printf '%s' "${v:-$3}"; } # with what a new one has
+get() { sed -n "s/^$2=//p" "$S/saved/$1" 2>/dev/null; }
+set_value() {
+  grep -q "^$2=" "$S/saved/$1" || echo "$2=" >> "$S/saved/$1"
+  v=$(printf '%s' "$3" | sed 's/[\\&|]/\\&/g'); sed -i "s|^$2=.*|$2=$v|" "$S/saved/$1"
+}
+safe() { printf '%s' "$1" | sed 's/[\\:]/\\&/g'; }
+air() { # signal|security|channel|frequency|rate|station|name
+  cat <<'NETS'
+72|WPA2 WPA3|36|5180|270|A4:2B:8C:10:22:31|Home:Net 5G
+64|WPA2 WPA3|1|2412|130|A4:2B:8C:10:22:30|Home:Net 5G
+41|WPA2|6|2437|130|00:1D:AA:01:02:03|Neighbour
+28||11|2462|54|00:1D:AA:01:02:09|Cafe guests
+20|WPA2|11|2462|54|00:1D:AA:01:02:0A|
+NETS
+  if [ -e $S/scanned ]; then echo '15|WPA2|149|5745|270|00:1D:AA:01:02:0B|Found by scan'; fi
+}
+uuid=; prev=; last=
+for a in "$@"; do [ "$prev" = uuid ] && uuid=$a; prev=$a; last=$a; done
+known() { [ -f "$S/saved/$uuid" ] || { echo "Error: unknown connection '$uuid'." >&2; exit 10; }; }
+root() { [ "$(id -u)" = 0 ] || { echo 'Error: Insufficient privileges.' >&2; exit 1; }; }
+cut_off() { # sshd is gone while the stand-in is "in the cafe"
+  if [ "$1" = yes ]; then systemctl stop ssh.socket ssh 2>/dev/null; pkill sshd; else systemctl is-active -q ssh || systemctl start ssh; fi
+}
+
+case "$*" in
+  *"-f connection.id,"*)
+    known; key=wpa-psk; [ -n "$(get "$uuid" psk)" ] || key=
+    printf '%s\n' "connection.id:$(get "$uuid" name)" "connection.autoconnect:$(get "$uuid" auto)" "connection.autoconnect-priority:$(setting "$uuid" priority 0)" "connection.timestamp:$(get "$uuid" used)" \
+      "802-11-wireless.ssid:$(get "$uuid" ssid)" "802-11-wireless.hidden:$(setting "$uuid" hidden no)" ${key:+"802-11-wireless-security.key-mgmt:$key"} \
+      "ipv4.method:$(setting "$uuid" method auto)" "ipv4.addresses:$(get "$uuid" addresses)" "ipv4.gateway:$(get "$uuid" gateway)" "ipv4.dns:$(get "$uuid" dns)" ;;
+  *"WIFI general"*) echo enabled ;;
+  *"--rescan yes"*) sleep 1; touch $S/scanned ;;
+  *"wifi list"*)
+    now=$(cat $S/active 2>/dev/null); now=$(get "$now" ssid); used=
+    air | while IFS='|' read -r signal security channel frequency rate station name; do
+      on=no; [ -n "$name" ] && [ "$name" = "$now" ] && [ -z "$used" ] && { on=yes; used=1; }
+      case "$*" in
+        *"ACTIVE,SIGNAL,SSID "*) printf '%s:%s:%s\n' $on "$signal" "$(safe "$name")" ;;
+        *) printf '%s:%s:%s:%s:%s MHz:%s Mbit/s:%s:%s\n' $on "$signal" "$security" "$channel" "$frequency" "$rate" "$(safe "$station")" "$(safe "$name")" ;;
+      esac
+    done ;;
+  *"connection show --active"*) [ -s $S/active ] && echo "$(cat $S/active):802-11-wireless"; echo 22222222-bbbb:802-3-ethernet ;;
+  *"UUID,TYPE,AUTOCONNECT"*)
+    echo '22222222-bbbb:802-3-ethernet:yes:0:Wired connection 1'
+    for f in $S/saved/*; do [ -f "$f" ] || continue; u=${f##*/}; echo "$u:802-11-wireless:$(get "$u" auto):$(get "$u" used):$(safe "$(get "$u" name)")"; done ;;
+  *"wireless.ssid"*) known; safe "$(get "$uuid" ssid)"; echo ;;
+  *"wireless-security.psk"*) root; known; get "$uuid" psk ;;
+  *"connection.uuid"*) known; echo "$uuid" ;;
+  *"wireless-security.wep-key0"* | *"-g 802-1x.password"*) root; known; echo ;;
+  *"-g connection.id"*) known; get "$uuid" name ;;
+  *"GENERAL.DEVICES"*) known; [ "$(cat $S/active)" != "$uuid" ] || echo wlan0 ;;
+  *"IP4,DHCP4"*)
+    known
+    if [ "$(setting "$uuid" method auto)" = manual ]; then
+      echo "IP4.GATEWAY:$(get "$uuid" gateway)"; n=0
+      for d in $(get "$uuid" dns | tr , ' '); do n=$((n + 1)); echo "IP4.DNS[$n]:$d"; done
+    else
+      printf '%s\n' IP4.GATEWAY:192.168.1.1 'IP4.DNS[1]:192.168.1.1' "DHCP4.OPTION[1]:dhcp_lease_time = 864000" "DHCP4.OPTION[2]:expiry = $(($(date +%s) + 500000))"
+    fi ;;
+  *"connection clone"*)
+    root; known; new=$(cat /proc/sys/kernel/random/uuid)
+    cp "$S/saved/$uuid" "$S/saved/$new"; set_value "$new" used 0
+    echo "$(get "$uuid" name) ($uuid) cloned as $last ($new)." ;;
+  *"connection modify"*)
+    root; known
+    while [ "$1" != "$uuid" ]; do shift; done; shift
+    while [ $# -ge 2 ]; do
+      case $1 in
+        connection.autoconnect) set_value "$uuid" auto "$2" ;; connection.autoconnect-priority) set_value "$uuid" priority "$2" ;;
+        802-11-wireless.hidden) set_value "$uuid" hidden "$2" ;; ipv4.method) set_value "$uuid" method "$2" ;; ipv4.addresses) set_value "$uuid" addresses "$2" ;;
+        ipv4.gateway) set_value "$uuid" gateway "$2" ;; ipv4.dns) set_value "$uuid" dns "$(echo "$2" | tr ' ' ,)" ;;
+        *) echo "Error: invalid property '$1'." >&2; exit 2 ;;
+      esac
+      shift 2
+    done ;;
+  *"connection load"*)
+    root
+    uuid=$(sed -n 's/^uuid=//p' "$last")
+    ssid=$(printf "$(sed -n 's/^ssid=//p' "$last" | tr ';' '\n' | while read -r n; do [ -n "$n" ] && printf '\\%03o' "$n"; done)")
+    auto=no; grep -q '^autoconnect=true' "$last" && auto=yes
+    printf 'name=%s\nssid=%s\nauto=%s\nused=0\npsk=%s\n' "$(sed -n 's/^id=//p' "$last")" "$ssid" $auto "$(sed -n 's/^psk=//p' "$last" | sed 's/\\\\/\\/g')" > "$S/saved/$uuid"
+    v4() { sed -n '/^\[ipv4\]/,/^\[ipv6\]/p' "$last" | sed -n "s/^$1=//p"; }
+    set_value "$uuid" priority "$(sed -n 's/^autoconnect-priority=//p' "$last")"
+    hidden=no; grep -q '^hidden=true' "$last" && hidden=yes; set_value "$uuid" hidden $hidden
+    set_value "$uuid" method "$(v4 method)"; set_value "$uuid" addresses "$(v4 address1)"; set_value "$uuid" gateway "$(v4 gateway)"; set_value "$uuid" dns "$(v4 dns | tr ';' ' ' | xargs | tr ' ' ,)" ;;
+  *"connection edit"*) root; known; set_value "$uuid" psk "$(sed -n 's/^set 802-11-wireless-security.psk //p')" ;;
+  *"connection delete"*) root; known; rm -f "$S/saved/$uuid" "/etc/NetworkManager/system-connections/pi-remote-$uuid.nmconnection"; [ "$(cat $S/active)" = "$uuid" ] && : > $S/active; exit 0 ;;
+  *"connection down"*) root; : > $S/active; cut_off no ;;
+  *"connection up"*)
+    root; known; sleep 2
+    ssid=$(get "$uuid" ssid)
+    line=$(air | grep -F "|$ssid" | head -n 1)
+    [ -n "$line" ] || [ "$ssid" = 'My phone' ] || { echo 'Error: Connection activation failed: The Wi-Fi network could not be found' >&2; exit 4; }
+    case "$(get "$uuid" psk)" in *right*) ;; *) [ "$ssid" = 'Cafe guests' ] || { echo 'Error: Connection activation failed: Secrets were required, but not provided.' >&2; exit 4; } ;; esac
+    echo "$uuid" > $S/active; set_value "$uuid" used "$(date +%s)"
+    away=no; [ "$ssid" != 'Cafe guests' ] || away=yes
+    if [ "$(get "$uuid" method)" = manual ]; then case "$(get "$uuid" addresses) $(get "$uuid" gateway)" in 192.168.1.*' 192.168.1.1') ;; *) away=yes ;; esac; fi
+    cut_off $away ;;
+esac
