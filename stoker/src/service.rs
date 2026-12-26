@@ -207,6 +207,8 @@ impl Service {
         let entrance = self.group.as_ref().and_then(|g| File::options().write(true).open(g.join("cgroup.procs")).ok());
         if entrance.is_none() {
             self.group = None;
+        } else if !system::tell_firewall() {
+            self.log.note("The firewall could not look up this service, so its limits for going out may not hold until the next start");
         }
         // Not worth a word if it fails. Then the list just has no numbers for it.
         self.traffic = self.group.as_ref().and_then(|g| Traffic::count(g).ok());

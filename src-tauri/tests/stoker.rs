@@ -1,8 +1,9 @@
-//! Installing Stoker on the stand-in Pis and talking to it. One test per Pi, since each has room for one Stoker.
+//! Installing Stoker and talking to it. This wipes Stoker with all its services, so each test starts a stand-in Pi of its
+//! own. Never run it on the shared ones: somebody may keep services there.
 
 mod common;
 
-use common::Bench;
+use common::{Bench, Spare};
 use pi_remote::devices::{Device, RunAs};
 use pi_remote::ssh::ErrorKind;
 use pi_remote::upload::Job;
@@ -25,7 +26,6 @@ exec sleep 100
 
 /// The whole way a user goes, from a device without Stoker and back to it.
 fn whole_way(b: &Bench, pi: &Device, root: &Device) {
-    let _ = b.ssh.stoker_uninstall(root, true); // what a failed run left
     let before = b.ssh.stoker_state(pi).unwrap();
     assert!(before.version.is_none() && !before.running && before.problem.is_none(), "{before:?}");
     assert_eq!(b.ssh.stoker_call(pi, &json!({"do": "list"})).unwrap_err().kind, ErrorKind::Missing);
@@ -153,14 +153,16 @@ fn whole_way(b: &Bench, pi: &Device, root: &Device) {
 #[test]
 fn runs_services_on_a_pi_with_free_sudo() {
     let b = Bench::new("stoker");
-    let pi = b.trusted("fake-pi");
+    let _spare = Spare::start(&b);
+    let pi = b.trusted("spare");
     whole_way(&b, &pi, &root(&pi, None));
 }
 
 #[test]
 fn runs_services_on_a_pi_whose_sudo_wants_a_password() {
     let b = Bench::new("stoker-old");
-    let pi = b.trusted("fake-pi-old");
+    let _spare = Spare::start_as(&b, "pi-remote-fake-pi-old");
+    let pi = b.trusted("spare");
     assert_eq!(b.ssh.stoker_install(&root(&pi, None)).unwrap_err().kind, ErrorKind::NeedsPassword);
     whole_way(&b, &pi, &root(&pi, Some("raspberry")));
 }

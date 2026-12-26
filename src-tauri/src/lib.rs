@@ -2,6 +2,7 @@ pub mod bluetooth;
 pub mod clock;
 pub mod devices;
 pub mod files;
+pub mod firewall;
 pub mod keychain;
 pub mod login;
 pub mod monitor;
@@ -611,6 +612,18 @@ async fn power(app: State<'_, App>, id: String, run_as: Option<String>, off: boo
     on_device(app, id, run_as, move |ssh, d| ssh.power(d, off)).await
 }
 
+/// `count` also asks how many visitors the firewall sent away.
+#[tauri::command]
+async fn firewall(app: State<'_, App>, id: String, count: bool) -> Result<firewall::Firewall, SshError> {
+    on_device(app, id, None, move |ssh, d| ssh.firewall(d, count)).await
+}
+
+/// Ends once this Mac has reached the device under the new rules, or once the old ones are back.
+#[tauri::command]
+async fn set_firewall(app: State<'_, App>, id: String, run_as: Option<String>, rules: firewall::Rules) -> Result<(), SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.set_firewall(d, rules)).await
+}
+
 #[tauri::command]
 async fn speed(app: State<'_, App>, id: String) -> Result<Option<speed::Speed>, SshError> {
     on_device(app, id, None, |ssh, d| ssh.speed(d)).await
@@ -854,7 +867,7 @@ pub fn run() {
             auto_open, report, list_folder, new_file, new_folder, rename, set_mode, read_text, write_text,
             set_unsaved, quit, trash, delete_forever, list_trash, put_back, empty_trash, upload, stop_upload,
             bluetooth, search_bluetooth, change_bluetooth, pair_bluetooth, show_bluetooth, tell_watch, watch, stop_watch, process_details, process_log, end_processes, wifi, wifi_details, wifi_password, edit_wifi, save_wifi, set_wifi_password, change_wifi, join_wifi,
-            users, add_user, set_user_password, set_admin, delete_user, time_facts, set_time_zone, set_auto_time, set_clock, power, came_back, speed, try_speed, test_speed, settle_speed, space, give_password, screen_started, save_wallpaper, load_wallpaper,
+            users, add_user, set_user_password, set_admin, delete_user, time_facts, set_time_zone, set_auto_time, set_clock, power, came_back, firewall, set_firewall, speed, try_speed, test_speed, settle_speed, space, give_password, screen_started, save_wallpaper, load_wallpaper,
             look, set_look, stoker_state, stoker_install, stoker_uninstall, stoker_call, stoker_watch, stoker_logs, folder_size, open_web, look_at_files, choose_files,
             update::app_version, update::look_for_update, update::install_update, update::restart_app
         ])

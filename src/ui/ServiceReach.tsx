@@ -35,7 +35,7 @@ export function AskReach({ port, inner, open, set, out, setOut }: { port: number
           <p className="fw-say">{whoIn(open, places)}.{inner !== null && ` Port ${inner} behind it stays closed, nobody needs it.`}</p>
         </>
       )}
-      <div className="fw-out"><Icon name="leave" size={17} /><p><b>It may go out to the internet</b><small>{out ? 'For updates, email or other services. Turn it off for an app you do not trust.' : 'It can only answer visitors and reach devices at home.'}</small></p><Switch on={out} label="It may go out to the internet" onChange={setOut} /></div>
+      {!f.noLimits && <div className="fw-out"><Icon name="leave" size={17} /><p><b>It may go out to the internet</b><small>{out ? 'For updates, email or other services. Turn it off for an app you do not trust.' : 'It can only answer visitors and reach devices at home.'}</small></p><Switch on={out} label="It may go out to the internet" onChange={setOut} /></div>}
     </div>
   )
 }

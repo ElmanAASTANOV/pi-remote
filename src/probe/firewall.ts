@@ -26,6 +26,8 @@ export interface NetApp {
   doors: Door[]
   /** Null without a group. Then it may go anywhere. */
   out: Place[] | null
+  /** Why nobody can limit where it goes, if so. */
+  why: string | null
 }
 
 export type Kind = 'tcp' | 'udp' | 'both'
@@ -46,6 +48,8 @@ export interface Rule {
 
 export interface Firewall {
   on: boolean
+  /** It should be on, but the device could not put its rules in place. */
+  broken: boolean
   /** Another program that looks after the ports already. We leave it alone. */
   other: string | null
   tailscale: boolean
@@ -57,8 +61,10 @@ export interface Firewall {
   fresh: Record<Way, Place[]>
   /** Ports that only programs on the device itself reach. */
   inside: { port: number; title: string }[]
-  /** Visitors sent away since the firewall started. */
-  sentAway: number
+  /** Why the device can't limit where new services go, or null if it can. */
+  noLimits: string | null
+  /** Visitors sent away since the firewall started. Null if the device did not tell, since that may take a password. */
+  sentAway: number | null
 }
 
 /** What the device has to keep. A port or service without a rule goes by `fresh`. */
@@ -87,7 +93,7 @@ export const inOf = (a: NetApp) => ORDER.filter((p) => a.doors.some((d) => d.ope
 
 export const portsText = (r: Pick<Rule, 'from' | 'to'>) => (r.from === r.to ? String(r.from) : `${r.from}–${r.to}`)
 /** A rule in the form of an app, for the picture. */
-export const asApp = (r: Rule): NetApp => ({ title: r.title, service: null, group: null, runner: null, out: r.out, doors: [{ port: r.from, to: null, open: r.in, fixed: [] }] })
+export const asApp = (r: Rule): NetApp => ({ title: r.title, service: null, group: null, runner: null, out: r.out, why: null, doors: [{ port: r.from, to: null, open: r.in, fixed: [] }] })
 
 /** Reads "25565" or "5000-5010". A text says what is wrong. */
 export function readPorts(text: string): { from: number; to: number } | string {

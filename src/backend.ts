@@ -293,8 +293,8 @@ export interface Backend {
   setAutoTime(on: Target, auto: boolean): Promise<void>
   /** A date and time in the device's own zone, or null for the time of this Mac. */
   setClock(on: Target, to: string | null): Promise<void>
-  /** Only in the demo so far. */
-  firewall?(on: Target): Promise<Firewall>
+  /** `count` also asks how many visitors it sent away. The public demo has no firewall. */
+  firewall?(id: string, count: boolean): Promise<Firewall>
   /** Ends once this Mac has reached the device under the new rules. If it can't, the device takes the old ones back. */
   setFirewall?(on: Target, rules: FirewallRules): Promise<void>
   /** Restarts the device or turns it off. Returns the number of its present start. */
@@ -457,6 +457,8 @@ async function tauri(): Promise<Backend> {
     setClock: (on, to) => invoke('set_clock', { ...at(on), to }),
     power: (on, off) => invoke('power', { ...at(on), off }),
     cameBack: (id, before) => invoke('came_back', { id, before }),
+    firewall: (id, count) => invoke('firewall', { id, count }),
+    setFirewall: (on, rules) => invoke('set_firewall', { ...at(on), rules }),
     speed: (id) => invoke('speed', { id }),
     trySpeed: (on, percent) => invoke('try_speed', { ...at(on), percent }),
     testSpeed: (on) => invoke('test_speed', at(on)),

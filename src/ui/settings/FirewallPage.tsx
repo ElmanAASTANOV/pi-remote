@@ -33,6 +33,7 @@ export function FirewallPage() {
       actions={f && !f.other && <Switch on={f.on} label="Firewall" disabled={!!until} onChange={(to) => (to ? askToStart() : askToStop())} />}>
       {problem && <p className="problem" role="alert">{problem}</p>}
       {refused && <p className="problem" role="alert">{refused}</p>}
+      {f?.broken && !until && <p className="problem" role="alert">The firewall should be on, but the Pi could not start it. Every port is open. Turn it on again.</p>}
       {!f && !problem && <div className="reading"><span className="spinner" /> Looking at the ports…</div>}
       {f && (
         <>
@@ -107,9 +108,9 @@ function Apps({ f, chosen, onChoose, onNear, onRule }: { f: Firewall; chosen: st
             <Panel way="in" open={places.filter((p) => f.fresh.in.includes(p))} text="Who may use a port that opens later" onSwitch={(to) => setFresh('in', to ? places.filter((p) => p !== 'internet') : [])}>
               <Choices way="in" label="New apps, in" places={places} open={f.fresh.in} onFlip={(p, to) => setFresh('in', toggled(f.fresh.in, p, to))} />
             </Panel>
-            <Panel way="out" open={places.filter((p) => f.fresh.out.includes(p))} text="Where a new service may go" onSwitch={(to) => setFresh('out', to ? places : [])}>
+            {f.noLimits ? <Panel way="out" open={places} text="Where a new service may go" locked="Always open"><p className="fw-none">Always open. {f.noLimits}</p></Panel> : <Panel way="out" open={places.filter((p) => f.fresh.out.includes(p))} text="Where a new service may go" onSwitch={(to) => setFresh('out', to ? places : [])}>
               <Choices way="out" label="New apps, out" places={places} open={f.fresh.out} onFlip={(p, to) => setFresh('out', toggled(f.fresh.out, p, to))} />
-            </Panel>
+            </Panel>}
           </>)}
       </ul>
     </section>
@@ -168,7 +169,7 @@ function In({ app: a, places }: { app: NetApp; places: Place[] }) {
 }
 
 function Out({ app: a, places }: { app: NetApp; places: Place[] }) {
-  if (!a.out || !a.group) return <Panel way="out" open={places} text="Where it may go" locked="Always open"><p className="fw-none">Always open. Somebody started this program by hand, so the Pi can't tell its traffic from the rest. Run it in Service Manager to change this.</p></Panel>
+  if (!a.out || !a.group) return <Panel way="out" open={places} text="Where it may go" locked="Always open"><p className="fw-none">Always open. {a.why}</p></Panel>
   return (
     <Panel way="out" open={places.filter((p) => a.out!.includes(p))} text="Where it may go" onSwitch={(to) => void setOut(a.group!, to ? places : [])}>
       <div className="fw-door">

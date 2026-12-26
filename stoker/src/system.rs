@@ -108,6 +108,17 @@ pub fn own_group() -> Option<PathBuf> {
     (path.ends_with("stoker.service") && group.join("cgroup.procs").exists()).then_some(group)
 }
 
+/// The firewall of Pi Remote knows a service by its control group, and that is a new one at each start. So it has to look
+/// again before the program runs. False if that failed. Without limits for any service there is nothing to do.
+pub fn tell_firewall() -> bool {
+    let (program, limits) = ("/usr/local/lib/pi-remote/firewall", "/run/pi-remote-firewall/groups");
+    if !Path::new(program).exists() || !fs::metadata(limits).is_ok_and(|m| m.len() > 0) {
+        return true;
+    }
+    let quiet = std::process::Stdio::null;
+    std::process::Command::new(program).arg("groups").stdin(quiet()).stdout(quiet()).stderr(quiet()).status().is_ok_and(|s| s.success())
+}
+
 /// Who listens on this port, if anybody does.
 pub fn listener(port: u16) -> Option<String> {
     let sockets: HashSet<String> = listening().into_iter().filter(|(p, _)| *p == port).map(|(_, inode)| format!("socket:[{inode}]")).collect();

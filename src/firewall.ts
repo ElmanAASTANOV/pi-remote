@@ -27,21 +27,33 @@ export const hasFirewall = () => !!backend.firewall
 
 /** The rules the device has for sure. */
 let kept: Firewall | null = null
+/** Each count leaves a line in the log of the device, on its memory card. So the app asks for it once a minute, and not at all if it takes a password. */
+const COUNT_EVERY = 60_000
+let countedAt = 0
+let mayCount = true
 
 useApp.subscribe((now, before) => {
   if (now.device === before.device) return
   kept = null
+  countedAt = 0
+  mayCount = true
   set(NOTHING)
 })
 
 export async function loadFirewall() {
   const device = here()
   if (!device || !backend.firewall || get().until) return
+  const count = mayCount && !!kept?.on && Date.now() - countedAt > COUNT_EVERY
+  if (count) countedAt = Date.now()
   try {
-    const firewall = await backend.firewall({ id: device.id, as: null })
+    const now = await backend.firewall(device.id, count)
     if (here() !== device || get().until) return
+    if (count && now.on && now.sentAway === null) mayCount = false
+    const firewall = { ...now, sentAway: now.on ? (now.sentAway ?? kept?.sentAway ?? null) : null }
+    const first = firewall.on && !kept?.on
     kept = firewall
     set({ firewall, problem: null })
+    if (first && mayCount) void loadFirewall()
   } catch (e) {
     if (here() === device) set({ problem: toSshError(e).message })
   }
@@ -55,8 +67,10 @@ async function apply(next: Firewall): Promise<boolean> {
   try {
     for (let sent: Firewall | null = null; sent !== get().firewall;) {
       sent = get().firewall!
-      set({ until: Date.now() + TRIAL })
-      await onDevice(admin(), (on) => backend.setFirewall!(on, rulesOf(sent!)))
+      await onDevice(admin(), (on) => {
+        set({ until: Date.now() + TRIAL }) // anew after the question for a password
+        return backend.setFirewall!(on, rulesOf(sent!))
+      })
       if (here() !== device) return false
       kept = sent
     }
@@ -65,6 +79,10 @@ async function apply(next: Firewall): Promise<boolean> {
     if (here() !== device) return false
     const error = toSshError(e)
     set({ firewall: kept, refused: error.kind === 'stopped' ? null : error.message })
+    // Only the page in Settings has a place for it.
+    const { windows, settingsPage } = useApp.getState()
+    const seen = settingsPage === 'firewall' && windows.some((w) => w.app === 'settings' && !w.minimized)
+    if (error.kind !== 'stopped' && !seen) tell({ bad: true, text: error.message })
     return false
   } finally {
     if (here() === device) { set({ until: null }); void loadFirewall() }

@@ -19,11 +19,11 @@ fi
 echo 'PerSourcePenalties no' > /etc/ssh/sshd_config.d/tests.conf
 systemctl restart ssh
 SH
-# Those built before Bluetooth came lack the programs for it.
+# Those built before the firewall came lack nftables, and those built before Bluetooth the programs for it.
 for n in fake-pi fake-pi-old; do
   docker cp -q bluetooth.service "pi-remote-$n:/etc/systemd/system/bluetooth.service"
   docker cp -q bluetoothd "pi-remote-$n:/usr/local/bin/bluetoothd"
-  docker exec "pi-remote-$n" sh -c 'command -v bluetoothctl >/dev/null || { apt-get update -qq && apt-get install -y -qq --no-install-recommends bluez python3-dbus python3-gi; } >/dev/null 2>&1; systemctl daemon-reload; systemctl enable -q bluetooth; systemctl restart bluetooth'
+  docker exec "pi-remote-$n" sh -c 'command -v nft >/dev/null || { apt-get update -qq && apt-get install -y -qq --no-install-recommends nftables; } >/dev/null 2>&1; command -v bluetoothctl >/dev/null || { apt-get update -qq && apt-get install -y -qq --no-install-recommends bluez python3-dbus python3-gi; } >/dev/null 2>&1; systemctl daemon-reload; systemctl enable -q bluetooth; systemctl restart bluetooth'
 done
 for n in fake-pi fake-pi-old; do for f in nmcli timedatectl date systemctl reboot; do docker cp -q $f "pi-remote-$n:/usr/local/bin/$f"; done; docker exec "pi-remote-$n" sh -c 'mkdir -p /etc/NetworkManager/system-connections; nmcli >/dev/null'; done
 docker exec -i pi-remote-fake-pi sh -e < speed.sh

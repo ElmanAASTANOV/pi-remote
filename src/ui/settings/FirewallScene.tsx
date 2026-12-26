@@ -37,7 +37,7 @@ export function Scene({ f, model, app }: { f: Firewall; model: string | null; ap
           <small>{app ? app.title : 'Who can come in, and what goes out'}</small>
           <h3>{f.other ? `${f.other} is in charge` : !f.on ? 'Everybody, on every port' : app ? <>In: {said(app.doors.length ? inOf(app) : [], places, 'nobody')} <em>Out: {said(app.out, places, 'nowhere')}</em></> : 'Only what you allow'}</h3>
         </div>
-        {f.on && !f.other && <span className="fw-count" title="Since the firewall started"><b>{f.sentAway.toLocaleString('en')}</b> sent away</span>}
+        {f.on && !f.other && f.sentAway !== null && <span className="fw-count" title="Since the firewall started"><b>{f.sentAway.toLocaleString('en')}</b> sent away</span>}
       </header>
       <div className="fw-way">
         <div className="fw-lanes">
@@ -46,7 +46,7 @@ export function Scene({ f, model, app }: { f: Firewall; model: string | null; ap
         <div className="fw-pi"><BoardView model={model} /><span><Icon name="board" size={24} /></span></div>
       </div>
       {!f.other && <p className="fw-key"><span className="come"><Icon name="enter" size={13} /> comes in</span><span className="go"><Icon name="leave" size={13} /> goes out</span>{f.on && <span className="no"><Icon name="close" size={11} /> held back</span>}</p>}
-      {f.other && <p>This Pi has a firewall already. Pi Remote leaves it alone, so that the two don't get in each other's way. You change it in the Terminal, with <code>sudo {f.other}</code>.</p>}
+      {f.other && <p>This Pi has a firewall already. Pi Remote leaves it alone, so that the two don't get in each other's way. You change it in the Terminal{f.other === 'ufw' && <>, with <code>sudo ufw</code></>}.</p>}
       {state === 'off' && <footer><p>Nothing stands between the network and your apps.</p><button className="fw-go" onClick={askToStart}><Icon name="shield" size={16} /> Turn on the firewall</button></footer>}
     </section>
   )

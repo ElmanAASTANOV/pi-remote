@@ -101,9 +101,14 @@ pub fn docker(args: &[&str]) -> String {
 #[allow(dead_code)]
 impl Spare {
     pub fn start(b: &Bench) -> Self {
+        Self::start_as(b, "pi-remote-fake-pi")
+    }
+
+    /// `image` is one of those that test/fake-pi/up.sh builds.
+    pub fn start_as(b: &Bench, image: &str) -> Self {
         let mocks = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../test/fake-pi");
         let name = format!("pi-remote-test-{}-{}", std::process::id(), b.dir.file_name().unwrap().to_string_lossy());
-        docker(&["run", "-d", "--rm", "--name", &name, "--privileged", "--cgroupns=private", "--tmpfs", "/run", "--tmpfs", "/run/lock", "-p", "127.0.0.1::22", "pi-remote-fake-pi"]);
+        docker(&["run", "-d", "--rm", "--name", &name, "--privileged", "--cgroupns=private", "--tmpfs", "/run", "--tmpfs", "/run/lock", "-p", "127.0.0.1::22", image]);
         let spare = Spare(name);
         let name = &spare.0;
         for file in ["nmcli", "timedatectl", "date", "systemctl", "bluetoothd", "reboot"] {
@@ -114,6 +119,7 @@ impl Spare {
             mkdir -p /etc/NetworkManager/system-connections
             echo \"$1\" > /home/pi/.ssh/authorized_keys; chown pi:pi /home/pi/.ssh/authorized_keys; chmod 600 /home/pi/.ssh/authorized_keys
             echo 'PerSourcePenalties no' > /etc/ssh/sshd_config.d/tests.conf
+            mkdir -p /run/sshd; /usr/sbin/sshd -t 2>/dev/null || rm /etc/ssh/sshd_config.d/tests.conf # an older one does not know it
             n=0; until systemctl is-active -q ssh || [ $n = 60 ]; do sleep .5; n=$((n + 1)); done
             systemctl restart ssh; nmcli", "sh", key.trim()]);
         let port = docker(&["port", name, "22/tcp"]);

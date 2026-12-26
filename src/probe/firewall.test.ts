@@ -2,8 +2,8 @@ import { expect, test } from 'vitest'
 import { holderIn, inOf, placesOf, portsText, readPorts, rulesOf, spareDoors, toggled, whereTo, whoIn, type Door, type Firewall, type NetApp, type Rule } from './firewall'
 
 const door = (port: number, part: Partial<Door> = {}): Door => ({ port, to: null, open: ['home'], fixed: [], ...part })
-const app = (doors: Door[], part: Partial<NetApp> = {}): NetApp => ({ title: 'App', service: 'app', group: 'stoker/app', runner: 'node', out: ['home', 'internet'], doors, ...part })
-const wall = (apps: NetApp[], part: Partial<Firewall> = {}): Firewall => ({ on: true, other: null, tailscale: true, home: '', own: [], apps, fresh: { in: [], out: [] }, inside: [], sentAway: 0, ...part })
+const app = (doors: Door[], part: Partial<NetApp> = {}): NetApp => ({ title: 'App', service: 'app', group: 'stoker/app', runner: 'node', out: ['home', 'internet'], why: null, doors, ...part })
+const wall = (apps: NetApp[], part: Partial<Firewall> = {}): Firewall => ({ on: true, broken: false, noLimits: null, other: null, tailscale: true, home: '', own: [], apps, fresh: { in: [], out: [] }, inside: [], sentAway: 0, ...part })
 const all = placesOf({ tailscale: true })
 
 test('says who gets in', () => {

@@ -3,7 +3,7 @@ ARG BASE=debian:trixie-slim
 FROM ${BASE}
 ARG SUDO=yes
 RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends \
-      systemd systemd-sysv dbus openssh-server cron sudo iproute2 procps logrotate \
+      systemd systemd-sysv dbus openssh-server cron sudo iproute2 nftables procps logrotate \
       bluez python3-dbus python3-gi \
     && rm -rf /var/lib/apt/lists/*
 RUN useradd -m -s /bin/bash pi && useradd -m -s /bin/bash anna \

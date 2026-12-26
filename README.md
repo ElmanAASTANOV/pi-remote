@@ -68,7 +68,12 @@ It also works with other Linux machines you reach over SSH. Debian and systems m
     </td>
   </tr>
   <tr>
-    <td colspan="2" valign="top">
+    <td valign="top">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/firewall-dark.webp"><img src="site/img/firewall-light.webp" alt="The firewall page with the apps and their ports"></picture>
+      <h3>Firewall</h3>
+      Open or close each port for your home network, Tailscale and the internet, and choose where apps may go. <a href="#firewall">You can't lock yourself out</a>.
+    </td>
+    <td valign="top">
       <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/services-dark.webp"><img src="site/img/services-light.webp" alt="Service Manager with three services, their address and what each one uses"></picture>
       <h3>Service Manager</h3>
       Keep your own Node apps and programs running. They start with the Pi and start again when they fail. <a href="#service-manager-and-stoker">Stoker</a>, a small program on the Pi, does the work.
@@ -130,6 +135,9 @@ The page is [`site/index.html`](site/index.html), with its styles in [`site/styl
 | Pair headphones, a keyboard or another Bluetooth device | Settings, Bluetooth. Put the device in pairing mode, then click "Search" and "Pair…" |
 | Pair a phone from the phone | Settings, Bluetooth, "Let a phone find it". Then choose the device in the phone's Bluetooth settings and compare the code. The device hides again after three minutes |
 | Connect, rename or forget a Bluetooth device | Settings, Bluetooth. Click the device |
+| Choose who may use a port | Settings, Firewall. Turn it on, click an app, and open or close it for your home network, Tailscale and the internet. Tailscale only shows up if the Pi has it |
+| Choose where an app may go by itself | Settings, Firewall. Click the app, then "Out". This works for services of Service Manager and of systemd |
+| Open a port that no app in the list has | Settings, Firewall, "New rule" |
 | Change the name that other Bluetooth devices see | Settings, Bluetooth. The pen next to the name. Leave it empty to use the name of the device |
 | Make the processor up to 5% faster | Settings, About, "Speed up…". The button shows only if the device can do it safely |
 | Use the desktop as another user | Click your name in the menu bar and choose one |
@@ -162,6 +170,18 @@ Service Manager keeps your own apps running on the Pi. When you open it the firs
 - When the app brings a newer Stoker, it offers to update the one on the Pi. Services keep their settings, files and logs. What ran runs again, what was stopped stays so. If the new one does not start, the old one comes back.
 - After an update, and when the Pi starts, services start one after the other: the next one waits until the last has calmed down, 20 seconds at most.
 - "Remove Stoker from the device…" is in the menu with the three dots.
+
+## Firewall
+
+Settings, Firewall decides who gets in at each port of the Pi, and where its apps may go by themselves. It is off until you turn it on.
+
+- It uses nftables, which is part of the Linux kernel. The rules have a table of their own (`inet pi_remote`), so those of Tailscale and Docker stay as they are. If `ufw` or `firewalld` is on, the app leaves the ports to them.
+- **Home network** is every private address, such as 192.168.x.x. **Tailscale** is what comes through its network card, and the app shows it only if the Pi has one. **Internet** is everybody else, and also your router itself, since some routers pass strangers on under their own address. At the port of SSH the router counts as home.
+- **You can't lock yourself out.** The Pi tries each change for 30 seconds. Pi Remote opens a new connection meanwhile and tells the Pi to keep the change. If it can't, the Pi takes the old rules back. The way you are connected right now always stays open.
+- Closing a port turns new visitors away. Those who are connected already stay until they leave.
+- "Out" works for services of Service Manager and of systemd, not for programs you start by hand. It needs a system with nftables 1.0 or newer, such as Debian 12.
+- On the Pi, `/usr/local/lib/pi-remote/firewall` puts the rules in place at each start, and your choices are in `/etc/pi-remote/firewall`. It does not keep running.
+- To turn it off without the app: `sudo /usr/local/lib/pi-remote/firewall stop`.
 
 ## Work on it
 
@@ -197,7 +217,8 @@ The key to sign with is `~/.tauri/pi-remote.key` on the Mac that publishes. It i
 |---|---|
 | `pnpm check` | Types |
 | `pnpm test` | Reading the device's answers, the System Monitor's sums and process tree, Wi-Fi, Bluetooth, users, disks, the folder map, changes that wait for the device, cron schedules, permissions, line ends |
-| `pnpm fake-pi`, then `pnpm test:ssh` | SSH, host keys, signing in with a password, the terminal, file actions, Trash, uploads, acting as others, live readings, logs, ending processes, Wi-Fi, users, date and time, restarting, Bluetooth, the processor speed, and Stoker, against the mock Pis. `far_away` puts a line with 400 ms delay in between and counts the trips. It empties the Trash on `fake-pi` |
+| `PI_REMOTE_VM=2250 pnpm test:ssh --test firewall -- --ignored` | Where apps may go, and a restart with the firewall on. Docker can't do that, so it takes a machine of its own, such as Debian in QEMU, with its SSH on this port of the Mac. Everything on it may get lost |
+| `pnpm fake-pi`, then `pnpm test:ssh` | SSH, host keys, signing in with a password, the terminal, file actions, Trash, uploads, acting as others, live readings, logs, ending processes, Wi-Fi, users, date and time, restarting, Bluetooth, the processor speed, the firewall, and Stoker, against the mock Pis. `far_away` puts a line with 400 ms delay in between and counts the trips. It empties the Trash on `fake-pi` |
 | `scripts/test-stoker` | Stoker, the program in `stoker/` that keeps services running, on the running `fake-pi` |
 | `PI_REMOTE_OPEN=fake-pi pnpm try` | Opens that device at once and prints the timings |
 
@@ -242,7 +263,7 @@ Their Bluetooth is a stand-in for BlueZ, the Bluetooth service of Linux: it hear
 - `src/places.ts`: where the icons on the desktop lie
 - `src/dock.ts`: when the Dock hides and comes back
 - `src/ui/Window.tsx`: moves and resizes windows, and fills a half of the screen with them
-- `src/firewall.ts`, `src/demoFirewall.ts` and `src/ui/settings/Firewall*.tsx`: the design of a firewall page, with made-up data only. The app does not show it and changes no firewall yet. `pnpm dev:demo` does, with `?open=Pi%20Zero%202&stoker&firewall=on`
+- `src/firewall.ts` and `src/ui/settings/Firewall*.tsx`: the firewall page. `src-tauri/src/firewall.rs` makes the rules, `firewall.sh` puts them in place on the device
 - `src/textSize.ts`: the five text sizes. The styles count in `--px`, which is one pixel at normal size
 - `src/waiting.ts`: counts open questions to the device and how long it takes to answer
 - `site/index.html`: the landing page

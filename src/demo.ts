@@ -254,7 +254,7 @@ const answers: Backend = {
   ...bluetooth,
   ...speed.answers,
   // The app itself can't do this yet, so the demo on the website shows it only when asked to.
-  ...((import.meta.env.DEV || new URLSearchParams(location.search).has('firewall')) && demoFirewall(() => passwordGiven, services.apps)),
+  ...demoFirewall(() => passwordGiven, services.apps),
   power: async (on) => {
     await wait(300)
     await check(on, '/', 'open')
