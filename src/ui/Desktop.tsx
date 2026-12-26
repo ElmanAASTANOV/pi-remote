@@ -14,6 +14,7 @@ import { APPS, AppIcon, Icon, TrashIcon } from './icons'
 import { Jobs } from './Jobs'
 import { Monitor } from './Monitor'
 import { Toast, Uploads } from './Notices'
+import { Services } from './Services'
 import { Settings } from './settings/Settings'
 import { Terminal } from './Terminal'
 import { UserMenu } from './UserMenu'
@@ -46,6 +47,7 @@ export function Desktop() {
           {w.app === 'monitor' && <Monitor win={w} active={w.id === front?.id} />}
           {w.app === 'settings' && <Settings />}
           {w.app === 'jobs' && <Jobs />}
+          {w.app === 'services' && <Services win={w} />}
           {w.app === 'terminal' && <Terminal win={w} active={w.id === front?.id} />}
         </Window>
       ))}

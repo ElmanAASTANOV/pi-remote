@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pi Remote</title>
-<meta name="description" content="A Mac app that opens a desktop for your Raspberry Pi over SSH. Files, processes, Wi-Fi, storage and a terminal, with nothing installed on the Pi.">
+<meta name="description" content="A Mac app that opens a desktop for your Raspberry Pi over SSH. Files, processes, Wi-Fi, storage, a terminal, and your own apps kept running.">
 <meta property="og:title" content="Pi Remote">
-<meta property="og:description" content="A desktop for your Raspberry Pi, on your Mac. Over SSH, with nothing installed on the Pi.">
+<meta property="og:description" content="A desktop for your Raspberry Pi, on your Mac, over SSH.">
 <meta property="og:image" content="img/share.png">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="img/icon-small.svg" type="image/svg+xml">
@@ -28,7 +28,7 @@
   <div class="wide intro">
     <div>
       <h1>A desktop for your Raspberry&nbsp;Pi, on your&nbsp;Mac</h1>
-      <p>Pi Remote connects over SSH and gives the Pi windows, a Dock and a menu bar. Your Mac draws all of it, and nothing gets installed on the Pi.</p>
+      <p>Pi Remote connects over SSH and gives the Pi windows, a Dock and a menu bar. Your Mac draws all of it. Nothing gets installed on the Pi, unless you turn on Stoker to keep your apps running.</p>
       <p class="buttons">
         <a class="button" href="Pi-Remote.dmg" download>Download for Mac</a>
         <a class="button quiet needs-room" href="demo/index.html?open=Pi%20Zero%202" data-demo>Try it in the browser</a>
@@ -58,9 +58,9 @@
 <main>
   <section class="ground facts">
     <div class="wide">
-      <div><strong>0</strong><p>programs installed on the Pi. The app sends short shell scripts over SSH and reads what they print.</p></div>
+      <div><strong>0</strong><p>programs installed on the Pi, unless you turn on Stoker. The app sends short shell scripts over SSH and reads what they print.</p></div>
       <div><strong>1</strong><p>SSH key, the one you already use, or the password of your Pi. Devices come from your own SSH config, or you add them by hand.</p></div>
-      <div><strong>5 MB</strong><p>on your Mac. The app draws with the web view that macOS already has.</p></div>
+      <div><strong>7 MB</strong><p>on your Mac. The app draws with the web view that macOS already has.</p></div>
     </div>
     <p class="wide promise">Connecting only reads. Files, users, networks and processes change only when you say so.</p>
   </section>
@@ -177,9 +177,10 @@
       <h2>Questions</h2>
       <div>
         <details><summary>Does it work with other Linux machines?</summary><p>Yes, with any Linux machine you reach over SSH. Debian and systems made from it, such as Ubuntu and Raspberry Pi OS, fit best. Very small systems such as Alpine have cut-down tools, so parts may not work there.</p></details>
-        <details><summary>Can I sign in with a password?</summary><p>Yes. The app tries your SSH key first. If the Pi does not take it, the app asks for your password. If <code>sudo</code> on the Pi wants one, the app asks for that too. It keeps both in memory only, and forgets them when you disconnect.</p></details>
+        <details><summary>Can I sign in with a password?</summary><p>Yes. The app tries your SSH key first. If the Pi does not take it, the app asks for your password. If <code>sudo</code> on the Pi wants one, the app asks for that too. It saves the first in the Mac's keychain if you like, where you can see, change or delete it. The one for <code>sudo</code> stays in memory until you disconnect.</p></details>
+        <details><summary>What is Stoker?</summary><p>A small program that keeps your own apps running on the Pi. It starts them with the Pi, starts them again when they fail, and tells the app how much CPU, memory, network and disk each one uses. The Service Manager installs it only after you agree, and can remove it again.</p></details>
         <details><summary>Does it act as root?</summary><p>Only when you ask it to, one window at a time, through <code>sudo</code>. The System Monitor also reads as root if <code>sudo</code> needs no password, to see all processes.</p></details>
-        <details><summary>What does it keep on my Mac?</summary><p>The list of devices and the last values it read, in a folder only you can open. Wi-Fi and user passwords are never kept.</p></details>
+        <details><summary>What does it keep on my Mac?</summary><p>The list of devices and the last values it read, in a folder only you can open. Your Pi's password goes into the Mac's keychain, if you let it. Wi-Fi and user passwords are never kept.</p></details>
         <details><summary>What do I need for the Wi-Fi settings?</summary><p>NetworkManager on the device. Raspberry Pi OS uses it since version 12.</p></details>
         <details><summary>What has it been tested on?</summary><p>So far on Debian 12 and 13 in containers that act like a Pi. Tests on real boards come next, so treat version 0.1 as an early build.</p></details>
       </div>

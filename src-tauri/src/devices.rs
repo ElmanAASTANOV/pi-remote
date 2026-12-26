@@ -1,5 +1,6 @@
 //! The device list: hosts from the SSH config plus the ones added in the app.
 
+use crate::ssh::Settings;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -13,6 +14,9 @@ pub struct Device {
     pub target: String,
     pub user: Option<String>,
     pub port: Option<u16>,
+    /// Where to reach a host of the SSH config, if somebody typed another address over the one in there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub address: Option<String>,
     pub source: Source,
     /// Set for one action at a time, when it should run as somebody else.
     #[serde(skip)]
@@ -63,10 +67,62 @@ impl Device {
             target: target.to_string(),
             user: user.map(String::from),
             port,
+            address: None,
             source: Source::Saved,
             run_as: None,
         })
     }
+
+    /// Says if this is a host of the SSH config, also when some of its settings were changed here.
+    pub fn in_config(&self) -> bool {
+        self.id.starts_with("config:")
+    }
+
+    /// The same device with other settings. It keeps its id, so its password and windows stay with it.
+    pub fn changed(&self, name: &str, address: &str, user: Option<&str>, port: Option<u16>) -> Result<Self, String> {
+        let device = Device::saved(name, address, user, port)?;
+        Ok(Device { id: self.id.clone(), ..device })
+    }
+
+    /// A host of the SSH config with other settings. It stays that host, so its keys and the way to it still count, and
+    /// the file itself does not change. `None` if nothing differs from the config.
+    pub fn over_config(&self, name: &str, address: &str, user: &str, port: u16, config: &Settings) -> Result<Option<Self>, String> {
+        let typed = self.changed(name, address, Some(user), Some(port))?;
+        let device = Device {
+            name: if name.trim().is_empty() { self.target.clone() } else { typed.name },
+            target: self.target.clone(),
+            user: typed.user.filter(|u| *u != config.user),
+            port: typed.port.filter(|p| *p != config.port),
+            address: Some(typed.target).filter(|a| *a != config.address),
+            ..typed
+        };
+        let same = device.name == device.target && device.user.is_none() && device.port.is_none() && device.address.is_none();
+        Ok((!same).then_some(device))
+    }
+
+    pub fn same_place(&self, other: &Device) -> bool {
+        (&self.target, &self.user, self.port, &self.address) == (&other.target, &other.user, other.port, &other.address)
+    }
+}
+
+/// The saved devices, then the hosts of the SSH config that have no settings of their own here.
+pub fn together(saved: Vec<Device>, config: Vec<Device>) -> Vec<Device> {
+    let config: Vec<Device> = config.into_iter().filter(|c| !saved.iter().any(|d| d.id == c.id)).collect();
+    saved.into_iter().chain(config).collect()
+}
+
+/// Puts a new device into the list. One that is there already only gets the new name.
+pub fn add(saved: &mut Vec<Device>, mut device: Device) -> Device {
+    if let Some(same) = saved.iter_mut().find(|d| !d.in_config() && d.same_place(&device)) {
+        same.name = device.name;
+        return same.clone();
+    }
+    // An id says where the device was when it was added. It may have moved since.
+    while saved.iter().any(|d| d.id == device.id) {
+        device.id.push('+');
+    }
+    saved.push(device.clone());
+    device
 }
 
 /// Keeps a value from being read as an ssh option or as shell syntax.
@@ -96,6 +152,7 @@ pub fn from_ssh_config(path: &Path, ssh_dir: &Path) -> Vec<Device> {
                 target: host,
                 user: None,
                 port: None,
+                address: None,
                 source: Source::Config,
                 run_as: None,
             });
@@ -215,5 +272,35 @@ mod tests {
         assert!(Device::saved("", "a b", None, None).is_err());
         let ok = Device::saved(" ", "raspberrypi.local", Some("pi"), Some(22)).unwrap();
         assert_eq!(ok.name, "raspberrypi.local");
+    }
+
+    #[test]
+    fn a_changed_host_of_the_ssh_config_takes_the_place_of_the_first() {
+        let host = |name: &str| Device { id: format!("config:{name}"), source: Source::Config, ..Device::saved("", name, None, None).unwrap() };
+        let config = Settings { address: "10.0.0.5".into(), user: "pi".into(), port: 22, password: false };
+        let zero = host("zero");
+        let changed = zero.over_config("Garage", "10.0.0.9", "pi", 22, &config).unwrap().unwrap();
+        assert_eq!((changed.target.as_str(), changed.address.as_deref()), ("zero", Some("10.0.0.9")));
+        assert_eq!((changed.user.as_deref(), changed.port, changed.source), (None, None, Source::Saved));
+        assert!(serde_json::to_string(&changed).unwrap().contains("10.0.0.9"));
+        let names: Vec<_> = together(vec![changed.clone()], vec![zero.clone(), host("attic")]).into_iter().map(|d| d.name).collect();
+        assert_eq!(names, ["Garage", "attic"]);
+        assert_eq!(changed.over_config("", "10.0.0.5", "pi", 22, &config).unwrap(), None);
+        assert!(zero.over_config("", "-oProxyCommand=evil", "pi", 22, &config).is_err());
+    }
+
+    #[test]
+    fn a_changed_device_keeps_its_id() {
+        let mut saved = Vec::new();
+        let first = add(&mut saved, Device::saved("", "a.local", Some("pi"), None).unwrap());
+        saved[0] = first.changed("Shed", "b.local", Some("pi"), None).unwrap();
+        assert_eq!((saved[0].id.as_str(), saved[0].target.as_str()), (first.id.as_str(), "b.local"));
+        let second = add(&mut saved, Device::saved("", "a.local", Some("pi"), None).unwrap());
+        assert_ne!(second.id, first.id);
+        let again = add(&mut saved, Device::saved("New", "a.local", Some("pi"), None).unwrap());
+        assert_eq!((again.id, again.name.as_str(), saved.len()), (second.id, "New", 2));
+        // Lists from before still open.
+        let old = r#"{"id":"saved:@a:0","name":"a","target":"a","user":null,"port":null,"source":"saved"}"#;
+        assert_eq!(serde_json::from_str::<Device>(old).unwrap().address, None);
     }
 }

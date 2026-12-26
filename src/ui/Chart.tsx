@@ -132,7 +132,7 @@ export function Chart({ label, series, times, range, height, format, max, atLeas
           </div>
         )}
       </div>
-      <figcaption><span>{span(range * 1000)} ago</span><span>now</span></figcaption>
+      <figcaption><span>{range < 60 ? `${range} s` : span(range * 1000)} ago</span><span>now</span></figcaption>
     </figure>
   )
 }

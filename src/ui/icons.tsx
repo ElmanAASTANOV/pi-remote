@@ -44,6 +44,12 @@ const PATHS = {
   play: <path d="M7 4.8v10.4l8-5.2z" />,
   heat: <><path d="M8 11.6V4.8a2 2 0 0 1 4 0v6.8a3.4 3.4 0 1 1-4 0z" /><path d="M10 8v6" /></>,
   halfMoon: <><circle cx="10" cy="10" r="7" /><path d="M10 3v14a7 7 0 0 0 0-14z" fill="currentColor" /></>,
+  node: <><path d="M10 2.6 16.4 6.3v7.4L10 17.4 3.6 13.7V6.3z" /><path d="M7.6 12.3V7.7l4.8 4.6V7.7" /></>,
+  program: <><path d="M10 2.8 16.5 6.4v7.2L10 17.2 3.5 13.6V6.4z" /><path d="M3.7 6.5 10 10l6.3-3.5M10 10v7" /></>,
+  heart: <path d="M2.8 10h3l1.7-3.8 3 8 2-5.2.8 1h3.9" />,
+  stop: <rect x="5.5" y="5.5" width="9" height="9" rx="1.4" />,
+  upload: <path d="M10 12.5V3.8M6.5 7 10 3.5 13.5 7M3.5 12v2.5a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V12" />,
+  edit: <path d="M4 16l.8-3.4L13 4.4a1.6 1.6 0 0 1 2.3 0l.3.3a1.6 1.6 0 0 1 0 2.3l-8.2 8.2zM11.6 5.8l2.6 2.6" />,
   close: <path d="m5 5 10 10M15 5 5 15" />,
 } as const
 
@@ -71,6 +77,7 @@ export const APPS: Record<AppName, { title: string }> = {
   editor: { title: 'Text Editor' },
   settings: { title: 'Settings' },
   jobs: { title: 'Scheduled Jobs' },
+  services: { title: 'Service Manager' },
   terminal: { title: 'Terminal' },
 }
 
@@ -99,6 +106,12 @@ export function AppIcon({ app }: { app: AppName }) {
       {app === 'jobs' && (
         <g fill="none" stroke="#2c3440" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round">
           <circle cx="32" cy="32" r="18" /><path d="M32 21v11" /><path d="m32 32 8 5" stroke="#d9622b" />
+        </g>
+      )}
+      {app === 'services' && (
+        <g strokeLinejoin="round">
+          <path d="M34 11c2 8-5 11-9 17-4 5.5-5 9-5 12a12.5 12.5 0 0 0 25 0c0-5-2.5-8.5-4.5-12-1 3-2.5 4.5-4.5 5.5 1.5-8 1-16-2-22.5z" fill="#f2a65a" />
+          <path d="M32.5 34c1 4-5 6-5 11a5.2 5.2 0 0 0 10.4 0c0-4-3.4-6-5.4-11z" fill="#fff1d6" />
         </g>
       )}
       {app === 'terminal' && (

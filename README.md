@@ -9,7 +9,7 @@
   </picture>
 </p>
 
-Pi Remote is a light Mac app that opens a macOS style desktop for a Raspberry Pi. The Mac draws everything. The Pi only runs small shell scripts, and nothing gets installed on it. Connecting only reads. Files, users, networks and processes change only when you say so.
+Pi Remote is a light Mac app that opens a macOS style desktop for a Raspberry Pi. The Mac draws everything. The Pi only runs small shell scripts, and nothing gets installed on it, unless you want the app to keep your own apps running there. For that it puts [Stoker](#service-manager-and-stoker), a small program, on the Pi. Connecting only reads. Files, users, networks and processes change only when you say so.
 
 It also works with other Linux machines you reach over SSH. Debian and systems made from it fit best.
 
@@ -59,14 +59,17 @@ It also works with other Linux machines you reach over SSH. Debian and systems m
 
 ## Install it
 
-You need a Mac with an Apple chip, SSH access to the device, and to build the app: [Node.js](https://nodejs.org), [pnpm](https://pnpm.io) and [Rust](https://rustup.rs).
+You need a Mac with an Apple chip, SSH access to the device, and to build the app: [Node.js](https://nodejs.org), [pnpm](https://pnpm.io) and [Rust](https://rustup.rs) with rustup.
 
 ```sh
 git clone https://github.com/ElmanAASTANOV/pi-remote.git
 cd pi-remote
+rustup target add arm-unknown-linux-musleabihf aarch64-unknown-linux-musl
 pnpm install
 pnpm app:dmg
 ```
+
+The `rustup` line lets your Mac build Stoker for 32-bit and 64-bit Pis.
 
 1. Open the DMG file in `src-tauri/target/release/bundle/dmg` and drag the app into Applications.
 2. The app is not signed with an Apple Developer account. If macOS stops the first start, click Done, then "Open Anyway" under System Settings, Privacy & Security.
@@ -90,6 +93,7 @@ The page is [`site/index.html`](site/index.html), with its styles in [`site/styl
 | Open a folder that belongs to somebody else | Click "Open as anna" (or root) in the window. "Back to pi" ends it |
 | Change the wallpaper or the text size, choose light or dark | Settings, Appearance. A right-click on the desktop also opens it |
 | Join a Wi-Fi network | Click the Wi-Fi sign in the menu bar, or Settings, Network |
+| Change the address, user, port or saved password of a device | The pen next to it in the list of devices |
 | See the Wi-Fi password and all settings, or change them | Settings, Network. For other saved networks, click the name in the list |
 | Set up a Wi-Fi network without joining it | Settings, Network. "Save…" next to one nearby, or "Add network…" |
 | See, add, change or delete users | Settings, Users |
@@ -100,7 +104,28 @@ The page is [`site/index.html`](site/index.html), with its styles in [`site/styl
 | See which process uses a port or folder | System Monitor, Processes. Search for the port, folder or name |
 | Choose how often the System Monitor reads | "Refresh every" at its top: 1 to 30 seconds, or pause |
 | End a process or read its log | Click it, then Quit or Show log. A right-click also offers to end its subprocesses |
+| Keep an app of yours running on the Pi | Open Service Manager in the Dock, then drop the app's files on it |
+| See what each service uses, or its log | Service Manager. Click a service for charts, log and settings |
+| Open a service in the browser, or copy its address | Its address is under its name in Service Manager, with a button to copy it. On the service's page, click the address to open it |
+| Put a new version of your app on the Pi | Service Manager, click the service, then "Upload new version" |
+| Update Stoker | "Update now" at the top of Service Manager. It shows only when there is a newer one |
 | Move around in the process list | Arrow keys. Left and Right close and open a branch, Cmd-Backspace asks to end it |
+
+## Service Manager and Stoker
+
+Service Manager keeps your own apps running on the Pi. When you open it the first time, it asks if it may install Stoker, a small program written in Rust that starts your apps with the Pi and starts them again when they fail.
+
+- It runs Node apps and finished programs, from Rust, Go or C for example. Nothing is built on the Pi: a Node app arrives with its `node_modules`, a program is built for the Pi's chip. The app warns you about files that were made for a Mac or another chip.
+- Give a service any name you like, and change it later. Stoker makes the name of its folder from the first one.
+- Each service has its own folder in `/var/lib/stoker/apps`, a user it runs as, arguments, variables, a memory limit and a log.
+- It can pass a port on, such as 80 to 3000. This works for TCP. The form checks while you type if somebody else uses a port, and offers a free one.
+- A service with a port shows its address, such as `http://raspberrypi.local:3000`, ready to copy.
+- It shows CPU, memory, network and disk of each service. If the device can't count the network of a single service, the app shows "–".
+- It lists only services that Stoker runs. The System Monitor shows everything else.
+- The settings are files in `/etc/stoker/services`, one per service. On the Pi, `stoker help` shows how to do the same from a shell.
+- When the app brings a newer Stoker, it offers to update the one on the Pi. Services keep their settings, files and logs. What ran runs again, what was stopped stays so. If the new one does not start, the old one comes back.
+- After an update, and when the Pi starts, services start one after the other: the next one waits until the last has calmed down, 20 seconds at most.
+- "Remove Stoker from the device…" is in the menu with the three dots.
 
 ## Work on it
 
@@ -121,7 +146,8 @@ The page is [`site/index.html`](site/index.html), with its styles in [`site/styl
 |---|---|
 | `pnpm check` | Types |
 | `pnpm test` | Reading the device's answers, the System Monitor's sums and process tree, Wi-Fi, users, disks, the folder map, changes that wait for the device, cron schedules, permissions, line ends |
-| `pnpm fake-pi`, then `pnpm test:ssh` | SSH, host keys, signing in with a password, the terminal, file actions, Trash, uploads, acting as others, live readings, logs, ending processes, Wi-Fi and users, against the mock Pis. `far_away` puts a line with 400 ms delay in between and counts the trips. It empties the Trash on `fake-pi` |
+| `pnpm fake-pi`, then `pnpm test:ssh` | SSH, host keys, signing in with a password, the terminal, file actions, Trash, uploads, acting as others, live readings, logs, ending processes, Wi-Fi, users and Stoker, against the mock Pis. `far_away` puts a line with 400 ms delay in between and counts the trips. It empties the Trash on `fake-pi` |
+| `scripts/test-stoker` | Stoker, the program in `stoker/` that keeps services running, on the running `fake-pi` |
 | `PI_REMOTE_OPEN=fake-pi pnpm try` | Opens that device at once and prints the timings |
 
 ## Mock Pis
@@ -139,12 +165,17 @@ Their Wi-Fi is a script that plays along: "Neighbour" takes any password with "r
 
 - `src-tauri/src/probe.sh`: the script that runs on the device at connect
 - `src-tauri/src/ssh.rs`: the shared SSH connection and host key checks
+- `src-tauri/src/keychain.rs`: saves passwords in the Mac's keychain
 - `src-tauri/src/login.rs`: keeps the password to sign in with and hands it to `ssh`
 - `src-tauri/src/files.rs`: the file actions, one short script each
 - `src-tauri/src/trash.rs` and `upload.rs`: the Trash on the device, and sending files to it
 - `src-tauri/src/wifi.rs`: reads, saves and joins Wi-Fi networks
 - `src-tauri/src/users.rs`: the accounts on the device
 - `src-tauri/src/monitor.rs`: the live readings, process details, logs and ending processes
+- `src-tauri/src/stoker.rs`: puts Stoker on the device, updates and removes it, and passes requests on
+- `src-tauri/src/parcel.rs`: looks through files before they go to the Pi, and warns about parts made for another system
+- `stoker/`: the program that keeps services running. It shares no code with the app
+- `src/services.ts` and `src/ui/Service*.tsx`: the Service Manager
 - `src/probe/`: turns the script's answer into values
 - `src/board/`: the 3D models of the boards. `boards.ts` says which part sits where, `render.ts` draws them
 - `src/folders.ts` and `changes.ts`: what the app shows before the device has answered
@@ -155,8 +186,9 @@ Their Wi-Fi is a script that plays along: "Neighbour" takes any password with "r
 
 ## Good to know
 
-- The app signs in with your SSH key. If the device does not take it, the app asks for your password. You can also type it when you add a device. It stays in memory until you disconnect, so the app asks again next time. Codes from a second step, such as an authenticator app, are not supported.
+- The app signs in with your SSH key. If the device does not take it, the app asks for your password. You can also type it when you add a device. Once it worked, the app saves it in the Mac's keychain, unless you untick that. Without that, it stays in memory until you disconnect, and the app asks again next time. The pen next to a device shows its settings and the saved password, and lets you change or delete both. A host of your SSH config keeps its place in the file: changes stay in the app. macOS may ask if Pi Remote may use the keychain after you build the app anew. Codes from a second step, such as an authenticator app, are not supported.
 - The editor opens text files up to 2 MB. If a file changed on the device since you opened it, saving asks first.
+- Everything runs over one SSH connection. A device allows 10 sessions on it, and the app needs 2, plus one for each terminal, live list or log you can see. A second connection opens only for a fourth terminal, or if the first one is full. Large uploads and Wi-Fi changes get one of their own.
 - File actions run as your own user, until you click "Act as root" or "Open as anna". Then that one window uses `sudo` on the device. If the device asks for your password, the app keeps it in memory until you disconnect.
 - Saving as root asks first and keeps the old version in `/var/backups/pi-remote` on the device.
 - The desktop shows `~/Desktop` on the device. The app creates that folder when you first put something there.

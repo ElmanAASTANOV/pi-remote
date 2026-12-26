@@ -1,0 +1,174 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import { takers } from '../drag'
+import { bytes, percent, rate } from '../format'
+import { doorsOf, shortSpan, portTexts, titleOf, type Sample, type Service } from '../probe/services'
+import { askToRemoveStoker, chooseFiles, goTo, installStoker, leaveServices, openServices, openWeb, takeFiles, useServices, webAddress } from '../services'
+import { openApp, showMenu, useApp, type Win } from '../store'
+import { Spark } from './Chart'
+import { AppIcon, Icon, type IconName } from './icons'
+import { Choice, usePageVisible } from './Monitor'
+import { NewService } from './ServiceForm'
+import { ServicePage } from './ServicePage'
+import { Controls, isOn, menuFor, Phase, RUNNERS, RunnerTile, USES, type Use } from './ServiceParts'
+import { Copy, Meter } from './settings/parts'
+
+takers.set('service', (paths) => void takeFiles(paths))
+
+export function Services({ win }: { win: Win }) {
+  const { stoker, doing, list, problem, place } = useServices()
+  const device = useApp((s) => s.device!.id)
+  const watching = usePageVisible() && !win.minimized
+  useEffect(() => {
+    if (!watching) return
+    void openServices()
+    return leaveServices
+  }, [watching, device])
+
+  if (doing === 'remove') return <Quiet text="Removing Stoker…" />
+  if (!stoker) return problem ? <Stage title="The device gave no answer" text={problem} /> : <Quiet text="Looking for Stoker on the device…" />
+  if (stoker.problem) return <Stage title="Not on this device" text={stoker.problem} />
+  if (!stoker.version || (doing === 'install' && !stoker.running)) return <Setup problem={problem} busy={doing === 'install'} />
+  if (!stoker.running) {
+    return (
+      <Stage title="Stoker is not running" text={problem ?? 'It is on the device, but somebody stopped it. None of its services run.'}>
+        <button className="sm-go" onClick={() => void installStoker()}>Start Stoker</button>
+      </Stage>
+    )
+  }
+  const open = place.at === 'service' ? list?.services.find((s) => s.name === place.name) : undefined
+  return (
+    <div className="sm" data-take="service" data-hint={open ? `Drop new files for ${titleOf(open)}` : 'Drop to make a service of it'}>
+      {problem && <p className="sm-strip bad" role="alert"><Icon name="warning" size={16} /><span>{problem}</span></p>}
+      {place.at === 'new' ? <NewService /> : open ? <ServicePage key={open.name} service={open} /> : <Dashboard />}
+    </div>
+  )
+}
+
+const Quiet = ({ text }: { text: string }) => <div className="empty big"><span className="spinner" /> {text}</div>
+
+/** A page with one thing on it. */
+const Stage = ({ title, text, children }: { title: string; text: string; children?: ReactNode }) => (
+  <div className="sm-stage"><span className="sm-ember"><AppIcon app="services" /></span><h2>{title}</h2><p>{text}</p>{children}</div>
+)
+
+const GOOD_FOR: [IconName, string, string][] = [
+  ['heart', 'Keeps apps alive', 'Starts them with the Pi, and again when they fail.'],
+  ['gauge', 'Shows what they use', 'CPU, memory, network and disk of each one, live.'],
+  ['log', 'Keeps their logs', 'See what an app prints, the moment it does.'],
+]
+
+function Setup({ problem, busy }: { problem: string | null; busy: boolean }) {
+  const host = useApp((s) => s.info!.host)
+  return (
+    <div className={busy ? 'sm-stage setup busy' : 'sm-stage setup'}>
+      <span className="sm-ember"><AppIcon app="services" /></span>
+      <h2>Run your apps on {host}</h2>
+      <p>Service Manager needs Stoker, a small program on your Pi. Shall the app install it?</p>
+      <ul>{GOOD_FOR.map(([icon, title, text]) => <li key={title}><Icon name={icon} size={20} /><b>{title}</b><small>{text}</small></li>)}</ul>
+      {problem && <p className="problem" role="alert">{problem}</p>}
+      <button className="sm-go" autoFocus disabled={busy} onClick={() => void installStoker()}>{busy ? <><span className="spinner" /> Installing Stoker…</> : 'Install Stoker'}</button>
+      <small>About 1 MB of disk and 1 MB of memory. You can remove it here at any time.</small>
+    </div>
+  )
+}
+
+// ---- all services ----
+
+type Order = 'Name' | Use
+const ORDERS: Order[] = ['Name', 'CPU', 'Memory', 'Network', 'Disk']
+
+function Dashboard() {
+  const { list, history, looking, stoker } = useServices()
+  const total = useApp((s) => s.info!.memory?.total)
+  const [order, setOrder] = useState<Order>('Name')
+  if (!list) return <Quiet text="Reading the services…" />
+  const { services, broken } = list
+  const now = (s: Service): Sample | undefined => history[s.name]?.at(-1)
+  const samples = services.map(now).filter((s) => s !== undefined)
+  const sum = (of: (s: Sample) => number | null) => samples.reduce((all, s) => all + (of(s) ?? 0), 0)
+  const running = services.filter((s) => s.phase === 'running').length
+  const trouble = services.filter((s) => s.phase === 'failed' || (s.phase === 'waiting' && s.retry_in_s !== null)).length
+  const use = USES.find((u) => u.name === order)
+  const shown = use ? services.toSorted((a, b) => (now(b) ? (use.of(now(b)!) ?? 0) : -1) - (now(a) ? (use.of(now(a)!) ?? 0) : -1)) : services.toSorted((a, b) => titleOf(a).localeCompare(titleOf(b)))
+  const more = [{ label: 'Show the settings files of Stoker', run: () => openApp('files', true, '/etc/stoker/services', 'root') }, null, { label: 'Remove Stoker from the device…', run: askToRemoveStoker }]
+  const memory = sum((s) => s.memory)
+
+  return (
+    <div className="sm-page">
+      <header className="sm-hero">
+        <div className="sm-hero-top">
+          <div>
+            <h2>{services.length === 0 ? 'Ready for your first app' : trouble ? `${trouble} ${trouble === 1 ? 'service needs' : 'services need'} a look` : running === services.length ? 'All services run' : `${running} of ${services.length} run`}</h2>
+            <p>{services.length > 0 && `${services.length} ${services.length === 1 ? 'service' : 'services'}, kept running by `}Stoker {stoker?.version}{services.length === 0 && ' is running'}</p>
+            {stoker?.old && <Update to={stoker.newest} />}
+          </div>
+          <button className="sm-go" onClick={() => goTo({ at: 'new' })}><Icon name="plus" size={15} /> New service</button>
+          <button className="sm-dots" title="More" aria-label="More" onClick={(e) => showMenu(e, more)}><Icon name="dots" size={17} /></button>
+        </div>
+        {services.length > 0 && (
+          <dl className="sm-totals">
+            <div><dt>CPU</dt><dd>{percent(sum((s) => s.cpu))}</dd><small>of one core</small></div>
+            <div><dt>Memory</dt><dd>{bytes(memory, 1024)}</dd>{total ? <><Meter part={memory / total} label="Memory of all services" /><small>of {bytes(total, 1024)}</small></> : null}</div>
+            <div><dt>Network</dt><dd>{rate(sum((s) => s.down) + sum((s) => s.up))}</dd><small>↓ {rate(sum((s) => s.down))} ↑ {rate(sum((s) => s.up))}</small></div>
+            <div><dt>Disk</dt><dd>{rate(sum((s) => s.read) + sum((s) => s.write))}</dd><small>read and written</small></div>
+          </dl>
+        )}
+      </header>
+      {services.length === 0 ? (
+        <button className="sm-drop" disabled={looking} onClick={() => void chooseFiles()}>
+          <span className="sm-stack" aria-hidden="true"><i><Icon name="node" size={26} /></i><i><Icon name="folder" size={26} /></i><i><Icon name="program" size={26} /></i></span>
+          <b>{looking ? 'Looking through the files…' : 'Drop an app here'}</b>
+          <span>A Node project or a finished program. Or <u>choose files</u>.</span>
+          <small>Only services of Stoker show here. The System Monitor shows everything else.</small>
+        </button>
+      ) : (
+        <>
+          <div className="sm-bar">
+            <h3>Services</h3>
+            {services.length > 1 && <><small>Sort by</small><Choice label="Sort by" value={order} options={ORDERS.map((o) => ({ value: o, name: o }))} onChange={setOrder} /></>}
+          </div>
+          <ul className="sm-units">{shown.map((s) => <Unit key={s.name} service={s} samples={history[s.name] ?? []} />)}</ul>
+        </>
+      )}
+      {broken.map(([file, why]) => <p key={file} className="problem">{file} can't be used: {why}</p>)}
+    </div>
+  )
+}
+
+function Update({ to }: { to: string }) {
+  const doing = useServices((s) => s.doing)
+  if (doing) return <p className="sm-update"><span className="spinner" /> Updating to {to}…</p>
+  return (
+    <p className="sm-update">
+      <span>Version {to} is available</span>
+      <button title="Sends it to the device and starts it. Services that run start again, one after the other." onClick={() => void installStoker()}>Update now</button>
+    </p>
+  )
+}
+
+/** One service with all it uses right now, as a card as wide as the window. */
+function Unit({ service: s, samples }: { service: Service; samples: Sample[] }) {
+  const last = samples.at(-1)
+  const [door] = doorsOf(s)
+  const url = door && webAddress(door.port)
+  const open = () => goTo({ at: 'service', name: s.name })
+  return (
+    <li className={`sm-unit is-${s.phase}`} onClick={open} onContextMenu={(e) => showMenu(e, menuFor(s))}>
+      <RunnerTile runner={s.runner} size={42} />
+      <div className="sm-who">
+        <button onClick={(e) => { e.stopPropagation(); open() }}>{titleOf(s)}</button>
+        <span><Phase service={s} />{s.uptime_s !== null && <small>for {shortSpan(s.uptime_s)}</small>}</span>
+        <small>{RUNNERS[s.runner].name} as {s.user}{s.restarts > 0 && `, ${s.restarts} ${s.restarts === 1 ? 'restart' : 'restarts'}`}</small>
+        {url && <div className="sm-url" onClick={(e) => e.stopPropagation()}><small title={url}>{url}</small><Copy text={url} /></div>}
+      </div>
+      {isOn(s) && s.pid !== null ? USES.map((u) => (
+        <div key={u.name} className="sm-use">
+          <small>{u.name}</small><b>{last ? u.show(last) : '…'}</b>
+          <Spark values={samples.map((x) => u.of(x) ?? 0).slice(-40)} max={Math.max(u.atLeast, ...samples.slice(-40).map((x) => u.of(x) ?? 0)) * 1.15} width={96} height={24} />
+        </div>
+      )) : <p className="sm-why">{s.message ?? (s.phase === 'stopped' ? 'Start it when you need it.' : '')}</p>}
+      <div className="sm-ports">{portTexts(s).map((p) => <button key={p} title={`Open port ${parseInt(p)} in the browser`} disabled={s.pid === null} onClick={(e) => { e.stopPropagation(); openWeb(parseInt(p)) }}>{p}</button>)}</div>
+      <Controls service={s} />
+    </li>
+  )
+}

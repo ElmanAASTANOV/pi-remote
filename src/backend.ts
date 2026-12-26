@@ -1,5 +1,6 @@
 /** Everything the screen asks of the Mac side. The demo version answers with made-up data. */
 import type { ByHand } from './probe/address'
+import type { Parcel, ServiceList } from './probe/services'
 import { track } from './waiting'
 
 export interface Device {
@@ -8,13 +9,34 @@ export interface Device {
   target: string
   user: string | null
   port: number | null
+  /** Typed over the address of a host from the SSH config. */
+  address?: string
   source: 'config' | 'saved'
+}
+
+/** What a user types about a device. */
+export interface DeviceForm {
+  name: string
+  target: string
+  user: string | null
+  port: number | null
+}
+
+/** Where a connection goes, with the SSH config read in. */
+export interface DeviceSettings {
+  address: string
+  user: string
+  port: number
+  /** True if the keychain holds a password. */
+  password: boolean
 }
 
 export interface Snapshot {
   text: string
   takenAt: number
   elapsedMs: number
+  /** Something that went wrong on the Mac, though the values are fine. */
+  trouble?: string
 }
 
 export interface HostKey {
@@ -26,7 +48,7 @@ export interface SshError {
   kind:
     | 'hostKeyUnknown' | 'hostKeyChanged' | 'auth' | 'needsLogin' | 'notFound' | 'unreachable' | 'dropped'
     | 'missing' | 'denied' | 'exists' | 'changed' | 'notText' | 'tooLarge' | 'noTrash' | 'stopped'
-    | 'needsPassword' | 'wrongPassword' | 'noAdmin'
+    | 'needsPassword' | 'wrongPassword' | 'noAdmin' | 'full'
     | 'other'
   message: string
   /** Who may do it, if this user may not. */
@@ -130,6 +152,21 @@ export type WifiEdit = Pick<NewNetwork, 'hidden' | 'auto' | 'priority' | 'byHand
 /** How joining a network ended. All but "joined" and "gone" leave the device on the network it came from. */
 export type JoinEnd = { end: 'joined' | 'wrongPassword' | 'outOfReach' | 'returned' | 'gone' } | { end: 'failed'; why: string }
 
+/** What the device says about Stoker, the program that keeps services running. */
+export interface StokerState {
+  /** The processor, as `uname -m` names it. */
+  machine: string
+  /** Null if Stoker is not there. */
+  version: string | null
+  running: boolean
+  /** Why Stoker can't run on this device, if so. */
+  problem: string | null
+  /** True if the app carries a newer one. */
+  old: boolean
+  /** The version the app carries. */
+  newest: string
+}
+
 /** Files dragged over the app from Finder. x and y are where the pointer is on the page. */
 export type DragEvent = { type: 'over'; x: number; y: number } | { type: 'drop'; x: number; y: number; paths: string[] } | { type: 'leave' }
 
@@ -141,13 +178,19 @@ export interface Shell {
 
 export interface Backend {
   listDevices(): Promise<Device[]>
-  addDevice(d: { name: string; target: string; user: string | null; port: number | null }): Promise<Device>
+  addDevice(d: DeviceForm): Promise<Device>
+  deviceSettings(id: string): Promise<DeviceSettings>
+  /** From the keychain of the Mac. Null if there is none. */
+  savedPassword(id: string): Promise<string | null>
+  /** Null leaves the saved password as it is, an empty one deletes it. */
+  editDevice(id: string, d: DeviceForm, password: string | null): Promise<void>
+  /** Deletes its saved password too. A host of the SSH config goes back to what the config says. */
   removeDevice(id: string): Promise<void>
   savedSnapshot(id: string): Promise<Snapshot | null>
   /** Fails with "needsLogin" if the device wants a password to sign in, and "wrongPassword" if it refused the one it got. */
   readDevice(id: string): Promise<Snapshot>
-  /** Keeps a password to sign in with in memory, until you disconnect. The next readDevice uses it. */
-  signInWith(id: string, password: string): Promise<void>
+  /** The next readDevice signs in with it. If that works and `remember` is on, it goes into the keychain. */
+  signInWith(id: string, password: string, remember: boolean): Promise<void>
   scanHostKey(id: string): Promise<HostKey>
   trustHostKey(id: string): Promise<void>
   disconnect(id: string): Promise<void>
@@ -204,6 +247,24 @@ export interface Backend {
   /** The text for readSpace. Looks at every folder, so it takes a while. */
   space(on: Target, path: string): Promise<string>
   stopUpload(upload: number): void
+  stokerState(id: string): Promise<StokerState>
+  /** Also brings an older one up to date. Services that run start again, the others stay as they are. */
+  stokerInstall(on: Target): Promise<StokerState>
+  stokerUninstall(on: Target, everything: boolean): Promise<void>
+  /** One request, as in stoker/src/protocol.rs. */
+  stokerCall(on: Target, request: object): Promise<unknown>
+  /** Sends the list again and again until stopWatch. Then it fails with "stopped". */
+  stokerWatch(id: string, watch: number, seconds: number, onList: (list: ServiceList) => void): Promise<void>
+  /** Sends the last lines of a log and then each new one, always whole lines, until stopWatch. */
+  stokerLogs(on: Target, watch: number, name: string, onText: (text: string) => void): Promise<void>
+  /** How many bytes a folder takes on the disk of the device. */
+  folderSize(on: Target, folder: string): Promise<number>
+  /** Shows a page of the device in the Mac's browser. */
+  openWeb(address: string): Promise<void>
+  /** Shows the Mac's window to pick files and folders. Empty if none were picked. */
+  chooseFiles(): Promise<string[]>
+  /** What of these files could start a service, and what will not run on this kind of processor. */
+  lookAtFiles(paths: string[], machine: string): Promise<Parcel>
   onDrag(handler: (event: DragEvent) => void): void
   saveWallpaper(jpeg: Uint8Array): Promise<void>
   loadWallpaper(): Promise<ArrayBuffer>
@@ -218,6 +279,10 @@ export interface Backend {
   report(line: string): void
 }
 
+let lastWatch = 0
+/** A number for a stream, to stop it by. */
+export const newWatch = () => ++lastWatch
+
 export function toSshError(error: unknown): SshError {
   if (typeof error === 'object' && error !== null && 'kind' in error && 'message' in error) return error as SshError
   return { kind: 'other', message: String(error) }
@@ -230,11 +295,14 @@ async function tauri(): Promise<Backend> {
   const at = (on: Target) => ({ id: on.id, runAs: on.as })
   return {
     listDevices: () => invoke('list_devices'),
-    addDevice: (d) => invoke('add_device', d),
+    addDevice: (d) => invoke('add_device', { ...d }),
+    deviceSettings: (id) => invoke('device_settings', { id }),
+    savedPassword: (id) => invoke('saved_password', { id }),
+    editDevice: (id, d, password) => invoke('edit_device', { id, ...d, password }),
     removeDevice: (id) => invoke('remove_device', { id }),
     savedSnapshot: (id) => invoke('saved_snapshot', { id }),
     readDevice: (id) => invoke('read_device', { id }),
-    signInWith: (id, password) => invoke('sign_in_with', { id, password }),
+    signInWith: (id, password, remember) => invoke('sign_in_with', { id, password, remember }),
     scanHostKey: (id) => invoke('scan_host_key', { id }),
     trustHostKey: (id) => invoke('trust_host_key', { id }),
     disconnect: (id) => invoke('disconnect', { id }),
@@ -292,6 +360,24 @@ async function tauri(): Promise<Backend> {
     deleteUser: (on, name, withFiles, endPrograms) => invoke('delete_user', { ...at(on), name, withFiles, endPrograms }),
     space: (on, path) => invoke('space', { ...at(on), path }),
     stopUpload: (upload) => void invoke('stop_upload', { upload }),
+    stokerState: (id) => invoke('stoker_state', { id }),
+    stokerInstall: (on) => invoke('stoker_install', at(on)),
+    stokerUninstall: (on, everything) => invoke('stoker_uninstall', { ...at(on), everything }),
+    stokerCall: (on, request) => invoke('stoker_call', { ...at(on), request }),
+    stokerWatch(id, watch, seconds, onList) {
+      const lists = new Channel<ServiceList>()
+      lists.onmessage = onList
+      return invoke('stoker_watch', { id, watch, seconds, lists })
+    },
+    stokerLogs(on, watch, name, onText) {
+      const text = new Channel<string>()
+      text.onmessage = onText
+      return invoke('stoker_logs', { ...at(on), watch, name, text })
+    },
+    folderSize: (on, folder) => invoke('folder_size', { ...at(on), folder }),
+    openWeb: (address) => invoke('open_web', { address }),
+    chooseFiles: () => invoke('choose_files'),
+    lookAtFiles: (paths, machine) => invoke('look_at_files', { paths, machine }),
     onDrag: (handler) =>
       void getCurrentWebview().onDragDropEvent(({ payload: e }) => {
         if (e.type === 'leave') return handler({ type: 'leave' })
@@ -348,6 +434,10 @@ function counted(b: Backend): Backend {
     addUser: (on, user) => track(`Adding ${user.name}`, false, b.addUser(on, user)),
     setUserPassword: (...all) => track('Changing the password', false, b.setUserPassword(...all)),
     setAdmin: (...all) => track('Changing rights', false, b.setAdmin(...all)),
+    stokerState: (id) => track('Looking for Stoker', true, b.stokerState(id)),
+    stokerInstall: (on) => track('Installing Stoker', false, b.stokerInstall(on)),
+    stokerUninstall: (...all) => track('Removing Stoker', false, b.stokerUninstall(...all)),
+    stokerCall: (...all) => track('Asking Stoker', false, b.stokerCall(...all)),
     deleteUser: (on, name, ...rest) => track(`Deleting ${name}`, false, b.deleteUser(on, name, ...rest)),
   }
 }

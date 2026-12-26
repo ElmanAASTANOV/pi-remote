@@ -6,7 +6,7 @@ import { readDevice, type DeviceInfo } from './probe/read'
 import { menuBar, useTextSize } from './textSize'
 import { forgetAnswers } from './waiting'
 
-export type AppName = 'files' | 'monitor' | 'settings' | 'jobs' | 'terminal' | 'editor'
+export type AppName = 'files' | 'monitor' | 'settings' | 'jobs' | 'services' | 'terminal' | 'editor'
 export type SettingsPage = 'about' | 'network' | 'storage' | 'users' | 'look'
 
 export interface Win {
@@ -147,6 +147,7 @@ async function read(mine: number) {
     const snapshot = await backend.readDevice(device.id)
     if (mine !== visit) return
     show(snapshot, true)
+    if (snapshot.trouble) tell({ bad: true, text: snapshot.trouble })
     void loadDesktop()
     loadTrash()
   } catch (e) {
@@ -193,13 +194,13 @@ export async function trustDevice() {
   if (mine === visit) await read(mine)
 }
 
-export async function signIn(password: string) {
+export async function signIn(password: string, remember: boolean) {
   const { device } = get()
   if (!device) return
   const mine = visit
   set({ login: null, error: null })
   try {
-    await backend.signInWith(device.id, password)
+    await backend.signInWith(device.id, password, remember)
   } catch (e) {
     if (mine === visit) set({ error: toSshError(e) })
     return
@@ -387,7 +388,7 @@ useApp.subscribe((now, before) => {
 // ---- windows ----
 
 let nextWindow = 1
-const SIZES: Record<AppName, [number, number]> = { files: [860, 520], monitor: [1120, 680], editor: [720, 500], settings: [860, 620], jobs: [860, 540], terminal: [760, 470] }
+const SIZES: Record<AppName, [number, number]> = { files: [860, 520], monitor: [1120, 680], editor: [720, 500], settings: [860, 620], jobs: [860, 540], services: [1060, 700], terminal: [760, 470] }
 
 // A higher menu bar must not cover the top of a window, the only part to drag it by.
 useTextSize.subscribe(() => set(({ windows }) => ({ windows: windows.map((w) => (w.y < menuBar() ? { ...w, y: menuBar() } : w)) })))

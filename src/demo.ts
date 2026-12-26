@@ -3,11 +3,13 @@
  * ?fail=<kind> makes reading fail, ?saved starts with a saved copy, ?slow takes 3 seconds,
  * ?open=<device> connects at once, as the website does,
  * ?ping=<ms> makes each answer take that long, as on a slow line,
+ * ?stoker starts with Stoker on the device (?stoker=old with an older one),
  * ?login makes the device want a password to sign in, ?password one for sudo (both are "raspberry"), ?model=<name> gives it another model (empty for a PC).
  */
 import type { Backend, Device, DragEvent, Entry, Look, Snapshot, SshError, Target, TrashItem } from './backend'
 import { demoMonitor } from './demoMonitor'
 import { demoPeople } from './demoPeople'
+import { demoServices } from './demoServices'
 import made from './probe/fixtures/made-up-zero2.txt?raw'
 
 const query = new URLSearchParams(location.search)
@@ -58,6 +60,8 @@ let trusted = false // only asked for by files with "no key" in their name
 const stopped = new Set<number>()
 let passwordGiven = !query.has('password')
 let login: string | null = null
+/** Stands in for the keychain. */
+const kept = new Map([['saved:1', 'raspberry']])
 const me = (on: Target) => on.as ?? 'pi'
 /** Fails the way the device does if this user may not do it. */
 function check(on: Target, path: string, right: 'open' | 'change') {
@@ -76,6 +80,12 @@ const helper = (on: Target, path: string) => {
   return owner === me(on) ? 'root' : owner
 }
 const under = (path: string) => [...disk].filter(([p]) => p === path || p.startsWith(`${path}/`))
+
+const monitor = demoMonitor(() => passwordGiven)
+const services = demoServices(() => passwordGiven, (path, owner) => {
+  for (let at = path.indexOf('/', 1); at > 0; at = path.indexOf('/', at + 1)) if (!disk.has(path.slice(0, at))) disk.set(path.slice(0, at), node('folder', '', '755', 'root'))
+  if (!disk.has(path)) disk.set(path, node('folder', '', '750', owner))
+})
 
 const answers: Backend = {
   async trash(on, folder, names) {
@@ -210,7 +220,12 @@ const answers: Backend = {
     if (password !== 'raspberry') return failWith('wrongPassword', 'That password is not right')
     passwordGiven = true
   },
-  ...demoMonitor(() => passwordGiven),
+  ...monitor,
+  ...services,
+  stopWatch: (watch) => {
+    monitor.stopWatch(watch)
+    services.stopServiceWatch(watch)
+  },
   ...demoPeople(),
   setUnsaved: () => {},
   quit: () => {},
@@ -221,6 +236,21 @@ const answers: Backend = {
     devices.unshift(device)
     return device
   },
+  deviceSettings: async (id) => {
+    const d = devices.find((x) => x.id === id)!
+    return { address: d.address ?? (d.source === 'config' ? `${d.target}.local` : d.target), user: d.user ?? 'pi', port: d.port ?? 22, password: kept.has(id) }
+  },
+  savedPassword: async (id) => kept.get(id) ?? null,
+  editDevice: async (id, d, password) => {
+    if (/[^\w.:%-]/.test(d.target) || !d.target) throw 'Enter a host name or address, such as raspberrypi.local'
+    const at = devices.findIndex((x) => x.id === id)
+    const old = devices[at]!
+    // As on the Mac: a host of the SSH config stays that host.
+    const place = id.startsWith('config:') ? { target: old.target, address: d.target } : { target: d.target }
+    devices[at] = { ...old, ...d, ...place, name: d.name || place.target, source: 'saved' }
+    if (password) kept.set(id, password)
+    else if (password === '') kept.delete(id)
+  },
   removeDevice: async (id) => void devices.splice(devices.findIndex((d) => d.id === id), 1),
   savedSnapshot: async () => (query.has('saved') ? snapshot(2 * 3600_000) : null),
   async readDevice() {
@@ -229,7 +259,11 @@ const answers: Backend = {
     if (query.has('login') && login !== 'raspberry') throw { kind: login === null ? 'needsLogin' : 'wrongPassword', message: 'pi@raspberrypi.local: Permission denied (publickey,password).' }
     return snapshot(0)
   },
-  signInWith: async (_id, password) => void (login = password),
+  signInWith: async (id, password, remember) => {
+    login = password
+    if (remember) kept.set(id, password)
+    else kept.delete(id)
+  },
   scanHostKey: async () => ({ host: 'raspberrypi.local', fingerprints: ['ED25519 SHA256:9kQ0b1m2v3x4z5A6s7D8f9G0h1J2k3L4q5W6e7R8t9Y'] }),
   trustHostKey: async () => {
     fail = null
@@ -252,7 +286,7 @@ const answers: Backend = {
 }
 
 /** What the device itself answers. All else the Mac does without asking it. */
-const FAR = ['readDevice', 'listFolder', 'newFile', 'newFolder', 'rename', 'setMode', 'readText', 'writeText', 'trash', 'deleteForever', 'listTrash', 'putBack', 'emptyTrash', 'givePassword', 'openShell', 'upload', 'processDetails', 'processLog', 'endProcesses', 'wifi', 'wifiDetails', 'wifiPassword', 'editWifi', 'saveWifi', 'setWifiPassword', 'changeWifi', 'joinWifi', 'users', 'addUser', 'setUserPassword', 'setAdmin', 'deleteUser', 'space'] as const
+const FAR = ['readDevice', 'listFolder', 'newFile', 'newFolder', 'rename', 'setMode', 'readText', 'writeText', 'trash', 'deleteForever', 'listTrash', 'putBack', 'emptyTrash', 'givePassword', 'openShell', 'upload', 'processDetails', 'processLog', 'endProcesses', 'wifi', 'wifiDetails', 'wifiPassword', 'editWifi', 'saveWifi', 'setWifiPassword', 'changeWifi', 'joinWifi', 'users', 'addUser', 'setUserPassword', 'setAdmin', 'deleteUser', 'space', 'stokerState', 'stokerInstall', 'stokerUninstall', 'stokerCall', 'folderSize'] as const
 
 export const demo: Backend = ping
   ? { ...answers, ...Object.fromEntries(FAR.map((name) => [name, async (...all: unknown[]) => { await wait(ping); return (answers[name] as (...all: unknown[]) => unknown)(...all) }])) }

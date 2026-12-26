@@ -1,6 +1,6 @@
 /** The live side of the System Monitor: starts and stops the readings and keeps what they add up to. */
 import { create } from 'zustand'
-import { backend, toSshError } from './backend'
+import { backend, newWatch, toSshError } from './backend'
 import { branch } from './probe/processes'
 import { observe, type Observed, type Process } from './probe/monitor'
 import { ask, fileName, onDevice, openApp, tell, useApp } from './store'
@@ -66,7 +66,6 @@ export function showProcess(pid: number) {
 const viewer = () => (get().limited || useApp.getState().info?.user === 'root' ? null : 'root')
 
 let watching: number | null = null
-let nextWatch = 1
 let watchedDevice: string | null = null
 let retry: ReturnType<typeof setTimeout> | undefined
 
@@ -77,7 +76,7 @@ export function startWatching(insist = false) {
   if (!device) return
   if (watchedDevice !== device.id) set({ now: null, limited: false, problem: null, selected: null, log: null })
   watchedDevice = device.id
-  const mine = (watching = nextWatch++)
+  const mine = (watching = newWatch())
   const as = insist && useApp.getState().info?.user !== 'root' ? 'root' : viewer()
   const run = (on: { id: string; as: string | null }) =>
     backend.watch(on, mine, get().every, (text) => {

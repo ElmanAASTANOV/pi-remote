@@ -104,6 +104,25 @@ fn a_host_on_the_way_never_gets_the_password() {
     assert_eq!(b.ssh.probe(&behind).unwrap_err().kind, ErrorKind::Dropped);
 }
 
+/// Somebody typed other settings over those of the SSH config. The key and known hosts of the config still count.
+#[test]
+fn reaches_a_host_of_the_config_at_another_address() {
+    let b = Bench::new("moved");
+    let good = b.trusted("fake-pi-old");
+    let there = b.ssh.settings(&good).unwrap();
+    assert_eq!((there.address.as_str(), there.user.as_str(), there.port), ("127.0.0.1", "pi", 2223));
+    let config = b.dir.join("config");
+    let text = fs::read_to_string(&config).unwrap();
+    fs::write(&config, text.replace("127.0.0.1", "192.0.2.1").replace("2223", "9")).unwrap();
+    let host = b.device("fake-pi-old");
+    let old = b.ssh.settings(&host).unwrap();
+    let moved = host.over_config("Shed", "127.0.0.1", "pi", 2223, &old).unwrap().unwrap();
+    assert_eq!((moved.id.as_str(), moved.user.as_deref(), moved.port), (host.id.as_str(), None, Some(2223)));
+    assert_eq!(b.ssh.settings(&moved).unwrap(), there);
+    assert!(b.ssh.probe(&moved).is_ok());
+    b.ssh.disconnect(&moved);
+}
+
 /// Announces a name on this Mac only, as a Pi does in its network.
 struct Announced(Vec<std::process::Child>);
 

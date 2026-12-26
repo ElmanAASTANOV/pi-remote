@@ -15,7 +15,7 @@ import { Processes } from './Processes'
 const RANGES = [{ seconds: 120, name: '2 min' }, { seconds: 300, name: '5 min' }, { seconds: 600, name: '10 min' }]
 
 /** Tells whether this page can be seen at all, so the device rests when nobody looks. */
-function usePageVisible() {
+export function usePageVisible() {
   const [visible, setVisible] = useState(!document.hidden)
   useEffect(() => {
     const change = () => setVisible(!document.hidden)
@@ -126,7 +126,7 @@ function Head({ title, children }: { title: string; children?: ReactNode }) {
 export function Choice<T extends string | number>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; name: string }[]; onChange: (value: T) => void }) {
   return (
     <div className="choice" role="radiogroup" aria-label={label}>
-      {options.map((o) => <button key={o.value} role="radio" aria-checked={o.value === value} onClick={() => onChange(o.value)}>{o.name}</button>)}
+      {options.map((o) => <button key={o.value} type="button" role="radio" aria-checked={o.value === value} onClick={() => onChange(o.value)}>{o.name}</button>)}
     </div>
   )
 }

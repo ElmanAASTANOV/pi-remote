@@ -2,7 +2,7 @@
 //!
 //! `ssh` takes no password as an argument or on its input. It runs a program that prints it instead. That program is
 //! this app, started a second time: it asks the running app over a socket only this user can open. So the password
-//! stays in memory, and never shows up on disk, in a command line or in the environment of a process.
+//! stays in memory, and never shows up in a file, in a command line or in the environment of a process.
 
 use std::collections::HashMap;
 use std::ffi::OsString;
@@ -47,6 +47,10 @@ impl Logins {
 
     pub fn has(&self, device: &str) -> bool {
         self.known.lock().unwrap().contains_key(device)
+    }
+
+    pub fn password(&self, device: &str) -> Option<String> {
+        self.known.lock().unwrap().get(device).map(|l| l.password.clone())
     }
 
     pub fn keep(&self, device: &str, user: &str, host: &str, password: &str) {

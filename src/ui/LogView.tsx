@@ -4,8 +4,8 @@ import { detailsOf, logOf, useMonitor } from '../monitor'
 import { logSources, readDetails, type Details, type Process } from '../probe/monitor'
 import { Icon } from './icons'
 
-const CODES = /\u001b\[[0-9;?]*[A-Za-z]/g // colours meant for a terminal
-const kindOf = (line: string) => (/\b(error|fatal|fail(ed|ure)?|panic|critical|exception)\b/i.test(line) ? 'bad' : /\bwarn(ing)?\b/i.test(line) ? 'warn' : undefined)
+export const CODES = /\u001b\[[0-9;?]*[A-Za-z]/g // colours meant for a terminal
+export const kindOf = (line: string) => (/\b(error|fatal|fail(ed|ure)?|panic|critical|exception)\b/i.test(line) ? 'bad' : /\bwarn(ing)?\b/i.test(line) ? 'warn' : undefined)
 
 /** The latest lines a process wrote, read again every few seconds. */
 export function LogView({ process: p }: { process: Process }) {

@@ -180,7 +180,7 @@ impl Ssh {
         let failed = |e: std::io::Error| SshError::other(format!("Can't start the upload: {e}"));
         job.check()?;
         let (receive, start) = if total <= SMALL {
-            self.start(device, &line)?
+            self.start(device, &line, true)?
         } else {
             let mut command = self.own_connection(device, &[]);
             command.arg(line).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::piped());

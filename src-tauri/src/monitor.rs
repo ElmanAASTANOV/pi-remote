@@ -2,7 +2,7 @@
 
 use crate::devices::{Device, RunAs};
 use crate::files::error_for;
-use crate::ssh::{sudo_error, Ssh, SshError};
+use crate::ssh::{sudo_error, ErrorKind, Ssh, SshError};
 use crate::upload::{read_all, Job};
 use serde::Serialize;
 use std::io::{Read, Write};
@@ -123,40 +123,56 @@ fn check(processes: &[String]) -> Result<(), SshError> {
 impl Ssh {
     /// Sends readings until `job` is stopped or the connection breaks.
     pub fn watch(&self, device: &Device, job: &Job, seconds: u32, on_reading: impl Fn(String)) -> Result<(), SshError> {
-        // Whether sudo wants the password has to be known before. If there is none, the script itself will tell.
-        let device = &match &device.run_as {
-            Some(RunAs { password: Some(_), .. }) => self.settle_access(device)?,
-            _ => device.clone(),
-        };
         let seconds = seconds.max(1);
-        let line = Self::script_line(device, WATCH, &[&seconds.to_string(), &(SELDOM / seconds).max(1).to_string()]);
-        job.check()?;
-        let (child, start) = self.start(device, &line)?;
-        let child = job.add(child);
-        let (mut from, mut says) = job.with(child, |c| {
-            let _ = c.stdin.take().unwrap().write_all(&[start, Self::input_start(device)].concat());
-            (c.stdout.take().unwrap(), c.stderr.take().unwrap())
-        });
-        if job.check().is_err() {
-            job.stop();
-        }
-        let says = std::thread::spawn(move || read_all(&mut says));
-
         const END_OF_READING: &[u8] = b"\n@end\n";
         let mut waiting: Vec<u8> = Vec::new();
-        let mut buffer = vec![0u8; 64 * 1024];
-        while let Ok(n) = from.read(&mut buffer) {
-            if n == 0 {
-                break;
-            }
+        self.stream(device, job, WATCH, &[&seconds.to_string(), &(SELDOM / seconds).max(1).to_string()], |bytes| {
             let mut seen = waiting.len().saturating_sub(END_OF_READING.len());
-            waiting.extend_from_slice(&buffer[..n]);
+            waiting.extend_from_slice(bytes);
             while let Some(at) = waiting[seen..].windows(END_OF_READING.len()).position(|w| w == END_OF_READING) {
                 let rest = waiting.split_off(seen + at + END_OF_READING.len());
                 on_reading(String::from_utf8_lossy(&waiting).into_owned());
                 waiting = rest;
                 seen = 0;
             }
+        })
+    }
+
+    /// Runs a script that keeps talking, and hands on what it says as it comes. Ends when `job` is stopped, the script
+    /// ends or the connection breaks. All of them are errors, since a stream is meant to go on.
+    pub(crate) fn stream(&self, device: &Device, job: &Job, script: &str, args: &[&str], mut on_bytes: impl FnMut(&[u8])) -> Result<(), SshError> {
+        // Whether sudo wants the password has to be known before. If there is none, the script itself will tell.
+        let device = &match &device.run_as {
+            Some(RunAs { password: Some(_), .. }) => self.settle_access(device)?,
+            _ => device.clone(),
+        };
+        let line = Self::script_line(device, script, args);
+        match self.stream_once(device, job, &line, true, &mut on_bytes) {
+            Err(e) if e.kind == ErrorKind::Full => self.stream_once(device, job, &line, false, &mut on_bytes),
+            result => result,
+        }
+    }
+
+    fn stream_once(&self, device: &Device, job: &Job, line: &str, spare: bool, on_bytes: &mut impl FnMut(&[u8])) -> Result<(), SshError> {
+        job.check()?;
+        let (child, start) = self.start(device, line, spare)?;
+        let child = job.add(child);
+        // The input stays open as long as we read. Its end tells the script that nobody does any more.
+        let (mut from, mut says, _input) = job.with(child, |c| {
+            let mut input = c.stdin.take().unwrap();
+            let _ = input.write_all(&[start, Self::input_start(device)].concat());
+            (c.stdout.take().unwrap(), c.stderr.take().unwrap(), input)
+        });
+        if job.check().is_err() {
+            job.stop();
+        }
+        let says = std::thread::spawn(move || read_all(&mut says));
+        let mut buffer = vec![0u8; 64 * 1024];
+        while let Ok(n) = from.read(&mut buffer) {
+            if n == 0 {
+                break;
+            }
+            on_bytes(&buffer[..n]);
         }
         let status = job.wait(child)?;
         job.check()?;

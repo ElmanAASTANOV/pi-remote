@@ -1,0 +1,376 @@
+//! Looks at files on this Mac that shall become a service, before anything is sent: what can start it, and what of it
+//! will not run on the device.
+
+use crate::ssh::SshError;
+use serde::Serialize;
+use serde_json::Value;
+use std::fs::{self, File};
+use std::io::Read;
+use std::path::{Path, PathBuf};
+
+/// More files to start from than this help nobody.
+const MOST_ENTRIES: usize = 200;
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Runner {
+    Node,
+    Program,
+}
+
+/// A file that could start the service.
+#[derive(Debug, Serialize)]
+pub struct Entry {
+    /// Seen from the folder of the service.
+    pub path: String,
+    pub runner: Runner,
+    /// Why the device can't run it.
+    pub problem: Option<String>,
+}
+
+#[derive(Debug, Default, Serialize)]
+pub struct Parcel {
+    /// What to upload. Of a single folder, the things inside it.
+    pub paths: Vec<PathBuf>,
+    /// A name for the service, from package.json, the folder or the program.
+    pub name: String,
+    pub files: u64,
+    pub size: u64,
+    /// The best one first.
+    pub entries: Vec<Entry>,
+    pub warnings: Vec<String>,
+}
+
+#[derive(Debug, PartialEq)]
+enum Kind {
+    /// 32 or 64 bit, the processor, and for ARM the oldest generation it runs on, if it says.
+    Linux { bits: u8, machine: u16, arm: Option<u8> },
+    Mac,
+    Windows,
+    Script,
+    Other,
+}
+
+const ARM: u16 = 40;
+const ARM64: u16 = 183;
+
+fn kind(bytes: &[u8]) -> Kind {
+    match bytes {
+        [0x7f, b'E', b'L', b'F', class, 1, ..] if bytes.len() >= 20 => {
+            let machine = u16::from_le_bytes([bytes[18], bytes[19]]);
+            Kind::Linux { bits: if *class == 2 { 64 } else { 32 }, machine, arm: None }
+        }
+        // One processor, or several in one file. Java classes start like the latter, but then comes a high version number.
+        [0xcf | 0xce, 0xfa, 0xed, 0xfe, ..] => Kind::Mac,
+        [0xca, 0xfe, 0xba, 0xbe, 0, 0, 0, n, ..] if *n < 20 => Kind::Mac,
+        [b'M', b'Z', ..] => Kind::Windows,
+        [b'#', b'!', ..] => Kind::Script,
+        _ => Kind::Other,
+    }
+}
+
+/// The ARM generation a 32-bit program was built for, from the notes its linker left. None if there are none.
+fn arm_generation(bytes: &[u8]) -> Option<u8> {
+    let word = |at: usize| Some(u32::from_le_bytes(bytes.get(at..at + 4)?.try_into().ok()?) as usize);
+    let half = |at: usize| Some(u16::from_le_bytes(bytes.get(at..at + 2)?.try_into().ok()?) as usize);
+    let (table, size, count) = (word(32)?, half(46)?, half(48)?);
+    let header = (0..count).map(|i| table + i * size).find(|at| word(at + 4) == Some(0x7000_0003))?;
+    let start = word(header + 16)?;
+    let notes = bytes.get(start..start.checked_add(word(header + 20)?)?)?;
+    // 'A', length, "aeabi", 0, the tag for the whole file, length, and then pairs of tag and value.
+    let mut at = notes.strip_prefix(b"A")?.get(4..)?.strip_prefix(b"aeabi\0\x01")?.get(4..)?.iter();
+    let number = |at: &mut std::slice::Iter<u8>| {
+        let (mut value, mut shift) = (0u32, 0);
+        loop {
+            let byte = *at.next()?;
+            value |= u32::from(byte & 0x7f).checked_shl(shift)?;
+            shift += 7;
+            if byte < 0x80 {
+                return Some(value);
+            }
+        }
+    };
+    let skip_text = |at: &mut std::slice::Iter<u8>| at.find(|b| **b == 0).map(drop);
+    loop {
+        match number(&mut at)? {
+            6 => {
+                return Some(match number(&mut at)? {
+                    0..=5 => 5,
+                    6 | 7 | 8 | 9 | 11 | 12 => 6,
+                    10 | 13 => 7,
+                    _ => 8,
+                })
+            }
+            32 => {
+                number(&mut at)?;
+                skip_text(&mut at)?;
+            }
+            tag if tag == 4 || tag == 5 || (tag > 32 && tag % 2 == 1) => skip_text(&mut at)?,
+            _ => drop(number(&mut at)?),
+        }
+    }
+}
+
+/// Why a device with this processor, as `uname -m` names it, can't run such a file.
+fn misfit(kind: &Kind, device: &str) -> Option<String> {
+    let target = if device == "aarch64" { "64-bit ARM Linux (aarch64)" } else if device == "armv6l" { "ARMv6 Linux (arm-unknown-linux-gnueabihf or -musleabihf)" } else { "32-bit ARM Linux (armv7)" };
+    let what = match kind {
+        Kind::Mac => "This is a program for the Mac".to_string(),
+        Kind::Windows => "This is a program for Windows".into(),
+        Kind::Linux { machine: ARM64, .. } if device == "aarch64" => return None,
+        Kind::Linux { machine: ARM64, .. } => "This is a program for 64-bit systems".into(),
+        Kind::Linux { machine: ARM, arm: Some(built), .. } => {
+            let has = if device == "armv6l" { 6 } else { 8 };
+            if *built <= has {
+                return None;
+            }
+            format!("This is a program for ARMv{built}, and the device has an older processor")
+        }
+        Kind::Linux { machine: ARM, .. } => return None,
+        Kind::Linux { .. } => "This is a Linux program for another processor".into(),
+        Kind::Script | Kind::Other => return None,
+    };
+    Some(format!("{what}. Build it for {target}."))
+}
+
+fn read_kind(path: &Path) -> Kind {
+    let mut start = Vec::new();
+    let read = File::open(path).and_then(|f| f.take(64).read_to_end(&mut start));
+    match (read, kind(&start)) {
+        (Ok(_), Kind::Linux { bits: 32, machine: ARM, .. }) => {
+            Kind::Linux { bits: 32, machine: ARM, arm: fs::read(path).ok().and_then(|all| arm_generation(&all)) }
+        }
+        (Ok(_), kind) => kind,
+        (Err(_), _) => Kind::Other,
+    }
+}
+
+struct Walk<'a> {
+    device: &'a str,
+    parcel: Parcel,
+    /// Packages with parts that were compiled for another system.
+    foreign: Vec<String>,
+}
+
+impl Walk<'_> {
+    /// `name` is the path inside the service's folder.
+    fn look(&mut self, path: &Path, name: &str, top: bool) -> Result<(), SshError> {
+        let cannot = |e: std::io::Error| SshError::other(format!("Can't read {} on this Mac: {e}", path.display()));
+        let about = if top { fs::metadata(path) } else { fs::symlink_metadata(path) }.map_err(cannot)?;
+        if about.is_dir() {
+            for entry in fs::read_dir(path).map_err(cannot)? {
+                let entry = entry.map_err(cannot)?;
+                self.look(&entry.path(), &format!("{name}/{}", entry.file_name().to_string_lossy()), false)?;
+            }
+            return Ok(());
+        }
+        self.parcel.files += 1;
+        self.parcel.size += about.len();
+        if !about.is_file() {
+            return Ok(());
+        }
+        if let Some((_, inside)) = name.rsplit_once("node_modules/") {
+            if name.ends_with(".node") && misfit(&read_kind(path), self.device).is_some() {
+                let parts: Vec<&str> = inside.split('/').take(if inside.starts_with('@') { 2 } else { 1 }).collect();
+                let package = parts.join("/");
+                if !self.foreign.contains(&package) {
+                    self.foreign.push(package);
+                }
+            }
+            return Ok(());
+        }
+        if self.parcel.entries.len() >= MOST_ENTRIES || name.split('/').any(|part| part.starts_with('.')) {
+            return Ok(());
+        }
+        let runner = match Path::new(name).extension().and_then(|e| e.to_str()) {
+            Some("js" | "mjs" | "cjs") => Runner::Node,
+            // Libraries and pieces of a build look like programs too.
+            Some("so" | "dylib" | "o" | "a" | "node" | "rlib" | "rmeta" | "dll") => return Ok(()),
+            _ => Runner::Program,
+        };
+        let kind = if runner == Runner::Node { Kind::Script } else { read_kind(path) };
+        if kind != Kind::Other {
+            self.parcel.entries.push(Entry { path: name.into(), runner, problem: misfit(&kind, self.device) });
+        }
+        Ok(())
+    }
+}
+
+/// The file that package.json names as the start.
+fn start_of(package: &Value) -> Option<String> {
+    let clean = |path: &str| path.trim_start_matches("./").to_string();
+    let script = package["scripts"]["start"].as_str().and_then(|s| {
+        let mut words = s.split_whitespace();
+        (words.next() == Some("node")).then(|| words.find(|w| !w.starts_with('-')))?
+    });
+    script.or(package["main"].as_str()).map(clean)
+}
+
+/// Small letters, digits and dashes, as Stoker wants them.
+fn as_name(text: &str) -> String {
+    let text = text.rsplit('/').next().unwrap_or(text).to_lowercase();
+    let words: Vec<&str> = text.split(|c: char| !c.is_ascii_alphanumeric()).filter(|w| !w.is_empty()).collect();
+    words.join("-").chars().take(40).collect::<String>().trim_end_matches('-').to_string()
+}
+
+const USUAL: [&str; 6] = ["index", "server", "app", "main", "start", "bundle"];
+
+/// The smaller, the more likely it starts the service.
+fn rank(entry: &Entry, start: Option<&str>, is_package: bool) -> (bool, bool, bool, usize, usize) {
+    let stem = Path::new(&entry.path).file_stem().and_then(|s| s.to_str()).unwrap_or_default();
+    // "main" in package.json may leave out the ending, or name a folder.
+    let named = start.is_some_and(|s| [s.to_string(), format!("{s}.js"), format!("{s}/index.js")].contains(&entry.path));
+    let usual = USUAL.iter().position(|u| *u == stem).unwrap_or(USUAL.len());
+    (!named, entry.problem.is_some(), is_package != (entry.runner == Runner::Node), entry.path.matches('/').count(), usual)
+}
+
+/// `device` is what `uname -m` says there.
+pub fn look_at(paths: &[PathBuf], device: &str) -> Result<Parcel, SshError> {
+    let mut walk = Walk { device, parcel: Parcel::default(), foreign: Vec::new() };
+    let folder = match paths {
+        [one] if one.is_dir() => Some(one),
+        _ => None,
+    };
+    walk.parcel.paths = match folder {
+        Some(folder) => {
+            let read = fs::read_dir(folder).map_err(|e| SshError::other(format!("Can't read {} on this Mac: {e}", folder.display())))?;
+            let mut inside: Vec<PathBuf> = read.flatten().map(|e| e.path()).collect();
+            // The history of the source is of no use there, and often larger than the rest.
+            inside.retain(|p| !matches!(p.file_name().and_then(|n| n.to_str()), Some(".git" | ".DS_Store")));
+            inside.sort();
+            inside
+        }
+        None => paths.to_vec(),
+    };
+    for path in walk.parcel.paths.clone() {
+        let name = path.file_name().and_then(|n| n.to_str()).ok_or_else(|| SshError::other(format!("Can't upload {}", path.display())))?;
+        walk.look(&path, name, true)?;
+    }
+    let Walk { mut parcel, foreign, .. } = walk;
+    if parcel.files == 0 {
+        return Err(SshError::other("There are no files in it"));
+    }
+
+    let has = |name: &str| parcel.paths.iter().find(|p| p.file_name().is_some_and(|n| n == name));
+    let package = has("package.json").and_then(|p| fs::read(p).ok()).and_then(|b| serde_json::from_slice::<Value>(&b).ok());
+    let start = package.as_ref().and_then(start_of);
+    parcel.entries.sort_by_cached_key(|e| (rank(e, start.as_deref(), package.is_some()), e.path.clone()));
+    if let Some(package) = &package {
+        let needs = package["dependencies"].as_object().map_or(0, |d| d.len());
+        if needs > 0 && has("node_modules").is_none() {
+            parcel.warnings.push(format!(
+                "package.json asks for {needs} {}, but there is no node_modules folder. Run npm install on this Mac first, unless your entry file has them built in.",
+                if needs == 1 { "package" } else { "packages" }
+            ));
+        }
+    }
+    if !foreign.is_empty() {
+        parcel.warnings.push(format!(
+            "{} {} parts made for another system, which the device can't load. Install the packages for Linux on ARM.",
+            foreign.join(", "),
+            if foreign.len() == 1 { "has" } else { "have" }
+        ));
+    }
+    let stem = |path: &Path| path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    parcel.name = package.as_ref().and_then(|p| p["name"].as_str()).map(as_name).filter(|n| !n.is_empty()).unwrap_or_else(|| {
+        let first = parcel.entries.first().map(|e| e.path.trim_end_matches(".js").to_string());
+        as_name(&folder.map(|f| stem(f)).or(first).unwrap_or_else(|| stem(&parcel.paths[0])))
+    });
+    Ok(parcel)
+}
+
+/// Shows the Mac's own window to pick files and folders. Must run on the main thread. Empty if the user picked none.
+pub fn choose() -> Vec<PathBuf> {
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::{NSModalResponseOK, NSOpenPanel};
+    let Some(main) = MainThreadMarker::new() else { return Vec::new() };
+    let panel = NSOpenPanel::openPanel(main);
+    panel.setCanChooseFiles(true);
+    panel.setCanChooseDirectories(true);
+    panel.setAllowsMultipleSelection(true);
+    if panel.runModal() != NSModalResponseOK {
+        return Vec::new();
+    }
+    panel.URLs().iter().filter_map(|url| url.path()).map(|p| PathBuf::from(p.to_string())).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Folder(PathBuf);
+    impl Folder {
+        fn new(name: &str) -> Self {
+            let dir = std::env::temp_dir().join(format!("pi-remote-parcel-{}-{name}", std::process::id())).join("My App");
+            fs::create_dir_all(&dir).unwrap();
+            Folder(dir)
+        }
+        fn with(self, name: &str, bytes: impl AsRef<[u8]>) -> Self {
+            let file = self.0.join(name);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, bytes).unwrap();
+            self
+        }
+        fn look(&self, device: &str) -> Parcel {
+            look_at(&[self.0.clone()], device).unwrap()
+        }
+    }
+    impl Drop for Folder {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(self.0.parent().unwrap());
+        }
+    }
+    const MAC: &[u8] = &[0xcf, 0xfa, 0xed, 0xfe, 0x0c, 0, 0, 1];
+    fn linux(class: u8, machine: u16) -> Vec<u8> {
+        let mut bytes = vec![0u8; 64];
+        bytes[..6].copy_from_slice(&[0x7f, b'E', b'L', b'F', class, 1]);
+        bytes[18..20].copy_from_slice(&machine.to_le_bytes());
+        bytes
+    }
+
+    #[test]
+    fn finds_the_start_of_a_node_app() {
+        let app = Folder::new("node")
+            .with("package.json", r#"{"name":"@me/Water_Plants","scripts":{"start":"node --enable-source-maps ./dist/run.js"},"dependencies":{"express":"5"}}"#)
+            .with("index.js", "").with("dist/run.js", "").with("node_modules/express/index.js", "").with(".git/config", "x");
+        let found = app.look("armv6l");
+        assert_eq!((found.name.as_str(), found.entries[0].path.as_str()), ("water-plants", "dist/run.js"));
+        assert_eq!(found.entries.len(), 2, "packages are not places to start");
+        assert_eq!((found.files, found.paths.len()), (4, 4), "without .git");
+        assert!(found.warnings.is_empty());
+    }
+
+    #[test]
+    fn warns_about_packages_that_are_missing_or_made_for_the_mac() {
+        let app = Folder::new("missing").with("package.json", r#"{"main":"lib","dependencies":{"a":"1"}}"#).with("lib/index.js", "").with("app.js", "");
+        let found = app.look("aarch64");
+        assert_eq!(found.entries[0].path, "lib/index.js");
+        assert!(found.warnings[0].contains("npm install"));
+        let app = Folder::new("foreign").with("server.js", "").with("node_modules/@img/sharp/build/sharp.node", MAC).with("node_modules/ok/a.node", linux(2, ARM64));
+        let found = app.look("aarch64");
+        assert!(found.warnings.len() == 1 && found.warnings[0].starts_with("@img/sharp has"), "{:?}", found.warnings);
+    }
+
+    #[test]
+    fn tells_programs_that_fit_from_those_that_do_not() {
+        let app = Folder::new("programs").with("mac", MAC).with("pi", linux(2, ARM64)).with("pc", linux(2, 62)).with("readme.txt", "hi").with("run.sh", "#!/bin/sh\n");
+        let found = app.look("aarch64");
+        let problem = |name: &str| found.entries.iter().find(|e| e.path == name).unwrap().problem.clone();
+        assert_eq!(found.entries[0].path, "pi");
+        assert!(problem("mac").unwrap().contains("for the Mac") && problem("pc").is_some());
+        assert!(problem("pi").is_none() && problem("run.sh").is_none());
+        assert_eq!((found.name.as_str(), found.entries.len()), ("my-app", 4));
+        assert!(app.look("armv6l").entries.iter().find(|e| e.path == "pi").unwrap().problem.is_some());
+    }
+
+    #[test]
+    fn knows_when_a_program_is_too_new_for_the_first_pi() {
+        let v7 = Kind::Linux { bits: 32, machine: ARM, arm: Some(7) };
+        assert!(misfit(&v7, "armv6l").unwrap().contains("ARMv7"));
+        assert!(misfit(&v7, "armv7l").is_none() && misfit(&v7, "aarch64").is_none());
+        // A real one: the Stoker the app carries for the first Pi.
+        let stoker = include_bytes!(concat!(env!("OUT_DIR"), "/stoker-arm"));
+        assert_eq!(arm_generation(stoker), Some(6));
+        assert_eq!(arm_generation(&stoker[..5000]), None, "a torn file is no reason to crash");
+    }
+}

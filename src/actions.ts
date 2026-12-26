@@ -160,6 +160,7 @@ export function askToEmpty(items: { trashName: string; from: string }[] | null, 
 // ---- uploads, one after the other ----
 
 let nextUpload = 1
+export const newUpload = () => nextUpload++
 let line: Promise<unknown> = Promise.resolve()
 const change = (id: number, part: Partial<Upload>) => set((s) => ({ uploads: s.uploads.map((u) => (u.id === id ? { ...u, ...part } : u)) }))
 export const hideUpload = (id: number) => set((s) => ({ uploads: s.uploads.filter((u) => u.id !== id) }))
@@ -183,7 +184,7 @@ export async function startUpload(paths: string[], folder: string, as: As) {
 }
 
 function addToLine(paths: string[], folder: string, replace: boolean, as: As) {
-  const id = nextUpload++
+  const id = newUpload()
   const device = get().device
   if (!device) return
   set((s) => ({ uploads: [...s.uploads, { id, title: some(paths.map(fileName)), folder, as, sent: 0, total: 0, state: 'waiting', slow: false, message: null, retry: null }] }))

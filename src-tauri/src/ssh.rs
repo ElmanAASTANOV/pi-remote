@@ -10,7 +10,7 @@ use crate::login::Logins;
 use serde::Serialize;
 use std::collections::{HashMap, VecDeque};
 use std::fs::{self, OpenOptions};
-use std::io::Write;
+use std::io::{Read, Write};
 use std::net::ToSocketAddrs;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
@@ -28,6 +28,8 @@ const PASSWORD_NOT_USED: i32 = 30;
 const WAIT: &str = r##"IFS= read -r n && l=$(head -c "$n") && case $l in *"#whole") eval "$l" ;; *) exit 255 ;; esac"##;
 /// Sessions kept open ahead of time.
 const SPARES: usize = 2;
+/// How long to leave the shared connection alone after it was full.
+const FULL_FOR: Duration = Duration::from_secs(20);
 /// Commands that run at the same time. sshd allows 10 sessions, and terminals, readings and spare ones need some too.
 const AT_ONCE: usize = 4;
 
@@ -55,6 +57,8 @@ pub enum ErrorKind {
     WrongPassword,
     NoAdmin,
     Stopped,
+    /// The device takes no more sessions on the shared connection.
+    Full,
     Other,
 }
 
@@ -82,7 +86,9 @@ impl SshError {
 
     pub(crate) fn from_stderr(stderr: &str) -> Self {
         let has = |s: &str| stderr.contains(s);
-        let kind = if has("REMOTE HOST IDENTIFICATION HAS CHANGED") {
+        let kind = if is_full(stderr.as_bytes()) {
+            ErrorKind::Full
+        } else if has("REMOTE HOST IDENTIFICATION HAS CHANGED") {
             ErrorKind::HostKeyChanged
         } else if has("Host key verification failed") {
             ErrorKind::HostKeyUnknown
@@ -115,6 +121,18 @@ pub struct Snapshot {
     /// When it was read, in milliseconds since 1970.
     pub taken_at: u64,
     pub elapsed_ms: u64,
+    /// Something that went wrong on the Mac, though the reading is fine.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub trouble: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Settings {
+    pub address: String,
+    pub user: String,
+    pub port: u16,
+    /// Says if the keychain holds one. The password itself takes another question.
+    pub password: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -150,12 +168,35 @@ struct Line {
     /// Held while the connection opens.
     opening: Mutex<Opening>,
     spares: Mutex<VecDeque<Child>>,
+    /// When the device last refused a session. The backup connection takes over for a while then.
+    full: Mutex<Option<Instant>>,
 }
 
 #[derive(Default)]
 struct Opening {
     /// How the last try ended, for those that waited for it.
     failed: Option<SshError>,
+}
+
+impl Line {
+    fn is_full(&self) -> bool {
+        self.full.lock().unwrap().is_some_and(|t| t.elapsed() < FULL_FOR)
+    }
+
+    /// Spare sessions end when the connection breaks, or at once if the device takes no more of them.
+    fn drop_ended(&self, spares: &mut VecDeque<Child>) {
+        spares.retain_mut(|c| {
+            if matches!(c.try_wait(), Ok(None)) {
+                return true;
+            }
+            let mut says = Vec::new();
+            let _ = c.stderr.take().map(|mut e| e.read_to_end(&mut says));
+            if is_full(&says) {
+                *self.full.lock().unwrap() = Some(Instant::now());
+            }
+            false
+        });
+    }
 }
 
 impl Ssh {
@@ -170,6 +211,11 @@ impl Ssh {
         // New for each start of the app. A connection left over from a crash would skip the host key check.
         // macOS allows about 100 characters for a socket path, so the name stays short.
         self.sockets.join(format!("{:016x}", fnv1a(&format!("{} {}", self.run, device.id))))
+    }
+
+    /// A second connection, for when the first one takes no more sessions. Most of the time there is none.
+    fn backup(&self, device: &Device) -> PathBuf {
+        self.socket(device).with_extension("b")
     }
 
     fn base_args(&self, device: &Device) -> Vec<String> {
@@ -206,7 +252,7 @@ impl Ssh {
             args.extend(["-o".into(), option.into()]);
         }
         args.extend(["-o".into(), format!("ControlPath={}", self.socket(device).display())]);
-        if let Some(name) = self.local_names.lock().unwrap().get(&device.id) {
+        if let Some(name) = self.local_names.lock().unwrap().get(&device.id).or(device.address.as_ref()) {
             args.extend(["-o".into(), format!("HostName={name}")]);
         }
         if let Some(port) = device.port {
@@ -235,12 +281,12 @@ impl Ssh {
 
     /// Opens sessions ahead of time, but only on a connection that stands.
     fn keep_spares(&self, device: &Device) {
-        if !self.socket(device).exists() {
+        let line = self.line(device);
+        if !self.socket(device).exists() || line.is_full() {
             return;
         }
-        let line = self.line(device);
         let mut spares = line.spares.lock().unwrap();
-        spares.retain_mut(|c| matches!(c.try_wait(), Ok(None)));
+        line.drop_ended(&mut spares);
         while spares.len() < SPARES {
             let mut command = Command::new("/usr/bin/ssh");
             // If the shared connection takes no more sessions, ssh would open another connection. The proxy stops that.
@@ -254,20 +300,38 @@ impl Ssh {
     }
 
     /// Runs a command line in a session on the shared connection. Its input has to begin with the bytes given back.
-    pub fn start(&self, device: &Device, command_line: &str) -> Result<(Child, Vec<u8>), SshError> {
+    /// A `spare` one may turn out to be refused by a device that has too many. Any other goes
+    /// over the backup connection.
+    pub fn start(&self, device: &Device, command_line: &str, spare: bool) -> Result<(Child, Vec<u8>), SshError> {
         let line = self.line(device);
-        let spare = {
+        let waiting = {
             let mut spares = line.spares.lock().unwrap();
-            spares.retain_mut(|c| matches!(c.try_wait(), Ok(None))); // they end when the connection breaks
-            spares.pop_front()
+            line.drop_ended(&mut spares);
+            if spare { spares.pop_front() } else { None }
         };
-        let child = match spare {
+        let child = match waiting {
             Some(child) => child,
+            None if !spare || line.is_full() => self.backup_session(device)?,
             None => self.new_session(device, &line)?,
         };
         self.keep_spares(device);
         let whole = format!("{command_line} #whole");
         Ok((child, format!("{}\n{whole}", whole.len()).into_bytes()))
+    }
+
+    fn backup_session(&self, device: &Device) -> Result<Child, SshError> {
+        *self.line(device).full.lock().unwrap() = Some(Instant::now());
+        let mut command = Command::new("/usr/bin/ssh");
+        command.envs(self.logins.env(&device.id)).args(self.over_backup(device)).args(self.base_args(device));
+        command.args(["-T", "--", &device.target, &waiting()]);
+        let command = command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+        command.spawn().map_err(|e| SshError::other(format!("Can't run ssh: {e}")))
+    }
+
+    /// ssh takes the first value it sees, so these have to come before `base_args`.
+    fn over_backup(&self, device: &Device) -> [String; 6] {
+        let path = format!("ControlPath={}", self.backup(device).display());
+        ["-o".into(), path, "-o".into(), "ControlMaster=auto".into(), "-o".into(), "ControlPersist=60".into()]
     }
 
     /// If the connection does not stand yet, the first one to come here opens it. The others wait and share the result,
@@ -319,8 +383,18 @@ impl Ssh {
         }
         *self.one_ended.wait_while(self.running.lock().unwrap(), |n| *n >= AT_ONCE).unwrap() += 1;
         let _turn = Turn(self);
-        let (child, start) = self.start(device, command_line)?;
-        finish(child, &[&start, input].concat())
+        let run = |spare| {
+            let (child, start) = self.start(device, command_line, spare)?;
+            finish(child, &[&start, input].concat())
+        };
+        let mut output = run(true)?;
+        if output.status.code() == Some(255) && is_full(&output.stderr) {
+            output = run(false)?; // nothing of it ran yet
+        }
+        if is_full(&output.stderr) {
+            output.stderr = without_ssh_notes(&output.stderr);
+        }
+        Ok(output)
     }
 
     /// A connection of its own for long transfers, so they don't hold up clicks on the shared one.
@@ -448,6 +522,7 @@ impl Ssh {
                 text: text[start..].to_string(),
                 taken_at: now_ms(),
                 elapsed_ms: started.elapsed().as_millis() as u64,
+                trouble: None,
             }),
             _ => Err(SshError::from_stderr(&String::from_utf8_lossy(&output.stderr))),
         }
@@ -461,6 +536,17 @@ impl Ssh {
         Ok(move |key: &str| {
             let value = resolved.lines().find_map(|l| l.strip_prefix(key)?.strip_prefix(' '));
             value.filter(|v| *v != "none").map(String::from)
+        })
+    }
+
+    /// Where ssh would go for this device, and as whom.
+    pub fn settings(&self, device: &Device) -> Result<Settings, SshError> {
+        let get = self.resolve(device)?;
+        Ok(Settings {
+            address: get("hostname").unwrap_or_else(|| device.target.clone()),
+            user: get("user").unwrap_or_default(),
+            port: get("port").and_then(|p| p.parse().ok()).unwrap_or(22),
+            password: false,
         })
     }
 
@@ -536,12 +622,12 @@ impl Ssh {
         Ok(HostKey { host, fingerprints, lines, file: expand_home(file) })
     }
 
-    /// The arguments for an interactive shell, on the shared connection or one of its own. For another user, sudo itself asks for the
+    /// The arguments for an interactive shell, on the shared connection or the backup. For another user, sudo itself asks for the
     /// password there if it wants one.
     pub fn shell_args(&self, device: &Device, user: Option<&str>, shared: bool) -> Vec<String> {
         let mut args = Vec::new();
         if !shared {
-            args.extend(["-o".into(), "ControlPath=none".into()]); // the first value counts
+            args.extend(self.over_backup(device));
         }
         args.extend(self.base_args(device));
         args.extend(["-tt".into(), "-o".into(), "ControlMaster=no".into(), "--".into(), device.target.clone()]);
@@ -549,7 +635,7 @@ impl Ssh {
         args
     }
 
-    /// Closes the shared connection. It's fine if there is none.
+    /// Closes the shared connection and the backup. It's fine if there is none.
     pub fn disconnect(&self, device: &Device) {
         if let Some(line) = self.lines.lock().unwrap().remove(&self.socket(device)) {
             for mut child in std::mem::take(&mut *line.spares.lock().unwrap()) {
@@ -557,16 +643,16 @@ impl Ssh {
                 let _ = child.wait();
             }
         }
-        if !self.socket(device).exists() {
-            return;
+        for socket in [self.socket(device), self.backup(device)].iter().filter(|s| s.exists()) {
+            let _ = Command::new("/usr/bin/ssh")
+                .args(["-o", &format!("ControlPath={}", socket.display())])
+                .args(self.base_args(device))
+                .args(["-O", "exit", "--", &device.target])
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status();
         }
-        let _ = Command::new("/usr/bin/ssh")
-            .args(self.base_args(device))
-            .args(["-O", "exit", "--", &device.target])
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status();
     }
 }
 
@@ -619,6 +705,18 @@ fn takes_password(stderr: &str) -> bool {
 /// Quotes text so the shell on the device takes it as one word, whatever it contains.
 fn quote(text: &str) -> String {
     format!("'{}'", text.replace('\'', r"'\''"))
+}
+
+/// A device takes 10 sessions on one connection, unless its owner changed that.
+fn is_full(says: &[u8]) -> bool {
+    String::from_utf8_lossy(says).contains("Session open refused by peer")
+}
+
+/// What ssh itself says when it opens another connection instead.
+fn without_ssh_notes(says: &[u8]) -> Vec<u8> {
+    let text = String::from_utf8_lossy(says);
+    let ours = |l: &&str| !l.starts_with("mux_client_") && !l.starts_with("ControlSocket ");
+    text.split_inclusive('\n').filter(ours).collect::<String>().into_bytes()
 }
 
 /// The command for a session that waits, for whatever shell the user has on the device.

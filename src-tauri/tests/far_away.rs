@@ -140,7 +140,7 @@ fn half_a_command_never_runs() {
     let line = format!("rm -- '{f}/one' '{f}/two' #whole");
     // The input ends early, at every place. Only the whole line may do something.
     for keep in [0, 4, line.find(" '/").unwrap() + 8 + f.len(), line.len() - 1] {
-        let (mut child, _) = b.ssh.start(&d, "true").unwrap();
+        let (mut child, _) = b.ssh.start(&d, "true", true).unwrap();
         child.stdin.take().unwrap().write_all(format!("{}\n{}", line.len(), &line[..keep]).as_bytes()).unwrap();
         assert!(!child.wait().unwrap().success());
         assert_eq!(b.ssh.list_folder(&d, &f).unwrap().entries.len(), 2, "after {keep} bytes");

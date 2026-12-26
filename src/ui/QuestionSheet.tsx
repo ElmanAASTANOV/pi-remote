@@ -9,7 +9,7 @@ export function QuestionSheet() {
   }
   const last = question.answers.length - 1
   // Escape takes the answer that does nothing.
-  const harmless = question.answers.find((a) => ['Cancel', 'Go back', 'Keep'].includes(a.label))
+  const harmless = question.answers.find((a) => ['Cancel', 'Go back', 'Keep', 'Not now'].includes(a.label))
   return (
     <div className="veil">
       <div className="sheet small" role="alertdialog" aria-labelledby="question-title" onKeyDown={(e) => e.key === 'Escape' && harmless && answer(harmless)}>

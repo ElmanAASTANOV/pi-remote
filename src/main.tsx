@@ -1,6 +1,7 @@
 import '@xterm/xterm/css/xterm.css'
 import './styles.css'
 import './settings.css'
+import './services.css'
 import { createRoot } from 'react-dom/client'
 import { backend } from './backend'
 import { watchDrags } from './drag'
