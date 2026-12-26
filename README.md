@@ -55,6 +55,13 @@ It also works with other Linux machines you reach over SSH. Debian and systems m
       See, add, change and delete accounts, or open a window as somebody else.
     </td>
   </tr>
+  <tr>
+    <td colspan="2" valign="top">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/services-dark.webp"><img src="site/img/services-light.webp" alt="Service Manager with three services, their address and what each one uses"></picture>
+      <h3>Service Manager</h3>
+      Keep your own Node apps and programs running. They start with the Pi and start again when they fail. <a href="#service-manager-and-stoker">Stoker</a>, a small program on the Pi, does the work.
+    </td>
+  </tr>
 </table>
 
 ## Install it

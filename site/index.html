@@ -33,7 +33,7 @@
         <a class="button" href="Pi-Remote.dmg" download>Download for Mac</a>
         <a class="button quiet needs-room" href="demo/index.html?open=Pi%20Zero%202" data-demo>Try it in the browser</a>
       </p>
-      <p class="fine">Version 0.1, 4 MB, for Macs with an Apple chip</p>
+      <p class="fine">Version 0.1, 5 MB, for Macs with an Apple chip</p>
       <p class="fine small-only">Open this page on a computer to try the app in the browser.</p>
     </div>
     <figure class="board">
@@ -76,6 +76,15 @@
             <p>CPU, memory, network, ports and folder for each one, as a tree or a list. Search for a port to find out who uses it. Quit a process or read its log in the same window.</p>
           </div>
           <picture><source media="(prefers-color-scheme: dark)" srcset="img/processes-dark.webp"><img loading="lazy" src="img/processes-light.webp" width="2240" height="1400" alt="The process tree, with details of one process on the right"></picture>
+        </article>
+
+        <article class="panel ember across flip">
+          <div class="words">
+            <h3>Keep your own apps running</h3>
+            <p>Drop a Node app or a finished program on Service Manager. It starts with the Pi, and starts again when it fails. Pass port 80 on to 3000, read its log, and see what it uses.</p>
+            <p>For this the app puts Stoker on the Pi, a small program written in Rust. It asks you first.</p>
+          </div>
+          <picture><source media="(prefers-color-scheme: dark)" srcset="img/services-dark.webp"><img loading="lazy" src="img/services-light.webp" width="2120" height="1280" alt="Service Manager with three services, their address and what each one uses"></picture>
         </article>
 
         <article class="panel sea">
