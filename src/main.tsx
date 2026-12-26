@@ -5,12 +5,14 @@ import './services.css'
 import './clock.css'
 import './bluetooth.css'
 import './speed.css'
+import './update.css'
 import { createRoot } from 'react-dom/client'
 import { backend } from './backend'
 import { watchDrags } from './drag'
 import { frontWindow, lastSession, loadDevices, openApp, openDevice, quit, refresh, requestClose, savers, switchUser, useApp } from './store'
 import { closeTab, newTab } from './tabs'
 import { loadTextSize } from './textSize'
+import { lookByHand, startUpdates } from './update'
 import { App } from './ui/App'
 import { loadWallpaper } from './wallpaper'
 
@@ -22,6 +24,7 @@ backend.onMenu((item) => {
   const front = frontWindow(windows)
   if (useApp.getState().question) return // answer that first
   if (item === 'quit') quit()
+  if (item === 'update') void lookByHand()
   if (item === 'close' && front) front.app === 'terminal' ? closeTab(front.id) : requestClose(front.id)
   if (item === 'save' && front) void savers.get(front.id)?.()
   if (item === 'refresh') void refresh()
@@ -42,6 +45,7 @@ window.addEventListener('contextmenu', (e) => {
 
 watchDrags()
 void loadWallpaper()
+void startUpdates()
 
 const before = lastSession()
 void backend.started().then(loadDevices).then(async () => {

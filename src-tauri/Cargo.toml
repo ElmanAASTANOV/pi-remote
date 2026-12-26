@@ -21,6 +21,7 @@ security-framework = { version = "3", default-features = false } # the keychain,
 objc2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSString", "NSURL"] }
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSOpenPanel", "NSPanel", "NSResponder", "NSSavePanel", "NSWindow"] }
+tauri-plugin-updater = { version = "2.14.1", default-features = false, features = ["native-tls"] }
 
 [profile.release]
 lto = true

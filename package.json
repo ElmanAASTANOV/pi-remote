@@ -14,6 +14,7 @@
     "app:dmg": "CI=true scripts/with-rust tauri build --bundles app,dmg",
     "test:ssh": "scripts/with-rust cargo test --manifest-path src-tauri/Cargo.toml",
     "try": "scripts/try",
+    "release": "scripts/release",
     "site:build": "scripts/site",
     "site": "scripts/site && vite preview --outDir dist-site --port 1422 --host 127.0.0.1",
     "fake-pi": "test/fake-pi/up.sh",

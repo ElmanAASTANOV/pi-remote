@@ -1,0 +1,20 @@
+/* news about a new version of the app */
+.update-card { position: fixed; z-index: 4600; top: calc(var(--menu-bar) + 10px); right: 12px; width: min(calc(340 * var(--px)), calc(100% - 24px)); max-height: calc(100% - var(--menu-bar) - 24px); overflow: auto; display: grid; gap: 12px; padding: 14px; border-radius: 16px; background: var(--window); box-shadow: 0 0 0 .5px var(--edge), 0 14px 40px #0005; animation: slide-in .28s cubic-bezier(.2, .9, .3, 1); }
+@keyframes slide-in { from { transform: translateX(40px); opacity: 0; } }
+.update-card header { display: flex; align-items: center; gap: 11px; }
+.update-card header > div { flex: 1; min-width: 0; display: grid; }
+.update-card .x { align-self: start; flex: none; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 11px; color: var(--dim); }
+.update-card .x:hover { background: var(--hover); color: var(--text); }
+.update-card .buttons { margin: 0; }
+.update-sign { flex: none; display: grid; place-items: center; width: calc(42 * var(--px)); height: calc(42 * var(--px)); border-radius: 26%; color: #fff; background: linear-gradient(150deg, #3f8d91, #15324a); box-shadow: inset 0 1px 0 #ffffff4d, 0 2px 6px #0003; }
+.news { display: grid; gap: 4px; padding-left: 17px; list-style: disc; max-height: 180px; overflow: auto; }
+.group > .news { padding: 11px 15px 12px 32px; max-height: none; }
+.update-load { display: grid; gap: 5px; }
+.update-load .meter { margin: 0; }
+.update-hero { display: flex; align-items: center; gap: 16px; }
+.update-hero > div { flex: 1; min-width: 0; }
+.update-hero .pill { margin-right: 14px; color: var(--text); }
+.update-hero .update-sign { width: calc(68 * var(--px)); height: calc(68 * var(--px)); }
+.version-line { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); padding: 3px 10px; border-radius: 8px; font-size: calc(12 * var(--px)); color: #fff; text-shadow: 0 1px 3px #000a; }
+.version-line:hover { background: #00000033; }
+@media (prefers-reduced-motion: reduce) { .update-card { animation: none; } }

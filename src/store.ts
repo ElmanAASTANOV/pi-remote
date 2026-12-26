@@ -7,7 +7,7 @@ import { menuBar, useTextSize } from './textSize'
 import { forgetAnswers } from './waiting'
 
 export type AppName = 'files' | 'monitor' | 'settings' | 'jobs' | 'services' | 'terminal' | 'editor'
-export type SettingsPage = 'about' | 'network' | 'bluetooth' | 'storage' | 'users' | 'time' | 'look'
+export type SettingsPage = 'about' | 'network' | 'bluetooth' | 'storage' | 'users' | 'time' | 'look' | 'updates'
 
 export interface Win {
   id: number
@@ -239,6 +239,7 @@ export function leaveNow() {
 }
 
 export const quit = () => whenSafe('quit', () => backend.quit())
+export const restartApp = () => whenSafe('restart', () => backend.restartApp())
 
 // ---- the desktop folder ----
 

@@ -329,10 +329,11 @@ input[type=checkbox] { accent-color: var(--accent); margin: 0; }
 
 /* what lies on the desktop */
 .backdrop { position: absolute; inset: var(--menu-bar) 0 0; outline: 0; }
-.items { position: absolute; inset: 10px 12px 92px; display: grid; direction: rtl; grid-auto-flow: column; grid-template-rows: repeat(auto-fill, calc(92 * var(--px))); grid-auto-columns: calc(92 * var(--px)); justify-content: start; gap: 6px; overflow: auto hidden; pointer-events: none; }
-.item { direction: ltr; pointer-events: auto; padding: 6px 4px; border-radius: 9px; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+.items { position: absolute; inset: 10px 12px; direction: rtl; overflow: auto hidden; pointer-events: none; }
+.item { position: absolute; width: calc(92 * var(--px)); height: calc(92 * var(--px)); direction: ltr; pointer-events: auto; padding: 6px 4px; border-radius: 9px; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
 .item-icon { width: 52px; height: 46px; flex: none; filter: drop-shadow(0 2px 3px #0004); }
 .item-name { max-width: 100%; padding: 0 5px; border-radius: 4px; font-size: calc(12 * var(--px)); font-weight: 550; line-height: 1.25; color: #fff; text-shadow: 0 1px 3px #000a, 0 0 1px #000a; text-align: center; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.item.dragged { z-index: 1; opacity: .8; }
 .item[aria-selected=true] .item-icon { background: #00000033; border-radius: 7px; }
 .item[aria-selected=true] .item-name { background: var(--accent); color: var(--on-accent); text-shadow: none; }
 .item .name-box { width: calc(88 * var(--px)); margin: 0; font-size: calc(12 * var(--px)); text-align: center; }

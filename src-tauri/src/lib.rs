@@ -12,6 +12,7 @@ pub mod ssh;
 pub mod stoker;
 pub mod terminal;
 pub mod trash;
+pub mod update;
 pub mod upload;
 pub mod users;
 pub mod wifi;
@@ -780,6 +781,7 @@ fn menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<Wry>> {
         .items(&[
             &SubmenuBuilder::new(app, "Pi Remote")
                 .about(Some(AboutMetadata::default()))
+                .text("update", "Look for Updates…")
                 .separator()
                 .hide()
                 .hide_others()
@@ -803,6 +805,8 @@ fn menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<Wry>> {
 
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(update::Found::default())
         .menu(menu)
         .on_menu_event(|app, event| {
             match event.id().as_ref() {
@@ -851,7 +855,8 @@ pub fn run() {
             set_unsaved, quit, trash, delete_forever, list_trash, put_back, empty_trash, upload, stop_upload,
             bluetooth, search_bluetooth, change_bluetooth, pair_bluetooth, show_bluetooth, tell_watch, watch, stop_watch, process_details, process_log, end_processes, wifi, wifi_details, wifi_password, edit_wifi, save_wifi, set_wifi_password, change_wifi, join_wifi,
             users, add_user, set_user_password, set_admin, delete_user, time_facts, set_time_zone, set_auto_time, set_clock, power, came_back, speed, try_speed, test_speed, settle_speed, space, give_password, screen_started, save_wallpaper, load_wallpaper,
-            look, set_look, stoker_state, stoker_install, stoker_uninstall, stoker_call, stoker_watch, stoker_logs, folder_size, open_web, look_at_files, choose_files
+            look, set_look, stoker_state, stoker_install, stoker_uninstall, stoker_call, stoker_watch, stoker_logs, folder_size, open_web, look_at_files, choose_files,
+            update::app_version, update::look_for_update, update::install_update, update::restart_app
         ])
         .build(tauri::generate_context!())
         .expect("the app could not start")

@@ -26,6 +26,8 @@ const more = made
 const text = query.has('model') ? more.replace('Raspberry Pi Zero 2 W Rev 1.0', query.get('model')!) : more
 let fail = query.get('fail')
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
+/** What the demo says about a newer version of the app: ?update has one, =fails can't install it, =offline can't ask. */
+const update = query.get('update')
 const ping = Number(query.get('ping') ?? 0)
 const snapshot = (age: number): Snapshot => ({ text: time.fresh(text), takenAt: Date.now() - age, elapsedMs: 640 })
 const devices: Device[] = [
@@ -304,7 +306,7 @@ const answers: Backend = {
   async openShell(on, _cols, _rows, onData, onClosed) {
     const say = (s: string) => onData(new TextEncoder().encode(s))
     const prompt = `\x1b]0;${me(on)}@pi-zero: ~\x07\x1b[1;32m${me(on)}@pi-zero\x1b[0m:\x1b[1;34m~\x1b[0m $ `
-    say(`Demo shell. It repeats what you type.\r\n${prompt}`)
+    say(`This is the demo with a made-up Pi, so commands do nothing here.\r\nIn the Mac app, this is a real shell on your Pi.\r\n${prompt}`)
     return {
       write: (d) => (d === '\x04' ? onClosed(0) : say(d === '\r' ? `\r\n${prompt}` : d === '\x7f' ? '\b \b' : d)),
       resize: () => {},
@@ -312,6 +314,16 @@ const answers: Backend = {
     }
   },
   onMenu: () => {},
+  appVersion: async () => '0.1.0',
+  async lookForUpdate() {
+    await wait(700)
+    if (update === 'offline') throw 'GitHub did not answer. Check if this Mac is online, then try again.'
+    return update === null ? null : { version: '0.2.0', notes: 'Bluetooth, date and time, and the GPU\nIcons on the desktop stay where you put them\nThe app updates itself' }
+  },
+  async installUpdate(onPart) {
+    for (let i = 1; i <= 20; i++) { await wait(90); onPart(i / 20); if (update === 'fails' && i === 12) throw 'The download is not signed with the key of this app, so it was not installed.' }
+  },
+  restartApp: () => location.reload(),
   autoOpen: async () => query.get('open'),
   report: () => {},
 }

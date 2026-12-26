@@ -4,6 +4,7 @@ import { leaveDevice, loadDevices, openDevice, useApp } from '../store'
 import { explain } from './errors'
 import { Icon } from './icons'
 import { PasswordBox, Remember } from './PasswordBox'
+import { VersionLine } from './UpdateCard'
 
 export function DevicePicker() {
   const { devices, listError, device: opening, reading, error, hostKey, login } = useApp()
@@ -38,6 +39,7 @@ export function DevicePicker() {
           )}
         </section>
       )}
+      <VersionLine />
     </main>
   )
 }

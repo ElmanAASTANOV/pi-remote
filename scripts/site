@@ -4,4 +4,8 @@ cd "$(dirname "$0")/.." || exit 1
 DMG=$(ls -t src-tauri/target/release/bundle/dmg/*.dmg 2>/dev/null | head -n 1)
 [ -n "$DMG" ] || { echo 'Build the DMG first: pnpm app:dmg'; exit 1; }
 VITE_DEMO=1 node_modules/.bin/vite build --base ./ --outDir dist-site/demo --emptyOutDir --logLevel warn || exit 1
-cp -R site/. dist-site/ && cp "$DMG" dist-site/Pi-Remote.dmg && echo "The website is in dist-site"
+cp -R site/. dist-site/ && cp "$DMG" dist-site/Pi-Remote.dmg || exit 1
+# The page names the version and size of the DMG that lies next to it.
+VERSION=$(basename "$DMG" | sed 's/^[^_]*_\([^_]*\)_.*/\1/')
+SIZE=$((($(wc -c <"$DMG") + 500000) / 1000000))
+sed "s/Version [0-9.]*, [0-9]* MB/Version $VERSION, $SIZE MB/" site/index.html >dist-site/index.html && echo "The website is in dist-site"

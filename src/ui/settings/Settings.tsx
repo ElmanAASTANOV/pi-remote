@@ -8,6 +8,7 @@ import { NetworkPage } from './NetworkPage'
 import { Tile, type Tint } from './parts'
 import { StoragePage } from './StoragePage'
 import { TimePage } from './TimePage'
+import { UpdatesPage } from './UpdatesPage'
 import { UsersPage } from './UsersPage'
 
 export function Settings() {
@@ -22,7 +23,10 @@ export function Settings() {
       { id: 'users', name: 'Users', icon: 'people', tint: 'berry', shown: true },
       { id: 'time', name: 'Date & Time', icon: 'clock', tint: 'green', shown: true },
     ],
-    [{ id: 'look', name: 'Appearance', icon: 'picture', tint: 'orange', shown: true }],
+    [
+      { id: 'look', name: 'Appearance', icon: 'picture', tint: 'orange', shown: true },
+      { id: 'updates', name: 'App updates', icon: 'refresh', tint: 'slate', shown: true },
+    ],
   ]
   const current = groups.flat().some((p) => p.id === page && p.shown) ? page : 'about'
   const show = (settingsPage: SettingsPage) => useApp.setState({ settingsPage })
@@ -49,6 +53,7 @@ export function Settings() {
       {current === 'users' && <UsersPage />}
       {current === 'time' && <TimePage />}
       {current === 'look' && <LookPage />}
+      {current === 'updates' && <UpdatesPage />}
     </div>
   )
 }

@@ -5,6 +5,7 @@ import { Menu } from './Menu'
 import { LoginSheet, PasswordSheet } from './PasswordSheet'
 import { QuestionSheet } from './QuestionSheet'
 import { TrustSheet } from './TrustSheet'
+import { UpdateCard } from './UpdateCard'
 import { Wallpaper } from './Wallpaper'
 import { BluetoothSheet } from './BluetoothSheet'
 import { WifiSheet } from './WifiSheet'
@@ -15,6 +16,7 @@ export function App() {
     <>
       <Wallpaper />
       {ready ? <Desktop /> : <DevicePicker />}
+      <UpdateCard />
       <TrustSheet />
       <LoginSheet />
       <WifiSheet />

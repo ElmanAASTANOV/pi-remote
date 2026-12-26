@@ -2,6 +2,7 @@
 import { backend, toSshError, type Entry, type Trashed } from './backend'
 import { joinPath, nameProblem, opensAs, parentOf } from './files'
 import { edit, folderNow, knowNew, leaveTrash, moveKnown, newEntry, settledAt } from './folders'
+import { placeRenamed } from './places'
 import { explain } from './ui/errors'
 import { ask, BAD_NEWS_STAYS, desktopFolder, fileName, filesChanged, onDevice, openApp, pathRenamed, tell, trustAgain, useApp, type Upload } from './store'
 
@@ -48,9 +49,12 @@ export function renameItem(folder: string, from: string, to: string, as: As): st
   if (wrong) return wrong
   const [old, now] = [joinPath(folder, from), joinPath(folder, to)]
   pathRenamed(old, now)
+  const device = useApp.getState().device?.id
+  placeRenamed(device, folder, from, to)
   const back = moveKnown(old, now)
   edit(folder, { kind: 'rename', from, to }, [old, now], () => onDevice(as, (on) => backend.rename(on, folder, from, to))).then(filesChanged, (e) => {
     pathRenamed(now, old)
+    placeRenamed(device, folder, to, from)
     back()
     tell({ bad: true, text: `${from} keeps its name. ${toSshError(e).message}` })
     filesChanged()

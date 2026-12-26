@@ -33,7 +33,7 @@
         <a class="button" href="Pi-Remote.dmg" download>Download for Mac</a>
         <a class="button quiet needs-room" href="demo/index.html?open=Pi%20Zero%202" data-demo>Try it in the browser</a>
       </p>
-      <p class="fine">Version 0.1, 5 MB, for Macs with an Apple chip</p>
+      <p class="fine">Version 0.2.0, 6 MB, for Macs with an Apple chip</p>
       <p class="fine small-only">Open this page on a computer to try the app in the browser.</p>
     </div>
     <figure class="board">
@@ -60,7 +60,7 @@
     <div class="wide">
       <div><strong>0</strong><p>programs installed on the Pi, unless you turn on Stoker. The app sends short shell scripts over SSH and reads what they print.</p></div>
       <div><strong>1</strong><p>SSH key, the one you already use, or the password of your Pi. Devices come from your own SSH config, or you add them by hand.</p></div>
-      <div><strong>7 MB</strong><p>on your Mac. The app draws with the web view that macOS already has.</p></div>
+      <div><strong>8 MB</strong><p>on your Mac. The app draws with the web view that macOS already has.</p></div>
     </div>
     <p class="wide promise">Connecting only reads. Files, users, networks and processes change only when you say so.</p>
   </section>
@@ -209,8 +209,9 @@
         <details><summary>What is Stoker?</summary><p>A small program that keeps your own apps running on the Pi. It starts them with the Pi, starts them again when they fail, and tells the app how much CPU, memory, network and disk each one uses. The Service Manager installs it only after you agree, and can remove it again.</p></details>
         <details><summary>Does it act as root?</summary><p>Only when you ask it to, one window at a time, through <code>sudo</code>. The System Monitor also reads as root if <code>sudo</code> needs no password, to see all processes.</p></details>
         <details><summary>What does it keep on my Mac?</summary><p>The list of devices and the last values it read, in a folder only you can open. Your Pi's password goes into the Mac's keychain, if you let it. Wi-Fi and user passwords are never kept.</p></details>
+        <details><summary>How do I get new versions?</summary><p>The app looks for one on GitHub when it starts, tells you what is new and asks. If you like, it updates by itself from then on. It installs only files signed with its own key.</p></details>
         <details><summary>What do I need for the Wi-Fi settings?</summary><p>NetworkManager on the device. Raspberry Pi OS uses it since version 12.</p></details>
-        <details><summary>What has it been tested on?</summary><p>Mostly on Debian 12 and 13 in containers that act like a Pi, and so far only a little on a real Pi Zero W. Treat version 0.1 as an early build.</p></details>
+        <details><summary>What has it been tested on?</summary><p>Mostly on Debian 12 and 13 in containers that act like a Pi, and so far only a little on a real Pi Zero W. Treat it as an early build.</p></details>
       </div>
     </div>
   </section>

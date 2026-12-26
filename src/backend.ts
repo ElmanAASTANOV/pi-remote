@@ -339,6 +339,12 @@ export interface Backend {
   started(): Promise<void>
   setUnsaved(unsaved: boolean): void
   quit(): void
+  appVersion(): Promise<string>
+  /** The newest version on GitHub, or null if this one is the newest. */
+  lookForUpdate(): Promise<{ version: string; notes: string } | null>
+  /** Downloads the version found last and puts it in place. It runs after a restart of the app. */
+  installUpdate(onPart: (part: number) => void): Promise<void>
+  restartApp(): void
   onMenu(handler: (item: string) => void): void
   autoOpen(): Promise<string | null>
   report(line: string): void
@@ -488,6 +494,14 @@ async function tauri(): Promise<Backend> {
     started: () => invoke('screen_started'),
     setUnsaved: (unsaved) => void invoke('set_unsaved', { unsaved }),
     quit: () => void invoke('quit'),
+    appVersion: () => invoke('app_version'),
+    lookForUpdate: () => invoke('look_for_update'),
+    installUpdate(onPart) {
+      const part = new Channel<number>()
+      part.onmessage = onPart
+      return invoke('install_update', { part })
+    },
+    restartApp: () => void invoke('restart_app'),
     onMenu: (handler) => void listen<string>('menu', (e) => handler(e.payload)),
     autoOpen: () => invoke('auto_open'),
     report: (line) => void invoke('report', { line }),

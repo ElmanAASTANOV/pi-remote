@@ -14,7 +14,7 @@ Pi Remote is a light Mac app that opens a macOS style desktop for a Raspberry Pi
 It also works with other Linux machines you reach over SSH. Debian and systems made from it fit best.
 
 > [!NOTE]
-> Version 0.1 is an early build. It has been tested mostly on Debian 12 and 13 in containers that act like a Pi, and so far only a little on a real Pi Zero W.
+> This is an early build. It has been tested mostly on Debian 12 and 13 in containers that act like a Pi, and so far only a little on a real Pi Zero W.
 
 ## What it does
 
@@ -80,7 +80,7 @@ There is more: a calendar and the date and time of the Pi, restart and shut down
 
 ## Install it
 
-You need a Mac with an Apple chip, SSH access to the device, and to build the app: [Node.js](https://nodejs.org), [pnpm](https://pnpm.io) and [Rust](https://rustup.rs) with rustup.
+You need a Mac with an Apple chip and SSH access to the device. Download `Pi-Remote.dmg` from the [newest release](https://github.com/ElmanAASTANOV/pi-remote/releases/latest), or build it yourself with [Node.js](https://nodejs.org), [pnpm](https://pnpm.io) and [Rust](https://rustup.rs) with rustup.
 
 ```sh
 git clone https://github.com/ElmanAASTANOV/pi-remote.git
@@ -92,7 +92,7 @@ pnpm app:dmg
 
 The `rustup` line lets your Mac build Stoker for 32-bit and 64-bit Pis.
 
-1. Open the DMG file in `src-tauri/target/release/bundle/dmg` and drag the app into Applications.
+1. Open the DMG file, which a build leaves in `src-tauri/target/release/bundle/dmg`, and drag the app into Applications.
 2. The app is not signed with an Apple Developer account. If macOS stops the first start, click Done, then "Open Anyway" under System Settings, Privacy & Security.
 3. Choose your Pi. Hosts from your SSH config are in the list. For others, click "Add device". If the Pi does not know your SSH key, the app asks for your password. To go without one, run `ssh-copy-id pi@raspberrypi.local` once.
 4. macOS asks if Pi Remote may find devices on your local network. Click Allow, or it can't reach your Pi. You can change this later under System Settings, Privacy & Security, Local Network.
@@ -111,8 +111,10 @@ The page is [`site/index.html`](site/index.html), with its styles in [`site/styl
 | Delete | Cmd-Backspace, or right-click and Move to Trash. Open the Trash in the Dock to put things back or empty it |
 | Mark several items | Cmd-click, Shift-click or Cmd-A |
 | Create a file or folder | Right-click on the desktop or in Files |
+| Move icons on the desktop | Drag them where you like, one or several. Your Mac remembers the places for each device. To undo it, right-click and choose "Line up by name" |
 | Open a folder that belongs to somebody else | Click "Open as anna" (or root) in the window. "Back to pi" ends it |
 | Use a picture of yours as the wallpaper | Settings, Appearance, "Add your picture…" |
+| Get a new version of the app | The app looks for one when it starts, and asks. To let it update by itself, turn that on in the message or in Settings, App updates |
 | Change the wallpaper or the text size, choose light or dark | Settings, Appearance. A right-click on the desktop also opens it |
 | Join a Wi-Fi network | Click the Wi-Fi sign in the menu bar, or Settings, Network |
 | Change the address, user, port or saved password of a device | The pen next to it in the list of devices |
@@ -166,10 +168,25 @@ Service Manager keeps your own apps running on the Pi. When you open it the firs
 | `pnpm app` | Run it for development, with live reload. The app from which you start it, such as Terminal or your editor, needs the Local Network permission |
 | `pnpm app:build` | Build `src-tauri/target/release/bundle/macos/Pi Remote.app` |
 | `pnpm app:dmg` | The same, and a DMG file in `src-tauri/target/release/bundle/dmg` to pass on. It is for Macs with an Apple chip and not signed with an Apple Developer account, so other Macs must allow it once under System Settings, Privacy & Security |
+| `pnpm release patch` | Publish a new version, see [below](#publish-a-new-version). `minor` and `major` for larger changes |
 | `pnpm try` | Open the built app with the two mock Pis (needs Docker) |
 | `pnpm dev:demo` | Work on the screens in a browser with made-up data, at http://127.0.0.1:1421. `?open=Pi%20Zero%202` opens a device at once, `?ping=800` makes the line slow |
 | `pnpm site` | Build the landing page with the demo and the DMG, and show it at http://127.0.0.1:1422. Needs `pnpm app:dmg` first |
 | `pnpm site:build` | Only build it. `dist-site` then holds all a web server needs |
+
+## Publish a new version
+
+A push changes nothing for people who use the app. They get a new version only from a release:
+
+```sh
+pnpm release patch                       # 0.2.0 becomes 0.2.1, for repairs
+pnpm release minor "What is new
+One line for each change"                # 0.2.1 becomes 0.3.0, for new features
+```
+
+It raises the version, runs the tests, builds and signs the app, and asks before it publishes. Then it makes a commit and a tag, puts the files on GitHub, and builds the landing page with the new DMG. Without a text, the titles of the commits since the last version say what is new. You need the [GitHub CLI](https://cli.github.com), signed in.
+
+The key to sign with is `~/.tauri/pi-remote.key` on the Mac that publishes. It is not in this repository. Keep a copy in a safe place: the app installs only updates signed with this key, so without it nobody gets an update again. Whoever has it can send updates to every user.
 
 ## Test it
 
@@ -217,6 +234,9 @@ Their Bluetooth is a stand-in for BlueZ, the Bluetooth service of Linux: it hear
 - `src/probe/`: turns the script's answer into values
 - `src/board/`: the 3D models of the boards. `boards.ts` says which part sits where, `render.ts` draws them
 - `src/folders.ts` and `changes.ts`: what the app shows before the device has answered
+- `src/update.ts` and `src-tauri/src/update.rs`: look for a new version of the app and install it
+- `scripts/release`: publishes one
+- `src/places.ts`: where the icons on the desktop lie
 - `src/textSize.ts`: the five text sizes. The styles count in `--px`, which is one pixel at normal size
 - `src/waiting.ts`: counts open questions to the device and how long it takes to answer
 - `site/index.html`: the landing page
@@ -244,6 +264,7 @@ Their Bluetooth is a stand-in for BlueZ, the Bluetooth service of Linux: it hear
 - The time in the menu bar is the device's own. If its clock differs from your Mac's by more than half a minute, the panel behind it says so. Most Pis have no clock that goes on without power, so leave "Set from the internet" on if the device is online. After a change of the time zone the app starts cron again. Other programs may need a restart to follow.
 - Bluetooth needs BlueZ 5 on the device, which Raspberry Pi OS has. The device is hidden from others until you let a phone find it. Then the app shows who wants to pair and asks you. For headphones and speakers, the Pi also needs a program that plays sound over Bluetooth, such as PipeWire. Bluetooth that you turn off stays off after a restart.
 - The processor speed goes up by 5% at most, needs root, and is for Raspberry Pis only. The app does not touch the voltage. It says no if the device is too warm, if its power is weak, or if somebody set the speed by hand. The new speed first runs on trial: the Pi restarts with it once, and the app tests it for 20 seconds under full load. Only if all goes well does the app write it to `config.txt`. If the Pi hangs on trial, unplug it and plug it in again, and it starts at its old speed. To go back, move the slider to Normal and click "Restart at normal speed".
+- The app asks GitHub for the number of the newest version when it starts, and every 12 hours while it is open. You can turn this off in Settings, App updates. It installs only files signed with its own key. A new version runs after a restart of the app. Since the app is not signed with an Apple Developer account, your Mac may ask again if Pi Remote may use the keychain and the local network.
 - An SD card's maker and date come from the card itself. Cheap copies may lie.
 - Quitting from the Dock's menu does not ask about unsaved text. Cmd-Q and the red button do.
 - The last values read are kept in `~/Library/Application Support/dev.piremote.desktop`, readable only by you. They include cron lines, so a password written in a cron job would be in there too.

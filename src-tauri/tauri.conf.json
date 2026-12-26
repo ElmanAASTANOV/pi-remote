@@ -26,6 +26,13 @@
       "dangerousDisableAssetCspModification": ["style-src"]
     }
   },
+  "plugins": {
+    "updater": {
+      "endpoints": ["https://github.com/ElmanAASTANOV/pi-remote/releases/latest/download/latest.json"],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEJEMEQ5NTY5MDIzNjAzMTQKUldRVUF6WUNhWlVOdlVnQ1JPdE50UENkTmlhTnc4YTY5OXV1alpnV1YyN0FqM2hETEF2a2htWUgK",
+      "requireSignedVersion": true
+    }
+  },
   "bundle": {
     "active": true,
     "targets": ["app"],
