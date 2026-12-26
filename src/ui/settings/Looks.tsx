@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { backend, toSshError, type Look } from '../../backend'
 import { chooseTextSize, TEXT_SIZES, useTextSize } from '../../textSize'
 import { BUILT_IN, chooseWallpaper, useOwnPicture, useWallpaper } from '../../wallpaper'
+import { Icon } from '../icons'
 import { Picture } from '../Wallpaper'
 import { Page } from './parts'
 
@@ -61,15 +62,26 @@ function LightOrDark() {
   )
 }
 
+/** The text changes when you let go. Before that, the line would move away under the pointer. */
 function TextSize() {
   const { scale } = useTextSize()
+  const chosen = Math.max(0, TEXT_SIZES.findIndex((s) => s.scale === scale))
+  const [at, setAt] = useState<number | null>(null)
+  const near = TEXT_SIZES[Math.round(at ?? chosen)]!
+  const last = TEXT_SIZES.length - 1
+  const choose = (n: number) => { setAt(null); chooseTextSize(TEXT_SIZES[Math.max(0, Math.min(last, Math.round(n)))]!.scale) }
+  const letGo = () => at !== null && choose(at)
+  const keys: Record<string, number> = { ArrowLeft: chosen - 1, ArrowDown: chosen - 1, ArrowRight: chosen + 1, ArrowUp: chosen + 1, Home: 0, End: last }
   return (
     <>
-      <h3 className="over">Text size <small>{TEXT_SIZES.find((s) => s.scale === scale)?.name}</small></h3>
+      <h3 className="over">Text size <small>{near.name}</small></h3>
       <div className="text-sizes">
         <span aria-hidden="true">A</span>
-        <div role="radiogroup" aria-label="Text size">
-          {TEXT_SIZES.map((s) => <input key={s.scale} type="radio" name="text-size" aria-label={s.name} title={s.name} checked={s.scale === scale} onChange={() => chooseTextSize(s.scale)} />)}
+        <div>
+          {TEXT_SIZES.map((s) => <i key={s.scale} />)}
+          <input type="range" min={0} max={last} step={0.01} value={at ?? chosen} aria-label="Text size" aria-valuetext={near.name}
+            onChange={(e) => setAt(Number(e.target.value))} onPointerUp={letGo} onPointerCancel={letGo} onBlur={letGo}
+            onKeyDown={(e) => { if (e.key in keys) { e.preventDefault(); choose(keys[e.key]!) } }} />
         </div>
         <span aria-hidden="true">A</span>
       </div>
@@ -83,12 +95,13 @@ function Wallpapers() {
   const input = useRef<HTMLInputElement>(null)
   return (
     <>
-      <h3 className="over">Wallpaper <button className="pill" onClick={() => input.current!.click()}>Choose picture…</button></h3>
+      <h3 className="over">Wallpaper <small>One of these, or any picture from your Mac</small></h3>
       <div className="tiles" role="radiogroup" aria-label="Wallpaper">
         {BUILT_IN.map((w) => (
           <button key={w.id} role="radio" aria-checked={id === w.id} onClick={() => chooseWallpaper(w.id)}><Picture id={w.id} small />{w.name}</button>
         ))}
         {ownUrl && <button role="radio" aria-checked={id === 'own'} onClick={() => chooseWallpaper('own')}><img className="thumb" src={ownUrl} alt="" draggable={false} />Your picture</button>}
+        <button className="add-picture" aria-label={ownUrl ? 'Choose another picture' : 'Add your picture'} onClick={() => input.current!.click()}><span className="thumb"><Icon name="plus" size={24} /></span>{ownUrl ? 'Another picture…' : 'Add your picture…'}</button>
       </div>
       <input ref={input} type="file" accept="image/*" hidden aria-label="Picture"
         onChange={(e) => {

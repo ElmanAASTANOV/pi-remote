@@ -36,6 +36,7 @@ const PATHS = {
   picture: <><rect x="2.5" y="4" width="15" height="12" rx="2" /><path d="m3 14 4-4 3 3 2.5-2.5L17 14.5M13 7.5v.1" /></>,
   check: <path d="m4.5 10.5 3.5 3.5 7.5-8" />,
   gauge: <><path d="M3.2 14.5a7.5 7.5 0 1 1 13.6 0" /><path d="m10 11.5 3-4" /><circle cx="10" cy="11.8" r=".6" /></>,
+  gpu: <><rect x="3" y="5" width="14" height="9.5" rx="1.8" /><circle cx="8" cy="9.75" r="2.4" /><path d="M13.2 8v3.5M6 14.5V17M9 14.5V17M12 14.5V17" /></>,
   cpu: <><rect x="5" y="5" width="10" height="10" rx="1.8" /><path d="M8 8h4v4H8zM7.5 5V2.8M12.5 5V2.8M7.5 17.2V15M12.5 17.2V15M5 7.5H2.8M5 12.5H2.8M17.2 7.5H15M17.2 12.5H15" /></>,
   memory: <path d="M2.8 6h14.4v8H2.8zM5.8 8.5v3M8.6 8.5v3M11.4 8.5v3M14.2 8.5v3M5 14v2M8.3 14v2M11.7 14v2M15 14v2" />,
   tree: <path d="M3.5 4.5h5M6 4.5v11h3M6 10h3M11.5 10h5M11.5 15.5h5" />,
@@ -51,6 +52,19 @@ const PATHS = {
   upload: <path d="M10 12.5V3.8M6.5 7 10 3.5 13.5 7M3.5 12v2.5a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V12" />,
   edit: <path d="M4 16l.8-3.4L13 4.4a1.6 1.6 0 0 1 2.3 0l.3.3a1.6 1.6 0 0 1 0 2.3l-8.2 8.2zM11.6 5.8l2.6 2.6" />,
   close: <path d="m5 5 10 10M15 5 5 15" />,
+  power: <path d="M10 3v7M6.2 5.4a6.6 6.6 0 1 0 7.6 0" />,
+  bluetooth: <path d="m5.8 6.3 8.4 7.2L10 17.2V2.8l4.2 3.7-8.4 7.2" />,
+  headphones: <><path d="M3.5 12.5V10a6.5 6.5 0 0 1 13 0v2.5" /><rect x="2.8" y="11.2" width="3.4" height="5.3" rx="1.5" /><rect x="13.8" y="11.2" width="3.4" height="5.3" rx="1.5" /></>,
+  speaker: <><rect x="5" y="2.8" width="10" height="14.4" rx="2.4" /><circle cx="10" cy="12" r="2.8" /><path d="M10 6v.1" strokeWidth={2.2} /></>,
+  keyboard: <><rect x="2" y="5.2" width="16" height="9.8" rx="2" /><path d="M5 8.4v.1M8.3 8.4v.1M11.7 8.4v.1M15 8.4v.1M7 11.9h6" /></>,
+  mouse: <><rect x="5.6" y="2.8" width="8.8" height="14.4" rx="4.4" /><path d="M10 5.8v2.6" /></>,
+  gamepad: <><path d="M6.6 5.8h6.8a4.2 4.2 0 0 1 4 3.2l.7 3.4a2.1 2.1 0 0 1-3.6 1.9l-1.6-1.8H7.1l-1.6 1.8a2.1 2.1 0 0 1-3.6-1.9L2.6 9a4.2 4.2 0 0 1 4-3.200z" /><path d="M7 7.800v2.600M5.7 9.100h2.600M13 8.200v.1M14.2 9.900v.1" /></>,
+  phone: <><rect x="5.6" y="2.5" width="8.8" height="15" rx="2.2" /><path d="M9 15h2" /></>,
+  tablet: <><rect x="2.8" y="4.5" width="14.4" height="11" rx="2" /><path d="m8 12.5 4-4" /></>,
+  camera: <><path d="M2.8 7.800a1.8 1.8 0 0 1 1.8-1.800h2l1.2-1.800h4.400L13.4 6h2a1.8 1.8 0 0 1 1.8 1.800v6a1.8 1.8 0 0 1-1.8 1.800H4.600a1.8 1.8 0 0 1-1.8-1.800z" /><circle cx="10" cy="10.6" r="2.7" /></>,
+  printer: <><path d="M6 7.500V3.300h8v4.200M6 14H4.500a1.7 1.7 0 0 1-1.7-1.700V9.200a1.7 1.7 0 0 1 1.7-1.700h11a1.7 1.7 0 0 1 1.7 1.700v3.100a1.7 1.7 0 0 1-1.7 1.700H14" /><path d="M6 11.500h8v5.200H6z" /></>,
+  watch: <><rect x="5.3" y="5.3" width="9.4" height="9.4" rx="2.6" /><path d="M7.2 5.3 7.7 2.500h4.600l.5 2.800M7.2 14.700l.5 2.800h4.600l.5-2.800M10 8v2.200l1.3.8" /></>,
+  leave: <path d="M8 3.5H5.5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2H8M8.5 10h8M13.5 6.5 17 10l-3.5 3.5" />,
 } as const
 
 export type IconName = keyof typeof PATHS
@@ -60,6 +74,22 @@ export const square = (size: number) => ({ width: `calc(${size} * var(--px))`, h
 
 export const Icon = ({ name, size = 18 }: { name: IconName; size?: number }) => (
   <svg style={square(size)} viewBox="0 0 20 20" aria-hidden="true" {...line}>{PATHS[name]}</svg>
+)
+
+/** The app's own sign in one colour: a chip with a desktop on it, as in its icon. */
+export const Logo = ({ size = 19 }: { size?: number }) => (
+  <svg className="logo" style={square(size)} viewBox="0 0 20 20" aria-hidden="true" fill="currentColor">
+    <path d="M6.2 .8v3M10 .8v3M13.8 .8v3M6.2 16.2v3M10 16.2v3M13.8 16.2v3M.8 6.2h3M.8 10h3M.8 13.8h3M16.2 6.2h3M16.2 10h3M16.2 13.8h3" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+    <path fillRule="evenodd" d="M6 3h8a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zm.4 1.7a1.7 1.7 0 0 0-1.7 1.7v5.2c1.9-1.5 3.6-1.1 5.3-.3 1.9.9 3.5.8 5.3-.7V6.4a1.7 1.7 0 0 0-1.7-1.7z" />
+    <circle cx="12.3" cy="7.9" r="1.5" />
+  </svg>
+)
+
+/** Four bars, as many lit as the signal is worth. */
+export const Bars = ({ lit, title }: { lit: number; title: string }) => (
+  <svg className="bars" style={square(16)} viewBox="0 0 16 16" role="img" aria-label={title}><title>{title}</title>
+    {[0, 1, 2, 3].map((i) => <rect key={i} x={1 + i * 3.7} y={11 - i * 3} width="2.6" height={4 + i * 3} rx="1.1" fill="currentColor" opacity={i < lit ? 1 : 0.24} />)}
+  </svg>
 )
 
 /** The Wi-Fi sign with as many bows lit as the signal is worth. */

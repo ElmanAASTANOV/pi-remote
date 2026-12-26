@@ -31,6 +31,9 @@ export function demoMonitor(mayBeRoot: () => boolean): Pick<Backend, 'watch' | '
   const stops = new Map<number, () => void>()
   const quick = new URLSearchParams(location.search).has('quick') // 10 readings a second, to fill the charts
   let up = 273840
+  // ?model=Raspberry Pi 5 shows a GPU that counts its work.
+  const counts = /Pi (4|5|400|500)\b/.test(new URLSearchParams(location.search).get('model') ?? '')
+  const worked: Record<string, number> = { bin: 0, render: 0, tfu: 0, csd: 0 }
   let round = 0
   const spent = new Map<number, number>()
   const io = new Map<number, number>()
@@ -42,6 +45,10 @@ export function demoMonitor(mayBeRoot: () => boolean): Pick<Backend, 'watch' | '
     const wave = (seed: number, speed = 9) => 0.5 + 0.5 * Math.sin(up / speed + seed) * Math.cos(up / (speed * 2.7) + seed * 2)
     const lines: string[] = [`@start 2210 100 4096`, '@time', `${up}.00 1`, '@load', `${(0.9 + wave(1)).toFixed(2)} 0.92 0.71 2/180 9000`, '@temp', `${Math.round(47000 + wave(2, 30) * 9000)} cpu-thermal`, '@clock']
     for (let i = 0; i < cores; i++) lines.push(`${i} ${wave(3) > 0.4 ? 1000000 : 600000}`)
+    if (counts) {
+      Object.keys(worked).forEach((q, i) => (worked[q]! += step * 1e9 * wave(i + 11, 6) * [0.35, 0.8, 0.15, 0.05][i]!))
+      lines.push('@gpustats', 'queue\ttimestamp\tjobs\truntime', ...Object.entries(worked).map(([q, ns]) => `${q}\t${up * 1e9}\t100\t${Math.round(ns)}`))
+    }
     let down = 0, sent = 0, written = 0, all = 0
     for (const p of list) {
       const now = wave(p.pid % 17) * 1.4
@@ -69,7 +76,7 @@ export function demoMonitor(mayBeRoot: () => boolean): Pick<Backend, 'watch' | '
     })
     lines.push(`cpu ${[0, 1, 2, 3, 4].map((k) => rows.reduce((a, r) => a + r[k]!, 0)).join(' ')} 0 0 0`, ...rows.map((r, i) => `cpu${i} ${r.join(' ')} 0 0 0`))
     const used = Math.round(180000 + wave(5, 25) * 40000)
-    lines.push('@mem', 'MemTotal: 425812 kB', `MemFree: ${Math.round((425812 - used) * 0.3)} kB`, `MemAvailable: ${425812 - used} kB`, 'SwapTotal: 437244 kB', 'SwapFree: 401000 kB')
+    lines.push('@mem', 'MemTotal: 425812 kB', `MemFree: ${Math.round((425812 - used) * 0.3)} kB`, `MemAvailable: ${425812 - used} kB`, 'SwapTotal: 437244 kB', 'SwapFree: 401000 kB', `CmaTotal: ${counts ? 524288 : 262144} kB`)
     lines.push('@net', `wlan0: ${Math.round(totals.down)} 0 0 0 0 0 0 0 ${Math.round(totals.up)} 0 0 0 0 0 0 0`, '@disk', `179 0 mmcblk0 0 0 ${Math.round(totals.read / 512)} 0 0 0 ${Math.round(totals.write / 512)} 0 0 0 0`)
     lines.push('@procs', ...list.map((p) => `${p.pid} (${p.name}) S ${p.parent} 1 1 0 -1 0 0 0 0 0 ${Math.round(spent.get(p.pid)!)} 0 0 0 20 0 ${p.name === 'node' ? 11 : 1} 0 ${START + p.pid} 1 ${p.pages} 1 0 0`))
     const visible = (p: Fake) => root || p.user === 'pi'
@@ -77,7 +84,16 @@ export function demoMonitor(mayBeRoot: () => boolean): Pick<Backend, 'watch' | '
     lines.push('@sockets', ...list.filter((p) => p.down || p.up).flatMap((p) => [
       `ESTAB 0 0 192.168.1.42:${p.port?.split(':')[1] ?? 40000 + p.pid} 192.168.1.${p.pid % 200}:443 ${visible(p) ? `users:(("${p.name}",pid=${p.pid},fd=9))` : ''}`,
       `\t cubic bytes_sent:${Math.round(moved.get(p.pid)![1])} bytes_received:${Math.round(moved.get(p.pid)![0])}`]))
+    if (round === 1) {
+      lines.push('@chip', counts ? 'cpu 1500000 2400000 ondemand' : 'cpu 600000 1000000 ondemand', counts ? 'ram sdram_freq=0' : 'ram sdram_freq=450', counts ? 'ramvolts volt=0.6000V' : 'ramvolts volt=1.2000V', counts ? 'reserved gpu=8M' : 'reserved gpu=64M', 'firmware Nov 18 2025 16:12:21 ',
+        ...['H264', 'MPG4', 'MJPG'].map((c) => `codec ${c}=${counts ? 'disabled' : 'enabled'}`), 'codec MPG2=disabled', 'codec WVC1=disabled', ...(counts ? ['driver DRIVER=v3d'] : []), 'driver DRIVER=vc4-drm')
+    }
     if (round++ % 3 === 0) {
+      const fast = wave(3) > 0.4
+      const top = counts ? [910, 960, 0, 910] : [400, 300, 300, 300]
+      lines.push('@gpu', ...['core', 'v3d', 'h264', 'isp'].flatMap((c, i) => (top[i] ? [`${c} frequency(${i + 1})=${(fast ? top[i]! : counts ? 500 : 250) * 1e6}`] : [])), `volts volt=${fast ? '1.2500' : '1.2000'}V`)
+      if (root) lines.push('@pictures', '  V3D:   3120kb BOs (4)', ' dumb:   8100kb BOs (1)')
+      lines.push('@screens', 'card0-HDMI-A-1 connected 1920x1080', 'card0-Writeback-1 unknown ')
       lines.push('@names', ...list.map((p) => `${p.pid} ${p.user} ${p.args}`))
       lines.push('@ports', ...list.filter((p) => p.port && visible(p)).map((p) => `${p.port!.split(' ')[0]} LISTEN 0 5 ${p.port!.split(' ')[1]} 0.0.0.0:* users:(("${p.name}",pid=${p.pid},fd=3))`))
       lines.push('@places', ...list.filter((p) => p.folder && visible(p)).map((p) => `/proc/${p.pid} ${p.folder}`))

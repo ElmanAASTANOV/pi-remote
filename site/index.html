@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pi Remote</title>
-<meta name="description" content="A Mac app that opens a desktop for your Raspberry Pi over SSH. Files, processes, Wi-Fi, storage, a terminal, and your own apps kept running.">
+<meta name="description" content="A Mac app that opens a desktop for your Raspberry Pi over SSH. Files, processes, Wi-Fi, Bluetooth, storage, a terminal, and your own apps kept running.">
 <meta property="og:title" content="Pi Remote">
 <meta property="og:description" content="A desktop for your Raspberry Pi, on your Mac, over SSH.">
 <meta property="og:image" content="img/share.png">
@@ -98,7 +98,7 @@
         <article class="panel forest">
           <div class="words">
             <h3>Find what fills the card</h3>
-            <p>The memory card shows what is on it, and a map shows the largest folders. Click a folder to open it.</p>
+            <p>The memory card shows what is on it, and a map shows the largest folders, with the small ones in a list below. Click a folder to open it.</p>
           </div>
           <picture><source media="(prefers-color-scheme: dark)" srcset="img/storage-dark.webp"><img loading="lazy" src="img/storage-light.webp" width="1800" height="1320" alt="The storage page with a picture of the memory card and a map of folders"></picture>
         </article>
@@ -125,6 +125,22 @@
           <picture><source media="(prefers-color-scheme: dark)" srcset="img/memory-dark.webp"><img loading="lazy" src="img/memory-light.webp" width="2240" height="1400" alt="Memory drawn as a stick of RAM"></picture>
         </article>
 
+        <article class="panel violet">
+          <div class="words">
+            <h3>Pair over Bluetooth</h3>
+            <p>Search for a keyboard or headphones and connect them. Or let your phone find the Pi, for three minutes, and compare the code.</p>
+          </div>
+          <picture><source media="(prefers-color-scheme: dark)" srcset="img/bluetooth-dark.webp"><img loading="lazy" src="img/bluetooth-light.webp" width="1800" height="1320" alt="The Bluetooth page while the Pi searches, with a keyboard and a mouse connected"></picture>
+        </article>
+
+        <article class="panel sea">
+          <div class="words">
+            <h3>See how fast the chips run</h3>
+            <p>The frequency of CPU, GPU and RAM, now and over the last minutes. A Pi 4 or 5 also tells how busy its GPU is.</p>
+          </div>
+          <picture><source media="(prefers-color-scheme: dark)" srcset="img/gpu-dark.webp"><img loading="lazy" src="img/gpu-light.webp" width="2240" height="1400" alt="The GPU of a Pi 5, with its use and its frequency"></picture>
+        </article>
+
         <article class="panel plain">
           <div class="words">
             <h3>Work on a slow line</h3>
@@ -145,6 +161,9 @@
         <div><dt>Saved networks</dt><dd>See the Wi-Fi password and all settings, or set up a network before it is in reach.</dd></div>
         <div><dt>Scheduled jobs</dt><dd>See what runs by itself on the Pi, and when, in plain words.</dd></div>
         <div><dt>A text editor</dt><dd>It warns you if a file changed on the Pi in the meantime, and keeps the old version of system files.</dd></div>
+        <div><dt>Date and time</dt><dd>Click the time for a calendar and a clock. Set the date, the time and the time zone of the Pi.</dd></div>
+        <div><dt>Restart and shut down</dt><dd>Both are in the menu at the top left and ask first. After a restart the app goes on where you were.</dd></div>
+        <div><dt>A little more speed</dt><dd>Up to 5% for the processor, as root only. The Pi tries the new speed first, and keeps it only if a test goes well.</dd></div>
         <div><dt>Your look</dt><dd>Light or dark, five text sizes, five wallpapers or a picture of your own.</dd></div>
       </dl>
     </div>
@@ -191,7 +210,7 @@
         <details><summary>Does it act as root?</summary><p>Only when you ask it to, one window at a time, through <code>sudo</code>. The System Monitor also reads as root if <code>sudo</code> needs no password, to see all processes.</p></details>
         <details><summary>What does it keep on my Mac?</summary><p>The list of devices and the last values it read, in a folder only you can open. Your Pi's password goes into the Mac's keychain, if you let it. Wi-Fi and user passwords are never kept.</p></details>
         <details><summary>What do I need for the Wi-Fi settings?</summary><p>NetworkManager on the device. Raspberry Pi OS uses it since version 12.</p></details>
-        <details><summary>What has it been tested on?</summary><p>So far on Debian 12 and 13 in containers that act like a Pi. Tests on real boards come next, so treat version 0.1 as an early build.</p></details>
+        <details><summary>What has it been tested on?</summary><p>Mostly on Debian 12 and 13 in containers that act like a Pi, and so far only a little on a real Pi Zero W. Treat version 0.1 as an early build.</p></details>
       </div>
     </div>
   </section>

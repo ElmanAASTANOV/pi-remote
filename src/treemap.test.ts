@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { treemap } from './treemap'
+import { readableTreemap, treemap } from './treemap'
 
 test('each tile is as large as its value, and they fill the place without overlap', () => {
   const sizes = [60, 24, 90, 6, 12, 3, 1, 0]
@@ -17,4 +17,14 @@ test('each tile is as large as its value, and they fill the place without overla
     }
   }
   expect(treemap([], Number, 10, 10)).toEqual([])
+})
+
+test('puts what is too small to read into one tile', () => {
+  const fits = (t: { width: number; height: number }) => t.width >= 80 && t.height >= 40
+  const { tiles, small } = readableTreemap([4200, 2500, 1100, 629, 325, 90, 40, 8], Number, (s) => 300 + s.reduce((a, b) => a + b, 0), 600, 280, fits)
+  expect(tiles.every(fits)).toBe(true)
+  expect(small.length).toBeGreaterThan(0)
+  expect(tiles.length - 1 + small.length).toBe(8) // none is lost
+  expect(small).toEqual([...small].sort((a, b) => b - a))
+  expect(readableTreemap([5], Number, () => 0, 10, 10, fits).tiles).toHaveLength(1) // one always stays
 })

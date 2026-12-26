@@ -5,7 +5,7 @@ import { branch } from './probe/processes'
 import { observe, type Observed, type Process } from './probe/monitor'
 import { ask, fileName, onDevice, openApp, tell, useApp } from './store'
 
-export type MonitorPage = 'overview' | 'cpu' | 'memory' | 'storage' | 'network' | 'processes'
+export type MonitorPage = 'overview' | 'cpu' | 'gpu' | 'memory' | 'storage' | 'network' | 'processes'
 const PAGE = 'monitor-page'
 /** Seconds between two readings that you can choose from. */
 export const RATES = [1, 2, 5, 10, 30]

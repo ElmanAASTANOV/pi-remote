@@ -1,0 +1,317 @@
+#!/usr/bin/python3
+"""A stand-in for BlueZ on the stand-in Pis: the same D-Bus names, with made-up devices around it.
+
+The real busctl and bluetoothctl talk to it. What each device does when paired:
+  Keyboard K380      shows a code that has to be typed on it, and takes it after 2 seconds
+  Pixel 9            asks if both show the same code
+  Old Speaker        wants a PIN, which is 1234
+  JBL Flip 6         pairs without a question, but can't connect: no program plays sound here
+  Far Away Mouse     never answers
+Redmi Note 9 is a phone that begins by itself 1.5 seconds after this device gets visible, and compares a code.
+"""
+import os
+import dbus
+import dbus.mainloop.glib
+import dbus.service
+from gi.repository import GLib
+
+ROOT, BLUEZ = "/org/bluez", "org.bluez"
+HCI = ROOT + "/hci0"
+ADAPTER, DEVICE, BATTERY, MANAGER = "org.bluez.Adapter1", "org.bluez.Device1", "org.bluez.Battery1", "org.freedesktop.DBus.ObjectManager"
+PROPS = "org.freedesktop.DBus.Properties"
+uuid = lambda *shorts: dbus.Array(["0000%s-0000-1000-8000-00805f9b34fb" % s for s in shorts], signature="s")
+
+
+def failed(name, text):
+    return dbus.DBusException(text, name="org.bluez.Error." + name)
+
+
+class Thing(dbus.service.Object):
+    """An object with properties, as BlueZ shows them."""
+
+    def __init__(self, bus, path, props):
+        self.props = props
+        super().__init__(bus, path)
+        self.path = dbus.ObjectPath(path)
+
+    def change(self, interface, **values):
+        self.props[interface].update(values)
+        self.PropertiesChanged(interface, values, [])
+
+    def gone(self, interface, *names):
+        for name in names:
+            self.props[interface].pop(name, None)
+        self.PropertiesChanged(interface, {}, dbus.Array(names, signature="s"))
+
+    @dbus.service.signal(PROPS, signature="sa{sv}as")
+    def PropertiesChanged(self, interface, changed, invalidated):
+        pass
+
+    @dbus.service.method(PROPS, in_signature="ss", out_signature="v")
+    def Get(self, interface, name):
+        return self.props[interface][name]
+
+    @dbus.service.method(PROPS, in_signature="s", out_signature="a{sv}")
+    def GetAll(self, interface):
+        return self.props.get(interface, {})
+
+    @dbus.service.method(PROPS, in_signature="ssv")
+    def Set(self, interface, name, value):
+        self.set(name, value)
+        if name == "Alias" and not value:  # an empty one brings back its own name
+            value = self.props[interface]["Name"]
+        self.change(interface, **{name: value})
+
+    def set(self, name, value):
+        pass
+
+
+class Root(dbus.service.Object):
+    def __init__(self, bus):
+        super().__init__(bus, "/")
+        self.things = {}
+
+    def add(self, thing):
+        self.things[thing.path] = thing
+        self.InterfacesAdded(thing.path, thing.props)
+
+    def drop(self, thing):
+        if self.things.pop(thing.path, None):
+            self.InterfacesRemoved(thing.path, list(thing.props))
+            thing.remove_from_connection()
+
+    @dbus.service.method(MANAGER, out_signature="a{oa{sa{sv}}}")
+    def GetManagedObjects(self):
+        return {path: thing.props for path, thing in self.things.items()}
+
+    @dbus.service.signal(MANAGER, signature="oa{sa{sv}}")
+    def InterfacesAdded(self, path, props):
+        pass
+
+    @dbus.service.signal(MANAGER, signature="oas")
+    def InterfacesRemoved(self, path, interfaces):
+        pass
+
+
+class Agents(Thing):
+    """Programs that show or ask for codes. The last default one gets all questions."""
+    default, known = None, {}
+
+    @dbus.service.method("org.bluez.AgentManager1", in_signature="os", sender_keyword="sender")
+    def RegisterAgent(self, path, capability, sender=None):
+        Agents.known[sender] = path
+
+    @dbus.service.method("org.bluez.AgentManager1", in_signature="o", sender_keyword="sender")
+    def UnregisterAgent(self, path, sender=None):
+        Agents.forget(sender)
+
+    @dbus.service.method("org.bluez.AgentManager1", in_signature="o", sender_keyword="sender")
+    def RequestDefaultAgent(self, path, sender=None):
+        Agents.default = sender
+
+    @staticmethod
+    def forget(sender):
+        Agents.known.pop(sender, None)
+        if Agents.default == sender:
+            Agents.default = None
+
+    @staticmethod
+    def of(bus, sender):
+        name = sender if sender in Agents.known else Agents.default
+        return name and dbus.Interface(bus.get_object(name, Agents.known[name], introspect=False), "org.bluez.Agent1")
+
+
+class Adapter(Thing):
+    searching = None
+
+    def set(self, name, value):
+        if name == "Discoverable" and value:
+            GLib.timeout_add(1500, self.visitor)
+        if name == "Powered":
+            for device in list(root.things.values()):
+                if not value and isinstance(device, Device) and device.props[DEVICE]["Connected"]:
+                    device.leave()
+
+    def visitor(self):
+        """A phone whose owner wants to pair with this device, as soon as it is visible."""
+        path = HCI + "/dev_" + VISITOR["Address"].replace(":", "_")
+        agent = Agents.of(bus, None)
+        if not self.props[ADAPTER]["Discoverable"] or path in root.things or not agent:
+            return
+        phone = Device(bus, VISITOR, Connected=dbus.Boolean(True))
+        phone.busy = True
+        root.add(phone)
+
+        def agreed():
+            phone.busy = False
+            phone.change(DEVICE, Paired=dbus.Boolean(True), Bonded=dbus.Boolean(True))
+
+        def refused(why):
+            phone.leave()
+            root.drop(phone)
+
+        agent.RequestConfirmation(phone.path, dbus.UInt32(123456), reply_handler=agreed, error_handler=refused, timeout=60)
+
+    @dbus.service.method(ADAPTER, in_signature="a{sv}")
+    def SetDiscoveryFilter(self, wanted):
+        pass
+
+    @dbus.service.method(ADAPTER, sender_keyword="sender")
+    def StartDiscovery(self, sender=None):
+        if not self.props[ADAPTER]["Powered"]:
+            raise failed("NotReady", "Resource Not Ready")
+        self.searching = sender
+        self.change(ADAPTER, Discovering=dbus.Boolean(True))
+        for number, facts in enumerate(AROUND):
+            GLib.timeout_add(300 + 250 * number, self.found, facts)
+
+    @dbus.service.method(ADAPTER, sender_keyword="sender")
+    def StopDiscovery(self, sender=None):
+        if self.searching != sender:
+            raise failed("Failed", "No discovery started")
+        self.stop()
+
+    def stop(self):
+        self.searching = None
+        self.change(ADAPTER, Discovering=dbus.Boolean(False))
+        # BlueZ forgets what it found after 30 seconds. Here it goes faster, so that the tests see it.
+        GLib.timeout_add(3000, self.tidy)
+
+    def tidy(self):
+        for thing in list(root.things.values()):
+            if not self.searching and isinstance(thing, Device) and not thing.props[DEVICE]["Paired"] and not thing.busy:
+                root.drop(thing)
+
+    def found(self, facts):
+        if self.searching and HCI + "/dev_" + facts["Address"].replace(":", "_") not in root.things:
+            root.add(Device(bus, facts))
+
+    @dbus.service.method(ADAPTER, in_signature="o")
+    def RemoveDevice(self, path):
+        if path not in root.things:
+            raise failed("DoesNotExist", "Does Not Exist")
+        root.drop(root.things[path])
+
+
+class Device(Thing):
+    busy = False
+
+    def __init__(self, bus, facts, **more):
+        facts = {**facts, **more}
+        self.how, self.level = facts.pop("how", "easy"), facts.pop("battery", None)
+        props = {"Alias": facts.get("Name", facts["Address"].replace(":", "-")), "Paired": False, "Bonded": False, "Trusted": False, "Blocked": False,
+                 "Connected": False, "LegacyPairing": False, "ServicesResolved": False, "UUIDs": uuid(), **facts, "Adapter": dbus.ObjectPath(HCI)}
+        if "RSSI" in props:
+            props["RSSI"] = dbus.Int16(props["RSSI"])
+        if "maker" in props:  # its name is a number, which busctl --json can't print
+            props["ManufacturerData"] = dbus.Dictionary({dbus.UInt16(props.pop("maker")): dbus.Array([dbus.Byte(16), dbus.Byte(5)], signature="y", variant_level=1)}, signature="qv")
+        if "Class" in props:
+            props["Class"] = dbus.UInt32(props["Class"])
+        super().__init__(bus, HCI + "/dev_" + facts["Address"].replace(":", "_"), {DEVICE: props})
+        if props["Connected"]:
+            self.battery()
+
+    def battery(self):
+        if self.level:
+            self.props[BATTERY] = {"Percentage": dbus.Byte(self.level), "Source": "HFP 1.7"}
+
+    def leave(self):
+        self.props.pop(BATTERY, None)
+        self.change(DEVICE, Connected=dbus.Boolean(False), ServicesResolved=dbus.Boolean(False))
+
+    @dbus.service.method(DEVICE, async_callbacks=("done", "fail"), sender_keyword="sender")
+    def Pair(self, done, fail, sender=None):
+        if self.props[DEVICE]["Paired"]:
+            return fail(failed("AlreadyExists", "Already Exists"))
+        agent = Agents.of(bus, sender)
+        self.busy = True
+
+        def end(error=None):
+            self.busy = False
+            if error:
+                return fail(error)
+            self.change(DEVICE, Paired=dbus.Boolean(True), Bonded=dbus.Boolean(True))
+            self.gone(DEVICE, "RSSI")
+            done()
+
+        def refused(why):
+            print("the agent refused:", why, flush=True)
+            end(failed("AuthenticationFailed", "Authentication Failed"))
+
+        if self.how == "far":
+            GLib.timeout_add(2000, lambda: end(failed("ConnectionAttemptFailed", "Page Timeout")))
+        elif self.how == "easy":
+            GLib.timeout_add(500, end)
+        elif not agent:
+            refused(None)
+        elif self.how == "type":
+            agent.DisplayPasskey(self.path, dbus.UInt32(48213), dbus.UInt16(0), reply_handler=lambda: None, error_handler=refused)
+            GLib.timeout_add(1000, lambda: agent.DisplayPasskey(self.path, dbus.UInt32(48213), dbus.UInt16(3), reply_handler=lambda: None, error_handler=lambda _: None))
+            GLib.timeout_add(2000, end)
+        elif self.how == "same":
+            agent.RequestConfirmation(self.path, dbus.UInt32(7391), reply_handler=end, error_handler=refused, timeout=60)
+        elif self.how == "pin":
+            agent.RequestPinCode(self.path, reply_handler=lambda pin: end() if pin == "1234" else refused(None), error_handler=refused, timeout=60)
+
+    @dbus.service.method(DEVICE)
+    def CancelPairing(self):
+        pass
+
+    @dbus.service.method(DEVICE, async_callbacks=("done", "fail"))
+    def Connect(self, done, fail):
+        if not root.things[HCI].props[ADAPTER]["Powered"]:
+            return fail(failed("NotReady", "Resource Not Ready"))
+        if self.props[DEVICE]["Name"].startswith("JBL"):
+            return fail(failed("NotAvailable", "br-connection-profile-unavailable"))
+
+        def end():
+            if self.how == "asleep":
+                return fail(failed("Failed", "br-connection-page-timeout"))
+            self.battery()
+            self.change(DEVICE, Connected=dbus.Boolean(True), ServicesResolved=dbus.Boolean(True))
+            done()
+
+        GLib.timeout_add(800, end)
+
+    @dbus.service.method(DEVICE)
+    def Disconnect(self):
+        if not self.props[DEVICE]["Connected"]:
+            raise failed("NotConnected", "Not Connected")
+        self.leave()
+
+
+VISITOR = {"Address": "A4:50:46:0A:0B:0C", "AddressType": "public", "Name": "Redmi Note 9", "Icon": "phone", "Class": 5898764, "UUIDs": uuid("110a", "111f", "1116")}
+AROUND = [
+    {"Address": "34:88:5D:11:22:33", "AddressType": "random", "Name": "Keyboard K380", "Icon": "input-keyboard", "Appearance": dbus.UInt16(961), "RSSI": -48, "UUIDs": uuid("1800", "180f", "1812"), "how": "type", "battery": 85},
+    {"Address": "AC:3E:B1:44:55:66", "AddressType": "public", "Name": "Pixel 9", "Icon": "phone", "Class": 5898764, "RSSI": -61, "UUIDs": uuid("110a", "111f", "1116"), "how": "same"},
+    {"Address": "00:1D:DF:77:88:99", "AddressType": "public", "Name": "Old Speaker", "Icon": "audio-card", "Class": 2360340, "RSSI": -70, "UUIDs": uuid("110b"), "LegacyPairing": True, "how": "pin"},
+    {"Address": "78:44:05:AA:BB:CC", "AddressType": "public", "Name": "JBL Flip 6", "Icon": "audio-card", "Class": 2360340, "RSSI": -55, "UUIDs": uuid("110b", "110e")},
+    {"Address": "D4:5E:EC:12:34:56", "AddressType": "random", "Name": "Far Away Mouse", "Icon": "input-mouse", "RSSI": -92, "UUIDs": uuid("1812"), "how": "far", "maker": 6},
+    {"Address": "5B:0C:9A:01:02:03", "AddressType": "random", "RSSI": -80, "maker": 76},
+    {"Address": "6F:21:7E:0A:0B:0C", "AddressType": "random", "RSSI": -88},
+]
+
+dbus.mainloop.glib.DBusGMainLoop(set_as_default=True)
+bus = dbus.SystemBus()
+root = Root(bus)
+root.add(Agents(bus, ROOT, {"org.bluez.AgentManager1": {}}))
+name = os.uname().nodename
+root.add(Adapter(bus, HCI, {ADAPTER: {
+    "Address": "B8:27:EB:0D:0E:0F", "AddressType": "public", "Name": name, "Alias": name, "Class": dbus.UInt32(0), "Powered": True,
+    "Discoverable": False, "DiscoverableTimeout": dbus.UInt32(180), "Pairable": True, "PairableTimeout": dbus.UInt32(0), "Discovering": False,
+    "UUIDs": uuid("1800", "1801", "110c", "110e", "1200"), "Modalias": "usb:v1D6Bp0246d0542", "Roles": dbus.Array(["central", "peripheral"], signature="s")}}))
+root.add(Device(bus, {"Address": "DC:2C:26:21:43:65", "AddressType": "public", "Name": "MX Master 3", "Icon": "input-mouse", "Class": 1408, "UUIDs": uuid("1124", "1200", "180f"), "battery": 62}, Paired=True, Bonded=True, Trusted=True, Connected=True))
+root.add(Device(bus, {"Address": "00:1B:66:98:76:54", "AddressType": "public", "Name": "WH-1000XM4", "Alias": "Headphones", "Icon": "audio-headset", "Class": 2360324, "UUIDs": uuid("1108", "110b", "111e"), "how": "asleep"}, Paired=True, Bonded=True))
+
+
+def owner_changed(name, old, new):
+    """Like BlueZ: a search and an agent end with the program that began them."""
+    if not new and name in Agents.known:
+        Agents.forget(name)
+    if not new and root.things[HCI].searching == name:
+        root.things[HCI].stop()
+
+
+bus.add_signal_receiver(owner_changed, "NameOwnerChanged", "org.freedesktop.DBus")
+held = dbus.service.BusName(BLUEZ, bus)
+GLib.MainLoop().run()

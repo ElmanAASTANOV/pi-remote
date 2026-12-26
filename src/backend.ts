@@ -55,6 +55,41 @@ export interface SshError {
   helper?: string
 }
 
+/** How fast the processor runs, and if the app may change that. */
+export interface Speed {
+  /** What the maker set, in MHz. */
+  normal: number
+  now: number
+  /** How much faster the device is set to be, in percent. */
+  percent: number
+  /** A speed on trial, in percent. If `now` is that speed, the device runs with it until its next start. */
+  trial: number | null
+  heat: number | null
+  mostPercent: number
+  /** Why the app can't change it right now. */
+  obstacle: string | null
+}
+
+export type BluetoothChange = 'on' | 'off' | 'start' | 'connect' | 'disconnect' | 'trust' | 'distrust' | 'forget' | 'rename'
+
+/** How far a pairing is, and what the other device wants to know. */
+export type PairStep =
+  | { step: 'looking' | 'pairing' | 'connecting' }
+  /** This code has to be typed on the other device. `typed` is how many of its digits already are. */
+  | { step: 'type'; code: string; typed: number }
+  /** Both devices show this code, if nobody is in between. The answer is "yes" or "no". */
+  | { step: 'same'; code: string }
+  /** The other device only wants to know if it may. The answer is "yes" or "no". */
+  | { step: 'allow' }
+  /** The answer is the code that the other device shows, or has printed on it. */
+  | { step: 'pin'; onlyDigits: boolean }
+  /** Others see the device now, or again. */
+  | { step: 'visible' }
+  /** This one wants to pair. Its question comes next. */
+  | { step: 'guest'; address: string; name: string | null }
+  /** Paired. `why` says what kept it from connecting as well, if so. */
+  | { step: 'done'; connected: boolean; why: string | null }
+
 /** A device, and the user to act as there. Null means the one who signed in. */
 export interface Target {
   id: string
@@ -237,8 +272,38 @@ export interface Backend {
   changeWifi(on: Target, what: 'forget' | 'auto' | 'manual' | 'on', uuid: string): Promise<void>
   /** Takes up to two minutes. Unless told to stay, the device goes back if this Mac can't reach it on the new network. */
   joinWifi(on: Target, uuid: string, stay: boolean): Promise<JoinEnd>
+  /** The text for readBluetooth. */
+  bluetooth(on: Target): Promise<string>
+  /** Searches for about 20 seconds and sends the text for readBluetooth again and again. */
+  searchBluetooth(on: Target, watch: number, onText: (text: string) => void): Promise<void>
+  /** `address` is empty for the radio itself. `name` is only for renaming. */
+  changeBluetooth(on: Target, what: BluetoothChange, address: string, name: string): Promise<void>
+  /** Pairs, trusts and connects. Ends when that is done. */
+  pairBluetooth(on: Target, watch: number, address: string, onStep: (step: PairStep) => void): Promise<void>
+  /** Lets others see the device for three minutes. Ends when one of them is paired. */
+  showBluetooth(on: Target, watch: number, onStep: (step: PairStep) => void): Promise<void>
+  /** Answers what a pairing asks. */
+  tellWatch(watch: number, text: string): Promise<void>
   /** The text for readPeople. */
   users(id: string): Promise<string>
+  /** `all` adds how the time gets set and the zones the device knows. */
+  timeFacts(id: string, all: boolean): Promise<string>
+  setTimeZone(on: Target, zone: string): Promise<void>
+  setAutoTime(on: Target, auto: boolean): Promise<void>
+  /** A date and time in the device's own zone, or null for the time of this Mac. */
+  setClock(on: Target, to: string | null): Promise<void>
+  /** Restarts the device or turns it off. Returns the number of its present start. */
+  power(on: Target, off: boolean): Promise<string>
+  /** Null if the device is no Raspberry Pi the app knows. */
+  speed(id: string): Promise<Speed | null>
+  /** Restarts the device with a new speed, for one single start. Returns the number of its present start. */
+  trySpeed(on: Target, percent: number): Promise<string>
+  /** Works the processor hard for 20 seconds. `problem` says why the speed is not safe, if so. */
+  testSpeed(on: Target): Promise<{ heat: number | null; problem: string | null }>
+  /** Keeps the speed on trial for good, drops it, or goes back to normal with the next start. */
+  settleSpeed(on: Target, how: 'keep' | 'drop' | 'normal'): Promise<void>
+  /** True once the device has started anew since `before`. Fails while it is away. */
+  cameBack(id: string, before: string): Promise<boolean>
   addUser(on: Target, user: { name: string; about: string; password: string; admin: boolean }): Promise<void>
   setUserPassword(on: Target, name: string, password: string): Promise<void>
   setAdmin(on: Target, name: string, admin: boolean): Promise<void>
@@ -345,6 +410,24 @@ async function tauri(): Promise<Backend> {
     processDetails: (on, process) => invoke('process_details', { ...at(on), process }),
     processLog: (on, kind, name) => invoke('process_log', { ...at(on), kind, name }),
     endProcesses: (on, processes, force) => invoke('end_processes', { ...at(on), processes, force }),
+    bluetooth: (on) => invoke('bluetooth', at(on)),
+    searchBluetooth(on, watch, onText) {
+      const readings = new Channel<string>()
+      readings.onmessage = onText
+      return invoke('search_bluetooth', { ...at(on), watch, readings })
+    },
+    changeBluetooth: (on, what, address, name) => invoke('change_bluetooth', { ...at(on), what, address, name }),
+    pairBluetooth(on, watch, address, onStep) {
+      const steps = new Channel<PairStep>()
+      steps.onmessage = onStep
+      return invoke('pair_bluetooth', { ...at(on), watch, address, steps })
+    },
+    showBluetooth(on, watch, onStep) {
+      const steps = new Channel<PairStep>()
+      steps.onmessage = onStep
+      return invoke('show_bluetooth', { ...at(on), watch, steps })
+    },
+    tellWatch: (watch, text) => invoke('tell_watch', { watch, text }),
     wifi: (id, scan) => invoke('wifi', { id, scan }),
     saveWifi: (on, network) => invoke('save_wifi', { ...at(on), network }),
     setWifiPassword: (on, uuid, password) => invoke('set_wifi_password', { ...at(on), uuid, password }),
@@ -354,6 +437,16 @@ async function tauri(): Promise<Backend> {
     changeWifi: (on, what, uuid) => invoke('change_wifi', { ...at(on), what, uuid }),
     joinWifi: (on, uuid, stay) => invoke('join_wifi', { ...at(on), uuid, stay }),
     users: (id) => invoke('users', { id }),
+    timeFacts: (id, all) => invoke('time_facts', { id, all }),
+    setTimeZone: (on, zone) => invoke('set_time_zone', { ...at(on), zone }),
+    setAutoTime: (on, auto) => invoke('set_auto_time', { ...at(on), on: auto }),
+    setClock: (on, to) => invoke('set_clock', { ...at(on), to }),
+    power: (on, off) => invoke('power', { ...at(on), off }),
+    cameBack: (id, before) => invoke('came_back', { id, before }),
+    speed: (id) => invoke('speed', { id }),
+    trySpeed: (on, percent) => invoke('try_speed', { ...at(on), percent }),
+    testSpeed: (on) => invoke('test_speed', at(on)),
+    settleSpeed: (on, how) => invoke('settle_speed', { ...at(on), how }),
     addUser: (on, user) => invoke('add_user', { ...at(on), ...user }),
     setUserPassword: (on, name, password) => invoke('set_user_password', { ...at(on), name, password }),
     setAdmin: (on, name, admin) => invoke('set_admin', { ...at(on), name, admin }),
@@ -430,7 +523,17 @@ function counted(b: Backend): Backend {
     wifiPassword: (...all) => track('Reading the password', false, b.wifiPassword(...all)),
     editWifi: (...all) => track('Saving the settings', false, b.editWifi(...all)),
     changeWifi: (...all) => track('Changing Wi-Fi', false, b.changeWifi(...all)),
+    bluetooth: (on) => track('Reading Bluetooth', true, b.bluetooth(on)),
+    changeBluetooth: (...all) => track('Changing Bluetooth', false, b.changeBluetooth(...all)),
     users: (id) => track('Reading users', true, b.users(id)),
+    timeFacts: (id, all) => track('Reading the time', !all, b.timeFacts(id, all)),
+    setTimeZone: (...all) => track('Changing the time zone', false, b.setTimeZone(...all)),
+    setAutoTime: (...all) => track('Changing how the time gets set', false, b.setAutoTime(...all)),
+    power: (on, off) => track(off ? 'Shutting down' : 'Restarting', false, b.power(on, off)),
+    setClock: (...all) => track('Setting the time', false, b.setClock(...all)),
+    trySpeed: (...all) => track('Preparing the trial', false, b.trySpeed(...all)),
+    testSpeed: (on) => track('Testing the processor', false, b.testSpeed(on)),
+    settleSpeed: (...all) => track('Setting the speed', false, b.settleSpeed(...all)),
     addUser: (on, user) => track(`Adding ${user.name}`, false, b.addUser(on, user)),
     setUserPassword: (...all) => track('Changing the password', false, b.setUserPassword(...all)),
     setAdmin: (...all) => track('Changing rights', false, b.setAdmin(...all)),

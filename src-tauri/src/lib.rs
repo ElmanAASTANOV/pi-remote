@@ -1,9 +1,13 @@
+pub mod bluetooth;
+pub mod clock;
 pub mod devices;
 pub mod files;
 pub mod keychain;
 pub mod login;
 pub mod monitor;
 pub mod parcel;
+pub mod power;
+pub mod speed;
 pub mod ssh;
 pub mod stoker;
 pub mod terminal;
@@ -460,6 +464,40 @@ async fn choose_files(handle: AppHandle) -> Result<Vec<PathBuf>, SshError> {
 }
 
 #[tauri::command]
+async fn bluetooth(app: State<'_, App>, id: String, run_as: Option<String>) -> Result<String, SshError> {
+    on_device(app, id, run_as, |ssh, d| ssh.bluetooth(d)).await
+}
+
+#[tauri::command]
+async fn search_bluetooth(app: State<'_, App>, id: String, run_as: Option<String>, watch: u32, readings: Channel<String>) -> Result<(), SshError> {
+    on_and_on(app, id, run_as, watch, move |ssh, d, job| ssh.search_bluetooth(d, job, |text| drop(readings.send(text)))).await
+}
+
+#[tauri::command]
+async fn change_bluetooth(app: State<'_, App>, id: String, run_as: Option<String>, what: String, address: String, name: String) -> Result<(), SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.change_bluetooth(d, &what, &address, &name)).await
+}
+
+#[tauri::command]
+async fn pair_bluetooth(app: State<'_, App>, id: String, run_as: Option<String>, watch: u32, address: String, steps: Channel<bluetooth::Step>) -> Result<(), SshError> {
+    on_and_on(app, id, run_as, watch, move |ssh, d, job| ssh.pair_bluetooth(d, job, &address, |step| drop(steps.send(step)))).await
+}
+
+/// Lets other devices see this one, and pair with it.
+#[tauri::command]
+async fn show_bluetooth(app: State<'_, App>, id: String, run_as: Option<String>, watch: u32, steps: Channel<bluetooth::Step>) -> Result<(), SshError> {
+    on_and_on(app, id, run_as, watch, move |ssh, d, job| ssh.show_bluetooth(d, job, |step| drop(steps.send(step)))).await
+}
+
+/// Answers a question of a pairing. Only one line, so that nobody can slip in a command of bluetoothctl behind it.
+#[tauri::command]
+fn tell_watch(app: State<App>, watch: u32, text: String) {
+    if let Some(job) = app.watches.lock().unwrap().get(&watch).filter(|_| !text.contains(char::is_control)) {
+        job.say(&text);
+    }
+}
+
+#[tauri::command]
 fn stop_watch(app: State<App>, watch: u32) {
     if let Some(job) = app.watches.lock().unwrap().get(&watch) {
         job.stop();
@@ -544,6 +582,63 @@ async fn set_admin(app: State<'_, App>, id: String, run_as: Option<String>, name
 #[tauri::command]
 async fn delete_user(app: State<'_, App>, id: String, run_as: Option<String>, name: String, with_files: bool, end_programs: bool) -> Result<(), SshError> {
     on_device(app, id, run_as, move |ssh, d| ssh.delete_user(d, &name, with_files, end_programs)).await
+}
+
+#[tauri::command]
+async fn time_facts(app: State<'_, App>, id: String, all: bool) -> Result<String, SshError> {
+    on_device(app, id, None, move |ssh, d| ssh.time_facts(d, all)).await
+}
+
+#[tauri::command]
+async fn set_time_zone(app: State<'_, App>, id: String, run_as: Option<String>, zone: String) -> Result<(), SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.set_time_zone(d, &zone)).await
+}
+
+#[tauri::command]
+async fn set_auto_time(app: State<'_, App>, id: String, run_as: Option<String>, on: bool) -> Result<(), SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.set_auto_time(d, on)).await
+}
+
+#[tauri::command]
+async fn set_clock(app: State<'_, App>, id: String, run_as: Option<String>, to: Option<String>) -> Result<(), SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.set_clock(d, to.as_deref())).await
+}
+
+/// Restarts the device or turns it off. Returns the number of its present start.
+#[tauri::command]
+async fn power(app: State<'_, App>, id: String, run_as: Option<String>, off: bool) -> Result<String, SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.power(d, off)).await
+}
+
+#[tauri::command]
+async fn speed(app: State<'_, App>, id: String) -> Result<Option<speed::Speed>, SshError> {
+    on_device(app, id, None, |ssh, d| ssh.speed(d)).await
+}
+
+#[tauri::command]
+async fn try_speed(app: State<'_, App>, id: String, run_as: Option<String>, percent: u32) -> Result<String, SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.try_speed(d, percent)).await
+}
+
+#[tauri::command]
+async fn test_speed(app: State<'_, App>, id: String, run_as: Option<String>) -> Result<speed::Tested, SshError> {
+    on_device(app, id, run_as, |ssh, d| ssh.test_speed(d)).await
+}
+
+/// Ends a trial: "keep" for every start from now on, "drop" to forget it. "normal" also undoes what was kept.
+#[tauri::command]
+async fn settle_speed(app: State<'_, App>, id: String, run_as: Option<String>, how: String) -> Result<(), SshError> {
+    on_device(app, id, run_as, move |ssh, d| match how.as_str() {
+        "keep" => ssh.keep_speed(d),
+        "drop" => ssh.drop_trial(d),
+        "normal" => ssh.normal_speed(d),
+        _ => Err(SshError::other("The app does not know this")),
+    }).await
+}
+
+#[tauri::command]
+async fn came_back(app: State<'_, App>, id: String, before: String) -> Result<bool, SshError> {
+    on_device(app, id, None, move |ssh, d| ssh.came_back(d, &before)).await
 }
 
 /// What fills the disk that is mounted at `path`.
@@ -754,8 +849,8 @@ pub fn run() {
             trust_host_key, disconnect, terminal_open, terminal_write, terminal_resize, terminal_close,
             auto_open, report, list_folder, new_file, new_folder, rename, set_mode, read_text, write_text,
             set_unsaved, quit, trash, delete_forever, list_trash, put_back, empty_trash, upload, stop_upload,
-            watch, stop_watch, process_details, process_log, end_processes, wifi, wifi_details, wifi_password, edit_wifi, save_wifi, set_wifi_password, change_wifi, join_wifi,
-            users, add_user, set_user_password, set_admin, delete_user, space, give_password, screen_started, save_wallpaper, load_wallpaper,
+            bluetooth, search_bluetooth, change_bluetooth, pair_bluetooth, show_bluetooth, tell_watch, watch, stop_watch, process_details, process_log, end_processes, wifi, wifi_details, wifi_password, edit_wifi, save_wifi, set_wifi_password, change_wifi, join_wifi,
+            users, add_user, set_user_password, set_admin, delete_user, time_facts, set_time_zone, set_auto_time, set_clock, power, came_back, speed, try_speed, test_speed, settle_speed, space, give_password, screen_started, save_wallpaper, load_wallpaper,
             look, set_look, stoker_state, stoker_install, stoker_uninstall, stoker_call, stoker_watch, stoker_logs, folder_size, open_web, look_at_files, choose_files
         ])
         .build(tauri::generate_context!())

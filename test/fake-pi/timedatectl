@@ -1,0 +1,16 @@
+#!/bin/sh
+# Stands in for the real one. Setting the time in a container would change the clock of Docker itself, so this only
+# remembers how far off the clock should be, and `date` next to it adds that. The time zone is the container's own, but
+# the real command must not set it either: Linux may move its clock by the zone when it learns of one for the first time.
+D=/var/lib/fake-time; mkdir -p $D 2>/dev/null
+ntp=$(cat $D/ntp 2>/dev/null || echo yes)
+case $1 in
+  show) printf 'Timezone=%s\nLocalRTC=no\nCanNTP=yes\nNTP=%s\nNTPSynchronized=%s\n' "$(readlink /etc/localtime | sed 's/.*zoneinfo.//')" "$ntp" "$ntp" ;;
+  set-ntp) case $2 in true) echo yes > $D/ntp && rm -f $D/offset ;; *) echo no > $D/ntp ;; esac ;;
+  set-time)
+    [ "$ntp" = no ] || { echo 'Failed to set time: Automatic time synchronization is enabled' >&2; exit 1; }
+    to=$(/usr/bin/date -d "$2" +%s) && echo $((to - $(/usr/bin/date +%s))) > $D/offset ;;
+  set-timezone) [ "$(id -u)" = 0 ] && [ -f "/usr/share/zoneinfo/$2" ] && ln -sfn "/usr/share/zoneinfo/$2" /etc/localtime ;;
+  list-timezones) exec /usr/bin/timedatectl list-timezones ;;
+  *) echo 'timedatectl: not on a stand-in' >&2; exit 1 ;;
+esac

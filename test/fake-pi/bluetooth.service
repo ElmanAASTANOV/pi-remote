@@ -1,0 +1,8 @@
+[Unit]
+Description=Bluetooth service (made up)
+[Service]
+Type=dbus
+BusName=org.bluez
+ExecStart=/usr/local/bin/bluetoothd
+[Install]
+WantedBy=multi-user.target

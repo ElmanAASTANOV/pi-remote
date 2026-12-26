@@ -7,7 +7,7 @@ import { menuBar, useTextSize } from './textSize'
 import { forgetAnswers } from './waiting'
 
 export type AppName = 'files' | 'monitor' | 'settings' | 'jobs' | 'services' | 'terminal' | 'editor'
-export type SettingsPage = 'about' | 'network' | 'storage' | 'users' | 'look'
+export type SettingsPage = 'about' | 'network' | 'bluetooth' | 'storage' | 'users' | 'time' | 'look'
 
 export interface Win {
   id: number
@@ -86,13 +86,15 @@ interface State {
   question: Question | null
   notice: Notice | null
   menu: { x: number; y: number; items: MenuItem[] } | null
+  /** Set while the device restarts. `gone` once it stopped answering. */
+  away: { since: number; gone: boolean; /** It starts with a new speed, just this once. */ trial?: boolean } | null
   /** Set while the device waits for the user's password. */
   password: { as: string; answer: (given: boolean) => void } | null
 }
 
 const closed = {
   device: null, info: null, takenAt: 0, live: false, reading: false, error: null, hostKey: null, login: null,
-  windows: [], as: null, switching: null, home: null, uploads: [], notice: null, menu: null, password: null,
+  windows: [], as: null, switching: null, home: null, uploads: [], notice: null, menu: null, password: null, away: null,
 }
 export const useApp = create<State>(() => ({ devices: null, listError: null, filesVersion: 0, question: null, settingsPage: 'about', ...closed }))
 const { getState: get, setState: set } = useApp
@@ -209,6 +211,7 @@ export async function signIn(password: string, remember: boolean) {
 }
 
 export function refresh() {
+  if (get().away) return Promise.resolve() // it can't answer now
   filesChanged()
   return read(visit)
 }
@@ -225,7 +228,7 @@ export function leaveDevice() {
   })
 }
 
-function leaveNow() {
+export function leaveNow() {
   const { device, uploads, password } = get()
   visit++
   password?.answer(false)
@@ -346,19 +349,23 @@ export const isActive = (u: Upload) => u.state === 'waiting' || u.state === 'run
 const unsavedNames = (s: State) => s.windows.filter((w) => w.unsaved).map((w) => fileName(w.path!))
 const isBusy = (s: State) => s.windows.some((w) => w.unsaved) || s.uploads.some(isActive)
 
+/** What is gone for good if the user leaves the device now. */
+export const losses = (s: State): string[] => {
+  const names = unsavedNames(s)
+  return [
+    ...(names.length > 0 ? [`you lose the changes in ${names.join(', ')}`] : []),
+    ...(s.uploads.some(isActive) ? ['the upload stops and nothing of it is kept'] : []),
+  ]
+}
+
 /** Runs `go` at once, or asks first if that would lose text or stop an upload. */
 function whenSafe(what: string, go: () => void) {
   if (!isBusy(get())) return go()
   const names = unsavedNames(get())
-  const uploading = get().uploads.some(isActive)
   const title = names.length === 0 ? 'An upload is still running' : names.length === 1 ? `${names[0]} is not saved` : `${names.length} files are not saved`
-  const lost = [
-    names.length > 0 && `you lose the changes${names.length > 1 ? ` in ${names.join(', ')}` : ''}`,
-    uploading && 'the upload stops and nothing of it is kept',
-  ].filter(Boolean)
   ask({
     title,
-    text: `If you ${what} now, ${lost.join(', and ')}.`,
+    text: `If you ${what} now, ${losses(get()).join(', and ')}.`,
     answers: [{ label: names.length ? `Discard and ${what}` : `Stop and ${what}`, run: go }, { label: 'Go back' }],
   })
 }

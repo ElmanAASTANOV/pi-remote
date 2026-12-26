@@ -1,16 +1,19 @@
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { bytes, span } from '../../format'
 import type { DeviceInfo } from '../../probe/read'
 import { openMonitor, type MonitorPage } from '../../monitor'
+import { loadSpeed } from '../../speed'
 import { useApp } from '../../store'
 import { useNow } from '../Desktop'
 import { BoardView } from '../BoardView'
 import type { IconName } from '../icons'
+import { SpeedRow } from './SpeedSheet'
 import { Meter, Page, Row, Tile, type Tint } from './parts'
 
 export function About({ info }: { info: DeviceInfo }) {
   const { takenAt, live } = useApp()
   const now = useNow(30_000)
+  useEffect(() => { if (live) void loadSpeed() }, [live])
   // A saved copy can only say how long the device had been running when it was read.
   const deviceNow = info.clock.now + (live ? now - takenAt : 0)
   const { memory, swap, temperature: heat, cores, load } = info
@@ -31,6 +34,7 @@ export function About({ info }: { info: DeviceInfo }) {
         {load.length > 0 && <Stat icon="cpu" tint="blue" name="Load" value={load[0]!.toFixed(2)} note={cores ? `of ${cores} cores` : 'last minute'} page="cpu"><Meter part={load[0]! / (cores ?? 1)} label="Load" /></Stat>}
         {info.bootedAt && <Stat icon="clock" tint="green" name="Running for" value={span(deviceNow - info.bootedAt)} note="since the last start" page="overview" />}
       </div>
+      {live && <SpeedRow />}
       <dl className="group">
         <Row name="Name">{info.host}</Row>
         <Row name="Signed in as">{info.user}</Row>

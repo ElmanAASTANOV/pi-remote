@@ -1,0 +1,5 @@
+#!/bin/sh
+# Shows the time that the made-up timedatectl was told to set. Never sets the real one.
+for a; do case $a in -s*|--set*) echo 'date: not on a stand-in' >&2; exit 1 ;; -d*|-r*|--date*|--reference*) exec /usr/bin/date "$@" ;; esac; done
+off=$(cat /var/lib/fake-time/offset 2>/dev/null) || exec /usr/bin/date "$@"
+exec /usr/bin/date -d "@$(($(/usr/bin/date +%s) + off))" "$@"

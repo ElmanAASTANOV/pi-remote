@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::Bench;
+use common::{Bench, Spare};
 use pi_remote::devices::{Device, RunAs};
 use pi_remote::ssh::ErrorKind;
 use pi_remote::wifi::{Address, JoinEnd, NewNetwork, WifiEdit};
@@ -16,44 +16,6 @@ fn network(name: &str, password: &str) -> NewNetwork {
 }
 
 const HOME: &str = "11111111-aaaa";
-
-/// A stand-in of its own, because joining another network cuts it off for a while.
-struct Spare(String);
-
-fn docker(args: &[&str]) -> String {
-    let out = std::process::Command::new("docker").args(args).output().unwrap();
-    assert!(out.status.success(), "docker {args:?}: {}", String::from_utf8_lossy(&out.stderr));
-    String::from_utf8_lossy(&out.stdout).trim().to_string()
-}
-
-impl Spare {
-    fn start(b: &Bench) -> Self {
-        let mocks = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../test/fake-pi");
-        let name = format!("pi-remote-test-{}-{}", std::process::id(), b.dir.file_name().unwrap().to_string_lossy());
-        docker(&["run", "-d", "--rm", "--name", &name, "--privileged", "--cgroupns=private", "--tmpfs", "/run", "--tmpfs", "/run/lock", "-p", "127.0.0.1::22", "pi-remote-fake-pi"]);
-        let spare = Spare(name);
-        let name = &spare.0;
-        docker(&["cp", "-q", &mocks.join("nmcli").display().to_string(), &format!("{name}:/usr/local/bin/nmcli")]);
-        let key = std::fs::read_to_string(mocks.join(".run/key.pub")).unwrap();
-        docker(&["exec", name, "sh", "-ec", "
-            mkdir -p /etc/NetworkManager/system-connections
-            echo \"$1\" > /home/pi/.ssh/authorized_keys; chown pi:pi /home/pi/.ssh/authorized_keys; chmod 600 /home/pi/.ssh/authorized_keys
-            echo 'PerSourcePenalties no' > /etc/ssh/sshd_config.d/tests.conf
-            n=0; until systemctl is-active -q ssh || [ $n = 60 ]; do sleep .5; n=$((n + 1)); done
-            systemctl restart ssh; nmcli", "sh", key.trim()]);
-        let port = docker(&["port", name, "22/tcp"]);
-        let config = std::fs::read_to_string(b.dir.join("config")).unwrap();
-        let first = config.split("\nHost ").next().unwrap().replace("Host fake-pi\n", "Host spare\n");
-        std::fs::write(b.dir.join("config"), format!("{}\n\n{config}", first.replace("Port 2222", &format!("Port {}", port.rsplit(':').next().unwrap())))).unwrap();
-        spare
-    }
-}
-
-impl Drop for Spare {
-    fn drop(&mut self) {
-        let _ = std::process::Command::new("docker").args(["rm", "-f", &self.0]).output();
-    }
-}
 
 #[test]
 fn saves_and_joins_networks() {

@@ -14,7 +14,7 @@ Pi Remote is a light Mac app that opens a macOS style desktop for a Raspberry Pi
 It also works with other Linux machines you reach over SSH. Debian and systems made from it fit best.
 
 > [!NOTE]
-> Version 0.1 is an early build. So far it has been tested on Debian 12 and 13 in containers that act like a Pi. Tests on real boards come next.
+> Version 0.1 is an early build. It has been tested mostly on Debian 12 and 13 in containers that act like a Pi, and so far only a little on a real Pi Zero W.
 
 ## What it does
 
@@ -35,7 +35,7 @@ It also works with other Linux machines you reach over SSH. Debian and systems m
     <td valign="top">
       <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/storage-dark.webp"><img src="site/img/storage-light.webp" alt="The storage page with the memory card and a map of folders"></picture>
       <h3>Storage</h3>
-      What is on the memory card, its partitions, and a map of the largest folders.
+      What is on the memory card, its partitions, and a map of the largest folders, with the smaller ones in a list below.
     </td>
     <td valign="top">
       <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/network-dark.webp"><img src="site/img/network-light.webp" alt="The network page"></picture>
@@ -56,6 +56,18 @@ It also works with other Linux machines you reach over SSH. Debian and systems m
     </td>
   </tr>
   <tr>
+    <td valign="top">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/bluetooth-dark.webp"><img src="site/img/bluetooth-light.webp" alt="The Bluetooth page while the Pi searches"></picture>
+      <h3>Bluetooth</h3>
+      Search, pair and connect keyboards, headphones and more, or let your phone find the Pi.
+    </td>
+    <td valign="top">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/gpu-dark.webp"><img src="site/img/gpu-light.webp" alt="The GPU of a Pi 5 with its use and its frequency"></picture>
+      <h3>GPU and frequencies</h3>
+      How fast CPU, GPU and RAM run. A Pi 4 or 5 also tells how busy its GPU is.
+    </td>
+  </tr>
+  <tr>
     <td colspan="2" valign="top">
       <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/services-dark.webp"><img src="site/img/services-light.webp" alt="Service Manager with three services, their address and what each one uses"></picture>
       <h3>Service Manager</h3>
@@ -63,6 +75,8 @@ It also works with other Linux machines you reach over SSH. Debian and systems m
     </td>
   </tr>
 </table>
+
+There is more: a calendar and the date and time of the Pi, restart and shut down from the menu at the top left, a processor that runs up to 5% faster, a terminal with tabs, scheduled jobs, and your own wallpaper. [Use it](#use-it) says where to find each.
 
 ## Install it
 
@@ -98,16 +112,26 @@ The page is [`site/index.html`](site/index.html), with its styles in [`site/styl
 | Mark several items | Cmd-click, Shift-click or Cmd-A |
 | Create a file or folder | Right-click on the desktop or in Files |
 | Open a folder that belongs to somebody else | Click "Open as anna" (or root) in the window. "Back to pi" ends it |
+| Use a picture of yours as the wallpaper | Settings, Appearance, "Add your picture…" |
 | Change the wallpaper or the text size, choose light or dark | Settings, Appearance. A right-click on the desktop also opens it |
 | Join a Wi-Fi network | Click the Wi-Fi sign in the menu bar, or Settings, Network |
 | Change the address, user, port or saved password of a device | The pen next to it in the list of devices |
 | See the Wi-Fi password and all settings, or change them | Settings, Network. For other saved networks, click the name in the list |
 | Set up a Wi-Fi network without joining it | Settings, Network. "Save…" next to one nearby, or "Add network…" |
 | See, add, change or delete users | Settings, Users |
+| See the device's date, a calendar and a clock | Click the time in the menu bar. It is the time of the device, not of your Mac. Click the month to choose another month or year |
+| Restart the device, shut it down or disconnect | The chip at the top left. Each asks first. After a restart the app waits for the device and goes on where you were |
+| Change the date, time or time zone of the device | Settings, Date & Time |
+| Pair headphones, a keyboard or another Bluetooth device | Settings, Bluetooth. Put the device in pairing mode, then click "Search" and "Pair…" |
+| Pair a phone from the phone | Settings, Bluetooth, "Let a phone find it". Then choose the device in the phone's Bluetooth settings and compare the code. The device hides again after three minutes |
+| Connect, rename or forget a Bluetooth device | Settings, Bluetooth. Click the device |
+| Change the name that other Bluetooth devices see | Settings, Bluetooth. The pen next to the name. Leave it empty to use the name of the device |
+| Make the processor up to 5% faster | Settings, About, "Speed up…". The button shows only if the device can do it safely |
 | Use the desktop as another user | Click your name in the menu bar and choose one |
 | See what takes up the space, and the disks and their parts | Settings, Storage |
 | Open more shells | Cmd-T for a tab, Cmd-1 to 9 to choose one, Cmd-W to close it. Cmd-N for another window |
 | See CPU, memory, storage, network and temperature | Open System Monitor in the Dock, or click the temperature in the menu bar |
+| See the frequency of CPU, GPU and RAM | System Monitor, Overview. Click one for more, such as the GPU's cores, voltage, screens and video formats |
 | See which process uses a port or folder | System Monitor, Processes. Search for the port, folder or name |
 | Choose how often the System Monitor reads | "Refresh every" at its top: 1 to 30 seconds, or pause |
 | End a process or read its log | Click it, then Quit or Show log. A right-click also offers to end its subprocesses |
@@ -152,8 +176,8 @@ Service Manager keeps your own apps running on the Pi. When you open it the firs
 | Command | What it checks |
 |---|---|
 | `pnpm check` | Types |
-| `pnpm test` | Reading the device's answers, the System Monitor's sums and process tree, Wi-Fi, users, disks, the folder map, changes that wait for the device, cron schedules, permissions, line ends |
-| `pnpm fake-pi`, then `pnpm test:ssh` | SSH, host keys, signing in with a password, the terminal, file actions, Trash, uploads, acting as others, live readings, logs, ending processes, Wi-Fi, users and Stoker, against the mock Pis. `far_away` puts a line with 400 ms delay in between and counts the trips. It empties the Trash on `fake-pi` |
+| `pnpm test` | Reading the device's answers, the System Monitor's sums and process tree, Wi-Fi, Bluetooth, users, disks, the folder map, changes that wait for the device, cron schedules, permissions, line ends |
+| `pnpm fake-pi`, then `pnpm test:ssh` | SSH, host keys, signing in with a password, the terminal, file actions, Trash, uploads, acting as others, live readings, logs, ending processes, Wi-Fi, users, date and time, restarting, Bluetooth, the processor speed, and Stoker, against the mock Pis. `far_away` puts a line with 400 ms delay in between and counts the trips. It empties the Trash on `fake-pi` |
 | `scripts/test-stoker` | Stoker, the program in `stoker/` that keeps services running, on the running `fake-pi` |
 | `PI_REMOTE_OPEN=fake-pi pnpm try` | Opens that device at once and prints the timings |
 
@@ -164,9 +188,11 @@ Service Manager keeps your own apps running on the Pi. When you open it the firs
 | `fake-pi` | Debian 13, claims to be a Zero 2 W | No password |
 | `fake-pi-old` | Debian 12 | Asks for a password: `raspberry` |
 
-They run in Docker at the speed of the Mac. Model, memory size, cores, temperature and Wi-Fi of `fake-pi` are made up. Its CPU and memory use are what the container really uses. `fake-pi-old` shows the cores and memory of Docker's own Linux. Two small services, `weather` and `photo-sync`, give the System Monitor something to show. `pnpm try` starts them again if they are stopped, and files on them stay. `pnpm fake-pi` builds both anew, so files you put there are lost. `pnpm fake-pi:down` removes them.
+They run in Docker at the speed of the Mac. Model, memory size, cores, GPU, temperature and Wi-Fi of `fake-pi` are made up. Its CPU and memory use are what the container really uses. `fake-pi-old` shows the cores and memory of Docker's own Linux. Two small services, `weather` and `photo-sync`, give the System Monitor something to show. `pnpm try` starts them again if they are stopped, and files on them stay. `pnpm fake-pi` builds both anew, so files you put there are lost. `pnpm fake-pi:down` removes them.
 
-Their Wi-Fi is a script that plays along: "Neighbour" takes any password with "right" in it, and "Cafe guests" cuts the Mac off, so the device goes back by itself. An address by hand works if it starts with 192.168.1 and the router is 192.168.1.1. Any other cuts the Mac off too. The memory card and the USB drive of `fake-pi` are made up too.
+Their Wi-Fi is a script that plays along: "Neighbour" takes any password with "right" in it, and "Cafe guests" cuts the Mac off, so the device goes back by itself. An address by hand works if it starts with 192.168.1 and the router is 192.168.1.1. Any other cuts the Mac off too. Their clock plays along as well: it shows the time you set, but never sets the real one, because all containers share the clock of Docker. If you restart one, it is away for 8 seconds, and for 40 if you shut it down. The memory card and the USB drive of `fake-pi` are made up too.
+
+Their Bluetooth is a stand-in for BlueZ, the Bluetooth service of Linux: it hears a few made-up devices, and a made-up phone asks to pair when the mock is visible. The programs that talk to it, `bluetoothctl` and `busctl`, are the real ones. The new processor speed is only a number in a file there.
 
 ## Where things are
 
@@ -178,11 +204,16 @@ Their Wi-Fi is a script that plays along: "Neighbour" takes any password with "r
 - `src-tauri/src/trash.rs` and `upload.rs`: the Trash on the device, and sending files to it
 - `src-tauri/src/wifi.rs`: reads, saves and joins Wi-Fi networks
 - `src-tauri/src/users.rs`: the accounts on the device
+- `src-tauri/src/bluetooth.rs`: finds, pairs and connects Bluetooth devices
+- `src-tauri/src/speed.rs`: tries, tests and keeps a new processor speed
+- `src-tauri/src/clock.rs`: the date, time and time zone of the device
+- `src-tauri/src/power.rs`: restarts the device or turns it off, and tells when it is back
 - `src-tauri/src/monitor.rs`: the live readings, process details, logs and ending processes
 - `src-tauri/src/stoker.rs`: puts Stoker on the device, updates and removes it, and passes requests on
 - `src-tauri/src/parcel.rs`: looks through files before they go to the Pi, and warns about parts made for another system
 - `stoker/`: the program that keeps services running. It shares no code with the app
 - `src/services.ts` and `src/ui/Service*.tsx`: the Service Manager
+- `src/probe/graphics.ts`: what GPU each Raspberry Pi has, and what the readings say about it
 - `src/probe/`: turns the script's answer into values
 - `src/board/`: the 3D models of the boards. `boards.ts` says which part sits where, `render.ts` draws them
 - `src/folders.ts` and `changes.ts`: what the app shows before the device has answered
@@ -204,11 +235,15 @@ Their Wi-Fi is a script that plays along: "Neighbour" takes any password with "r
 - The System Monitor reads every 2 seconds unless you choose otherwise, and only while its window is open and visible. It asks as root if `sudo` needs no password. If not, it shows what your user may see and offers "Show everything".
 - The model in the Overview comes from the name the device gives itself. A device without one, such as a PC, shows as a server. The models are simplified, not exact copies.
 - A Raspberry Pi has one temperature sensor for all cores. For a process, 100% CPU means one full core.
+- The GPU of a Raspberry Pi 1 to 3 and Zero does not count how busy it is, so the app shows only its frequency. A Pi 4 and later count it. The user needs to be in the group `video` to ask the GPU, which the first user of Raspberry Pi OS is. The device often does not tell the frequency of its RAM. Then the app shows the normal one of the model.
 - Network use of a process counts TCP only. Linux keeps no count for UDP.
 - Joining a Wi-Fi network runs on the device by itself. If this Mac can't reach the device on the new network within a minute, the device goes back to the old one. This needs NetworkManager, which Raspberry Pi OS uses since version 12. The app sends Wi-Fi and user passwords as input, never as part of a command, and does not keep them.
 - New settings for the Wi-Fi in use are tried on a copy. If this Mac can't reach the device with them, the device takes the old ones again and the copy goes away.
 - Seeing a saved Wi-Fi password needs admin rights on the device. It hides again after a minute. If Raspberry Pi Imager set up the network, the device may hold only a key of 64 digits made from the password. The key works in its place.
 - Counting what takes up the space reads the size of every file on the main disk once, with low priority. The result stays until you disconnect or click "Count again".
+- The time in the menu bar is the device's own. If its clock differs from your Mac's by more than half a minute, the panel behind it says so. Most Pis have no clock that goes on without power, so leave "Set from the internet" on if the device is online. After a change of the time zone the app starts cron again. Other programs may need a restart to follow.
+- Bluetooth needs BlueZ 5 on the device, which Raspberry Pi OS has. The device is hidden from others until you let a phone find it. Then the app shows who wants to pair and asks you. For headphones and speakers, the Pi also needs a program that plays sound over Bluetooth, such as PipeWire. Bluetooth that you turn off stays off after a restart.
+- The processor speed goes up by 5% at most, needs root, and is for Raspberry Pis only. The app does not touch the voltage. It says no if the device is too warm, if its power is weak, or if somebody set the speed by hand. The new speed first runs on trial: the Pi restarts with it once, and the app tests it for 20 seconds under full load. Only if all goes well does the app write it to `config.txt`. If the Pi hangs on trial, unplug it and plug it in again, and it starts at its old speed. To go back, move the slider to Normal and click "Restart at normal speed".
 - An SD card's maker and date come from the card itself. Cheap copies may lie.
 - Quitting from the Dock's menu does not ask about unsaved text. Cmd-Q and the red button do.
 - The last values read are kept in `~/Library/Application Support/dev.piremote.desktop`, readable only by you. They include cron lines, so a password written in a cron job would be in there too.

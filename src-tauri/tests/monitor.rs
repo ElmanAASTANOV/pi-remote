@@ -49,6 +49,15 @@ fn streams_readings_and_leaves_nothing_running() {
         }
         assert!(part(&got[0], "names").iter().any(|l| l.contains("weather: sensor")));
         assert!(part(&got[0], "units").iter().any(|l| l.ends_with("/system.slice/weather.service")));
+        // What the GPU says comes as seldom as the names, and what never changes only once
+        if device.name == pi.name {
+            assert!(part(&got[0], "gpu").contains(&"v3d frequency(46)=300000000") && part(&got[0], "chip").is_empty());
+            let chip = part(&got[1], "chip");
+            for line in ["ram sdram_freq=450", "ramvolts volt=1.2000V", "reserved gpu=64M", "codec H264=enabled", "codec MPG2=disabled"] {
+                assert!(chip.contains(&line), "{chip:?}");
+            }
+            assert!(chip.iter().any(|l| l.starts_with("firmware Nov 18 2025")) && part(&got[1], "gpu").is_empty());
+        }
         if device.run_as.is_some() {
             assert!(part(&got[0], "ports").iter().any(|l| l.contains(":8080") && l.contains("pid=")));
             assert!(got.iter().all(|r| part(r, "sockets").iter().any(|l| l.contains("bytes_received:"))));

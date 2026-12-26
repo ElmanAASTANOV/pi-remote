@@ -27,3 +27,13 @@ export function treemap<T>(items: T[], sizeOf: (item: T) => number, width: numbe
   }
   return placed
 }
+
+/** As treemap, but only with tiles that have room for their words. The smallest items go together into one, until the rest fit. */
+export function readableTreemap<T>(items: T[], sizeOf: (item: T) => number, together: (small: T[]) => T, width: number, height: number, fits: (tile: Placed<T>) => boolean): { tiles: Placed<T>[]; small: T[] } {
+  const sorted = items.filter((i) => sizeOf(i) > 0).toSorted((a, b) => sizeOf(b) - sizeOf(a))
+  for (let shown = sorted.length; ; shown--) {
+    const small = sorted.slice(shown)
+    const tiles = treemap([...sorted.slice(0, shown), together(small)], sizeOf, width, height)
+    if (shown <= 1 || tiles.every(fits)) return { tiles, small }
+  }
+}

@@ -4,6 +4,7 @@ FROM ${BASE}
 ARG SUDO=yes
 RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends \
       systemd systemd-sysv dbus openssh-server cron sudo iproute2 procps logrotate \
+      bluez python3-dbus python3-gi \
     && rm -rf /var/lib/apt/lists/*
 RUN useradd -m -s /bin/bash pi && useradd -m -s /bin/bash anna \
     && if [ "$SUDO" = yes ]; then echo 'pi ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/010_pi; \
@@ -15,5 +16,7 @@ RUN useradd -m -s /bin/bash pi && useradd -m -s /bin/bash anna \
     && printf 'SHELL=/bin/sh\n*/5 * * * * root /usr/local/bin/check-temp\n' > /etc/cron.d/check-temp \
     && mkdir -p /home/pi/.ssh && chown pi:pi /home/pi/.ssh && chmod 700 /home/pi/.ssh \
     && systemctl enable ssh cron
-COPY nmcli /usr/local/bin/nmcli
+COPY nmcli timedatectl date systemctl reboot bluetoothd /usr/local/bin/
+COPY bluetooth.service /etc/systemd/system/
+RUN systemctl enable bluetooth
 CMD ["/sbin/init"]

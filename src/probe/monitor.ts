@@ -2,6 +2,7 @@
  * Turns the readings of src-tauri/src/monitor.rs into what the System Monitor shows. The device sends counters that
  * only go up, so all rates come from two readings and the time between them.
  */
+import { busyWith, readChip, readGpu, readQueues, readScreens, readUsed, type Chip, type Gpu, type Queues } from './graphics'
 import { readVolumes, type Volume } from './read'
 
 export interface Port {
@@ -57,6 +58,12 @@ export interface Sample {
   cpu: number
   cores: number[]
   temperature: number | null
+  /** The speed of the fastest core in MHz. */
+  clock: number | null
+  /** The GPU: how busy it is in percent, and the speed of its 3D part and its core in MHz. */
+  gpu: number | null
+  v3d: number | null
+  core: number | null
   memory: number
   swap: number
   down: number
@@ -86,6 +93,11 @@ export interface Observed {
   cards: Rate[]
   volumes: Volume[]
   power: Power | null
+  gpu: Gpu
+  /** Null until the second reading. */
+  chip: Chip | null
+  /** Bytes of RAM that Linux may clear for the GPU, the camera and others. */
+  sharedMemory: number
   uptime: number
   threads: number
   /** Counters of this reading, for the next one. */
@@ -103,6 +115,7 @@ interface Raw {
   cards: Map<string, [number, number]>
   io: Map<number, [number, number]>
   sockets: Map<string, [number, number]>
+  queues: Queues
 }
 
 /** Ten minutes, at one reading a second. */
@@ -331,7 +344,16 @@ export function observe(before: Observed | null, text: string): Observed {
     return { name: name.join(' ').replace(/[-_]thermal$/, ''), degrees: Number(value) / 1000 }
   })
   const heat = sensors.find((s) => /cpu|soc|pkg/.test(s.name)) ?? sensors[0]
+  const clocks = lines('clock').map(numbers).sort((a, b) => a[0]! - b[0]!).map((c) => c[1]! / 1000)
+  const queues = readQueues(lines('gpustats'))
+  const gpu: Gpu = {
+    ...(part.has('gpu') ? readGpu(lines('gpu')) : { clocks: before?.gpu.clocks ?? {}, volts: before?.gpu.volts ?? null }),
+    ...busyWith(queues, old?.raw.queues),
+    used: part.has('pictures') ? readUsed(lines('pictures')) : (before?.gpu.used ?? null),
+    screens: part.has('screens') ? readScreens(lines('screens')) : (before?.gpu.screens ?? []),
+  }
   const sample: Sample = {
+    clock: clocks.length ? Math.max(...clocks) : null, gpu: gpu.busy, v3d: gpu.clocks.v3d ?? null, core: gpu.clocks.core ?? null,
     at: uptime, cpu: busy[0]?.all ?? 0, cores: busy.slice(1).map((b) => b.all), temperature: heat?.degrees ?? null,
     memory: memory.used, swap: swap.used,
     down: sum(counted.map((c) => c.in)), up: sum(counted.map((c) => c.out)), read: sum(diskRates.map((d) => d.in)), write: sum(diskRates.map((d) => d.out)),
@@ -342,12 +364,12 @@ export function observe(before: Observed | null, text: string): Observed {
     processes, connections: connections.sort((a, b) => b.down + b.up - a.down - a.up),
     split: busy[0] ?? { programs: 0, system: 0, waiting: 0 },
     load: numbers(lines('load')[0] ?? '').slice(0, 3),
-    clocks: lines('clock').map(numbers).sort((a, b) => a[0]! - b[0]!).map((c) => c[1]! / 1000),
+    clocks, gpu, chip: part.has('chip') ? readChip(lines('chip')) : (before?.chip ?? null), sharedMemory: mem.get('CmaTotal') ?? 0,
     sensors, memory, swap, disks: diskRates, cards: cardRates,
     volumes: part.has('df') ? readVolumes(lines('df').join('\n')) : (before?.volumes ?? []),
     power: part.has('power') ? readPower(lines('power').join('')) : (before?.power ?? null),
     uptime, threads: sum(processes.map((p) => p.threads)),
-    raw: { self, ticks, page, uptime, cpu, cpuTicks, disks, cards, io, sockets },
+    raw: { self, ticks, page, uptime, cpu, cpuTicks, disks, cards, io, sockets, queues },
   }
 }
 

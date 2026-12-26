@@ -78,6 +78,7 @@ nav a:not(.button, .brand):hover { text-decoration: underline; text-underline-of
 .panel.dusk { background-image: url(img/dusk.svg); } .panel.sea { background-image: url(img/sea.svg); } .panel.forest { background-image: url(img/forest.svg); background-position: 100% 100%; }
 .panel.berry { background-image: url(img/berry.svg); color: #fff; }
 .panel.ember { background: radial-gradient(90% 120% at 100% 0, #a4552b, transparent 62%), radial-gradient(80% 90% at 60% 110%, #7a2a1c, transparent 70%), #211816; color: #fff; }
+.panel.violet { background: radial-gradient(90% 90% at 0 0, #7a78e6, transparent 64%), linear-gradient(150deg, #4a43b8, #2a2380); color: #fff; }
 .panel.plain { background: var(--ground); color: var(--on-ground); padding-bottom: 42px; }
 .words p { margin-top: 12px; max-width: 32em; }
 .panel picture { display: block; margin-top: auto; width: 128%; }

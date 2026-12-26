@@ -4,12 +4,18 @@
  * ?open=<device> connects at once, as the website does,
  * ?ping=<ms> makes each answer take that long, as on a slow line,
  * ?stoker starts with Stoker on the device (?stoker=old with an older one),
+ * ?bluetooth=off starts with Bluetooth off, =none, =disabled, =program or =stopped without it,
+ * ?speed=hangs gives a processor that does not take a new speed, =fails one that miscounts then, =hot or =hand one that must not get one,
+ * ?clock=wrong gives the device a clock that is late and set by hand,
  * ?login makes the device want a password to sign in, ?password one for sudo (both are "raspberry"), ?model=<name> gives it another model (empty for a PC).
  */
 import type { Backend, Device, DragEvent, Entry, Look, Snapshot, SshError, Target, TrashItem } from './backend'
+import { demoBluetooth } from './demoBluetooth'
 import { demoMonitor } from './demoMonitor'
 import { demoPeople } from './demoPeople'
 import { demoServices } from './demoServices'
+import { demoSpeed } from './demoSpeed'
+import { demoTime } from './demoTime'
 import made from './probe/fixtures/made-up-zero2.txt?raw'
 
 const query = new URLSearchParams(location.search)
@@ -21,7 +27,7 @@ const text = query.has('model') ? more.replace('Raspberry Pi Zero 2 W Rev 1.0', 
 let fail = query.get('fail')
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
 const ping = Number(query.get('ping') ?? 0)
-const snapshot = (age: number): Snapshot => ({ text, takenAt: Date.now() - age, elapsedMs: 640 })
+const snapshot = (age: number): Snapshot => ({ text: time.fresh(text), takenAt: Date.now() - age, elapsedMs: 640 })
 const devices: Device[] = [
   { id: 'saved:1', name: 'Pi Zero 2', target: 'raspberrypi.local', user: 'pi', port: null, source: 'saved' },
   { id: 'config:attic', name: 'attic', target: 'attic', user: null, port: null, source: 'config' },
@@ -56,9 +62,20 @@ const denied = (helper = 'root') => Promise.reject({ kind: 'denied', message: 'Y
 const bin: (TrashItem & { items: [string, Node][] })[] = []
 let wallpaper: ArrayBuffer | null = null
 let look: Look = 'auto'
+/** For a made-up restart. */
+let starts = 1
+let backAt = 0
 let trusted = false // only asked for by files with "no key" in their name
 const stopped = new Set<number>()
 let passwordGiven = !query.has('password')
+const time = demoTime(() => passwordGiven)
+const restart = () => {
+  backAt = Date.now() + 7000
+  speed.started()
+  return String(starts++)
+}
+const speed = demoSpeed(() => passwordGiven, restart)
+const { stop: stopBluetooth, ...bluetooth } = demoBluetooth(() => passwordGiven)
 let login: string | null = null
 /** Stands in for the keychain. */
 const kept = new Map([['saved:1', 'raspberry']])
@@ -223,10 +240,24 @@ const answers: Backend = {
   ...monitor,
   ...services,
   stopWatch: (watch) => {
+    if (stopBluetooth(watch)) return
     monitor.stopWatch(watch)
     services.stopServiceWatch(watch)
   },
   ...demoPeople(),
+  ...time,
+  ...bluetooth,
+  ...speed.answers,
+  power: async (on) => {
+    await wait(300)
+    await check(on, '/', 'open')
+    return restart()
+  },
+  cameBack: async (_id, before) => {
+    if (Date.now() < backAt - 5000) return false
+    if (Date.now() < backAt) return failWith('unreachable', 'ssh: connect to host raspberrypi.local port 22: Host is down')
+    return String(starts) !== before
+  },
   setUnsaved: () => {},
   quit: () => {},
   listDevices: async () => [...devices],
@@ -286,7 +317,7 @@ const answers: Backend = {
 }
 
 /** What the device itself answers. All else the Mac does without asking it. */
-const FAR = ['readDevice', 'listFolder', 'newFile', 'newFolder', 'rename', 'setMode', 'readText', 'writeText', 'trash', 'deleteForever', 'listTrash', 'putBack', 'emptyTrash', 'givePassword', 'openShell', 'upload', 'processDetails', 'processLog', 'endProcesses', 'wifi', 'wifiDetails', 'wifiPassword', 'editWifi', 'saveWifi', 'setWifiPassword', 'changeWifi', 'joinWifi', 'users', 'addUser', 'setUserPassword', 'setAdmin', 'deleteUser', 'space', 'stokerState', 'stokerInstall', 'stokerUninstall', 'stokerCall', 'folderSize'] as const
+const FAR = ['readDevice', 'listFolder', 'newFile', 'newFolder', 'rename', 'setMode', 'readText', 'writeText', 'trash', 'deleteForever', 'listTrash', 'putBack', 'emptyTrash', 'givePassword', 'openShell', 'upload', 'processDetails', 'processLog', 'endProcesses', 'wifi', 'wifiDetails', 'wifiPassword', 'editWifi', 'saveWifi', 'setWifiPassword', 'changeWifi', 'joinWifi', 'users', 'addUser', 'setUserPassword', 'setAdmin', 'deleteUser', 'bluetooth', 'changeBluetooth', 'speed', 'testSpeed', 'settleSpeed', 'timeFacts', 'setTimeZone', 'setAutoTime', 'setClock', 'power', 'space', 'stokerState', 'stokerInstall', 'stokerUninstall', 'stokerCall', 'folderSize'] as const
 
 export const demo: Backend = ping
   ? { ...answers, ...Object.fromEntries(FAR.map((name) => [name, async (...all: unknown[]) => { await wait(ping); return (answers[name] as (...all: unknown[]) => unknown)(...all) }])) }

@@ -6,6 +6,7 @@ import { LoginSheet, PasswordSheet } from './PasswordSheet'
 import { QuestionSheet } from './QuestionSheet'
 import { TrustSheet } from './TrustSheet'
 import { Wallpaper } from './Wallpaper'
+import { BluetoothSheet } from './BluetoothSheet'
 import { WifiSheet } from './WifiSheet'
 
 export function App() {
@@ -17,6 +18,7 @@ export function App() {
       <TrustSheet />
       <LoginSheet />
       <WifiSheet />
+      <BluetoothSheet />
       <PasswordSheet />
       <QuestionSheet />
       <Menu />

@@ -43,18 +43,18 @@ export function readSpace(text: string, used: number): Space {
   const known = totals.system + totals.homes + totals.data + totals.logs
   totals.rest = Math.max(totals.rest, used - known, 0)
 
-  // Go down into a folder as long as one folder in it holds most of it. That one is the better answer.
+  // Go down into a folder as long as one or a few folders in it hold most of it. Those are the better answer.
   const below = (path: string) => [...sizes].filter(([p]) => p !== path && depth(p) === depth(path) + 1 && (path === '/' || p.startsWith(`${path}/`)))
   const found: Space['folders'] = []
   const look = (path: string, size: number) => {
     const inside = below(path)
     const large = inside.filter(([, s]) => s > size * 0.25)
-    if (large.length && large.reduce((sum, [, s]) => sum + s, 0) > size * 0.6) large.forEach(([p, s]) => look(p, s))
+    if (large.length && large.reduce((sum, [, s]) => sum + s, 0) > size * 0.6) inside.forEach(([p, s]) => look(p, s))
     else found.push({ path, bytes: size, kind: kindOf(path) })
   }
   below('/').forEach(([p, s]) => look(p, s))
   return {
     shares: (Object.keys(NAMES) as Share['id'][]).map((id) => ({ id, name: NAMES[id][0], about: NAMES[id][1], bytes: totals[id] })).filter((s) => s.bytes > 0),
-    folders: found.sort((a, b) => b.bytes - a.bytes).slice(0, 14),
+    folders: found.sort((a, b) => b.bytes - a.bytes).filter((f) => f.bytes >= 1024 * 1024).slice(0, 24),
   }
 }

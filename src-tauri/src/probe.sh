@@ -15,7 +15,8 @@ for c in ip nmcli lsblk df crontab systemctl sudo vcgencmd raspi-config docker; 
 s clock
 date '+%s %z %Y-%m-%dT%H:%M:%S'
 s timezone
-if [ -r /etc/timezone ]; then cat /etc/timezone; else readlink /etc/localtime; fi
+z=$(readlink /etc/localtime)
+case $z in */zoneinfo/*) echo "$z" ;; *) cat /etc/timezone 2>/dev/null ;; esac
 
 s os
 cat /etc/os-release

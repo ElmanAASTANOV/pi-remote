@@ -1,0 +1,9 @@
+#!/bin/sh
+# As the real one, but it takes the speed for the next start from the same files as the firmware. With `hangs` in
+# /var/lib/fake-speed, a start on trial never gets anywhere, and somebody pulls the plug: then the usual one follows.
+c=/boot/firmware/config.txt
+[ "$1" = '0 tryboot' ] && [ "$(cat /var/lib/fake-speed 2>/dev/null)" != hangs ] && c=/boot/firmware/tryboot.txt
+f=/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq
+n=$(sed -n 's/^arm_freq=//p' $c | tail -n 1)
+[ ! -w $f ] || echo "${n:-1000}000" > $f
+exec /usr/local/bin/systemctl reboot

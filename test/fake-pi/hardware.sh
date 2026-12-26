@@ -4,8 +4,21 @@
 mkdir -p /opt/fake && cd /opt/fake
 cat > /usr/local/bin/vcgencmd <<'P'
 #!/bin/sh
-[ "$1" = measure_temp ] && echo "temp=$(cat /opt/fake/temp)'C"
-[ "$1" = get_throttled ] && echo throttled=0x50000
+case "$1 $2" in
+  measure_temp*) echo "temp=$(cat /opt/fake/temp)'C" ;;
+  get_throttled*) echo throttled=0x50000 ;;
+  'measure_clock core') echo 'frequency(1)=400000000' ;;
+  'measure_clock v3d') echo 'frequency(46)=300000000' ;;
+  'measure_clock h264') echo 'frequency(28)=250000000' ;;
+  'measure_clock isp') echo 'frequency(45)=0' ;;
+  'measure_volts core') echo 'volt=1.2688V' ;;
+  'measure_volts sdram_c') echo 'volt=1.2000V' ;;
+  'get_config sdram_freq') echo 'sdram_freq=450' ;;
+  'get_mem gpu') echo 'gpu=64M' ;;
+  'codec_enabled MPG2'|'codec_enabled WVC1') echo "$2=disabled" ;;
+  codec_enabled*) echo "$2=enabled" ;;
+  version*) printf 'Nov 18 2025 16:12:21 \nCopyright (c) 2012 Broadcom\nversion 0123abc (clean) (release) (start)\n' ;;
+esac
 exit 0
 P
 cat > /usr/local/bin/fake-hardware <<'P'

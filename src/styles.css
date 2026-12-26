@@ -495,6 +495,11 @@ input[type=checkbox] { accent-color: var(--accent); margin: 0; }
 .machine h3 { margin: 0; font-size: calc(14 * var(--px)); font-weight: 650; }
 .machine p { font-size: calc(11.5 * var(--px)); color: var(--dim); }
 .board-view { display: block; width: 100%; height: 158px; object-fit: contain; }
+.speeds { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.speeds button { display: grid; justify-items: center; padding: 4px 11px 5px; border-radius: 9px; line-height: 1.25; background: var(--hover); }
+.speeds button:hover { box-shadow: 0 0 0 1.5px var(--accent); }
+.speeds small { font-size: calc(10.5 * var(--px)); }
+.speeds b { font-size: calc(12.5 * var(--px)); font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
 @container (max-width: 47.7em) { .welcome-row { grid-template-columns: minmax(0, 1fr); } .board-view { height: 190px; } }
 .ring { min-width: 0; display: flex; align-items: center; gap: 12px; padding: 11px 13px; border-radius: 14px; text-align: left; background: var(--lift); box-shadow: var(--raised); }
 .ring:hover { box-shadow: 0 0 0 1.5px var(--accent); }
@@ -529,6 +534,24 @@ input[type=checkbox] { accent-color: var(--accent); margin: 0; }
 .busiest span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .busiest small { font-variant-numeric: tabular-nums; white-space: pre; color: var(--text); }
 .busiest i { grid-column: 1 / -1; height: 4px; min-width: 2px; border-radius: 0 2px 2px 0; background: var(--chart1); transition: width .5s ease-out; }
+
+/* the GPU as a chip seen from above, dark in both modes like the stick of RAM */
+.gpu-hero { flex-direction: row; align-items: center; gap: 22px; padding: 18px 22px; }
+.gpu-hero > div { flex: 1; min-width: 0; display: grid; gap: 5px; }
+.gpu-hero h3 { margin: 0; font-size: calc(21 * var(--px)); font-weight: 680; letter-spacing: -.02em; }
+.gpu-hero p { color: var(--dim); }
+.gpu-hero .chips { margin-top: 5px; }
+.gpu-hero dl { flex: none; display: grid; gap: 7px; justify-items: end; text-align: right; }
+.gpu-hero dt { font-size: calc(11.5 * var(--px)); color: var(--dim); }
+.gpu-hero dd { font-size: calc(21 * var(--px)); font-weight: 680; letter-spacing: -.02em; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.die { flex: none; width: 132px; filter: drop-shadow(0 6px 14px #0000003d); }
+.die .body { fill: #1b2a32; stroke: #ffffff24; }
+.die .pin { fill: #d9b265; }
+.die .mark { fill: #ffffff40; }
+.die .cell { fill: #22b8ca; transition: fill .5s; }
+.die.counts .cell { fill: #ffffff17; } .die.counts .cell.on { fill: #3fd0df; }
+.core-bars.wide > div { grid-template-columns: calc(66 * var(--px)) 1fr calc(38 * var(--px)); }
+@container (max-width: 47.7em) { .gpu-hero { flex-wrap: wrap; } .gpu-hero dl { width: 100%; grid-auto-flow: column; justify-content: start; justify-items: start; gap: 26px; text-align: left; } }
 
 /* memory as a stick of RAM. The board is dark in both modes, so its lights stand out. */
 .stick { --lit: #22b8ca; position: relative; flex: none; display: block; box-sizing: border-box; width: 118px; height: 300px; padding: 12px 12px 12px 19px; border-radius: 10px; background: linear-gradient(100deg, #24363f, #17242b); box-shadow: inset 0 0 0 1px #ffffff14, 0 6px 16px #0000002e; }

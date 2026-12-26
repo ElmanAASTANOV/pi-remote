@@ -11,7 +11,7 @@ use crate::trash::{encode, full_path, trash_name, TO_TRASH};
 use std::collections::HashSet;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, ExitStatus, Stdio};
+use std::process::{Child, ChildStdin, Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -63,12 +63,21 @@ rm -rf -- "${1:?}/.pi-remote-upload-${2:?}"
 pub struct Job {
     stopped: AtomicBool,
     children: Mutex<Vec<Child>>,
+    /// The input of a stream. It stays open as long as somebody reads.
+    pub(crate) input: Mutex<Option<ChildStdin>>,
 }
 
 impl Job {
     pub fn stop(&self) {
         self.stopped.store(true, Ordering::SeqCst);
         self.children.lock().unwrap().iter_mut().for_each(|c| drop(c.kill()));
+    }
+
+    /// Sends a line to the script of a stream.
+    pub fn say(&self, line: &str) {
+        if let Some(input) = self.input.lock().unwrap().as_mut() {
+            let _ = input.write_all(format!("{line}\n").as_bytes()).and_then(|()| input.flush());
+        }
     }
 
     pub(crate) fn check(&self) -> Result<(), SshError> {

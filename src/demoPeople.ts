@@ -111,7 +111,7 @@ export function demoPeople(): Pick<Backend, 'wifi' | 'wifiDetails' | 'wifiPasswo
     async space() {
       await wait(1400)
       const mb = (n: number, path: string) => `${n * 1024}\t${path}`
-      return [mb(4010, '/usr'), mb(2230, '/usr/lib'), mb(1100, '/usr/lib/chromium'), mb(980, '/usr/share'), mb(12, '/etc'), mb(78, '/boot'), mb(3150, '/home'), mb(3080, '/home/pi'), mb(2400, '/home/pi/photos'), mb(410, '/home/pi/hub'), mb(1900, '/var'), mb(620, '/var/log'), mb(600, '/var/log/journal'), mb(1200, '/var/lib'), mb(1050, '/var/lib/docker'), mb(310, '/opt'), mb(9500, '/')].join('\n')
+      return [mb(4010, '/usr'), mb(2230, '/usr/lib'), mb(1100, '/usr/lib/chromium'), mb(980, '/usr/share'), mb(12, '/etc'), mb(78, '/boot'), mb(3150, '/home'), mb(3080, '/home/pi'), mb(2400, '/home/pi/photos'), mb(410, '/home/pi/hub'), mb(1900, '/var'), mb(620, '/var/log'), mb(600, '/var/log/journal'), mb(1200, '/var/lib'), mb(1050, '/var/lib/docker'), mb(310, '/opt'), mb(190, '/opt/vc'), mb(96, '/usr/local'), mb(140, '/var/cache'), mb(120, '/var/cache/apt'), mb(210, '/home/pi/hub/node_modules'), mb(64, '/home/pi/backup'), mb(38, '/home/anna'), mb(9500, '/')].join('\n')
     },
   }
 }

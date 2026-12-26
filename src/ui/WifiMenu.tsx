@@ -7,7 +7,7 @@ import { Icon, WifiIcon } from './icons'
 export const signalWord = (signal: number) => (signal >= 65 ? 'strong' : signal >= 35 ? 'fair' : 'weak')
 
 /** A sign in the menu bar with a small window below it. */
-export function Popup({ name, title, sign, onOpen, children }: { name: string; title: string; sign: ReactNode; onOpen: () => void; children: (close: () => void) => ReactNode }) {
+export function Popup({ name, title, sign, side = 'right', onOpen, children }: { name: string; title: string; sign: ReactNode; side?: 'left' | 'right'; onOpen: () => void; children: (close: () => void) => ReactNode }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -25,7 +25,7 @@ export function Popup({ name, title, sign, onOpen, children }: { name: string; t
   return (
     <div className="popup-place" ref={box}>
       <button aria-label={name} aria-expanded={open} className={open ? 'open' : ''} title={title} onClick={() => setOpen(!open)}>{sign}</button>
-      {open && <div className="popup" role="dialog" aria-label={name}>{children(() => setOpen(false))}</div>}
+      {open && <div className={`popup ${side}`} role="dialog" aria-label={name}>{children(() => setOpen(false))}</div>}
     </div>
   )
 }

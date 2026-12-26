@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react'
 import { askToEmpty } from '../actions'
 import { TRASH } from '../files'
 import { useTrash } from '../folders'
-import { deviceTime, age } from '../format'
+import { age } from '../format'
 import { openMonitor, useMonitor } from '../monitor'
-import { frontWindow, leaveDevice, openApp, openFromDock, ownWindows, refresh, showMenu, useApp, type AppName } from '../store'
+import { frontWindow, openApp, openFromDock, ownWindows, refresh, showMenu, useApp, type AppName } from '../store'
 import { newTab } from '../tabs'
+import { ClockMenu } from './Clock'
+import { Away, DeviceMenu } from './DeviceMenu'
 import { DesktopItems } from './DesktopItems'
 import { Editor } from './Editor'
 import { explain } from './errors'
@@ -54,6 +56,7 @@ export function Desktop() {
       <Uploads />
       <div className="stack"><Banner /><Toast /></div>
       <Dock />
+      <Away />
     </div>
   )
 }
@@ -70,9 +73,9 @@ function MenuBar({ title }: { title: string }) {
   const state = reading ? 'Reading…' : live ? `Read ${age(now - takenAt)}` : `Saved copy, ${age(now - takenAt)}`
   return (
     <header className="menubar" data-tauri-drag-region>
+      <DeviceMenu />
       <b data-tauri-drag-region>{info.host}</b>
       <span data-tauri-drag-region>{title}</span>
-      <button onClick={leaveDevice}>Disconnect</button>
       <i data-tauri-drag-region />
       <Waiting />
       <button className={live ? '' : 'old'} onClick={() => void refresh()} disabled={reading} title="Read all values again (⌘R)">
@@ -81,9 +84,7 @@ function MenuBar({ title }: { title: string }) {
       {heat !== null && <button title="Open the System Monitor" onClick={() => openMonitor('cpu')}>{Math.round(heat)} °C</button>}
       <WifiMenu />
       <UserMenu />
-      <time title={info.clock.zone ? `Time on the device, ${info.clock.zone}` : 'Time on the device'}>
-        {deviceTime(clock, info.clock, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
-      </time>
+      <ClockMenu at={clock} clock={info.clock} />
     </header>
   )
 }

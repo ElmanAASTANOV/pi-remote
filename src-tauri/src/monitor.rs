@@ -9,9 +9,13 @@ use std::io::{Read, Write};
 
 // Runs until the connection closes: then the next line it writes ends it. It starts few programs per round, because
 // each start costs a Zero about a millisecond. src/probe/monitor.ts reads the lines. Names, ports and folders change
-// seldom and cost more, so they come only every $2 rounds.
+// seldom and cost more, so they come only every $2 rounds. So do the questions to the GPU, since each is a program of
+// its own. What never changes comes once, with the second round, so that the first one is quick.
 const WATCH: &str = r#"
 echo "@start $$ $(getconf CLK_TCK 2>/dev/null || echo 100) $(getconf PAGESIZE 2>/dev/null || echo 4096)"
+vc=$(command -v vcgencmd)
+for stats in /sys/bus/platform/drivers/v3d/*/gpu_stats; do [ -r "$stats" ] || stats=; done
+say() { name=$1; shift; echo "$name $(vcgencmd "$@" 2>/dev/null | head -n 1)"; }
 n=0
 while :; do
   echo @time; read -r l < /proc/uptime; echo "$l"
@@ -21,6 +25,7 @@ while :; do
   [ -d /sys/class/thermal/thermal_zone0 ] || { command -v vcgencmd >/dev/null && vcgencmd measure_temp 2>/dev/null; }
   echo @clock; for f in /sys/devices/system/cpu/cpu[0-9]*; do
     [ -r "$f/cpufreq/scaling_cur_freq" ] && read -r l < "$f/cpufreq/scaling_cur_freq" && echo "${f##*/cpu} $l"; done
+  [ "$stats" ] && echo @gpustats && cat "$stats" 2>/dev/null
   echo @cpu; grep '^cpu' /proc/stat
   echo @mem; cat /proc/meminfo
   echo @net; cat /proc/net/dev
@@ -34,7 +39,24 @@ while :; do
     echo @places; find /proc/[0-9]*/cwd -maxdepth 0 -printf '%h %l\n' 2>/dev/null
     echo @df; df -PTk 2>/dev/null
     echo @power; command -v vcgencmd >/dev/null && vcgencmd get_throttled 2>/dev/null
+    if [ "$vc" ]; then
+      echo @gpu; for c in core v3d h264 isp; do echo "$c $(vcgencmd measure_clock $c 2>/dev/null)"; done
+      echo "volts $(vcgencmd measure_volts core 2>/dev/null)"; fi
+    [ -x /sys/kernel/debug/dri ] && echo @pictures && cat /sys/kernel/debug/dri/[0-9]/bo_stats 2>/dev/null
+    echo @screens; for s in /sys/class/drm/card*-*; do
+      [ -r "$s/status" ] && read -r l < "$s/status" && { m=; read -r m < "$s/modes"; echo "${s##*/} $l $m"; }; done 2>/dev/null
     echo @units; grep -H -e '^0:' -e name=systemd /proc/[0-9]*/cgroup 2>/dev/null
+  fi
+  if [ $n = 1 ]; then
+    echo @chip; f=/sys/devices/system/cpu/cpu0/cpufreq
+    [ -r $f/scaling_max_freq ] && read -r a < $f/scaling_min_freq && read -r l < $f/scaling_max_freq && read -r t < $f/scaling_governor && echo "cpu $a $l $t"
+    if [ "$vc" ]; then
+      say ram get_config sdram_freq; cat /boot/firmware/config.txt /boot/config.txt 2>/dev/null | grep '^ *sdram_freq=' | sed 's/^/ram /'
+      say ramvolts measure_volts sdram_c; say reserved get_mem gpu; say firmware version
+      for c in H264 MPG4 MJPG MPG2 WVC1; do say codec codec_enabled $c; done
+    fi
+    for f in /sys/class/drm/card[0-9]/device/uevent; do [ -r "$f" ] && grep '^DRIVER=' "$f" | sed 's/^/driver /'; done
+    cat /sys/kernel/debug/dri/[0-9]/v3d_ident 2>/dev/null
   fi
   echo @end || exit
   n=$((n + 1))
@@ -158,11 +180,12 @@ impl Ssh {
         let (child, start) = self.start(device, line, spare)?;
         let child = job.add(child);
         // The input stays open as long as we read. Its end tells the script that nobody does any more.
-        let (mut from, mut says, _input) = job.with(child, |c| {
+        let (mut from, mut says, input) = job.with(child, |c| {
             let mut input = c.stdin.take().unwrap();
             let _ = input.write_all(&[start, Self::input_start(device)].concat());
             (c.stdout.take().unwrap(), c.stderr.take().unwrap(), input)
         });
+        *job.input.lock().unwrap() = Some(input);
         if job.check().is_err() {
             job.stop();
         }
@@ -174,6 +197,7 @@ impl Ssh {
             }
             on_bytes(&buffer[..n]);
         }
+        job.input.lock().unwrap().take();
         let status = job.wait(child)?;
         job.check()?;
         let says = says.join().unwrap_or_default();

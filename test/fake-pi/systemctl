@@ -1,0 +1,12 @@
+#!/bin/sh
+# A container can't restart by itself, it would just stop. So for that the stand-in cuts off SSH for a while and comes
+# back as if it had started anew. Turned off, it stays away longer, as if somebody gave it power again.
+case $1 in reboot) away=8 ;; poweroff) away=40 ;; *) exec /usr/bin/systemctl "$@" ;; esac
+[ "$(id -u)" = 0 ] || exit 1
+/usr/bin/systemctl stop ssh
+pkill -x sshd-session; pkill -x sshd
+sleep $away
+f=/proc/sys/kernel/random/boot_id
+cat /proc/sys/kernel/random/uuid > /run/fake-boot-id
+mountpoint -q $f || mount --bind /run/fake-boot-id $f
+/usr/bin/systemctl start ssh
