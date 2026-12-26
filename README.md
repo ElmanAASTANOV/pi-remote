@@ -76,7 +76,7 @@ It also works with other Linux machines you reach over SSH. Debian and systems m
   </tr>
 </table>
 
-There is more: a calendar and the date and time of the Pi, restart and shut down from the menu at the top left, a processor that runs up to 5% faster, a terminal with tabs, scheduled jobs, and your own wallpaper. [Use it](#use-it) says where to find each.
+There is more: a calendar and the date and time of the Pi, restart and shut down from the menu at the top left, a processor that runs up to 5% faster, a terminal with tabs, scheduled jobs, windows side by side, a Dock that hides, and your own wallpaper. [Use it](#use-it) says where to find each.
 
 ## Install it
 
@@ -112,6 +112,9 @@ The page is [`site/index.html`](site/index.html), with its styles in [`site/styl
 | Mark several items | Cmd-click, Shift-click or Cmd-A |
 | Create a file or folder | Right-click on the desktop or in Files |
 | Move icons on the desktop | Drag them where you like, one or several. Your Mac remembers the places for each device. To undo it, right-click and choose "Line up by name" |
+| Put two windows side by side | Drag a window by its title bar to the left or right edge. That half lights up, and the window fills it when you let go. Drag it away to get its old size back |
+| Let a window fill the screen | The green button, or a double-click on the title bar. The same again undoes it |
+| Choose when the Dock hides | Settings, Appearance, Dock: never, while a window fills the screen or half of it, or whenever you don't use it. Move the pointer to the bottom edge to bring it back |
 | Open a folder that belongs to somebody else | Click "Open as anna" (or root) in the window. "Back to pi" ends it |
 | Use a picture of yours as the wallpaper | Settings, Appearance, "Add your picture…" |
 | Get a new version of the app | The app looks for one when it starts, and asks. To let it update by itself, turn that on in the message or in Settings, App updates |
@@ -237,6 +240,9 @@ Their Bluetooth is a stand-in for BlueZ, the Bluetooth service of Linux: it hear
 - `src/update.ts` and `src-tauri/src/update.rs`: look for a new version of the app and install it
 - `scripts/release`: publishes one
 - `src/places.ts`: where the icons on the desktop lie
+- `src/dock.ts`: when the Dock hides and comes back
+- `src/ui/Window.tsx`: moves and resizes windows, and fills a half of the screen with them
+- `src/firewall.ts`, `src/demoFirewall.ts` and `src/ui/settings/Firewall*.tsx`: the design of a firewall page, with made-up data only. The app does not show it and changes no firewall yet. `pnpm dev:demo` does, with `?open=Pi%20Zero%202&stoker&firewall=on`
 - `src/textSize.ts`: the five text sizes. The styles count in `--px`, which is one pixel at normal size
 - `src/waiting.ts`: counts open questions to the device and how long it takes to answer
 - `site/index.html`: the landing page

@@ -4,6 +4,7 @@ import './settings.css'
 import './services.css'
 import './clock.css'
 import './bluetooth.css'
+import './firewall.css'
 import './speed.css'
 import './update.css'
 import { createRoot } from 'react-dom/client'
@@ -17,6 +18,7 @@ import { App } from './ui/App'
 import { loadWallpaper } from './wallpaper'
 
 loadTextSize()
+backend.onMacButtons((shown) => document.documentElement.classList.toggle('mac-buttons', shown))
 createRoot(document.getElementById('root')!).render(<App />)
 
 backend.onMenu((item) => {

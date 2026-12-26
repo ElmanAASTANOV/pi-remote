@@ -7,6 +7,7 @@ import { Chart, type Series } from './Chart'
 import { Icon } from './icons'
 import { Choice } from './Monitor'
 import { Cards, ParcelView, Sending } from './ServiceForm'
+import { OtherWays, Reach } from './ServiceReach'
 import { Controls, LiveLog, menuFor, openFolder, Phase, RUNNERS, RunnerTile } from './ServiceParts'
 import { Copy } from './settings/parts'
 
@@ -53,7 +54,6 @@ export function ServicePage({ service: s }: { service: Service }) {
 /** Where to reach it from any computer in the network. */
 function Addresses({ service: s }: { service: Service }) {
   const doors = doorsOf(s)
-  if (doors.length === 0) return null
   return (
     <ul className="sm-links">
       {doors.map(({ port, inside }) => {
@@ -64,9 +64,11 @@ function Addresses({ service: s }: { service: Service }) {
             <button className="url" title={s.pid === null ? 'Start the service to open it' : 'Open in the browser'} disabled={s.pid === null} onClick={() => openWeb(port)}>{url}</button>
             <Copy text={url} />
             {inside !== null && <small>goes to port {inside}</small>}
+            <Reach port={port} />
           </li>
         )
       })}
+      <OtherWays service={s} />
     </ul>
   )
 }

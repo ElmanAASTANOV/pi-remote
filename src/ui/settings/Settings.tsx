@@ -1,8 +1,10 @@
+import { hasFirewall } from '../../firewall'
 import { useApp, type SettingsPage } from '../../store'
 import { BoardView } from '../BoardView'
 import type { IconName } from '../icons'
 import { About } from './About'
 import { BluetoothPage } from './BluetoothPage'
+import { FirewallPage } from './FirewallPage'
 import { LookPage } from './Looks'
 import { NetworkPage } from './NetworkPage'
 import { Tile, type Tint } from './parts'
@@ -20,6 +22,7 @@ export function Settings() {
       { id: 'network', name: 'Network', icon: 'network', tint: 'blue', shown: info.network !== null },
       { id: 'bluetooth', name: 'Bluetooth', icon: 'bluetooth', tint: 'indigo', shown: true },
       { id: 'storage', name: 'Storage', icon: 'storage', tint: 'amber', shown: info.volumes.length + info.disks.length > 0 },
+      { id: 'firewall', name: 'Firewall', icon: 'shield', tint: 'brick', shown: hasFirewall() },
       { id: 'users', name: 'Users', icon: 'people', tint: 'berry', shown: true },
       { id: 'time', name: 'Date & Time', icon: 'clock', tint: 'green', shown: true },
     ],
@@ -50,6 +53,7 @@ export function Settings() {
       {current === 'network' && <NetworkPage network={info.network!} host={info.host} />}
       {current === 'bluetooth' && <BluetoothPage />}
       {current === 'storage' && <StoragePage info={info} />}
+      {current === 'firewall' && <FirewallPage />}
       {current === 'users' && <UsersPage />}
       {current === 'time' && <TimePage />}
       {current === 'look' && <LookPage />}

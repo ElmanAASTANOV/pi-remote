@@ -1,10 +1,13 @@
 import { useEffect, useId, useRef, useState, type ClipboardEvent, type ReactNode } from 'react'
+import { openFor } from '../firewall'
 import { bytes } from '../format'
 import { loadPeople, usePeople } from '../people'
+import { placesOf, whoIn, type Place } from '../probe/firewall'
 import { APPS_FOLDER, configOf, idFor, movePort, newDraft, readEnv, wantedPorts, writeEnv, type Draft, type Parcel, type PortUse, type Runner } from '../probe/services'
 import { chooseFiles, goTo, holderOf, installStoker, launch, leaveForm, madeName, openWeb, portsInUse, portTrouble, stopSending, useServices, webAddress } from '../services'
 import { useApp } from '../store'
 import { Icon } from './icons'
+import { AskReach, useWall } from './ServiceReach'
 import { LiveLog, RUNNERS, RunnerTile } from './ServiceParts'
 import { Copy, Meter, Switch } from './settings/parts'
 
@@ -37,7 +40,7 @@ const Row = ({ name, hint, children }: { name: string; hint?: ReactNode; childre
 const RUNNER_NOTES: Record<Runner, string> = { node: 'JavaScript, with its node_modules', program: 'Finished, from Rust, Go, C and others' }
 
 /** All settings of a service, in groups. `fixed` leaves out what can't change once it is there. */
-export function Cards({ draft: d, set, fixed = false, entries, needsFolder = false }: { draft: Draft; set: (part: Partial<Draft>) => void; fixed?: boolean; entries: Parcel['entries']; needsFolder?: boolean }) {
+export function Cards({ draft: d, set, fixed = false, entries, needsFolder = false, children }: { draft: Draft; set: (part: Partial<Draft>) => void; children?: ReactNode; fixed?: boolean; entries: Parcel['entries']; needsFolder?: boolean }) {
   const people = usePeople((s) => s.people)
   const id = useId()
   useEffect(() => void (fixed || loadPeople()), [fixed])
@@ -68,6 +71,7 @@ export function Cards({ draft: d, set, fixed = false, entries, needsFolder = fal
       <section className="sm-card">
         <h3>How to reach it</h3>
         <Ports draft={d} set={set} text={text} service={d.id || (madeName() ?? '')} />
+        {children}
       </section>
       <section className="sm-card">
         <h3>Variables</h3>
@@ -192,7 +196,8 @@ function Variables({ env, set }: { env: string; set: (env: string) => void }) {
 // ---- a new service, in three steps ----
 
 const STEPS = ['Files', 'Setup', 'Launch']
-const WORK = ['Setting it up', 'Uploading', 'Starting']
+const DOOR = 'Setting the firewall'
+const WORK = ['Setting it up', 'Uploading', 'Starting', DOOR]
 type Launch = { state: 'busy'; text: string; part: number | null } | { state: 'failed'; why: string; log: string | null } | { state: 'done' }
 
 export function NewService() {
@@ -206,6 +211,12 @@ export function NewService() {
   const [run, setRun] = useState<Launch | null>(null)
   const [checking, setChecking] = useState(false)
   const [id, setId] = useState('')
+  const [open, setOpen] = useState<Place[]>(['home', 'tailscale'])
+  const [out, setOut] = useState(true)
+  const [held, setHeld] = useState(true)
+  const wall = useWall()
+  const own = parseInt(draft.ports) || 0
+  const outside = parseInt(draft.forward) || own
   const change = (part: Partial<Draft>) => {
     setProblem(null)
     if ('name' in part) setTypedName(true)
@@ -240,6 +251,11 @@ export function NewService() {
     setStep(2)
     setRun({ state: 'busy', text: WORK[0]!, part: null })
     const why = await launch(config, parcel, (text, part) => setRun({ state: 'busy', text, part }))
+    if (!why && wall?.on) {
+      setRun({ state: 'busy', text: DOOR, part: null })
+      const held = await openFor(config.name, [...(own && own !== outside ? [{ port: own, open: [] }] : []), ...(outside ? [{ port: outside, open }] : [])], placesOf(wall).filter((p) => out || p !== 'internet'))
+      setHeld(held)
+    }
     setRun(why ? { state: 'failed', why, log: madeName() } : { state: 'done' })
   }
   const busy = run?.state === 'busy'
@@ -267,7 +283,9 @@ export function NewService() {
       {step === 1 && (
         <form className="sm-form" onSubmit={(e) => { e.preventDefault(); void go() }}>
           {parcel && <section className="sm-card"><ParcelView parcel={parcel} runner={draft.runner}><button type="button" className="pill" disabled={looking} onClick={() => void chooseFiles()}>{looking ? 'Looking…' : 'Choose others'}</button></ParcelView></section>}
-          <Cards draft={draft} set={change} entries={parcel?.entries ?? []} needsFolder={onPi} />
+          <Cards draft={draft} set={change} entries={parcel?.entries ?? []} needsFolder={onPi}>
+            <AskReach port={outside < 65536 ? outside : 0} inner={own && own !== outside ? own : null} open={open} set={setOpen} out={out} setOut={setOut} />
+          </Cards>
           <footer className="sm-end">
             <p role="alert" className="bad">{problem}</p>
             <button type="button" className="pill" onClick={leaveForm}>Cancel</button>
@@ -278,12 +296,12 @@ export function NewService() {
 
       {step === 2 && run && (
         <div className="sm-launch">
-          {run.state === 'done' ? <Done draft={draft} id={id} /> : (
+          {run.state === 'done' ? <Done draft={draft} id={id} who={!wall?.on ? null : held ? whoIn(open, placesOf(wall)) : 'The firewall could not be changed. Open the port in Settings, Firewall'} /> : (
             <section className="sm-card">
               <div className="sm-launch-top"><RunnerTile runner={draft.runner} size={46} /><h3>{busy ? `Launching ${draft.name}` : `${draft.name} does not run yet`}</h3></div>
               {run.state === 'busy' ? (
                 <ol className="sm-work">
-                  {WORK.filter((w) => parcel || w !== 'Uploading').map((name, i, all) => {
+                  {WORK.filter((w) => (parcel || w !== 'Uploading') && (w !== DOOR || wall?.on)).map((name, i, all) => {
                     const at = all.indexOf(run.text)
                     return <li key={name} className={i < at ? 'done' : i === at ? 'now' : ''}><i>{i < at ? <Icon name="check" size={13} /> : i === at ? <span className="spinner" /> : null}</i><div>{name}{i === at && run.part !== null && <><small>{Math.round(run.part * 100)}%</small><Meter part={run.part} label={name} /></>}</div></li>
                   })}
@@ -303,7 +321,7 @@ export function NewService() {
   )
 }
 
-function Done({ draft, id }: { draft: Draft; id: string }) {
+function Done({ draft, id, who }: { draft: Draft; id: string; who: string | null }) {
   const port = parseInt(draft.forward) || parseInt(draft.ports)
   return (
     <section className="sm-card sm-done">
@@ -311,6 +329,7 @@ function Done({ draft, id }: { draft: Draft; id: string }) {
       <h2>{draft.name} is running</h2>
       <p>{draft.autostart ? 'Stoker keeps it running and starts it together with the Pi.' : 'Stoker keeps it running.'}</p>
       {port > 0 && <p className="sm-address"><Icon name="network" size={15} /><code>{webAddress(port)}</code><Copy text={webAddress(port)} /></p>}
+      {port > 0 && who && <p className="fw-say"><Icon name="shield" size={15} />{who}.</p>}
       <div className="sm-launch-end">
         {port > 0 && <button className="pill" onClick={() => openWeb(port)}>Open in the browser</button>}
         <button className="sm-go" autoFocus onClick={() => goTo({ at: 'service', name: id })}>Show the service</button>

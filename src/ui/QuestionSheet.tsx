@@ -1,9 +1,12 @@
+import { useEffect, useState } from 'react'
 import { useApp, type Question } from '../store'
+
+type Answer = Question['answers'][number]
 
 export function QuestionSheet() {
   const question = useApp((s) => s.question)
   if (!question) return null
-  const answer = (a: Question['answers'][number]) => {
+  const answer = (a: Answer) => {
     useApp.setState({ question: null })
     a.run?.()
   }
@@ -16,11 +19,30 @@ export function QuestionSheet() {
         <h2 id="question-title">{question.title}</h2>
         <p>{question.text}</p>
         <div className="buttons">
-          {question.answers.map((a, i) => (
-            <button key={a.label} className={i === last ? 'primary' : ''} autoFocus={i === last} onClick={() => answer(a)}>{a.label}</button>
-          ))}
+          {question.answers.map((a, i) => a.wait
+            ? <LateButton key={a.label} label={a.label} wait={a.wait} onClick={() => answer(a)} />
+            : <button key={a.label} className={i === last ? 'primary' : ''} autoFocus={i === last} onClick={() => answer(a)}>{a.label}</button>)}
         </div>
       </div>
     </div>
+  )
+}
+
+/** Counts down and fills up before it can be clicked, to leave time for a second thought. */
+function LateButton({ label, wait, onClick }: { label: string; wait: number; onClick: () => void }) {
+  const [left, setLeft] = useState(wait)
+  useEffect(() => {
+    const end = Date.now() + wait * 1000
+    const timer = setInterval(() => {
+      const now = Math.max(0, Math.ceil((end - Date.now()) / 1000))
+      setLeft(now)
+      if (now === 0) clearInterval(timer)
+    }, 200)
+    return () => clearInterval(timer)
+  }, [wait])
+  return (
+    <button className={left ? 'late' : 'late ready'} disabled={left > 0} aria-label={left ? `${label}, in ${left} seconds` : label} onClick={onClick}>
+      <i style={{ animationDuration: `${wait}s` }} /><span>{label}</span>{left > 0 && <b>{left}</b>}
+    </button>
   )
 }

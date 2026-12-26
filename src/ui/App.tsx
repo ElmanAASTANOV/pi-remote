@@ -8,6 +8,7 @@ import { TrustSheet } from './TrustSheet'
 import { UpdateCard } from './UpdateCard'
 import { Wallpaper } from './Wallpaper'
 import { BluetoothSheet } from './BluetoothSheet'
+import { FirewallSheet } from './FirewallSheet'
 import { WifiSheet } from './WifiSheet'
 
 export function App() {
@@ -21,6 +22,7 @@ export function App() {
       <LoginSheet />
       <WifiSheet />
       <BluetoothSheet />
+      <FirewallSheet />
       <PasswordSheet />
       <QuestionSheet />
       <Menu />

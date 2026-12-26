@@ -21,7 +21,7 @@ for (const link of document.querySelectorAll('[data-demo]')) {
     frame = document.createElement('iframe')
     frame.title = 'Pi Remote with a made-up Pi'
     frame.allow = 'clipboard-write'
-    frame.src = link.href
+    frame.src = `${link.href}&macbuttons` // this page draws the window's buttons over the frame
     screen.classList.add('live')
     screen.querySelector('.start')?.remove()
     screen.querySelector('picture').after(frame)

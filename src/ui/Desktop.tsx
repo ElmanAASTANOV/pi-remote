@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { askToEmpty } from '../actions'
+import { useTucked } from '../dock'
 import { TRASH } from '../files'
 import { useTrash } from '../folders'
 import { age } from '../format'
@@ -22,7 +23,7 @@ import { Terminal } from './Terminal'
 import { UserMenu } from './UserMenu'
 import { Waiting } from './Waiting'
 import { WifiMenu } from './WifiMenu'
-import { Window } from './Window'
+import { HalfOffer, Window } from './Window'
 
 export function useNow(every: number) {
   const [now, setNow] = useState(Date.now)
@@ -42,6 +43,7 @@ export function Desktop() {
     <div className="desktop">
       <MenuBar title={front ? APPS[front.app].title : 'Desktop'} />
       <DesktopItems />
+      <HalfOffer order={windows.length} />
       {stable.map((w) => (
         <Window key={w.id} win={w} order={windows.indexOf(w)} active={w.id === front?.id}>
           {w.app === 'files' && <Files win={w} active={w.id === front?.id} />}
@@ -106,9 +108,10 @@ function Dock() {
   const windows = useApp((s) => s.windows)
   const as = useApp((s) => s.as)
   const inTrash = useTrash(as)?.length ?? 0
+  const { ref, tucked } = useTucked()
   const openTrash = () => openApp('files', false, TRASH)
   return (
-    <nav className="dock" aria-label="Apps">
+    <nav ref={ref} className={tucked ? 'dock tucked' : 'dock'} aria-label="Apps">
       {(Object.keys(APPS) as AppName[]).map((app) => {
         const open = ownWindows(windows, app)
         if (app === 'editor' && !open.length) return null // opened from Files, so only shown while in use

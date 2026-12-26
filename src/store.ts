@@ -7,7 +7,7 @@ import { menuBar, useTextSize } from './textSize'
 import { forgetAnswers } from './waiting'
 
 export type AppName = 'files' | 'monitor' | 'settings' | 'jobs' | 'services' | 'terminal' | 'editor'
-export type SettingsPage = 'about' | 'network' | 'bluetooth' | 'storage' | 'users' | 'time' | 'look' | 'updates'
+export type SettingsPage = 'about' | 'network' | 'bluetooth' | 'firewall' | 'storage' | 'users' | 'time' | 'look' | 'updates'
 
 export interface Win {
   id: number
@@ -24,7 +24,10 @@ export interface Win {
   height: number
   minimized: boolean
   zoomed: boolean
+  /** Fills this half of the screen. Its own place and size stay for later. */
+  half: Side | null
 }
+export type Side = 'left' | 'right'
 
 export interface Upload {
   id: number
@@ -45,7 +48,7 @@ export interface Question {
   title: string
   text: string
   /** The last one is the suggested answer. */
-  answers: { label: string; run?: () => void }[]
+  answers: { label: string; run?: () => void; /** Seconds before it can be clicked, for what is hard to undo. */ wait?: number }[]
 }
 
 export interface Notice {
@@ -272,6 +275,9 @@ const loadTrash = () => void (get().device && readTrash(get().as).catch(() => {}
 
 let asking: Promise<boolean> | null = null
 
+/** Asks for the password even if the device has it already, before something that needs a second thought. */
+export const askForAdmin = () => (get().info?.user === 'root' ? Promise.resolve(true) : askPassword('root'))
+
 /** Shows the password sheet. Windows that need it at the same time share one. */
 function askPassword(as: string): Promise<boolean> {
   asking ??= new Promise<boolean>((done) => set({ password: { as, answer: done } })).finally(() => {
@@ -421,11 +427,11 @@ export function openApp(app: AppName, another = false, path: string | null = nul
   const larger = Math.max(1, useTextSize.getState().scale)
   const [w, h] = SIZES[app].map((side) => Math.round(side * larger)) as [number, number]
   const width = Math.min(w, innerWidth - 40)
-  const height = Math.min(h, innerHeight - menuBar() - 110)
+  const height = Math.min(h, innerHeight - menuBar() - 118)
   const step = (windows.length % 6) * 28
   const x = Math.max(20, Math.min((innerWidth - width) / 2 - 60 + step, innerWidth - width - 20))
   const y = menuBar() + 26 + step
-  set({ windows: [...windows, { id: nextWindow++, app, path, as, unsaved: false, x, y, width, height, minimized: false, zoomed: false }] })
+  set({ windows: [...windows, { id: nextWindow++, app, path, as, unsaved: false, x, y, width, height, minimized: false, zoomed: false, half: null }] })
 }
 
 export function openSettings(settingsPage: SettingsPage) {

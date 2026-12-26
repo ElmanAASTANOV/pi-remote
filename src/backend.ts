@@ -1,5 +1,6 @@
 /** Everything the screen asks of the Mac side. The demo version answers with made-up data. */
 import type { ByHand } from './probe/address'
+import type { Firewall, FirewallRules } from './probe/firewall'
 import type { Parcel, ServiceList } from './probe/services'
 import { track } from './waiting'
 
@@ -292,6 +293,10 @@ export interface Backend {
   setAutoTime(on: Target, auto: boolean): Promise<void>
   /** A date and time in the device's own zone, or null for the time of this Mac. */
   setClock(on: Target, to: string | null): Promise<void>
+  /** Only in the demo so far. */
+  firewall?(on: Target): Promise<Firewall>
+  /** Ends once this Mac has reached the device under the new rules. If it can't, the device takes the old ones back. */
+  setFirewall?(on: Target, rules: FirewallRules): Promise<void>
   /** Restarts the device or turns it off. Returns the number of its present start. */
   power(on: Target, off: boolean): Promise<string>
   /** Null if the device is no Raspberry Pi the app knows. */
@@ -346,6 +351,8 @@ export interface Backend {
   installUpdate(onPart: (part: number) => void): Promise<void>
   restartApp(): void
   onMenu(handler: (item: string) => void): void
+  /** Says if the Mac's own window buttons lie over the top left corner of the page, now and after each change. */
+  onMacButtons(handler: (shown: boolean) => void): void
   autoOpen(): Promise<string | null>
   report(line: string): void
 }
@@ -363,6 +370,7 @@ async function tauri(): Promise<Backend> {
   const { invoke, Channel } = await import('@tauri-apps/api/core')
   const { listen } = await import('@tauri-apps/api/event')
   const { getCurrentWebview } = await import('@tauri-apps/api/webview')
+  const { getCurrentWindow } = await import('@tauri-apps/api/window')
   const at = (on: Target) => ({ id: on.id, runAs: on.as })
   return {
     listDevices: () => invoke('list_devices'),
@@ -503,6 +511,16 @@ async function tauri(): Promise<Backend> {
     },
     restartApp: () => void invoke('restart_app'),
     onMenu: (handler) => void listen<string>('menu', (e) => handler(e.payload)),
+    onMacButtons(handler) {
+      const look = () => void getCurrentWindow().isFullscreen().then((full) => handler(!full), () => handler(true))
+      let later: ReturnType<typeof setTimeout>[] = []
+      look()
+      // macOS slides in and out of full screen, and says so only after the last change of size.
+      window.addEventListener('resize', () => {
+        later.forEach(clearTimeout)
+        later = [100, 600, 1500].map((ms) => setTimeout(look, ms))
+      })
+    },
     autoOpen: () => invoke('auto_open'),
     report: (line) => void invoke('report', { line }),
   }

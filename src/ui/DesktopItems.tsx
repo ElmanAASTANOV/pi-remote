@@ -11,7 +11,7 @@ import { NameBox } from './NameBox'
 
 /** The gap between two items, and the strip at the bottom that new items leave to the Dock. */
 const GAP = 6
-const DOCK = 82
+const DOCK = 90
 /** Stands for the item that is being named. No file can have this name. */
 const FRESH = '/'
 

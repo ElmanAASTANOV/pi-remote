@@ -12,7 +12,7 @@
   }
 }
 .teal { --t1: #35aab6; --t2: #17697a; } .blue { --t1: #5596f0; --t2: #2659bd; } .green { --t1: #46b982; --t2: #21774e; }
-.indigo { --t1: #858cf7; --t2: #4338ba; }
+.indigo { --t1: #858cf7; --t2: #4338ba; } .brick { --t1: #ee7a66; --t2: #a8322f; }
 .amber { --t1: #efb04a; --t2: #bd7212; } .berry { --t1: #cf6f9f; --t2: #8b3a66; } .slate { --t1: #8597a3; --t2: #4c5a65; } .orange { --t1: #f1945a; --t2: #bd5223; }
 
 .tile { flex: none; display: grid; place-items: center; color: #fff; background: radial-gradient(120% 90% at 30% 0, #ffffff59, transparent 60%), linear-gradient(var(--t1), var(--t2)); box-shadow: inset 0 0 0 .5px #ffffff40, inset 0 1px 0 #ffffff66, 0 1px 2px #0000003d; }
@@ -344,3 +344,20 @@ button.tile-place:hover > span { filter: brightness(1.16); }
 .try { padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, #efb04a 16%, transparent); }
 
 @media (prefers-reduced-motion: reduce) { .wire.on i, .waves.busy > *, .cell[style] { animation: none; } }
+
+/* the Dock's three small desktops */
+.dock-play { --sky: #a9cbd0; --hill: #3f6670; --pane: #f6f4ef; } .dock-play .sky { fill: var(--sky); } .dock-play .hill { fill: var(--hill); }
+.dock-play .pane { transform: translate(26px, 6px); } .dock-play .pane > rect { fill: var(--pane); } .dock-play .bar > rect:first-child { fill: #ffffffb8; }
+.dock-play .lines { fill: none; stroke: #8f9aa066; stroke-width: 3.5; stroke-linecap: round; }
+.dock-play .hand { fill: #14202a; stroke: #fff; stroke-width: 1; transform: translate(98px, 28px); }
+.dock-play.auto .bar { animation: dock-auto 5s ease-in-out infinite; } .dock-play.auto .hand { animation: hand-auto 5s ease-in-out infinite; }
+.dock-play.full .bar { animation: dock-full 5s ease-in-out infinite; } .dock-play.full .hand { animation: hand-full 5s ease-in-out infinite; }
+.dock-play.full .pane > rect { animation: pane-size 5s ease-in-out infinite; } .dock-play.full .pane { animation: pane-place 5s ease-in-out infinite; }
+@keyframes hand-auto { 0%, 14%, 92%, 100% { transform: translate(98px, 28px); } 34%, 58% { transform: translate(72px, 56px); } 74% { transform: translate(98px, 28px); } }
+@keyframes dock-auto { 0%, 32%, 88%, 100% { transform: translateY(22px); } 42%, 78% { transform: none; } }
+@keyframes hand-full { 0%, 10%, 100% { transform: translate(98px, 34px); } 24%, 32% { transform: translate(45px, 13px); } 46%, 76% { transform: translate(70px, 34px); } }
+@keyframes dock-full { 0%, 32%, 90%, 100% { transform: none; } 42%, 80% { transform: translateY(22px); } }
+@keyframes pane-place { 0%, 32%, 90%, 100% { transform: translate(26px, 6px); } 42%, 80% { transform: none; } }
+@keyframes pane-size { 0%, 32%, 90%, 100% { width: 84px; height: 38px; rx: 5px; } 42%, 80% { width: 136px; height: 68px; rx: 0; } }
+@media (prefers-color-scheme: dark) { .dock-play { --sky: #1f3f55; --hill: #0b1d28; --pane: #20272d; } .dock-play .bar > rect:first-child { fill: #ffffff38; } }
+@media (prefers-reduced-motion: reduce) { .dock-play * { animation: none !important; } .dock-play.auto .bar { transform: translateY(22px); } .dock-play.full .bar { transform: translateY(22px); } .dock-play.full .pane { transform: none; } .dock-play.full .pane > rect { width: 136px; height: 68px; rx: 0; } }

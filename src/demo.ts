@@ -6,11 +6,14 @@
  * ?stoker starts with Stoker on the device (?stoker=old with an older one),
  * ?bluetooth=off starts with Bluetooth off, =none, =disabled, =program or =stopped without it,
  * ?speed=hangs gives a processor that does not take a new speed, =fails one that miscounts then, =hot or =hand one that must not get one,
+ * ?firewall=on starts with the firewall on, =home without Tailscale, =ufw with another one in charge, =fails refuses new rules,
+ * ?macbuttons leaves room for the Mac's window buttons, which the website draws,
  * ?clock=wrong gives the device a clock that is late and set by hand,
  * ?login makes the device want a password to sign in, ?password one for sudo (both are "raspberry"), ?model=<name> gives it another model (empty for a PC).
  */
 import type { Backend, Device, DragEvent, Entry, Look, Snapshot, SshError, Target, TrashItem } from './backend'
 import { demoBluetooth } from './demoBluetooth'
+import { demoFirewall } from './demoFirewall'
 import { demoMonitor } from './demoMonitor'
 import { demoPeople } from './demoPeople'
 import { demoServices } from './demoServices'
@@ -250,6 +253,8 @@ const answers: Backend = {
   ...time,
   ...bluetooth,
   ...speed.answers,
+  // The app itself can't do this yet, so the demo on the website shows it only when asked to.
+  ...((import.meta.env.DEV || new URLSearchParams(location.search).has('firewall')) && demoFirewall(() => passwordGiven, services.apps)),
   power: async (on) => {
     await wait(300)
     await check(on, '/', 'open')
@@ -314,6 +319,7 @@ const answers: Backend = {
     }
   },
   onMenu: () => {},
+  onMacButtons: (handler) => handler(query.has('macbuttons')),
   appVersion: async () => '0.1.0',
   async lookForUpdate() {
     await wait(700)

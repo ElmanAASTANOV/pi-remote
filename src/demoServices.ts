@@ -1,5 +1,6 @@
 /** A made-up Stoker for the browser demo. ?stoker starts with it on the device, and three services in it. */
 import type { Backend, SshError, StokerState } from './backend'
+import type { DemoApp } from './demoFirewall'
 import { APPS_FOLDER, folderOf, type PortUse, type Service, type ServiceConfig } from './probe/services'
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
@@ -9,7 +10,7 @@ const stamp = () => new Date().toISOString().slice(0, 19).replace('T', ' ')
 interface Fake { config: ServiceConfig; active: ServiceConfig; phase: Service['phase']; pid: number | null; since: number; restarts: number; message: string | null; cpu: number; log: string[]; used: { cpu: number; memory: number; read: number; write: number; down: number; up: number } }
 
 /** `makeFolder` puts a folder on the made-up disk. */
-export function demoServices(mayBeRoot: () => boolean, makeFolder: (path: string, owner: string) => void): Pick<Backend, 'stokerState' | 'stokerInstall' | 'stokerUninstall' | 'stokerCall' | 'stokerWatch' | 'stokerLogs' | 'chooseFiles' | 'lookAtFiles' | 'folderSize' | 'openWeb'> & { stopServiceWatch(watch: number): void } {
+export function demoServices(mayBeRoot: () => boolean, makeFolder: (path: string, owner: string) => void): Pick<Backend, 'stokerState' | 'stokerInstall' | 'stokerUninstall' | 'stokerCall' | 'stokerWatch' | 'stokerLogs' | 'chooseFiles' | 'lookAtFiles' | 'folderSize' | 'openWeb'> & { stopServiceWatch(watch: number): void; apps(): DemoApp[] } {
   const query = new URLSearchParams(location.search)
   const stoker: StokerState = { machine: 'armv6l', version: query.has('stoker') ? (query.get('stoker') === 'old' ? '0.1.0' : '0.1.2') : null, running: query.has('stoker'), problem: null, old: query.get('stoker') === 'old', newest: '0.1.2' }
   const services = new Map<string, Fake>()
@@ -65,6 +66,10 @@ export function demoServices(mayBeRoot: () => boolean, makeFolder: (path: string
 
   return {
     stopServiceWatch: (watch) => stops.get(watch)?.(),
+    apps: () => [...services.values()].filter((f) => f.pid).map(({ active: c }) => ({
+      title: c.title || c.name, service: c.name, runner: c.runner,
+      doors: [...(c.forward ?? []).map((x) => ({ port: x.from, to: x.to })), ...c.ports.map((port) => ({ port, to: null }))],
+    })),
     async stokerState() {
       await wait(150)
       return { ...stoker }

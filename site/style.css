@@ -90,6 +90,7 @@ nav a:not(.button, .brand):hover { text-decoration: underline; text-underline-of
 .flip picture { width: 112%; margin-left: -12%; margin-bottom: -16%; }
 .flip .words { padding-bottom: 36px; }
 @media (min-width: 961px) { .ember.flip { grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); } }
+.side picture { width: 100%; margin-bottom: 42px; } .side picture img { border-radius: 10px; } /* whole, since it shows both windows */
 .ember picture { width: 100%; margin-left: 0; margin-bottom: -5%; } /* whole, since the names are on its left */
 .trial { margin-top: 26px; display: grid; gap: 0; }
 .trial li { position: relative; padding: 0 0 22px 34px; }
