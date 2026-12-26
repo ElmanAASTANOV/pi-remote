@@ -2,6 +2,7 @@
 
 use portable_pty::{native_pty_system, ChildKiller, CommandBuilder, MasterPty, PtySize};
 use std::collections::HashMap;
+use std::ffi::OsString;
 use std::io::{Read, Write};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
@@ -32,6 +33,7 @@ impl Terminals {
     pub fn open(
         &self,
         args: Vec<String>,
+        env: Vec<(&'static str, OsString)>,
         cols: u16,
         rows: u16,
         on_event: impl Fn(Event) + Send + 'static,
@@ -41,6 +43,7 @@ impl Terminals {
         let mut command = CommandBuilder::new("/usr/bin/ssh");
         command.args(args);
         command.env("TERM", "xterm-256color");
+        env.into_iter().for_each(|(name, value)| command.env(name, value));
         let mut child = pair.slave.spawn_command(command).map_err(text)?;
         drop(pair.slave); // otherwise reads never end when ssh stops
         let mut reader = pair.master.try_clone_reader().map_err(text)?;

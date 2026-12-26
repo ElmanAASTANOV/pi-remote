@@ -69,6 +69,8 @@ interface State {
   reading: boolean
   error: SshError | null
   hostKey: HostKey | null
+  /** Set while the device wants a password to sign in. `refused` once it did not take one. */
+  login: { user: string | null; refused: boolean } | null
   /** Back to front. The last one is in front. */
   windows: Win[]
   /** The user the desktop belongs to right now. Null for the one who signed in. */
@@ -89,7 +91,7 @@ interface State {
 }
 
 const closed = {
-  device: null, info: null, takenAt: 0, live: false, reading: false, error: null, hostKey: null,
+  device: null, info: null, takenAt: 0, live: false, reading: false, error: null, hostKey: null, login: null,
   windows: [], as: null, switching: null, home: null, uploads: [], notice: null, menu: null, password: null,
 }
 export const useApp = create<State>(() => ({ devices: null, listError: null, filesVersion: 0, question: null, settingsPage: 'about', ...closed }))
@@ -108,6 +110,8 @@ export async function loadDevices() {
 
 export async function openDevice(device: Device, windows: Win[] = []) {
   const mine = ++visit
+  const before = get().device
+  if (before && before.id !== device.id) void backend.disconnect(before.id).catch(() => {}) // forgets its password too
   const clicked = performance.now()
   const painted = (what: string) =>
     requestAnimationFrame(() => setTimeout(() => backend.report(`${what} on screen after ${Math.round(performance.now() - clicked)} ms`)))
@@ -150,6 +154,11 @@ async function read(mine: number) {
     const error = toSshError(e)
     set({ error })
     if (error.kind === 'hostKeyUnknown') await askForTrust(mine, device)
+    if (error.kind === 'needsLogin' || error.kind === 'wrongPassword') {
+      // ssh names the user it tried, also when that one comes from the SSH config or the Mac.
+      const user = /^(\S+)@\S+: Permission denied/m.exec(error.message)?.[1] ?? device.user
+      set({ login: { user, refused: error.kind === 'wrongPassword' } })
+    }
   } finally {
     if (mine === visit) set({ reading: false })
   }
@@ -177,6 +186,20 @@ export async function trustDevice() {
   set({ hostKey: null })
   try {
     await backend.trustHostKey(device.id)
+  } catch (e) {
+    if (mine === visit) set({ error: toSshError(e) })
+    return
+  }
+  if (mine === visit) await read(mine)
+}
+
+export async function signIn(password: string) {
+  const { device } = get()
+  if (!device) return
+  const mine = visit
+  set({ login: null, error: null })
+  try {
+    await backend.signInWith(device.id, password)
   } catch (e) {
     if (mine === visit) set({ error: toSshError(e) })
     return

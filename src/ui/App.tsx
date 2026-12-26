@@ -2,7 +2,7 @@ import { useApp } from '../store'
 import { Desktop } from './Desktop'
 import { DevicePicker } from './DevicePicker'
 import { Menu } from './Menu'
-import { PasswordSheet } from './PasswordSheet'
+import { LoginSheet, PasswordSheet } from './PasswordSheet'
 import { QuestionSheet } from './QuestionSheet'
 import { TrustSheet } from './TrustSheet'
 import { Wallpaper } from './Wallpaper'
@@ -15,6 +15,7 @@ export function App() {
       <Wallpaper />
       {ready ? <Desktop /> : <DevicePicker />}
       <TrustSheet />
+      <LoginSheet />
       <WifiSheet />
       <PasswordSheet />
       <QuestionSheet />

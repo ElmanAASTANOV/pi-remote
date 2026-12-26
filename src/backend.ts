@@ -24,7 +24,7 @@ export interface HostKey {
 
 export interface SshError {
   kind:
-    | 'hostKeyUnknown' | 'hostKeyChanged' | 'auth' | 'notFound' | 'unreachable' | 'dropped'
+    | 'hostKeyUnknown' | 'hostKeyChanged' | 'auth' | 'needsLogin' | 'notFound' | 'unreachable' | 'dropped'
     | 'missing' | 'denied' | 'exists' | 'changed' | 'notText' | 'tooLarge' | 'noTrash' | 'stopped'
     | 'needsPassword' | 'wrongPassword' | 'noAdmin'
     | 'other'
@@ -144,7 +144,10 @@ export interface Backend {
   addDevice(d: { name: string; target: string; user: string | null; port: number | null }): Promise<Device>
   removeDevice(id: string): Promise<void>
   savedSnapshot(id: string): Promise<Snapshot | null>
+  /** Fails with "needsLogin" if the device wants a password to sign in, and "wrongPassword" if it refused the one it got. */
   readDevice(id: string): Promise<Snapshot>
+  /** Keeps a password to sign in with in memory, until you disconnect. The next readDevice uses it. */
+  signInWith(id: string, password: string): Promise<void>
   scanHostKey(id: string): Promise<HostKey>
   trustHostKey(id: string): Promise<void>
   disconnect(id: string): Promise<void>
@@ -231,6 +234,7 @@ async function tauri(): Promise<Backend> {
     removeDevice: (id) => invoke('remove_device', { id }),
     savedSnapshot: (id) => invoke('saved_snapshot', { id }),
     readDevice: (id) => invoke('read_device', { id }),
+    signInWith: (id, password) => invoke('sign_in_with', { id, password }),
     scanHostKey: (id) => invoke('scan_host_key', { id }),
     trustHostKey: (id) => invoke('trust_host_key', { id }),
     disconnect: (id) => invoke('disconnect', { id }),

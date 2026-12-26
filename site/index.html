@@ -59,7 +59,7 @@
   <section class="ground facts">
     <div class="wide">
       <div><strong>0</strong><p>programs installed on the Pi. The app sends short shell scripts over SSH and reads what they print.</p></div>
-      <div><strong>1</strong><p>SSH key, the one you already use. Devices come from your own SSH config, or you add them by hand.</p></div>
+      <div><strong>1</strong><p>SSH key, the one you already use, or the password of your Pi. Devices come from your own SSH config, or you add them by hand.</p></div>
       <div><strong>5 MB</strong><p>on your Mac. The app draws with the web view that macOS already has.</p></div>
     </div>
     <p class="wide promise">Connecting only reads. Files, users, networks and processes change only when you say so.</p>
@@ -160,13 +160,13 @@
     <div class="wide">
       <div>
         <h2>Install it</h2>
-        <p>You need a Mac with an Apple chip and SSH access to the Pi with a key.</p>
+        <p>You need a Mac with an Apple chip and SSH access to the Pi.</p>
         <p><a class="button" href="Pi-Remote.dmg" download>Download for Mac</a></p>
       </div>
       <ol>
         <li><h3>Drag the app into Applications</h3><p>Open the DMG file. Both are in its window.</p></li>
         <li><h3>Allow it once</h3><p>This early version is not signed with an Apple Developer account, so macOS stops the first start. Click Done, then "Open Anyway" under System Settings, Privacy &amp; Security.</p></li>
-        <li><h3>Choose your Pi</h3><p>Hosts from your SSH config are in the list. For others, click "Add device". If the Pi does not know your key yet, run this in the Mac's Terminal:</p>
+        <li><h3>Choose your Pi</h3><p>Hosts from your SSH config are in the list. For others, click "Add device". If the Pi does not know your SSH key, the app asks for your password. To go without one, run this once in the Mac's Terminal:</p>
           <p class="code"><code id="command">ssh-copy-id pi@raspberrypi.local</code><button type="button" id="copy">Copy</button></p></li>
       </ol>
     </div>
@@ -177,7 +177,7 @@
       <h2>Questions</h2>
       <div>
         <details><summary>Does it work with other Linux machines?</summary><p>Yes, with any Linux machine you reach over SSH. Debian and systems made from it, such as Ubuntu and Raspberry Pi OS, fit best. Very small systems such as Alpine have cut-down tools, so parts may not work there.</p></details>
-        <details><summary>Can I sign in with a password?</summary><p>Not yet. The app signs in with an SSH key. If <code>sudo</code> on the Pi wants a password, the app asks for it and forgets it when you disconnect.</p></details>
+        <details><summary>Can I sign in with a password?</summary><p>Yes. The app tries your SSH key first. If the Pi does not take it, the app asks for your password. If <code>sudo</code> on the Pi wants one, the app asks for that too. It keeps both in memory only, and forgets them when you disconnect.</p></details>
         <details><summary>Does it act as root?</summary><p>Only when you ask it to, one window at a time, through <code>sudo</code>. The System Monitor also reads as root if <code>sudo</code> needs no password, to see all processes.</p></details>
         <details><summary>What does it keep on my Mac?</summary><p>The list of devices and the last values it read, in a folder only you can open. Wi-Fi and user passwords are never kept.</p></details>
         <details><summary>What do I need for the Wi-Fi settings?</summary><p>NetworkManager on the device. Raspberry Pi OS uses it since version 12.</p></details>

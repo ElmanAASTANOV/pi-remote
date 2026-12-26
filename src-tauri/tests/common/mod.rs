@@ -37,7 +37,8 @@ impl Bench {
         let shared = run_dir().join("known_hosts").display().to_string();
         let own = dir.join("known_hosts").display().to_string();
         fs::write(dir.join("config"), config.replace(&shared, &own)).unwrap();
-        let ssh = Ssh::new(Some(dir.join("config")), dir.join("s")).unwrap();
+        let mut ssh = Ssh::new(Some(dir.join("config")), dir.join("s")).unwrap();
+        ssh.logins.helper = env!("CARGO_BIN_EXE_pi-remote").into();
         Bench { dir, ssh, litter: Mutex::default() }
     }
 

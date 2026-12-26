@@ -17,8 +17,8 @@ function mark(next: HTMLElement | null) {
 
 export function watchDrags() {
   backend.onDrag((e) => {
-    const { device, info, question, hostKey, password } = useApp.getState()
-    if (e.type === 'leave' || !device || !info || question || hostKey || password) return mark(null)
+    const { device, info, question, hostKey, login, password } = useApp.getState()
+    if (e.type === 'leave' || !device || !info || question || hostKey || login || password) return mark(null)
     const place = document.elementFromPoint(e.x, e.y)?.closest<HTMLElement>('[data-drop]') ?? null
     if (e.type === 'over') return mark(place)
     mark(null)

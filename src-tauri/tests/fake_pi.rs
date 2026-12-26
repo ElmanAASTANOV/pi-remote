@@ -46,7 +46,7 @@ fn wrong_user_and_closed_port_give_clear_errors() {
     let mut device = bench.trusted("fake-pi");
     device.id = "nobody".into();
     device.user = Some("nobody".into());
-    assert_eq!(bench.ssh.probe(&device).unwrap_err().kind, ErrorKind::Auth);
+    assert_eq!(bench.ssh.probe(&device).unwrap_err().kind, ErrorKind::NeedsLogin);
     let closed = Device::saved("", "127.0.0.1", None, Some(1)).unwrap();
     assert_eq!(bench.ssh.probe(&closed).unwrap_err().kind, ErrorKind::Unreachable);
 }
@@ -76,7 +76,7 @@ fn terminal_runs_a_shell_and_reports_its_end() {
     bench.ssh.probe(&device).unwrap();
     let terminals = Terminals::default();
     let (send, receive) = mpsc::channel();
-    let id = terminals.open(bench.ssh.shell_args(&device, None, true), 91, 27, move |e| drop(send.send(e))).unwrap();
+    let id = terminals.open(bench.ssh.shell_args(&device, None, true), vec![], 91, 27, move |e| drop(send.send(e))).unwrap();
     terminals.write(id, b"stty size; echo $((6*7))-ok; exit 3\n").unwrap();
 
     let (mut seen, mut code) = (String::new(), None);
@@ -105,7 +105,7 @@ fn eight_shells_run_at_once_and_files_stay_quick() {
             let send = send.clone();
             // As `terminal_open` does it.
             let args = bench.ssh.shell_args(&device, None, terminals.count() < 3);
-            let id = terminals.open(args, 80, 24, move |e| drop(send.send((i, e)))).unwrap();
+            let id = terminals.open(args, vec![], 80, 24, move |e| drop(send.send((i, e)))).unwrap();
             terminals.write(id, format!("echo shell-$(({i}+100))\n").as_bytes()).unwrap();
             id
         })

@@ -3,7 +3,7 @@
  * ?fail=<kind> makes reading fail, ?saved starts with a saved copy, ?slow takes 3 seconds,
  * ?open=<device> connects at once, as the website does,
  * ?ping=<ms> makes each answer take that long, as on a slow line,
- * ?password makes the device ask for one (it is "raspberry"), ?model=<name> gives it another model (empty for a PC).
+ * ?login makes the device want a password to sign in, ?password one for sudo (both are "raspberry"), ?model=<name> gives it another model (empty for a PC).
  */
 import type { Backend, Device, DragEvent, Entry, Look, Snapshot, SshError, Target, TrashItem } from './backend'
 import { demoMonitor } from './demoMonitor'
@@ -57,6 +57,7 @@ let look: Look = 'auto'
 let trusted = false // only asked for by files with "no key" in their name
 const stopped = new Set<number>()
 let passwordGiven = !query.has('password')
+let login: string | null = null
 const me = (on: Target) => on.as ?? 'pi'
 /** Fails the way the device does if this user may not do it. */
 function check(on: Target, path: string, right: 'open' | 'change') {
@@ -225,14 +226,16 @@ const answers: Backend = {
   async readDevice() {
     await wait(query.has('slow') ? 3000 : 400)
     if (fail) throw { kind: fail, message: `ssh: made-up ${fail} error` }
+    if (query.has('login') && login !== 'raspberry') throw { kind: login === null ? 'needsLogin' : 'wrongPassword', message: 'pi@raspberrypi.local: Permission denied (publickey,password).' }
     return snapshot(0)
   },
+  signInWith: async (_id, password) => void (login = password),
   scanHostKey: async () => ({ host: 'raspberrypi.local', fingerprints: ['ED25519 SHA256:9kQ0b1m2v3x4z5A6s7D8f9G0h1J2k3L4q5W6e7R8t9Y'] }),
   trustHostKey: async () => {
     fail = null
     trusted = true
   },
-  disconnect: async () => {},
+  disconnect: async () => void (login = null),
   async openShell(on, _cols, _rows, onData, onClosed) {
     const say = (s: string) => onData(new TextEncoder().encode(s))
     const prompt = `\x1b]0;${me(on)}@pi-zero: ~\x07\x1b[1;32m${me(on)}@pi-zero\x1b[0m:\x1b[1;34m~\x1b[0m $ `

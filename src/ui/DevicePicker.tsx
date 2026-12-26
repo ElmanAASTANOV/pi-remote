@@ -5,10 +5,10 @@ import { explain } from './errors'
 import { Icon } from './icons'
 
 export function DevicePicker() {
-  const { devices, listError, device: opening, reading, error, hostKey } = useApp()
+  const { devices, listError, device: opening, reading, error, hostKey, login } = useApp()
   const [adding, setAdding] = useState(false)
   const showForm = adding || (devices?.length === 0 && !listError)
-  const problem = error && !hostKey && !reading && opening ? explain(error, opening) : null
+  const problem = error && !hostKey && !login && !reading && opening ? explain(error, opening) : null
 
   return (
     <main className="picker">
@@ -69,6 +69,8 @@ function AddForm({ onDone, canCancel }: { onDone: () => void; canCancel: boolean
       const device = await backend.addDevice({
         name: text('name'), target: text('target'), user: text('user') || null, port: text('port') ? Number(text('port')) : null,
       })
+      const password = String(form.get('password') ?? '')
+      if (password) await backend.signInWith(device.id, password)
       await loadDevices()
       onDone()
       void openDevice(device)
@@ -81,6 +83,7 @@ function AddForm({ onDone, canCancel }: { onDone: () => void; canCancel: boolean
       <label className="wide">Address<input name="target" placeholder="raspberrypi.local" required autoFocus autoComplete="off" autoCapitalize="off" spellCheck={false} /></label>
       <label>User<input name="user" placeholder="pi" autoComplete="off" autoCapitalize="off" spellCheck={false} /></label>
       <label>Port<input name="port" type="number" min={1} max={65535} placeholder="22" /></label>
+      <label className="wide">Password (optional)<input name="password" type="password" placeholder="Leave empty to use your SSH key" autoComplete="off" /></label>
       <label className="wide">Name (optional)<input name="name" placeholder="Living room Pi" autoComplete="off" /></label>
       {problem && <p className="problem wide" role="alert">{problem}</p>}
       <div className="buttons wide">

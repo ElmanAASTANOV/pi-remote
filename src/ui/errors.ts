@@ -20,12 +20,25 @@ function words(error: SshError, device: Device): { title: string; advice: string
     case 'auth':
       return {
         title: 'The device refused your SSH key',
-        advice: `Copy your key to it once with "ssh-copy-id ${login}" in Terminal, and check the user name.`,
+        advice: 'It does not offer to sign in with a password. Check the user name, and that your key is in ~/.ssh/authorized_keys on the device.',
       }
+    case 'needsLogin':
+      return {
+        title: 'The device wants a password',
+        advice: `Try again to type it. To go without one, copy your SSH key to the device once with "ssh-copy-id ${login}" in Terminal.`,
+      }
+    case 'wrongPassword':
+      return { title: 'The device did not take this password', advice: 'Check it and the user name, then try again.' }
     case 'notFound':
       return { title: `No device called ${target}`, advice: 'Check the name, or use its IP address.' }
     case 'unreachable':
-      return { title: `${target} doesn't answer`, advice: 'Check that it is on, on the same network, and has SSH turned on.' }
+      return {
+        title: `${target} doesn't answer`,
+        // macOS says the same when it keeps an app out of the local network.
+        advice: error.message.includes('No route to host')
+          ? 'Check that it is on and in the same network. Your Mac may also be keeping this app out of your network: allow Pi Remote under System Settings, Privacy & Security, Local Network. If you started it from another app, such as Terminal or an editor, allow that one.'
+          : 'Check that it is on, on the same network, and has SSH turned on.',
+      }
     case 'dropped':
       return { title: 'The device closed the connection', advice: 'It may be starting up, or blocking this Mac after many tries. Wait a minute and try again.' }
     default:

@@ -6,10 +6,12 @@
 //! open that wait for their command. Then each click takes a single trip. tests/far_away.rs counts them.
 
 use crate::devices::{Device, RunAs};
+use crate::login::Logins;
 use serde::Serialize;
 use std::collections::{HashMap, VecDeque};
 use std::fs::{self, OpenOptions};
 use std::io::Write;
+use std::net::ToSocketAddrs;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
@@ -34,7 +36,10 @@ const AT_ONCE: usize = 4;
 pub enum ErrorKind {
     HostKeyUnknown,
     HostKeyChanged,
+    /// The device takes neither the key nor a password.
     Auth,
+    /// The device did not take the key, or the password if there was one. It would take a password.
+    NeedsLogin,
     NotFound,
     Unreachable,
     Dropped,
@@ -81,6 +86,8 @@ impl SshError {
             ErrorKind::HostKeyChanged
         } else if has("Host key verification failed") {
             ErrorKind::HostKeyUnknown
+        } else if takes_password(stderr) {
+            ErrorKind::NeedsLogin
         } else if has("Permission denied") || has("Too many authentication failures") {
             ErrorKind::Auth
         } else if has("Could not resolve hostname") {
@@ -128,6 +135,10 @@ pub struct Ssh {
     sockets: PathBuf,
     /// Different for each start of the app.
     run: String,
+    /// Passwords to sign in with, for devices that don't take the key.
+    pub logins: Logins,
+    /// By the id of the device: its name in the local network, if the plain one leads nowhere.
+    local_names: Mutex<HashMap<String, String>>,
     lines: Mutex<HashMap<PathBuf, Arc<Line>>>,
     running: Mutex<usize>,
     one_ended: Condvar,
@@ -151,7 +162,8 @@ impl Ssh {
     pub fn new(config: Option<PathBuf>, sockets: PathBuf) -> std::io::Result<Self> {
         fs::DirBuilder::new().recursive(true).mode(0o700).create(&sockets)?;
         let run = format!("{} {}", std::process::id(), now_ms());
-        Ok(Ssh { config, sockets, run, lines: Mutex::default(), running: Mutex::new(0), one_ended: Condvar::new() })
+        let logins = Logins::new(sockets.join(format!("ask-{:016x}", fnv1a(&run))))?;
+        Ok(Ssh { config, sockets, run, logins, local_names: Mutex::default(), lines: Mutex::default(), running: Mutex::new(0), one_ended: Condvar::new() })
     }
 
     fn socket(&self, device: &Device) -> PathBuf {
@@ -165,8 +177,24 @@ impl Ssh {
         if let Some(config) = &self.config {
             args.extend(["-F".into(), config.display().to_string()]);
         }
+        // Each wrong try counts on the device, and many block an address after a few. So with a password, ssh tries only
+        // that, and only once.
+        let sign_in: &[&str] = if self.logins.has(&device.id) {
+            &[
+                "BatchMode=no",
+                "PubkeyAuthentication=no",
+                "PasswordAuthentication=yes",
+                "KbdInteractiveAuthentication=yes",
+                "PreferredAuthentications=password,keyboard-interactive",
+                "NumberOfPasswordPrompts=1",
+            ]
+        } else {
+            &["BatchMode=yes"]
+        };
+        for option in sign_in {
+            args.extend(["-o".into(), option.to_string()]);
+        }
         for option in [
-            "BatchMode=yes",
             "StrictHostKeyChecking=yes",
             "ConnectTimeout=15",
             "ServerAliveInterval=10",
@@ -178,6 +206,9 @@ impl Ssh {
             args.extend(["-o".into(), option.into()]);
         }
         args.extend(["-o".into(), format!("ControlPath={}", self.socket(device).display())]);
+        if let Some(name) = self.local_names.lock().unwrap().get(&device.id) {
+            args.extend(["-o".into(), format!("HostName={name}")]);
+        }
         if let Some(port) = device.port {
             args.extend(["-p".into(), port.to_string()]);
         }
@@ -191,6 +222,7 @@ impl Ssh {
     pub(crate) fn session(&self, device: &Device, remote_command: &str) -> Command {
         let mut command = Command::new("/usr/bin/ssh");
         command
+            .envs(self.logins.env(&device.id))
             .args(self.base_args(device))
             .args(["-T", "-o", "ControlMaster=auto", "-o", "ControlPersist=600", "--"])
             .args([&device.target, remote_command]);
@@ -292,11 +324,11 @@ impl Ssh {
     }
 
     /// A connection of its own for long transfers, so they don't hold up clicks on the shared one.
-    /// The command to run on the device goes in as the last argument.
-    pub(crate) fn own_connection(&self, device: &Device) -> Command {
+    /// `options` win over the usual ones. The command to run on the device goes in as the last argument.
+    pub(crate) fn own_connection(&self, device: &Device, options: &[&str]) -> Command {
         let mut command = Command::new("/usr/bin/ssh");
         // ssh takes the first value it sees, so these win over the ones in base_args.
-        command.args(["-T", "-o", "ControlPath=none", "-o", "ControlMaster=no", "-o", "Compression=no"]);
+        command.envs(self.logins.env(&device.id)).args(options).args(["-T", "-o", "ControlPath=none", "-o", "ControlMaster=no", "-o", "Compression=no"]);
         command.args(self.base_args(device)).args(["--", &device.target]);
         command
     }
@@ -373,8 +405,37 @@ impl Ssh {
         Ok(())
     }
 
-    /// Reads everything the desktop needs, in one trip.
+    /// Reads everything the desktop needs. If there is no device with this name, looks in the local network too.
     pub fn probe(&self, device: &Device) -> Result<Snapshot, SshError> {
+        match self.read_all(device) {
+            Err(e) if e.kind == ErrorKind::NotFound && self.find_local(device) => self.read_all(device),
+            result => result,
+        }
+    }
+
+    /// A Raspberry Pi called "pi-zero" tells its network that it is "pi-zero.local". Few routers know the short name.
+    fn find_local(&self, device: &Device) -> bool {
+        let Some(name) = self.resolve(device).ok().and_then(|get| get("hostname")) else { return false };
+        if !name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_')) {
+            return false; // an address, or a name that already says where to look
+        }
+        let local = format!("{name}.local");
+        if (local.as_str(), 22).to_socket_addrs().is_err() {
+            return false;
+        }
+        self.logins.renamed(&device.id, &name, &local);
+        self.local_names.lock().unwrap().insert(device.id.clone(), local);
+        true
+    }
+
+    /// Forgets the password to sign in with and where the device was found.
+    pub fn forget(&self, device: &str) {
+        self.logins.forget(device);
+        self.local_names.lock().unwrap().remove(device);
+    }
+
+    /// Takes one trip.
+    fn read_all(&self, device: &Device) -> Result<Snapshot, SshError> {
         let started = Instant::now();
         let marker = format!("==pi:{:016x}==", fnv1a(&format!("{:?}{}", started, now_ms())));
         let script = PROBE.replace("@@MARKER@@", &marker);
@@ -392,34 +453,58 @@ impl Ssh {
         }
     }
 
-    /// Asks the device for its host keys, for the user to check. Saves nothing.
-    pub fn scan_host_key(&self, device: &Device) -> Result<HostKey, SshError> {
+    /// What ssh makes of the device after reading its config.
+    fn resolve(&self, device: &Device) -> Result<impl Fn(&str) -> Option<String>, SshError> {
         let mut resolve = Command::new("/usr/bin/ssh");
         resolve.arg("-G").args(self.base_args(device)).args(["--", &device.target]);
-        let resolved = run(resolve, b"")?;
-        let resolved = String::from_utf8_lossy(&resolved.stdout).into_owned();
-        let get = |key: &str| {
-            resolved.lines().find_map(|l| l.strip_prefix(key)?.strip_prefix(' ')).filter(|v| *v != "none")
-        };
+        let resolved = String::from_utf8_lossy(&run(resolve, b"")?.stdout).into_owned();
+        Ok(move |key: &str| {
+            let value = resolved.lines().find_map(|l| l.strip_prefix(key)?.strip_prefix(' '));
+            value.filter(|v| *v != "none").map(String::from)
+        })
+    }
+
+    /// From now on signs in with this password, until `logins.forget`. The device has not seen it yet.
+    pub fn sign_in_with(&self, device: &Device, password: &str) -> Result<(), SshError> {
+        if password.is_empty() || password.contains(['\n', '\r', '\0']) {
+            return Err(SshError::other("A password can't be empty or contain a line break"));
+        }
+        let get = self.resolve(device)?;
+        let host = get("hostkeyalias").or_else(|| get("hostname")).unwrap_or_else(|| device.target.clone());
+        let user = get("user").ok_or_else(|| SshError::other("ssh does not say which user to sign in as"))?;
+        self.logins.keep(&device.id, &user, &host, password);
+        Ok(())
+    }
+
+    /// Asks the device for its host keys, for the user to check. Saves nothing.
+    pub fn scan_host_key(&self, device: &Device) -> Result<HostKey, SshError> {
+        let get = self.resolve(device)?;
         if get("proxyjump").is_some() || get("proxycommand").is_some() {
             return Err(SshError::other(
                 "This device is reached through another host. Connect once with ssh in Terminal to trust its key.",
             ));
         }
-        let host = get("hostname").unwrap_or(&device.target);
-        let port = get("port").unwrap_or("22");
+        let host = get("hostname").unwrap_or_else(|| device.target.clone());
+        let port = get("port").unwrap_or_else(|| "22".into());
 
         // ssh-keyscan opens one connection per key type and never logs in. Newer SSH servers block an
         // address that does this a lot, so ask for the usual type first and the older ones only if needed.
+        // It also tries only the first address of a name, often an IPv6 one, where ssh tries them all. So if that one
+        // leads nowhere, ask again over IPv4.
         let mut found = String::new();
-        for kind in ["ed25519", "ecdsa", "rsa"] {
-            let mut scan = Command::new("/usr/bin/ssh-keyscan");
-            scan.args(["-T", "15", "-t", kind, "-p", port, "--", host]);
-            let scan = run(scan, b"")?;
-            found = String::from_utf8_lossy(&scan.stdout).into_owned();
-            let refused = SshError::from_stderr(&String::from_utf8_lossy(&scan.stderr)).kind;
-            if !found.is_empty() || matches!(refused, ErrorKind::Unreachable | ErrorKind::NotFound) {
-                break;
+        'search: for family in [None, Some("-4")] {
+            for kind in ["ed25519", "ecdsa", "rsa"] {
+                let mut scan = Command::new("/usr/bin/ssh-keyscan");
+                scan.args(family).args(["-T", "15", "-t", kind, "-p", &port, "--", &host]);
+                let scan = run(scan, b"")?;
+                found = String::from_utf8_lossy(&scan.stdout).into_owned();
+                if !found.is_empty() {
+                    break 'search;
+                }
+                let refused = SshError::from_stderr(&String::from_utf8_lossy(&scan.stderr)).kind;
+                if matches!(refused, ErrorKind::Unreachable | ErrorKind::NotFound) {
+                    break;
+                }
             }
         }
         let mut lines = String::new();
@@ -446,8 +531,9 @@ impl Ssh {
             .collect();
         fingerprints.sort();
 
-        let file = get("userknownhostsfile").and_then(|f| f.split_whitespace().next()).unwrap_or("~/.ssh/known_hosts");
-        Ok(HostKey { host: host.to_string(), fingerprints, lines, file: expand_home(file) })
+        let files = get("userknownhostsfile").unwrap_or_default();
+        let file = files.split_whitespace().next().unwrap_or("~/.ssh/known_hosts");
+        Ok(HostKey { host, fingerprints, lines, file: expand_home(file) })
     }
 
     /// The arguments for an interactive shell, on the shared connection or one of its own. For another user, sudo itself asks for the
@@ -519,6 +605,17 @@ pub(crate) fn sudo_error(code: Option<i32>, stderr: &str) -> Option<SshError> {
     Some(SshError::new(kind, message))
 }
 
+/// If the device refused to let us in, but would take a password. ssh lists the ways that are left.
+fn takes_password(stderr: &str) -> bool {
+    // A host on the way refused, not the device. The app has no password for that one.
+    if stderr.contains("UNKNOWN port") {
+        return false;
+    }
+    let ways = stderr.lines().filter_map(|l| l.split_once("Permission denied (")).map(|(_, ways)| ways);
+    ways.last().is_some_and(|w| w.contains("password") || w.contains("keyboard-interactive"))
+        || stderr.contains("Too many authentication failures") // the Mac offered so many keys that it never got that far
+}
+
 /// Quotes text so the shell on the device takes it as one word, whatever it contains.
 fn quote(text: &str) -> String {
     format!("'{}'", text.replace('\'', r"'\''"))
@@ -561,4 +658,20 @@ pub fn now_ms() -> u64 {
 /// A short, stable name for a device. Not for security.
 pub fn fnv1a(text: &str) -> u64 {
     text.bytes().fold(0xcbf29ce484222325, |h, b| (h ^ b as u64).wrapping_mul(0x100000001b3))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tells_if_a_password_would_help() {
+        let kind = |text: &str| SshError::from_stderr(text).kind;
+        assert_eq!(kind("pi@pi.local: Permission denied (publickey,password)."), ErrorKind::NeedsLogin);
+        assert_eq!(kind("pi@pi.local: Permission denied (publickey,keyboard-interactive)."), ErrorKind::NeedsLogin);
+        assert_eq!(kind("Received disconnect from 10.0.0.5 port 22:2: Too many authentication failures"), ErrorKind::NeedsLogin);
+        assert_eq!(kind("pi@pi.local: Permission denied (publickey)."), ErrorKind::Auth);
+        let on_the_way = "me@jump: Permission denied (publickey,password).\r\nConnection closed by UNKNOWN port 65535";
+        assert_eq!(kind(on_the_way), ErrorKind::Auth);
+    }
 }

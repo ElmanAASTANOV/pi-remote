@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>To connect to your Raspberry Pi and other devices in your network.</string>
   <key>NSDownloadsFolderUsageDescription</key>
   <string>To upload the files you drop on the app.</string>
   <key>NSDesktopFolderUsageDescription</key>

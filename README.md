@@ -59,7 +59,7 @@ It also works with other Linux machines you reach over SSH. Debian and systems m
 
 ## Install it
 
-You need a Mac with an Apple chip, SSH access to the device with a key, and to build the app: [Node.js](https://nodejs.org), [pnpm](https://pnpm.io) and [Rust](https://rustup.rs).
+You need a Mac with an Apple chip, SSH access to the device, and to build the app: [Node.js](https://nodejs.org), [pnpm](https://pnpm.io) and [Rust](https://rustup.rs).
 
 ```sh
 git clone https://github.com/ElmanAASTANOV/pi-remote.git
@@ -70,7 +70,8 @@ pnpm app:dmg
 
 1. Open the DMG file in `src-tauri/target/release/bundle/dmg` and drag the app into Applications.
 2. The app is not signed with an Apple Developer account. If macOS stops the first start, click Done, then "Open Anyway" under System Settings, Privacy & Security.
-3. Choose your Pi. Hosts from your SSH config are in the list. For others, click "Add device". If the Pi does not know your key yet, run `ssh-copy-id pi@raspberrypi.local` first.
+3. Choose your Pi. Hosts from your SSH config are in the list. For others, click "Add device". If the Pi does not know your SSH key, the app asks for your password. To go without one, run `ssh-copy-id pi@raspberrypi.local` once.
+4. macOS asks if Pi Remote may find devices on your local network. Click Allow, or it can't reach your Pi. You can change this later under System Settings, Privacy & Security, Local Network.
 
 To look at it without a Pi, run `pnpm dev:demo` and open http://127.0.0.1:1421. It shows the app with made-up data.
 
@@ -106,7 +107,7 @@ The page is [`site/index.html`](site/index.html), with its styles in [`site/styl
 | Command | What it does |
 |---|---|
 | `pnpm install` | Get the web packages |
-| `pnpm app` | Run it for development, with live reload |
+| `pnpm app` | Run it for development, with live reload. The app from which you start it, such as Terminal or your editor, needs the Local Network permission |
 | `pnpm app:build` | Build `src-tauri/target/release/bundle/macos/Pi Remote.app` |
 | `pnpm app:dmg` | The same, and a DMG file in `src-tauri/target/release/bundle/dmg` to pass on. It is for Macs with an Apple chip and not signed with an Apple Developer account, so other Macs must allow it once under System Settings, Privacy & Security |
 | `pnpm try` | Open the built app with the two mock Pis (needs Docker) |
@@ -120,7 +121,7 @@ The page is [`site/index.html`](site/index.html), with its styles in [`site/styl
 |---|---|
 | `pnpm check` | Types |
 | `pnpm test` | Reading the device's answers, the System Monitor's sums and process tree, Wi-Fi, users, disks, the folder map, changes that wait for the device, cron schedules, permissions, line ends |
-| `pnpm fake-pi`, then `pnpm test:ssh` | SSH, host keys, the terminal, file actions, Trash, uploads, acting as others, live readings, logs, ending processes, Wi-Fi and users, against the mock Pis. `far_away` puts a line with 400 ms delay in between and counts the trips. It empties the Trash on `fake-pi` |
+| `pnpm fake-pi`, then `pnpm test:ssh` | SSH, host keys, signing in with a password, the terminal, file actions, Trash, uploads, acting as others, live readings, logs, ending processes, Wi-Fi and users, against the mock Pis. `far_away` puts a line with 400 ms delay in between and counts the trips. It empties the Trash on `fake-pi` |
 | `PI_REMOTE_OPEN=fake-pi pnpm try` | Opens that device at once and prints the timings |
 
 ## Mock Pis
@@ -138,6 +139,7 @@ Their Wi-Fi is a script that plays along: "Neighbour" takes any password with "r
 
 - `src-tauri/src/probe.sh`: the script that runs on the device at connect
 - `src-tauri/src/ssh.rs`: the shared SSH connection and host key checks
+- `src-tauri/src/login.rs`: keeps the password to sign in with and hands it to `ssh`
 - `src-tauri/src/files.rs`: the file actions, one short script each
 - `src-tauri/src/trash.rs` and `upload.rs`: the Trash on the device, and sending files to it
 - `src-tauri/src/wifi.rs`: reads, saves and joins Wi-Fi networks
@@ -153,7 +155,7 @@ Their Wi-Fi is a script that plays along: "Neighbour" takes any password with "r
 
 ## Good to know
 
-- Sign in with an SSH key. Password sign-in is not built.
+- The app signs in with your SSH key. If the device does not take it, the app asks for your password. You can also type it when you add a device. It stays in memory until you disconnect, so the app asks again next time. Codes from a second step, such as an authenticator app, are not supported.
 - The editor opens text files up to 2 MB. If a file changed on the device since you opened it, saving asks first.
 - File actions run as your own user, until you click "Act as root" or "Open as anna". Then that one window uses `sudo` on the device. If the device asks for your password, the app keeps it in memory until you disconnect.
 - Saving as root asks first and keeps the old version in `/var/backups/pi-remote` on the device.

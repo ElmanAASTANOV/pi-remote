@@ -182,7 +182,7 @@ impl Ssh {
         let (receive, start) = if total <= SMALL {
             self.start(device, &line)?
         } else {
-            let mut command = self.own_connection(device);
+            let mut command = self.own_connection(device, &[]);
             command.arg(line).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::piped());
             (command.spawn().map_err(failed)?, Vec::new())
         };

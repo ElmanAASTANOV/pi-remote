@@ -404,8 +404,7 @@ impl Ssh {
 
     /// Asks on a connection of its own, because the shared one may hang since the address changed.
     fn wifi_state(&self, device: &Device) -> Option<String> {
-        let mut command = std::process::Command::new("/usr/bin/ssh");
-        command.args(["-o", "ConnectTimeout=6", "-o", "ServerAliveInterval=3"]).args(self.own_connection(device).get_args());
+        let mut command = self.own_connection(device, &["-o", "ConnectTimeout=6", "-o", "ServerAliveInterval=3"]);
         let output = command.arg(ASK).stdin(Stdio::null()).stderr(Stdio::null()).output().ok()?;
         Some(String::from_utf8_lossy(&output.stdout).into_owned()).filter(|s| !s.is_empty())
     }

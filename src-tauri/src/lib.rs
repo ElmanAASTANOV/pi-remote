@@ -1,5 +1,6 @@
 pub mod devices;
 pub mod files;
+pub mod login;
 pub mod monitor;
 pub mod ssh;
 pub mod terminal;
@@ -11,7 +12,7 @@ pub mod wifi;
 use devices::{Device, RunAs, Source};
 use files::{Folder, Saved, TextFile};
 use monitor::Ended;
-use ssh::{HostKey, Snapshot, Ssh, SshError};
+use ssh::{ErrorKind, HostKey, Snapshot, Ssh, SshError};
 use std::collections::HashMap;
 use std::fs;
 use std::io::Write;
@@ -103,6 +104,7 @@ fn remove_device(app: State<App>, id: String) -> Result<(), String> {
     let mut saved = devices::load_saved(&app.saved_file())?;
     saved.retain(|d| !(d.id == id && d.source == Source::Saved));
     devices::store_saved(&app.saved_file(), &saved)?;
+    app.ssh.forget(&id);
     let _ = fs::remove_file(app.snapshot_file(&id));
     Ok(())
 }
@@ -122,12 +124,26 @@ async fn read_device(app: State<'_, App>, id: String) -> Result<Snapshot, SshErr
     let device = app.device(&id)?;
     let ssh = Arc::clone(&app.ssh);
     let target = device.clone();
-    let snapshot = blocking(move || ssh.probe(&target)).await??;
+    let snapshot = blocking(move || ssh.probe(&target)).await?.map_err(|mut e| {
+        // Forget a wrong password at once, so nothing tries it again.
+        if e.kind == ErrorKind::NeedsLogin && app.ssh.logins.forget(&id) {
+            e.kind = ErrorKind::WrongPassword;
+        }
+        e
+    })?;
     app.connected.lock().unwrap().insert(id.clone(), device);
     if let Err(e) = private_write(&app.snapshot_file(&id), snapshot.text.as_bytes()) {
         eprintln!("could not keep a copy of the settings: {e}");
     }
     Ok(snapshot)
+}
+
+/// Takes the password to sign in with and keeps it in memory until you disconnect or quit. `read_device` then uses it.
+#[tauri::command]
+async fn sign_in_with(app: State<'_, App>, id: String, password: String) -> Result<(), SshError> {
+    let device = app.device(&id)?;
+    let ssh = Arc::clone(&app.ssh);
+    blocking(move || ssh.sign_in_with(&device, &password)).await?
 }
 
 #[tauri::command]
@@ -148,6 +164,7 @@ fn trust_host_key(app: State<App>, id: String) -> Result<(), String> {
 #[tauri::command]
 async fn disconnect(app: State<'_, App>, id: String) -> Result<(), SshError> {
     app.passwords.lock().unwrap().remove(&id);
+    app.ssh.forget(&id);
     let device = app.connected.lock().unwrap().remove(&id);
     if let Some(device) = device {
         let ssh = Arc::clone(&app.ssh);
@@ -161,7 +178,8 @@ fn terminal_open(app: State<App>, id: String, run_as: Option<String>, cols: u16,
     let device = app.device(&id).map_err(|e| e.message)?;
     // A connection takes 10 sessions. The first terminals share it, more of them get their own, so files stay quick.
     let shared = app.terminals.count() < 3;
-    app.terminals.open(app.ssh.shell_args(&device, run_as.as_deref(), shared), cols, rows, move |event| {
+    let args = app.ssh.shell_args(&device, run_as.as_deref(), shared);
+    app.terminals.open(args, app.ssh.logins.env(&id), cols, rows, move |event| {
         let _ = events.send(match event {
             Event::Data(bytes) => InvokeResponseBody::Raw(bytes),
             Event::Closed(code) => InvokeResponseBody::Json(format!("{{\"closed\":{code}}}")),
@@ -557,7 +575,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            list_devices, add_device, remove_device, saved_snapshot, read_device, scan_host_key,
+            list_devices, add_device, remove_device, saved_snapshot, read_device, sign_in_with, scan_host_key,
             trust_host_key, disconnect, terminal_open, terminal_write, terminal_resize, terminal_close,
             auto_open, report, list_folder, new_file, new_folder, rename, set_mode, read_text, write_text,
             set_unsaved, quit, trash, delete_forever, list_trash, put_back, empty_trash, upload, stop_upload,
@@ -574,6 +592,7 @@ pub fn run() {
                 app.watches.lock().unwrap().values().for_each(|job| job.stop());
                 let open: Vec<Device> = app.connected.lock().unwrap().drain().map(|(_, d)| d).collect();
                 open.iter().for_each(|d| app.ssh.disconnect(d));
+                app.ssh.logins.close();
             }
         });
 }

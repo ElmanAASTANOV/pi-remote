@@ -87,8 +87,8 @@ function MenuBar({ title }: { title: string }) {
 }
 
 function Banner() {
-  const { error, device, reading, hostKey } = useApp()
-  if (!error || !device || reading || hostKey) return null
+  const { error, device, reading, hostKey, login } = useApp()
+  if (!error || !device || reading || hostKey || login) return null
   const { title, advice } = explain(error, device)
   return (
     <div className="banner" role="alert">
