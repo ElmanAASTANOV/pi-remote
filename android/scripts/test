@@ -8,8 +8,11 @@ LOGS="$(mktemp -d)"
 trap 'rm -rf "$LOGS"' EXIT
 ../scripts/with-rust cargo test --no-run || exit
 part() { ../scripts/with-rust cargo test --no-fail-fast "$@" -- --skip half_a_command_never_runs --skip a_host_on_the_way --skip signs_in_with_a_password_for_every_connection; }
+set -- "lib phone fake_pi login far_away backup" "files run_as trash_and_upload monitor clock download bluetooth power" "stoker speed wifi_and_users" "tools" "firewall"
+# Each part starts stand-in Pis of its own. The four cores of GitHub's computers are too slow for all at once, and some tests look at the time.
+[ "$(getconf _NPROCESSORS_ONLN)" -ge 8 ] || set -- "$*"
 n=0; pids=
-for tests in "lib phone fake_pi login far_away backup" "files run_as trash_and_upload monitor clock download bluetooth power" "stoker speed wifi_and_users" "tools" "firewall"; do
+for tests in "$@"; do
   n=$((n + 1)); names=
   for t in $tests; do if [ "$t" = lib ]; then names="$names --lib"; else names="$names --test $t"; fi; done
   # shellcheck disable=SC2086
