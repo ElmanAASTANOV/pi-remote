@@ -1,6 +1,6 @@
 <p align="center"><img src="site/img/icon.svg" width="140" alt=""></p>
 <h1 align="center">Pi Remote</h1>
-<p align="center">A desktop for your Raspberry Pi, on your Mac, over SSH.</p>
+<p align="center">A desktop for your Raspberry Pi, on your computer, over SSH.</p>
 
 <p align="center">
   <picture>
@@ -9,12 +9,12 @@
   </picture>
 </p>
 
-Pi Remote is a light Mac app that opens a macOS style desktop for a Raspberry Pi. The Mac draws everything. The Pi only runs small shell scripts, and nothing gets installed on it, unless you want the app to keep your own apps running there. For that it puts [Stoker](#service-manager-and-stoker), a small program, on the Pi. Connecting only reads. Files, users, networks and processes change only when you say so.
+Pi Remote is a light app for Mac, Linux and Windows that opens a macOS style desktop for a Raspberry Pi. Your computer draws everything. The Pi only runs small shell scripts, and nothing gets installed on it, unless you use a feature that needs it. To keep your own apps running, the app puts [Stoker](#service-manager-and-stoker), a small program, on the Pi. For the [firewall](#firewall), it puts a script and a systemd service there, and each [job or startup script](#the-other-pages) you make is a script with a systemd service of its own. Connecting only reads. Files, users, networks and processes change only when you say so.
 
-It also works with other Linux machines you reach over SSH. Debian and systems made from it fit best.
+It also works with other Linux machines you reach over SSH. Debian and systems made from it fit best. Stoker and the firewall need systemd, and Stoker also needs an ARM processor, so it does not run on a PC.
 
 > [!NOTE]
-> This is an early build. It has been tested mostly on Debian 12 and 13 in containers that act like a Pi, and so far only a little on a real Pi Zero W.
+> This is an early build. It has been tested mostly on Debian 12 and 13 in containers that act like a Pi, and so far only a little on a real Pi Zero W. The versions for Linux and Windows are new: the Linux one has been tried against such containers, the Windows one has been built but never run on a real Windows. This page speaks of the Mac. [Linux and Windows](#linux-and-windows) says what is different there.
 
 ## What it does
 
@@ -88,7 +88,7 @@ It also works with other Linux machines you reach over SSH. Debian and systems m
     <td valign="top">
       <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/scheduled-dark.webp"><img src="site/img/scheduled-light.webp" alt="Jobs of the next 24 hours on a line, with a card for each"></picture>
       <h3>Jobs and startup scripts</h3>
-      Write a script, choose when it runs, and see if it worked the last time. Lines of cron and timers of the system are there too.
+      Write a script, choose when it runs, and see if it worked the last time. Lines of cron and timers of the system are there too, and you can add a line to cron.
     </td>
   </tr>
   <tr>
@@ -162,6 +162,23 @@ The `rustup` line lets your Mac build Stoker for 32-bit and 64-bit Pis.
 3. Choose your Pi. Hosts from your SSH config are in the list. For others, click "Add device". If the Pi does not know your SSH key, the app asks for your password. To go without one, run `ssh-copy-id pi@raspberrypi.local` once.
 4. macOS asks if Pi Remote may find devices on your local network. Click Allow, or it can't reach your Pi. You can change this later under System Settings, Privacy & Security, Local Network.
 
+### Linux and Windows
+
+There is no download for these yet. Build the app on the system it is for, with Node.js, pnpm and Rust as above:
+
+```sh
+rustup target add arm-unknown-linux-musleabihf aarch64-unknown-linux-musl
+pnpm install
+pnpm exec tauri build
+```
+
+On Linux this makes an AppImage and a `.deb` in `src-tauri/target/release/bundle`. On Debian and Ubuntu it first needs `sudo apt install build-essential file libayatana-appindicator3-dev librsvg2-dev libssl-dev libwebkit2gtk-4.1-dev openssh-client patchelf pkg-config xdg-utils`. On Windows it makes an installer in the same folder. It is not signed, so Windows may warn about it.
+
+- Where this page says Cmd, press Ctrl. Delete does what Cmd-Backspace does.
+- Saved passwords go into your keyring on Linux, such as GNOME Keyring or KWallet, and into the Credential Manager on Windows. Without a keyring, the app works but can't save a password.
+- The app uses the `ssh` of the system. The one of Windows can't share a connection, so each action opens its own and takes a little longer. If you turn SSH off from Windows, the app can't turn it on again.
+- The app keeps its device list and the last values in `~/.local/share/dev.piremote.desktop` on Linux and `%APPDATA%\dev.piremote.desktop` on Windows.
+
 To look at it without a Pi, run `pnpm dev:demo` and open http://127.0.0.1:1421. It shows the app with made-up data.
 
 ## Landing page
@@ -223,6 +240,7 @@ The page is [`site/index.html`](site/index.html), with its styles in [`site/styl
 | Update Stoker | "Update now" at the top of Service Manager. It shows only when there is a newer one |
 | Start, stop or restart a service of the system | Service Manager, System services |
 | Run a script every day, every few minutes or at each start | Service Manager, Scheduled, "New job", or At startup, "New script" |
+| Add a line to cron | Service Manager, Scheduled, "Add cron job" next to "In cron". "Check the file" says if the script is there and may run |
 | Pause or change a line of cron | Service Manager, Scheduled, below your jobs |
 | Read and save the logs of the Pi | Service Manager, Logs |
 | Give an app an https address | Service Manager, Certificates. The Pi needs Tailscale for it |
@@ -236,23 +254,91 @@ The page is [`site/index.html`](site/index.html), with its styles in [`site/styl
 
 Service Manager keeps your own apps running on the Pi. When you open it the first time, it asks if it may install Stoker, a small program written in Rust that starts your apps with the Pi and starts them again when they fail.
 
+- It needs a Raspberry Pi or another ARM device, 32-bit or 64-bit, with systemd.
 - It runs Node apps and finished programs, from Rust, Go or C for example. Nothing is built on the Pi: a Node app arrives with its `node_modules`, a program is built for the Pi's chip. The app warns you about files that were made for a Mac or another chip.
+- For Node apps, Node has to be on the Pi already. Install it with `sudo apt install nodejs`, for example. Stoker also finds it if the user of the service got it with nvm or Volta.
 - Give a service any name you like, and change it later. Stoker makes the name of its folder from the first one.
 - Each service has its own folder in `/var/lib/stoker/apps`, a user it runs as, arguments, variables, a memory limit and a log.
 - It can pass a port on, such as 80 to 3000. This works for TCP. The form checks while you type if somebody else uses a port, and offers a free one.
 - A service with a port shows its address, such as `http://raspberrypi.local:3000`, ready to copy.
 - It shows CPU, memory, network and disk of each service. If the device can't count the network of a single service, the app shows "–".
 - "My apps" lists only services that Stoker runs. "System services" shows those of systemd.
-- The settings are files in `/etc/stoker/services`, one per service. On the Pi, `stoker help` shows how to do the same from a shell.
+- When a service ends, and its settings don't say otherwise, Stoker starts it again after 1 second, then 2, 4 and so on, up to 30. After 10 runs in a row that each lasted less than 30 seconds, it gives up until you start the service again.
+- You can change and read the log of services that run as your own user. Those of others take root, and so does passing on a port below 1024.
+- The settings are files in `/etc/stoker/services`, one per service. On the Pi, `stoker help` shows how to do the same from a shell. See [Settings of a service](#settings-of-a-service).
 - When the app brings a newer Stoker, it offers to update the one on the Pi. Services keep their settings, files and logs. What ran runs again, what was stopped stays so. If the new one does not start, the old one comes back.
 - After an update, and when the Pi starts, services start one after the other: the next one waits until the last has calmed down, 20 seconds at most.
-- "Remove Stoker from the device…" is in the menu with the three dots.
+- "Remove Stoker from the device…" is in the menu with the three dots. It asks whether to keep the settings, logs and files of your services. From a shell, `sudo stoker uninstall` keeps them and `sudo stoker uninstall --everything` deletes them.
+
+### Settings of a service
+
+The app writes these for you. You only need them to set up a service from a shell on the Pi. This is `weather.toml`:
+
+```toml
+name = "weather"
+title = "Weather at home"
+runner = "node"
+entry = "server.js"
+args = ["--city", "Baku"]
+user = "pi"
+ports = [3000]
+restart = "always"
+autostart = true
+memory_limit_mb = 200
+stop_seconds = 10
+
+[[forward]]
+from = 80
+to = 3000
+
+[env]
+NODE_ENV = "production"
+```
+
+Only `name`, `runner` and `entry` are required. Stoker refuses a file with a setting it does not know.
+
+| Setting | What it means | Without it |
+|---|---|---|
+| `name` | 1 to 40 small letters, digits and dashes, not starting with a dash. Also the name of its folder and files | Required |
+| `title` | The name the app shows, up to 60 characters | `name` |
+| `runner` | `node` for a Node app, `program` for a finished program | Required |
+| `entry` | The file to run, seen from the folder of the service | Required |
+| `args` | Arguments, as a list | None |
+| `user` | Who it runs as. Can't change later | Whoever saves it |
+| `dir` | The full path of its folder. Can't change later | `/var/lib/stoker/apps/<name>`, which Stoker makes |
+| `ports` | The ports it listens on. It gets the first one in the variable `PORT` | None |
+| `restart` | `always`, `on-failure` or `never` | `always` |
+| `autostart` | Start it when the Pi starts | `true` |
+| `memory_limit_mb` | Start it again when it uses more than this | No limit |
+| `stop_seconds` | How long it may take to end before it is killed, 300 at most | `10` |
+| `forward` | Pass TCP traffic on from one port to another. Repeat the block for more | None |
+| `env` | More variables. It does not get those of your shell | None |
+
+```sh
+sudo stoker save --new < weather.toml   # sudo, because it passes on port 80
+cp -r my-app/. /var/lib/stoker/apps/weather/
+stoker start weather
+```
+
+To change a service later, let Stoker write the file, so that it checks the settings and knows about them at once:
+
+```sh
+stoker show weather > weather.toml
+nano weather.toml
+stoker save < weather.toml
+stoker restart weather
+```
+
+Stoker reads the files in `/etc/stoker/services` only when it starts itself. If you edit one there, nothing changes until `sudo systemctl restart stoker`, which stops all services and then starts those with `autostart`.
 
 ### The other pages
 
 System services, Scheduled, At startup, Certificates and Logs work without Stoker. They need systemd, which Raspberry Pi OS and Debian have. Each page asks the Pi only while it is open, and nothing new keeps running there.
 
 - A job or a startup script is a timer and a service of systemd in `/etc/systemd/system`, with names that start with `pi-remote-`. Its script is in `/etc/pi-remote/tasks`. The Pi runs them without the app.
+- A cron job is a plain line in the crontab of the user you choose. The app adds it at the end and leaves the other lines as they are. For another user or root, the Pi may ask for your password. If it does, the job does not show in the list afterwards, because reading it takes the password too.
+- "Check the file" looks as the user the job runs as. A program or script has to be executable. A script that `python3`, `sh` or the like gets only has to be readable. It can't check what is only known when the job runs, such as a path with a variable in it, and it does not run anything.
+- What a cron job prints is lost on most Pis, unless you let the app add it to a file.
 - https goes through `tailscale serve`. Only your own devices in Tailscale can open the address. Your network has to allow https once, and the app shows the page for it. The plain address stays.
 - The app does not make certificates for names at home, such as `pi.local`, since browsers would warn about them.
 
@@ -274,7 +360,9 @@ Settings, Firewall decides who gets in at each port of the Pi, and where its app
 - Closing a port turns new visitors away. Those who are connected already stay until they leave.
 - "Out" works for services of Service Manager and of systemd, not for programs you start by hand. It needs a system with nftables 1.0 or newer, such as Debian 12.
 - On the Pi, `/usr/local/lib/pi-remote/firewall` puts the rules in place at each start, and your choices are in `/etc/pi-remote/firewall`. It does not keep running.
-- To turn it off without the app: `sudo /usr/local/lib/pi-remote/firewall stop`.
+- Turning it on also adds the systemd service `pi-remote-firewall`, and something that looks up the home network again when it changes: a NetworkManager script (`/etc/NetworkManager/dispatcher.d/50-pi-remote-firewall`) or, without NetworkManager, a systemd timer that runs every 5 minutes. A systemd service that you limit under "Out" gets a small file of its own, `50-pi-remote-firewall.conf`, in `/etc/systemd/system/<service>.d`.
+- To turn it off without the app: `sudo /usr/local/lib/pi-remote/firewall stop`. This takes away the rules and all of the above, but keeps the script and your choices for the next time, as turning it off in the app does.
+- To remove the rest too, turn it off first, then run `sudo rm -r /usr/local/lib/pi-remote /etc/pi-remote/firewall`. Leave the rest of `/etc/pi-remote`: the scripts of your jobs are in there.
 
 ## Work on it
 
@@ -332,7 +420,9 @@ Their Bluetooth is a stand-in for BlueZ, the Bluetooth service of Linux: it hear
 
 - `src-tauri/src/probe.sh`: the script that runs on the device at connect
 - `src-tauri/src/ssh.rs`: the shared SSH connection and host key checks
-- `src-tauri/src/keychain.rs`: saves passwords in the Mac's keychain
+- `src-tauri/src/keychain.rs`: saves passwords in the Mac's keychain, the keyring of Linux or the Credential Manager of Windows
+- `src-tauri/src/system.rs` and `src/system.ts`: what Mac, Linux and Windows do differently
+- `src-tauri/src/tools/`: the small scripts behind the pages of Service Manager, one file each
 - `src-tauri/src/login.rs`: keeps the password to sign in with and hands it to `ssh`
 - `src-tauri/src/files.rs`: the file actions, one short script each
 - `src-tauri/src/copying.rs`: copies and moves on the device, also to another disk
@@ -395,3 +485,11 @@ Their Bluetooth is a stand-in for BlueZ, the Bluetooth service of Linux: it hear
 - An SD card's maker and date come from the card itself. Cheap copies may lie.
 - Quitting from the Dock's menu does not ask about unsaved text. Cmd-Q and the red button do.
 - The last values read are kept in `~/Library/Application Support/dev.piremote.desktop`, readable only by you. They include cron lines, so a password written in a cron job would be in there too.
+
+## Security
+
+[SECURITY.md](SECURITY.md) says how to report a problem, what runs as root, where passwords are, and what Stoker and the firewall do and don't protect.
+
+## License
+
+[MIT](LICENSE). The font of the landing page, Familjen Grotesk, has [its own license](site/fonts/LICENSE), the SIL Open Font License.

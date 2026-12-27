@@ -1,0 +1,70 @@
+# Security
+
+Pi Remote signs in to your devices and can act as root on them. This page says how to report a problem, and what the app protects and what it does not. Where it says Mac, the same goes for a computer with Linux or Windows, unless it says otherwise.
+
+## Report a problem
+
+Report it privately on GitHub: [open a private report](https://github.com/ElmanAASTANOV/pi-remote/security/advisories/new). You need a GitHub account. Only you and the people who look after this project can see it. Please don't put the details of a weakness in a public issue.
+
+Say which version you use, what somebody could do with the problem, and how to make it happen. Leave out real passwords, keys and addresses.
+
+Repairs come with a new version of the app. A repair of Stoker also comes with the app, which then offers to update the Stoker on the Pi.
+
+## What the app trusts
+
+- **Your account on the Mac.** Any program that runs as you can use the app's open connections and, while you are signed in with a password, ask the app for that password. The app keeps other users of the Mac out, not other programs of yours.
+- **Your SSH config.** The app uses the `ssh` of your system and your `~/.ssh/config`. It turns off port forwarding for its connections, but leaves the rest as it is. If you turned on `ForwardAgent` for a host, that also counts here.
+- **Root on the device.** Whoever is root there can see all that the app does on it, and the password you give to `sudo`.
+
+## Connecting and signing in
+
+- Everything between the Mac and the device goes through SSH.
+- The first time, the app shows the fingerprint of the device's host key and connects only after you trust it. The key then goes into your `known_hosts` file. If it changes later, the app refuses to connect.
+- The app tries your SSH key first. If the device wants a password, `ssh` gets it from the running app through a socket that only your user can open. It never shows up in a command line, an environment variable or a file of the app. A host on the way, such as a jump host, does not get it.
+
+## Where passwords and data are
+
+| What | Where |
+|---|---|
+| The password to sign in with | The Mac's keychain, your keyring on Linux or the Credential Manager of Windows, unless you untick "Save it in …". Then only in memory, until you disconnect or quit |
+| The password for `sudo` | Only in memory, until you disconnect or quit |
+| Wi-Fi passwords and those of users on the device | Not kept by the app. They go to the device as input, not in a command line |
+| The device list and the last values read | `~/Library/Application Support/dev.piremote.desktop`, on Linux `~/.local/share/dev.piremote.desktop`, on Windows `%APPDATA%\dev.piremote.desktop`, readable only by you, not encrypted. The values include cron lines, also those of other users if `sudo` needs no password, with any password written in them |
+| The variables of a service | `/etc/stoker/services` on the device, readable only by root, not encrypted |
+
+The app itself contacts only GitHub, to look for new versions, and the devices you open. It sends no usage data.
+
+## What runs as root on the device
+
+The app signs in as your user. It uses `sudo` in these cases:
+
+- **You change something that takes root**, such as users, Wi-Fi, the date, the firewall, the processor speed, Stoker, services of the system, jobs, disks or the cron jobs of another user, or you click "Act as root" or "Open as…" in a window.
+- **By itself, only to read, if your `sudo` needs no password.** When it connects, it reads the cron jobs of all users. The System Monitor reads all processes, the Wi-Fi page starts a search for networks, and the firewall page reads how many visitors were sent away.
+- **For Bluetooth**, if the device does not let your user do it.
+
+With a `sudo` that needs no password, anybody who gets into your account on the device is root there, with or without this app.
+
+Take care when you act as root in a folder that belongs to somebody you don't trust. They can change it while the app works in it. "Open as" that user instead.
+
+## Stoker
+
+- Stoker itself runs as root, and starts each service as the user in its settings. A service gets the rights and groups of that user. It is not shut in any further, so choose a user with few rights, and not root.
+- Every user of the device can talk to Stoker through `/run/stoker.sock`, not over the network. Linux tells Stoker who asks. Users can add, change and read the logs of services that run as themselves. Everything else takes root, and so does passing on a port below 1024.
+- Every user of the device can see the list of all services, with their names, users, folders and ports, but not their variables or logs.
+- A port that Stoker passes on is open on all network cards, even if the service behind it listens only on the device itself. Use the firewall to limit it.
+
+## Firewall
+
+It is off until you turn it on. The [README](README.md#firewall) says how it works. These are its limits:
+
+- Unless you choose otherwise, a port you have not set is open for the home network and Tailscale, and closed for the internet.
+- "Home network" means every private address, also those of a café, a company or a VPN the device is in.
+- The way you are connected when you change the rules stays open. If you come in over the internet, SSH stays open to the internet.
+- Some traffic always gets in: `ping` and other traffic that is neither TCP nor UDP, answers to DHCP, mDNS (UDP 5353 to its own addresses) and the port of Tailscale (UDP 41641).
+- **"Out" is no cage for a program you don't trust.** Even an app that may go nowhere can send UDP to the ports 67, 123, 547 and 5353 of any address, for things like the time, and can use `ping`. It can also talk to other programs on the device, and answer those who connected to it.
+
+## Updates
+
+- The app installs a new version only if it is signed with the project's own update key.
+- It is not signed with an Apple Developer account or checked by Apple, and the one for Windows has no certificate either. For the first download you rely on GitHub.
+- Stoker comes inside the app and reaches the device over SSH. The device downloads nothing for it.
