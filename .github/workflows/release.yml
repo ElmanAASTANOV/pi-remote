@@ -8,8 +8,9 @@
 # One made on GitHub is a pre-release until then. One that was a pre-release from the start stays one: nobody gets it as
 # an update, so it is good for a trial.
 #
-# Needs the secret TAURI_SIGNING_PRIVATE_KEY: what is in ~/.tauri/pi-remote.key. Pull requests never start this workflow,
-# and no other one names the secret.
+# Needs the secret TAURI_SIGNING_PRIVATE_KEY: what is in ~/.tauri/pi-remote.key. For the Android app it needs ANDROID_KEY and
+# ANDROID_KEY_PASSWORD, which android/scripts/new-key makes. Pull requests never start this workflow, and no other one names
+# the secrets.
 name: Release
 
 on:
@@ -50,12 +51,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
-      - name: Is the key there?
+      - name: Are the keys there?
         env:
           THERE: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+          ANDROID: ${{ secrets.ANDROID_KEY != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
         run: |
-          [ "$THERE" = true ] && exit
-          echo '::error::The secret TAURI_SIGNING_PRIVATE_KEY is missing. It is what is in ~/.tauri/pi-remote.key. Add it in the settings of the repository, under Secrets and variables, Actions.'
+          [ "$ANDROID" = true ] || echo '::error::The secrets ANDROID_KEY and ANDROID_KEY_PASSWORD are missing. Run android/scripts/new-key once. It makes the key for the Android app and adds both.'
+          [ "$THERE" = true ] && [ "$ANDROID" = true ] && exit
+          [ "$THERE" = true ] || echo '::error::The secret TAURI_SIGNING_PRIVATE_KEY is missing. It is what is in ~/.tauri/pi-remote.key. Add it in the settings of the repository, under Secrets and variables, Actions.'
           exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -102,11 +105,23 @@ jobs:
         with:
           path: out
           merge-multiple: true
-      # Only this step gets the key. Nothing that the builds made runs here.
+      # Only this step and the next get a key. Nothing that the builds made runs here.
       - run: node scripts/sign-builds.mjs out "$VERSION"
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      # The APK of the last release says which key phones expect. Without one, this is the first.
+      - name: Sign the Android app
+        env:
+          ANDROID_KEY: ${{ secrets.ANDROID_KEY }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          answer=$(curl -sSL --retry 3 -o last.apk -w '%{http_code}' "https://github.com/$GH_REPO/releases/latest/download/Pi-Remote.apk")
+          case "$answer" in
+            200) scripts/sign-apk out/Pi-Remote.apk last.apk ;;
+            404) scripts/sign-apk out/Pi-Remote.apk ;;
+            *) echo "::error::GitHub answered $answer for the last APK."; exit 1 ;;
+          esac
       - run: node scripts/make-list.mjs out "$VERSION" out/notes.txt "$GH_REPO"
       - name: Publish
         run: scripts/publish out "$VERSION"

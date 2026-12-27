@@ -11,6 +11,6 @@ const change = (file, text) => {
   if (parts.length !== 2) stop(`${file} does not hold version ${old} once.`)
   writeFileSync(file, parts.join(text(now)))
 }
-for (const file of ['src-tauri/tauri.conf.json', 'package.json']) change(file, (v) => `"version": "${v}"`)
-for (const file of ['src-tauri/Cargo.toml', 'src-tauri/Cargo.lock']) change(file, (v) => `name = "pi-remote"\nversion = "${v}"`)
+for (const file of ['src-tauri/tauri.conf.json', 'package.json', 'android/tauri.conf.json', 'android/package.json']) change(file, (v) => `"version": "${v}"`)
+for (const file of ['src-tauri/Cargo.toml', 'src-tauri/Cargo.lock', 'android/Cargo.toml', 'android/Cargo.lock']) change(file, (v) => `name = "pi-remote"\nversion = "${v}"`)
 console.log(`This is version ${now} now.`)

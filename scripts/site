@@ -1,5 +1,5 @@
 #!/bin/sh
-# Puts the website together in dist-site: the page, the app with made-up data to try, and the DMG of the newest release.
+# Puts the website together in dist-site: the page, the app with made-up data to try, and the DMG and APK of the newest release.
 set -eu
 cd "$(dirname "$0")/.."
 FROM=https://github.com/ElmanAASTANOV/pi-remote/releases/latest/download
@@ -9,5 +9,8 @@ curl -fsSL -o dist-site/Pi-Remote.dmg "$FROM/Pi-Remote.dmg" || { echo 'The newes
 # The page names the version and size of the DMG that lies next to it.
 VERSION=$(curl -fsSL "$FROM/latest.json" | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).version')
 SIZE=$((($(wc -c <dist-site/Pi-Remote.dmg) + 500000) / 1000000))
-sed "s/Version [0-9.]*, [0-9]* MB/Version $VERSION, $SIZE MB/" site/index.html >dist-site/index.html
+# Up to 0.8.0, a release had no APK.
+if curl -fsSL -o dist-site/Pi-Remote.apk "$FROM/Pi-Remote.apk"; then PHONE=$((($(wc -c <dist-site/Pi-Remote.apk) + 500000) / 1000000)); else rm -f dist-site/Pi-Remote.apk; PHONE=; fi
+sed -e "s/Version [0-9.]*, [0-9]* MB/Version $VERSION, $SIZE MB/" -e "s/[0-9]* MB, for phones/${PHONE:-12} MB, for phones/" site/index.html >dist-site/index.html
 echo "The website is in dist-site"
+[ -n "$PHONE" ] || echo "Do not upload it yet: the newest release, $VERSION, has no APK, so \"Download for Android\" on the page does not work." >&2
