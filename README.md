@@ -1,6 +1,6 @@
 <p align="center"><img src="site/img/icon.svg" width="140" alt=""></p>
 <h1 align="center">Pi Remote</h1>
-<p align="center">A desktop for your Raspberry Pi, on your computer, over SSH.</p>
+<p align="center">A desktop for your Raspberry Pi, on your computer, over SSH. And an app for your phone.</p>
 
 <p align="center">
   <picture>
@@ -9,12 +9,12 @@
   </picture>
 </p>
 
-Pi Remote is a light app for Mac, Linux and Windows that opens a macOS style desktop for a Raspberry Pi. Your computer draws everything. The Pi only runs small shell scripts, and nothing gets installed on it, unless you use a feature that needs it. To keep your own apps running, the app puts [Stoker](#service-manager-and-stoker), a small program, on the Pi. For the [firewall](#firewall), it puts a script and a systemd service there, and each [timer or startup script](#the-other-pages) you make is a script with a systemd service of its own. Connecting only reads. Files, users, networks and processes change only when you say so.
+Pi Remote is a light app for Mac, Linux and Windows that opens a macOS style desktop for a Raspberry Pi. For [Android](#android) there is an app with the same features, on pages made for a phone. Your computer or phone draws everything. The Pi only runs small shell scripts, and nothing gets installed on it, unless you use a feature that needs it. To keep your own apps running, the app puts [Stoker](#service-manager-and-stoker), a small program, on the Pi. For the [firewall](#firewall), it puts a script and a systemd service there, and each [timer or startup script](#the-other-pages) you make is a script with a systemd service of its own. Connecting only reads. Files, users, networks and processes change only when you say so.
 
 It also works with other Linux machines you reach over SSH. Debian and systems made from it fit best. Stoker and the firewall need systemd, and Stoker also needs an ARM processor, so it does not run on a PC.
 
 > [!NOTE]
-> This is an early build. It has been tested mostly on Debian 12 and 13 in containers that act like a Pi, and so far only a little on a real Pi Zero W. The versions for Linux and Windows are new: the Linux one has been tried against such containers, the Windows one has been built but never run on a real Windows. This page speaks of the Mac. [Linux and Windows](#linux-and-windows) says what is different there.
+> This is an early build. It has been tested mostly on Debian 12 and 13 in containers that act like a Pi, and so far only a little on a real Pi Zero W. The versions for Linux and Windows are new: the Linux one has been tried against such containers, the Windows one has been built but never run on a real Windows. The Android app is new too, and has run on one real phone so far. This page speaks of the Mac. [Linux and Windows](#linux-and-windows) and [Android](#android) say what is different there.
 
 ## What it does
 
@@ -199,7 +199,33 @@ On Linux this makes an AppImage and a `.deb` in `src-tauri/target/release/bundle
 - The app uses the `ssh` of the system. The one of Windows can't share a connection, so each action opens its own and takes a little longer. If you turn SSH off from Windows, the app can't turn it on again.
 - The app keeps its device list and the last values in `~/.local/share/dev.piremote.desktop` on Linux and `%APPDATA%\dev.piremote.desktop` on Windows.
 
-To look at it without a Pi, run `pnpm dev:demo` and open http://127.0.0.1:1421. It shows the app with made-up data.
+### Android
+
+<p>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/phone-home-dark.webp"><img src="site/img/phone-home-light.webp" width="250" alt="The first page of the phone app: the board, processor, memory, storage and heat, and how often it reads them"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/phone-services-dark.webp"><img src="site/img/phone-services-light.webp" width="250" alt="Three services on the phone, one of which starts again"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/phone-firewall-dark.webp"><img src="site/img/phone-firewall-light.webp" width="250" alt="The firewall on the phone"></picture>
+</p>
+
+From version 0.9.0 on, each release has `Pi-Remote.apk` for phones with Android 10 or newer and a 64-bit ARM chip, which nearly all have.
+
+1. Download `Pi-Remote.apk` on the phone from the [newest release](https://github.com/ElmanAASTANOV/pi-remote/releases/latest) and open it. It is not in the Play Store, so Android asks if your browser may install apps.
+2. Tap "Add a device" and type the address, user and password of your Pi.
+3. To go without the password, open More, SSH, and tap "Set up" next to "With a key". The app then makes a key for this phone.
+
+- The app has everything the desktop has, except what a phone can't do, such as windows side by side or dragging files out.
+- It brings its own SSH client. It does not read an SSH config.
+- Passwords and the key are encrypted with a key from the Android Keystore. They go into no backup of the phone.
+- What you save from the Pi goes to Downloads, in the folder "Pi Remote".
+- Backups lie in the app's own part of the phone. If you remove the app, they go too.
+- Home, System Monitor and Services read the Pi every 1, 2, 5, 10 or 30 seconds, or pause. One choice counts for all of them. The app reads only what you look at, and nothing while it is out of sight.
+- What can do harm waits 10 seconds before you can confirm it, such as restarting, shutting down, or turning SSH off. Then the app asks for your fingerprint or the code of the phone. You can turn the fingerprint off under More, Look.
+- The app does not look for new versions. To update it, install the newer APK over it. Devices, passwords and backups stay.
+- Some Wi-Fi loses the answers of newer systems, and then the app says "Your network loses its answers". Tap "Fix it". This adds one line to the SSH settings of the Pi, and the Pi takes it back if it does not help. The same switch is on the SSH page of both apps: "Works on every Wi-Fi".
+
+[android/README.md](android/README.md) says how to build it.
+
+To look at the desktop app without a Pi, run `pnpm dev:demo` and open http://127.0.0.1:1421. It shows the app with made-up data. `pnpm --dir android dev:demo` does the same for the phone, at http://127.0.0.1:1431.
 
 ## Landing page
 
@@ -271,6 +297,7 @@ The page is [`site/index.html`](site/index.html), with its styles in [`site/styl
 | Read and save the logs of the Pi | Service Manager, Logs |
 | Give an app an https address | Service Manager, Certificates. The Pi needs Tailscale for it |
 | Sign in with a key, turn off passwords, change the SSH port | Settings, SSH |
+| Get in from a phone or Wi-Fi that hangs after signing in | Settings, SSH, "Works on every Wi-Fi" |
 | Choose who may sign in over SSH, and manage their keys | Settings, SSH, People. The switch lets a user in or keeps them out. Click the user for keys, password and more |
 | Turn on I²C, SPI, 1-Wire or the serial port, or switch a pin | Settings, Hardware |
 | Format, divide, enlarge or eject a disk | Settings, Storage, "Manage…" on the disk |
@@ -420,10 +447,10 @@ One line for each change"                # 0.2.1 becomes 0.3.0, for new features
 pnpm release this                        # the number stays, if it was raised before
 ```
 
-Without a text, the titles of the commits since the last version say what is new. The workflow builds the app for the Mac, Linux and Windows, signs it, and puts the files on GitHub. That takes about 20 minutes. If a step fails, nobody gets the version. Run the failed jobs again, or repair it and publish a higher number.
+Without a text, the titles of the commits since the last version say what is new. The workflow builds the app for the Mac, Linux, Windows and Android, signs it, and puts the files on GitHub. That takes about 20 minutes. If a step fails, nobody gets the version. Run the failed jobs again, or repair it and publish a higher number.
 
 - A release runs no tests. They run for each pull request only, so what is pushed to `main` without one gets out untested.
-- The version is the number of the tag. The one in `package.json` and the files in `src-tauri` is only for what you build yourself.
+- The version is the number of the tag. The one in `package.json` and the files in `src-tauri` and `android` is only for what you build yourself.
 - A release made on GitHub is marked as a pre-release until its files are there. The app always looks at the newest full release, so a release without files would leave everybody without updates.
 - To try a version first, tick "Set as a pre-release" yourself. It gets its files too, but stays one, so nobody gets it as an update. Later, make it the latest release to give it to everybody.
 - Only what is on `main` can become a release.
@@ -439,9 +466,17 @@ The page is a Cloudflare Worker with static files, see [`wrangler.jsonc`](wrangl
 
 The page has a `sitemap.xml` to hand in at Google Search Console and Bing Webmaster Tools. A `robots.txt` only counts at the top of the domain, so there is none here.
 
-### The key
+### The keys
 
 The key to sign with is `~/.tauri/pi-remote.key` on the Mac that made the first releases, and the secret `TAURI_SIGNING_PRIVATE_KEY` in the settings of the repository, under Secrets and variables, Actions. It is not in this repository. Keep a copy in a safe place: the app installs only updates signed with this key, so without it nobody gets an update again. Whoever has it can send updates to every user, and so can everybody who may push to the repository, because a workflow can use the secret. Pull requests from forks can't.
+
+The Android app needs a key of its own. Make it once, before the first release with an APK:
+
+```sh
+android/scripts/new-key
+```
+
+It puts the key and its password into `~/.tauri/pi-remote-android.p12` and `~/.tauri/pi-remote-android.p12.password`, and adds the secrets `ANDROID_KEY` and `ANDROID_KEY_PASSWORD` to the repository. Keep a copy of both files too: phones take an update only if the same key signed it. Without the secrets, a release stops before it builds anything.
 
 ## Test it
 
@@ -451,6 +486,7 @@ The key to sign with is `~/.tauri/pi-remote.key` on the Mac that made the first 
 | `pnpm test` | Reading the device's answers, the System Monitor's sums and process tree, Wi-Fi, Bluetooth, users, disks, kinds, order and groups of files, favourites, the folder map, changes that wait for the device, cron schedules, permissions, line ends |
 | `PI_REMOTE_VM=2250 pnpm test:ssh --test firewall -- --ignored` | Where apps may go, and a restart with the firewall on. Docker can't do that, so it takes a machine of its own, such as Debian in QEMU, with its SSH on this port of the Mac. Everything on it may get lost |
 | `pnpm fake-pi`, then `pnpm test:ssh` | SSH, host keys, signing in with a password, the terminal, file actions, copies to another disk, Trash, uploads, downloads, backups, acting as others, live readings, logs, ending processes, Wi-Fi, users, date and time, restarting, Bluetooth, the processor speed, the firewall, and Stoker, against the mock Pis. `far_away` puts a line with 400 ms delay in between and counts the trips. It empties the Trash on `fake-pi` |
+| `pnpm --dir android test:ssh` | The same against the SSH client of the phone app, and that it gets through a network that loses answers |
 | `scripts/test-stoker` | Stoker, the program in `stoker/` that keeps services running, on the running `fake-pi` |
 | `PI_REMOTE_OPEN=fake-pi pnpm try` | Opens that device at once and prints the timings |
 
@@ -497,7 +533,7 @@ Their Bluetooth is a stand-in for BlueZ, the Bluetooth service of Linux: it hear
 - `src/folders.ts` and `changes.ts`: what the app shows before the device has answered
 - `src/update.ts` and `src-tauri/src/update.rs`: look for a new version of the app and install it
 - `.github/workflows/release.yml`: publishes one, with the scripts next to `scripts/release`
-- `.github/workflows/checks.yml`: for every pull request, looks for known security problems in the packages, then tests, then builds on the Mac, Linux and Windows. `scripts/changed-parts` says which of that a change needs
+- `.github/workflows/checks.yml`: for every pull request, looks for known security problems in the packages, then tests, then builds for the Mac, Linux, Windows and Android. `scripts/changed-parts` says which of that a change needs
 - `src/ui/Files.tsx` and `src/ui/files/`: the Files window, its views and its sidebar. `src/kinds.ts` tells what a file is from its name, `src/arrange.ts` sorts and groups
 - `src/clipboard.ts` and `src/carry.ts`: copy, cut and paste, and dragging inside the app
 - `src/pins.ts`: the favourites
@@ -507,6 +543,7 @@ Their Bluetooth is a stand-in for BlueZ, the Bluetooth service of Linux: it hear
 - `src/firewall.ts` and `src/ui/settings/Firewall*.tsx`: the firewall page. `src-tauri/src/firewall.rs` makes the rules, `firewall.sh` puts them in place on the device
 - `src/textSize.ts`: the five text sizes. The styles count in `--px`, which is one pixel at normal size
 - `src/waiting.ts`: counts open questions to the device and how long it takes to answer
+- `android/`: the app for phones. It reads what both apps need from the folders above, see [its own page](android/README.md)
 - `site/index.html`: the landing page
 - `src/ui/`: the desktop and its apps. `src/ui/settings/` has one file per page
 

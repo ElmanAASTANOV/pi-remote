@@ -1,0 +1,12 @@
+#!/bin/sh
+# Runs `tauri android` with the tools for Android. Their paths count only in here, so nothing else on the computer changes.
+# Paths that are set already win.
+set -e
+cd "$(dirname "$0")/.."
+BREW=/opt/homebrew
+[ -n "$JAVA_HOME" ] || { [ -d "$BREW/opt/openjdk@21" ] && export JAVA_HOME="$BREW/opt/openjdk@21"; }
+[ -n "$ANDROID_HOME" ] || { [ -d "$BREW/share/android-commandlinetools" ] && export ANDROID_HOME="$BREW/share/android-commandlinetools"; }
+[ -n "$NDK_HOME" ] || export NDK_HOME="$(ls -d "$ANDROID_HOME"/ndk/* 2>/dev/null | sort -V | tail -n 1)"
+[ -d "$NDK_HOME" ] || { echo "The NDK is missing. Get it with: sdkmanager 'ndk;29.0.14206865'" >&2; exit 1; }
+export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+exec ../scripts/with-rust node_modules/.bin/tauri android "$@"

@@ -40,10 +40,12 @@ for (const button of document.querySelectorAll('[data-copy]')) {
   })
 }
 
-/** The system of the visitor, if the app has a version for it. A phone or a Chromebook gets none. */
+/** The system of the visitor, if the app has a version for it. An iPhone or a Chromebook gets none. */
 function systemHere() {
   const agent = navigator.userAgent
-  if (/iPhone|iPad|Android|Mobile|CrOS/.test(agent)) return null
+  if (/CrOS/.test(agent)) return null
+  if (/Android/.test(agent)) return 'android'
+  if (/iPhone|iPad|Mobile/.test(agent)) return null
   if (/Windows/.test(agent)) return 'windows'
   if (/Macintosh/.test(agent)) return navigator.maxTouchPoints > 1 ? null : 'mac' // an iPad says it is a Mac
   return /Linux|X11/.test(agent) ? 'linux' : null
@@ -53,12 +55,12 @@ function systemHere() {
 const system = systemHere()
 if (system) {
   document.getElementById(system).checked = true
-  const name = { mac: 'Mac', linux: 'Linux', windows: 'Windows' }[system]
+  const name = { mac: 'Mac', linux: 'Linux', windows: 'Windows', android: 'Android' }[system]
   for (const button of document.querySelectorAll('[data-download]')) {
     button.textContent = `Download for ${name}`
     // Linux has two files to choose from, so its button stays a link to them.
     if (system !== 'linux') button.href = document.querySelector(`.get.for-${system} a`).href
   }
-  document.getElementById('fits').textContent = { mac: '6 MB, for Macs with an Apple chip.', linux: 'For 64-bit Intel or AMD chips.', windows: '3 MB, for Windows 10 or 11 on Intel or AMD.' }[system]
+  document.getElementById('fits').textContent = { mac: '6 MB, for Macs with an Apple chip.', linux: 'For 64-bit Intel or AMD chips.', windows: '3 MB, for Windows 10 or 11 on Intel or AMD.', android: '12 MB, for Android 10 or newer on a 64-bit ARM chip.' }[system]
   document.getElementById('others').hidden = false
 }

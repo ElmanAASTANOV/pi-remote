@@ -115,6 +115,21 @@ nav a:not(.button, .brand):hover { text-decoration: underline; text-underline-of
 
 @media (prefers-color-scheme: dark) { .panel { color: #eef4f5; } }
 
+/* the phone app */
+.phone { color: #fff; background: radial-gradient(70% 90% at 82% 12%, #2f8d8d, transparent 66%), radial-gradient(60% 80% at 100% 100%, #c2714a8c, transparent 70%), #12313d; overflow: clip; }
+.phone > div { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(28px, 5vw, 72px); align-items: center; }
+.phone .words { padding-block: clamp(52px, 7vw, 104px); }
+.phone .words > p:first-of-type { margin-top: 18px; font-size: clamp(17px, 1.4vw, 19px); }
+.phone ul { display: grid; gap: 12px; margin-top: 24px; }
+.phone li { position: relative; padding-left: 30px; max-width: 30em; }
+.phone li::before { content: ""; position: absolute; left: 3px; top: .38em; width: 13px; height: 7px; border: solid #7be0a4; border-width: 0 0 2.5px 2.5px; transform: rotate(-45deg); }
+.phone .buttons { margin: 30px 0 14px; }
+.phone .button { background: #fff; color: #12262e; }
+.phones { display: flex; justify-content: center; align-self: stretch; }
+.phones picture { flex: 1 1 0; max-width: 272px; margin-top: clamp(96px, 11vw, 150px); margin-bottom: -40px; }
+.phones picture:nth-child(2) { z-index: 1; margin: clamp(40px, 5vw, 72px) -4% -40px; flex-grow: 1.14; }
+.phones img { width: 100%; border: clamp(4px, .55vw, 8px) solid #0a1318; border-radius: clamp(20px, 2.8vw, 38px); box-shadow: 0 0 0 1px #ffffff2e, 0 26px 54px -14px #030d12c7; }
+
 /* boards */
 .boards { background: var(--clay); color: var(--on-clay); padding-block: clamp(52px, 6vw, 92px) clamp(30px, 4vw, 56px); }
 .boards p { margin-top: 14px; max-width: 38em; }
@@ -139,7 +154,7 @@ nav a:not(.button, .brand):hover { text-decoration: underline; text-underline-of
 .systems small, .get small { font-size: 14.5px; color: var(--dim); }
 .get small { display: block; margin-top: 6px; }
 /* only what belongs to the chosen system */
-.install:not(:has(#mac:checked)) .for-mac, .install:not(:has(#linux:checked)) .for-linux, .install:not(:has(#windows:checked)) .for-windows, .install:has(#windows:checked) .not-windows { display: none !important; }
+.install:not(:has(#mac:checked)) .for-mac, .install:not(:has(#linux:checked)) .for-linux, .install:not(:has(#windows:checked)) .for-windows, .install:not(:has(#android:checked)) .for-android, .install:has(#windows:checked) .not-windows, .install:has(#android:checked) .not-android { display: none !important; }
 .install ol { counter-reset: step; display: grid; gap: 34px; }
 .install ol li { counter-increment: step; position: relative; padding-left: 68px; }
 .install ol li::before { content: counter(step); position: absolute; left: 0; top: -4px; width: 46px; height: 46px; display: grid; place-items: center; border-radius: 13px; font: 650 23px/1 var(--title); color: #fff; background: linear-gradient(140deg, #2f6f73, #15324a); }
@@ -164,12 +179,13 @@ footer p { margin-top: clamp(130px, 18vw, 270px); font-size: 14px; color: #dbe6e
 
 @media (max-width: 960px) {
   .needs-room { display: none; } .small-only { display: block; }
-  .panels, .facts > div, .across, .flip, .install > div, .questions > div { grid-template-columns: minmax(0, 1fr); }
+  .panels, .facts > div, .across, .flip, .phone > div, .install > div, .questions > div { grid-template-columns: minmax(0, 1fr); }
   .also { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .panel, .across { min-height: 0; gap: 28px; }
   .panel picture, .across picture { width: 135%; margin-bottom: 0; }
   .flip .words { order: 0; padding-bottom: 0; }
   .flip picture { width: 135%; margin-left: 0; }
+  .phone > div { gap: 0; } .phone .words { padding-bottom: 0; } .phones picture { margin-top: 84px; } .phones picture:nth-child(2) { margin-top: 44px; }
   .facts > div > div { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: center; gap: 18px; }
   .facts strong { font-size: 54px; }
   .facts div p { margin: 0; }
@@ -189,5 +205,6 @@ footer p { margin-top: clamp(130px, 18vw, 270px); font-size: 14px; color: #dbe6e
   .facts strong { font-size: 42px; }
   .screen { aspect-ratio: 4 / 3.4; } .screen img { height: 100%; object-fit: cover; object-position: 100% 0; } .screen picture { display: block; height: 100%; } .live .lights { display: none; }
   .install ol li { padding-left: 60px; }
+  .phones { margin-inline: -9%; } /* the outer two run off the screen, so the middle one stays large enough to read */
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { animation: none !important; transition: none !important; } }

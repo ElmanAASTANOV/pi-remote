@@ -1,4 +1,4 @@
-# Builds the app for the Mac, Linux and Windows. The checks of a pull request and the release both use it, so what gets
+# Builds the app for the Mac, Linux, Windows and Android. The checks of a pull request and the release both use it, so what gets
 # out is built the way it was checked. Nothing is signed here: see release.yml.
 name: Build
 
@@ -11,6 +11,10 @@ on:
         default: ''
       wanted:
         description: Without it, all jobs are skipped, but still report under their names
+        type: boolean
+        default: true
+      apk:
+        description: The same for the Android app
         type: boolean
         default: true
 
@@ -115,6 +119,36 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows
+          path: out/
+          if-no-files-found: error
+          retention-days: 7
+
+  android:
+    name: Android
+    if: ${{ !cancelled() && !failure() && inputs.apk }}
+    runs-on: ubuntu-24.04 # comes with the SDK, the NDK and Java
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - if: inputs.version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: node scripts/set-version.mjs "$VERSION"
+      - run: rustup target add aarch64-linux-android
+      - run: pnpm --dir android install --frozen-lockfile
+      # Signed with a key for trying it out, which Gradle makes on the spot. The release puts the real one in its place.
+      - run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          android/scripts/android build --ci --apk --target aarch64
+      - run: |
+          mkdir out
+          cp android/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk out/Pi-Remote.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android
           path: out/
           if-no-files-found: error
           retention-days: 7

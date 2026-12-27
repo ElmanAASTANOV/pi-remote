@@ -45,6 +45,8 @@ test('believes sshd more than the files', () => {
   const f = readSsh(`${TEXT}@effective\nport 22\npermitrootlogin yes\npasswordauthentication yes\n`)
   expect(f).toMatchObject({ port: 22, passwords: true, root: 'yes', hidden: [] })
   expect(strengthOf(f, false)).toBe(0)
+  expect(['ef cs1', 'lowdelay throughput', 'cs0 cs0', 'none'].map((v) => readSsh(`@state\n@effective\nipqos ${v}\n`).marks)).toEqual([true, true, false, false])
+  expect(readSsh('@state\n').marks).toBe(true)
   expect(readSsh('@state\nactive=inactive\nboot=disabled\n')).toMatchObject({ on: false, boots: false, port: 22, passwords: true, root: 'key', keys: [] })
 })
 

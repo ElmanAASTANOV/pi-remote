@@ -1,0 +1,87 @@
+[package]
+name = "pi-remote"
+version = "0.9.0"
+edition = "2021"
+autotests = false
+
+[lib]
+name = "pi_remote"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+# The tests of the desktop app, run against the SSH of the phone. `scripts/test` starts them.
+[[test]]
+name = "backup"
+path = "../src-tauri/tests/backup.rs"
+[[test]]
+name = "bluetooth"
+path = "../src-tauri/tests/bluetooth.rs"
+[[test]]
+name = "clock"
+path = "../src-tauri/tests/clock.rs"
+[[test]]
+name = "download"
+path = "../src-tauri/tests/download.rs"
+[[test]]
+name = "fake_pi"
+path = "../src-tauri/tests/fake_pi.rs"
+[[test]]
+name = "far_away"
+path = "../src-tauri/tests/far_away.rs"
+[[test]]
+name = "files"
+path = "../src-tauri/tests/files.rs"
+[[test]]
+name = "firewall"
+path = "../src-tauri/tests/firewall.rs"
+[[test]]
+name = "login"
+path = "../src-tauri/tests/login.rs"
+[[test]]
+name = "monitor"
+path = "../src-tauri/tests/monitor.rs"
+[[test]]
+name = "power"
+path = "../src-tauri/tests/power.rs"
+[[test]]
+name = "run_as"
+path = "../src-tauri/tests/run_as.rs"
+[[test]]
+name = "speed"
+path = "../src-tauri/tests/speed.rs"
+[[test]]
+name = "stoker"
+path = "../src-tauri/tests/stoker.rs"
+[[test]]
+name = "tools"
+path = "../src-tauri/tests/tools.rs"
+[[test]]
+name = "trash_and_upload"
+path = "../src-tauri/tests/trash_and_upload.rs"
+[[test]]
+name = "wifi_and_users"
+path = "../src-tauri/tests/wifi_and_users.rs"
+[[test]]
+name = "phone"
+path = "tests/phone.rs"
+
+[build-dependencies]
+tauri-build = { version = "2.8", features = [] }
+
+[dependencies]
+tauri = { version = "2.13", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# The SSH client. `ring` builds for Android with nothing but the NDK.
+russh = { version = "0.66", default-features = false, features = ["ring", "flate2", "cipher-aes-ctr", "cipher-aes-gcm", "kex-ecdh", "kex-mlkem", "key-ecdsa", "key-rsa"] }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "sync", "time", "macros"] }
+getrandom = "0.4"
+sha2 = "0.11"
+tar = { version = "0.4", default-features = false }
+flate2 = "1"
+
+[profile.release]
+lto = true
+codegen-units = 1
+opt-level = "s"
+strip = true
+panic = "abort"

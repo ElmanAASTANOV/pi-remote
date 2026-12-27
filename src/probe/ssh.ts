@@ -38,6 +38,8 @@ export interface SshFacts {
   port: number
   passwords: boolean
   root: RootWay
+  /** sshd marks its packets as urgent or as something for the background. Some Wi-Fi loses the second kind. */
+  marks: boolean
   /** Files that this user may not read, so the values above may be wrong. */
   hidden: string[]
   /** The keys of the one who signed in. */
@@ -128,6 +130,7 @@ export function readSsh(text: string): SshFacts {
     from: state.get('from') ?? '',
     port: Number(values.get('port') ?? 22) || 22,
     passwords: (values.get('passwordauthentication') ?? 'yes') === 'yes',
+    marks: !/^(cs0|none)( (cs0|none))?$/.test(values.get('ipqos') ?? ''),
     root: root === 'yes' ? 'yes' : root === 'no' ? 'no' : 'key',
     hidden: sure ? [] : hidden,
     keys: people.get(state.get('me') ?? '')?.keys ?? [],

@@ -174,14 +174,14 @@ export function demoTools(passwordGiven: () => boolean): Pick<Backend, 'tool' | 
   // ---- SSH
   const MAC = { line: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl MacBook', print: 'SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU' }
   const ssh = {
-    active: 'active', boot: 'enabled', port: '22', passwords: 'yes', root: 'without-password',
+    active: 'active', boot: 'enabled', port: '22', passwords: 'yes', root: 'without-password', marks: 'ef cs1',
     keys: [['SHA256:HGJV2K3wd9YSPd5JFxwvBEBrtGs4oZX7z3NBc7b7Cvk', 'phone', 'ED25519', '256'], ['SHA256:nThbg6kXUpJWGl7E1IGOCspRomTxdCARLviKw6E5SY8', 'backup@attic', 'RSA', '3072']],
     others: { anna: [], root: [] } as Record<string, string[][]>,
     out: new Set<string>(),
   }
   const knocks = Array.from({ length: 46 }, (_, i) => [Date.now() / 1000 - 5000 * i - 700, i % 3 ? '45.12.7.9' : i % 2 ? '193.32.162.40' : '80.94.95.112', ['root', 'admin', 'oracle', 'test', 'ubuntu'][i % 5]!] as const)
   const sshKeys = (all: string[][]) => all.map(([print, name, kind, bits]) => `\n${bits} ${print} ${name} (${kind})`).join('')
-  const sshText = (root: boolean) => `@state\nme=pi\nfrom=192.168.1.5\nactive=${ssh.active}\nboot=${ssh.boot}\nsocket=inactive\n@effective\nport ${ssh.port}\npermitrootlogin ${ssh.root}\npasswordauthentication ${ssh.passwords}${[...ssh.out].map((n) => `\ndenyusers ${n}`).join('')}\n@people\nuser pi yes P${sshKeys(ssh.keys)}${Object.entries(ssh.others).map(([n, keys]) => `\nuser ${n} ${root ? `yes ${n === 'root' ? 'L' : 'P'}${sshKeys(keys)}` : 'no '}`).join('')}\n@signins\n${[
+  const sshText = (root: boolean) => `@state\nme=pi\nfrom=192.168.1.5\nactive=${ssh.active}\nboot=${ssh.boot}\nsocket=inactive\n@effective\nport ${ssh.port}\npermitrootlogin ${ssh.root}\npasswordauthentication ${ssh.passwords}\nipqos ${ssh.marks}${[...ssh.out].map((n) => `\ndenyusers ${n}`).join('')}\n@people\nuser pi yes P${sshKeys(ssh.keys)}${Object.entries(ssh.others).map(([n, keys]) => `\nuser ${n} ${root ? `yes ${n === 'root' ? 'L' : 'P'}${sshKeys(keys)}` : 'no '}`).join('')}\n@signins\n${[
     ...knocks.toReversed().map(([at, from, user]) => `${at.toFixed(6)} pi sshd[1]: Failed password for ${user === 'root' ? '' : 'invalid user '}${user} from ${from} port 41022 ssh2`),
     `${(Date.now() / 1000 - 7400).toFixed(6)} pi sshd[1]: Accepted publickey for pi from 192.168.1.23 port 50100 ssh2: ED25519 ${ssh.keys[0]?.[0]}`,
     `${(Date.now() / 1000 - 180).toFixed(6)} pi sshd[1]: Accepted ${ssh.keys.some((k) => k[0] === MAC.print) ? `publickey for pi from 192.168.1.5 port 50212 ssh2: ED25519 ${MAC.print}` : 'password for pi from 192.168.1.5 port 50212 ssh2'}`,
@@ -277,10 +277,12 @@ export function demoTools(passwordGiven: () => boolean): Pick<Backend, 'tool' | 
         else ssh.out.delete(b)
         return ''
       case 'ssh-set':
+      case 'ssh-marks':
       case 'ssh-port':
         if (no) return failWith(...no)
         await wait(1800)
         if (a === 'port') ssh.port = b
+        else if (a === 'marks') ssh.marks = b === 'off' ? 'cs0 cs0' : 'ef cs1'
         else if (a === 'root') ssh.root = b === 'key' ? 'without-password' : b
         else ssh.passwords = b
         return ''
