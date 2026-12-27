@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pi Remote</title>
-<meta name="description" content="A Mac app that opens a desktop for your Raspberry Pi over SSH. Files, backups, processes, Wi-Fi, Bluetooth, storage, a terminal, and your own apps kept running.">
+<meta name="description" content="An app for your Mac and your Android phone that opens your Raspberry Pi over SSH. Files, backups, processes, Wi-Fi, Bluetooth, storage, a terminal, and your own apps kept running.">
 <meta property="og:title" content="Pi Remote">
 <meta property="og:description" content="A desktop for your Raspberry Pi, on your Mac, over SSH.">
 <meta property="og:image" content="img/share.png">
@@ -19,6 +19,7 @@
   <nav class="wide">
     <a class="brand" href="#top"><img src="img/icon.svg" alt="" width="44" height="44">Pi Remote</a>
     <a href="#features">Features</a>
+    <a href="#phone">Android</a>
     <a href="#boards">Boards</a>
     <a href="#install">Install</a>
     <a href="#questions">Questions</a>
@@ -33,7 +34,7 @@
         <a class="button" href="Pi-Remote.dmg" download>Download for Mac</a>
         <a class="button quiet needs-room" href="demo/index.html?open=Pi%20Zero%202" data-demo>Try it in the browser</a>
       </p>
-      <p class="fine">Version 0.8.0, 6 MB, for Macs with an Apple chip</p>
+      <p class="fine">Version 0.8.0, 6 MB, for Macs with an Apple chip. Also for <a href="#phone">Android</a>, <a href="https://github.com/ElmanAASTANOV/pi-remote#linux-and-windows">Linux and Windows</a>.</p>
       <p class="fine small-only">Open this page on a computer to try the app in the browser.</p>
     </div>
     <figure class="board">
@@ -244,6 +245,27 @@
     </div>
   </section>
 
+  <section class="phone" id="phone">
+    <div class="wide">
+      <div class="words">
+        <h2>Your Pi, in your pocket</h2>
+        <p>The Android app does what the desktop does, on pages made for a thumb. See how the Pi is, restart an app that failed, open a shell, or send a photo to it.</p>
+        <ul>
+          <li>Keys and passwords stay encrypted on the phone</li>
+          <li>It asks for your fingerprint before a change that can do harm</li>
+          <li>If your Wi-Fi loses what the Pi sends, the app finds out and repairs it</li>
+        </ul>
+        <p class="buttons"><a class="button" href="Pi-Remote.apk" download>Download for Android</a></p>
+        <p class="fine">12 MB, for phones with Android 10 or newer and a 64-bit ARM chip. It is not in the Play Store, so Android asks if your browser may install it.</p>
+      </div>
+      <div class="phones">
+        <picture><source media="(prefers-color-scheme: dark)" srcset="img/phone-services-dark.webp"><img loading="lazy" src="img/phone-services-light.webp" width="780" height="1688" alt="Three services on the phone, with what each one uses"></picture>
+        <picture><source media="(prefers-color-scheme: dark)" srcset="img/phone-home-dark.webp"><img loading="lazy" src="img/phone-home-light.webp" width="780" height="1688" alt="The first page: the board, processor, memory, storage and heat"></picture>
+        <picture><source media="(prefers-color-scheme: dark)" srcset="img/phone-firewall-dark.webp"><img loading="lazy" src="img/phone-firewall-light.webp" width="780" height="1688" alt="The firewall, with visitors from home, Tailscale and the internet"></picture>
+      </div>
+    </div>
+  </section>
+
   <section class="boards" id="boards">
     <div class="wide">
       <h2>It draws the board you have</h2>
@@ -265,6 +287,7 @@
         <h2>Install it</h2>
         <p>You need a Mac with an Apple chip and SSH access to the Pi.</p>
         <p><a class="button" href="Pi-Remote.dmg" download>Download for Mac</a></p>
+        <p>On a phone, open the <a href="Pi-Remote.apk" download>APK for Android</a> and type the address of your Pi.</p>
       </div>
       <ol>
         <li><h3>Drag the app into Applications</h3><p>Open the DMG file. Both are in its window.</p></li>
@@ -285,8 +308,9 @@
         <details><summary>Does it act as root?</summary><p>Only when you ask it to, one window at a time, through <code>sudo</code>. The System Monitor also reads as root if <code>sudo</code> needs no password, to see all processes.</p></details>
         <details><summary>What does it keep on my Mac?</summary><p>The list of devices and the last values it read, in a folder only you can open. Backups too, if you make any. They hold the passwords and keys of your Pi and are not encrypted. Your Pi's password goes into the Mac's keychain, if you let it. Wi-Fi and user passwords are never kept.</p></details>
         <details><summary>What does a backup hold?</summary><p>The home folders, the system settings, your services and their data, the scheduled jobs, and a list of the programs you installed. You can add folders and leave others out. It is no copy of the whole memory card: to start with a new card, install the system first, then put your files back.</p></details>
-        <details><summary>Is there a version for Linux or Windows?</summary><p>Not to download yet. You can build one from the <a href="https://github.com/ElmanAASTANOV/pi-remote#linux-and-windows">source code</a>. The Linux one has been tried a little, the Windows one has never run on a real Windows.</p></details>
-        <details><summary>How do I get new versions?</summary><p>The app looks for one on GitHub when it starts, tells you what is new and asks. If you like, it updates by itself from then on. It installs only files signed with its own key.</p></details>
+        <details><summary>Is there a version for Linux or Windows?</summary><p>Yes, the <a href="https://github.com/ElmanAASTANOV/pi-remote/releases/latest">newest release</a> has both, for PCs with a 64-bit Intel or AMD chip. The <a href="https://github.com/ElmanAASTANOV/pi-remote#linux-and-windows">source page</a> says what is different there. The Linux one has been tried a little, the Windows one has never run on a real Windows.</p></details>
+        <details><summary>How do I get new versions?</summary><p>The app looks for one on GitHub when it starts, tells you what is new and asks. If you like, it updates by itself from then on. It installs only files signed with its own key. The Android app does not look by itself: install the newer APK over the old one, and your devices stay.</p></details>
+        <details><summary>Can my phone and my Mac use the same Pi?</summary><p>Yes, also at the same time. Each has its own list of devices, its own key and its own backups.</p></details>
         <details><summary>What do I need for the Wi-Fi settings?</summary><p>NetworkManager on the device. Raspberry Pi OS uses it since version 12.</p></details>
         <details><summary>What has it been tested on?</summary><p>Mostly on Debian 12 and 13 in containers that act like a Pi, and so far only a little on a real Pi Zero W. Treat it as an early build.</p></details>
       </div>
@@ -299,7 +323,7 @@
     <h2>Give your Pi a desktop</h2>
     <a class="button" href="Pi-Remote.dmg" download>Download for Mac</a>
     <a href="https://github.com/ElmanAASTANOV/pi-remote">Source code on GitHub</a>
-    <p>Raspberry Pi is a trademark of Raspberry Pi Ltd. Mac and Finder are trademarks of Apple Inc. Pi Remote belongs to neither.</p>
+    <p>Raspberry Pi is a trademark of Raspberry Pi Ltd. Mac and Finder are trademarks of Apple Inc. Android is a trademark of Google LLC. Pi Remote belongs to none of them.</p>
   </div>
 </footer>
 
