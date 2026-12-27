@@ -69,6 +69,8 @@ fn searches_pairs_connects_and_forgets() {
     let b = Bench::new("bluetooth");
     let spare = Spare::start(&b);
     let d = b.trusted("spare");
+    // The spare one waits for SSH only, and Bluetooth may need longer. This ends when it has started.
+    docker(&["exec", &spare.0, "systemctl", "start", "bluetooth"]);
     let root = Device { run_as: Some(RunAs { user: "root".into(), password: None }), ..d.clone() };
     let change = |what: &str, address: &str, name: &str| b.ssh.change_bluetooth(&d, what, address, name).map_err(|e| e.message);
 
@@ -173,6 +175,15 @@ fn searches_pairs_connects_and_forgets() {
     assert!(text.contains("service:inactive") && !text.contains("objects:") && since.elapsed() < Duration::from_secs(5), "{text}");
     b.ssh.change_bluetooth(&root, "start", "", "").unwrap();
     assert!(b.ssh.bluetooth(&d).unwrap().contains("objects:"));
+
+    // Right after the device started, the service is still starting too. That is not a stopped one
+    docker(&["exec", &spare.0, "sh", "-ec", "
+        mkdir -p /run/systemd/system/bluetooth.service.d
+        printf '[Service]\\nExecStartPre=/bin/sleep 2\\n' > /run/systemd/system/bluetooth.service.d/slow.conf
+        systemctl daemon-reload; systemctl restart --no-block bluetooth
+        until [ \"$(systemctl is-active bluetooth)\" = activating ]; do sleep .05; done"]);
+    let text = b.ssh.bluetooth(&d).unwrap();
+    assert!(text.contains("service:active\n") && text.contains("objects:"), "{text}");
 
     // No bluetoothctl stays behind
     assert_eq!(docker(&["exec", &spare.0, "sh", "-c", "pgrep -c bluetoothctl || true"]), "0");
