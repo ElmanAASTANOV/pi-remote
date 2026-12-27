@@ -27,7 +27,7 @@ const more = made
   .replace('30015896 6114320  22607016      22% /', '30015896 11114320 17607016 39% /') // the same as in demoMonitor.ts
   .replace('"mountpoint": "[SWAP]", "model": null, "ro": false}]}', '"mountpoint": "[SWAP]", "model": null, "ro": false}, {"name": "sda", "size": 512110190592, "type": "disk", "model": "Portable SSD T7", "vendor": "Samsung", "tran": "usb", "rota": false, "rm": false, "ro": false, "children": [{"name": "sda1", "size": 400000000000, "type": "part", "fstype": "ext4", "label": "photos", "mountpoint": "/mnt/disk"}, {"name": "sda2", "size": 60000000000, "type": "part", "fstype": "exfat", "label": "BACKUP", "mountpoint": null}]}]}\n\n==pi:demo== cards\nmmcblk0 SD 03/2023 0x000003 SR32G')
   .replace('16% /boot/firmware', '16% /boot/firmware\n/dev/sda1 ext4 384000000 291000000 73400000 80% /mnt/disk')
-const text = query.has('model') ? more.replace('Raspberry Pi Zero 2 W Rev 1.0', query.get('model')!) : more
+let text = query.has('model') ? more.replace('Raspberry Pi Zero 2 W Rev 1.0', query.get('model')!) : more
 let fail = query.get('fail')
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
 /** What the demo says about a newer version of the app: ?update has one, =fails can't install it, =offline can't ask. */
@@ -152,8 +152,46 @@ const services = demoServices(() => passwordGiven, (path, owner) => {
 
 const { stop: stopTool, ...tools } = demoTools(() => passwordGiven)
 
+/** Changes a crontab in the made-up device, as cron.sh does on a real one. */
+function editCron([who, file, old, line]: string[]) {
+  if ((who || file) && !passwordGiven) return failWith('needsPassword', 'The device asks for your password first')
+  const head = file === '/etc/crontab' ? 'cron-system' : file ? `cron-file ${file}` : who && who !== 'pi' ? `cron-of ${who}` : 'cron-user'
+  const mark = `==pi:demo== ${head}\n`
+  if (!text.includes(mark)) text = text.replace('==pi:demo== timers\n', () => `${mark}\n==pi:demo== timers\n`)
+  const from = text.indexOf(mark) + mark.length
+  const to = text.indexOf('\n==pi:demo==', from - 1)
+  const lines = text.slice(from, to).split('\n').filter(Boolean)
+  if (!old) lines.push(line!)
+  else lines.splice(lines.findIndex((l) => l.trim() === old), 1, ...(line ? [line] : []))
+  text = `${text.slice(0, from)}${lines.join('\n')}\n${text.slice(to)}`
+  return Promise.resolve('')
+}
+
+/** What cron-check.sh finds on a real device. */
+function checkFiles(on: Target, input = '') {
+  if (on.as && !passwordGiven) return failWith('needsPassword', 'The device asks for your password first')
+  const user = me(on)
+  const home = user === 'root' ? '/root' : `/home/${user}`
+  const may = (n: Node, bit: number) => user === 'root' ? bit === 4 || [...n.mode].some((d) => Number(d) & 1) : !!(Number(n.mode[n.owner === user ? 0 : 2]) & bit)
+  const look = (how: string, file: string) => {
+    if (how === 'run' && !file.includes('/')) return ['python3', 'bash', 'sh', 'curl', 'rsync', 'date', 'echo', 'cd', 'grep', 'node'].includes(file) ? `ok\t/usr/bin/${file}` : 'missing'
+    const path = file.replace(/^(~|\$HOME)\//, `${home}/`).replace(/^(?!\/)(\.\/)?/, `${home}/`)
+    for (let at = path.indexOf('/', 1); at > 0; at = path.indexOf('/', at + 1)) {
+      const folder = disk.get(path.slice(0, at))
+      if (folder && user !== 'root' && !may(folder, 1)) return `closed\t${path.slice(0, at)}`
+    }
+    const n = disk.get(path)
+    if (!n) return PROGRAMS.has(path) ? `ok\t${path}` : 'missing'
+    if (n.kind === 'folder') return 'folder'
+    return !may(n, how === 'run' ? 1 : 4) ? (how === 'run' ? 'noexec' : 'noread') : `ok\t${path}`
+  }
+  return Promise.resolve(input.split('\n').filter(Boolean).map((l) => look(...(l.split('\t') as [string, string]))).join('\n'))
+}
+const PROGRAMS = new Set(['/usr/bin/python3', '/bin/sh', '/bin/bash', '/usr/bin/curl', '/usr/local/bin/check-temp'])
+
 const answers: Backend = {
   ...tools,
+  tool: (on, name, args, input) => (name === 'cron-check' ? wait(450).then(() => checkFiles(on, input)) : name === 'cron' ? wait(400).then(() => editCron(args)) : tools.tool(on, name, args, input)),
   async trash(on, folder, names) {
     await check(on, folder, 'change')
     const moved = [], failed = []

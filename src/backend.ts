@@ -160,7 +160,7 @@ export interface TrashItem extends Trashed {
 }
 
 export type ToolName =
-  | 'units' | 'unit' | 'unit-file' | 'boot' | 'tasks' | 'task-text' | 'task-save' | 'task' | 'timer' | 'cron'
+  | 'units' | 'unit' | 'unit-file' | 'boot' | 'tasks' | 'task-text' | 'task-save' | 'task' | 'timer' | 'cron' | 'cron-check'
   | 'journal' | 'journal-facts' | 'journal-do'
   | 'https-facts' | 'https' | 'cert-renew'
   | 'disk-facts' | 'disk'

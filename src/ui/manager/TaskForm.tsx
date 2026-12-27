@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { toSshError } from '../../backend'
 import { deviceTime } from '../../format'
 import { deviceNow, saveTask, scriptOf, useManager } from '../../manager'
+import { describeSchedule, parseSchedule } from '../../probe/cron'
 import { idFor, runsWithin, sayWhen, toCron, type Task, type When } from '../../probe/tasks'
 import { useApp } from '../../store'
 import { Icon } from '../icons'
@@ -17,7 +18,15 @@ const KINDS: { value: When['every']; name: string; start: When }[] = [
   { value: 'month', name: 'Month', start: { every: 'month', day: 1, at: '03:00' } },
   { value: 'own', name: 'Own', start: { every: 'own', text: 'Mon..Fri *-*-* 08,20:00:00' } },
 ]
-const plain = { autoComplete: 'off', autoCorrect: 'off', autoCapitalize: 'off', spellCheck: false }
+/** The same for a line of cron, which writes a time of one's own in five parts and knows the start of the device. */
+const REBOOT = '@reboot'
+const CRON_KINDS: { value: When['every'] | 'start'; name: string; start: When }[] = [
+  ...KINDS.slice(0, -1),
+  { value: 'start', name: 'At startup', start: { every: 'own', text: REBOOT } },
+  { value: 'own', name: 'Own', start: { every: 'own', text: '0 8,20 * * 1-5' } },
+]
+const PARTS = ['Minute', 'Hour', 'Day', 'Month', 'Weekday']
+export const plain = { autoComplete: 'off', autoCorrect: 'off', autoCapitalize: 'off', spellCheck: false }
 
 /** Makes or changes a job, or a script that runs when the Pi starts. */
 export function TaskForm({ kind, task, close }: { kind: 'job' | 'startup'; task: Task | null; close: () => void }) {
@@ -73,14 +82,20 @@ export function TaskForm({ kind, task, close }: { kind: 'job' | 'startup'; task:
   )
 }
 
-function WhenPicker({ when, change }: { when: When; change: (w: When) => void }) {
+export function WhenPicker({ when, change, inCron = false }: { when: When; change: (w: When) => void; inCron?: boolean }) {
   const clock = useApp((s) => s.info!.clock)
   const next = useMemo(() => {
-    const cron = toCron(when)
+    const cron = inCron && when.every === 'own' ? when.text : toCron(when)
     if (!cron || (when.every === 'week' && !when.days.length)) return []
     const offset = clock.offsetMinutes * 60_000
     return runsWithin(cron, deviceNow() + offset, 24 * 62, 3).map((at) => at - offset)
-  }, [when, clock])
+  }, [when, clock, inCron])
+  const kind = inCron && when.every === 'own' && when.text === REBOOT ? 'start' : when.every
+  const kinds = inCron ? CRON_KINDS : KINDS
+  const own = inCron && kind === 'own' && when.every === 'own' ? when.text : null
+  const parts = own?.split(' ')
+  const good = own === null || !!parseSchedule(own)
+  const list = next.map((at) => deviceTime(at, clock, { weekday: 'short', hour: '2-digit', minute: '2-digit' })).join(', ')
   const number = (value: number, least: number, most: number, set: (n: number) => void, label: string) => (
     <input className="sm-field mg-number" type="number" aria-label={label} min={least} max={most} value={value} onChange={(e) => set(Math.min(most, Math.max(least, Number(e.target.value) || least)))} />
   )
@@ -88,11 +103,11 @@ function WhenPicker({ when, change }: { when: When; change: (w: When) => void })
   return (
     <section className="sm-card">
       <h3>When</h3>
-      <Choice label="Repeats every" value={when.every} options={KINDS} onChange={(k) => {
-        const start = KINDS.find((x) => x.value === k)!.start
+      <Choice label="Repeats every" value={kind} options={kinds} onChange={(k) => {
+        const start = kinds.find((x) => x.value === k)!.start
         change('at' in start && 'at' in when ? { ...start, at: when.at } : start)
       }} />
-      <div key={when.every} className="mg-when">
+      <div key={kind} className="mg-when">
         {when.every === 'minutes' && <>Every {number(when.n, 1, 59, (n) => change({ ...when, n }), 'Minutes')} minutes</>}
         {when.every === 'hours' && <>Every {number(when.n, 1, 23, (n) => change({ ...when, n }), 'Hours')} hours, at minute {number(when.minute, 0, 59, (minute) => change({ ...when, minute }), 'Minute')}</>}
         {when.every === 'day' && <>Every day at {time(when.at, (at) => change({ ...when, at }))}</>}
@@ -101,11 +116,13 @@ function WhenPicker({ when, change }: { when: When; change: (w: When) => void })
             <button key={d} type="button" aria-pressed={when.days.includes(d)} onClick={() => change({ ...when, days: when.days.includes(d) ? when.days.filter((x) => x !== d) : [...when.days, d] })}>{name}</button>
           ))}</div> at {time(when.at, (at) => change({ ...when, at }))}</>}
         {when.every === 'month' && <>On day {number(when.day, 1, 31, (day) => change({ ...when, day }), 'Day of the month')} at {time(when.at, (at) => change({ ...when, at }))}</>}
-        {when.every === 'own' && <input className="sm-field command" aria-label="Time in the words of systemd" value={when.text} onChange={(e) => change({ every: 'own', text: e.target.value })} {...plain} />}
+        {kind === 'start' && <>Once, each time the Pi starts</>}
+        {parts && PARTS.map((name, i) => <label key={name} className="mg-part">{name}<input className="sm-field command" value={parts[i] ?? ''} onChange={(e) => change({ every: 'own', text: PARTS.map((_, n) => (n === i ? e.target.value.replace(/\s/g, '') : parts[n] ?? '')).join(' ') })} {...plain} /></label>)}
+        {!inCron && when.every === 'own' && <input className="sm-field command" aria-label="Time in the words of systemd" value={when.text} onChange={(e) => change({ every: 'own', text: e.target.value })} {...plain} />}
       </div>
       <p className="mg-says">
-        <Icon name="clock" size={15} />
-        <span>{when.every === 'own' ? 'A calendar time as systemd writes it. The Pi checks it when you save.' : <><b>{sayWhen(when)}.</b> {next.length > 0 && <>Next: {next.map((at) => deviceTime(at, clock, { weekday: 'short', hour: '2-digit', minute: '2-digit' })).join(', ')}</>}</>}{when.every === 'month' && when.day > 28 && ' Months without this day are left out.'}</span>
+        <Icon name={good ? 'clock' : 'warning'} size={15} />
+        <span>{!good ? 'cron does not understand this. Each part takes a number, a list such as 8,20, a range such as 1-5, or * for every one.' : kind === 'start' ? <b>Every time the Pi starts.</b> : own !== null ? <><b>{describeSchedule(own)}.</b> {list && <>Next: {list}</>}</> : when.every === 'own' ? 'A calendar time as systemd writes it. The Pi checks it when you save.' : <><b>{sayWhen(when)}.</b> {next.length > 0 && <>Next: {list}</>}</>}{inCron && when.every === 'minutes' && 60 % when.n !== 0 && ' cron starts to count again at every full hour, so the last wait of an hour is shorter.'}{when.every === 'month' && when.day > 28 && ' Months without this day are left out.'}</span>
       </p>
     </section>
   )

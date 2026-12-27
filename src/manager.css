@@ -116,13 +116,28 @@
 .mg-form .buttons .sm-go { color: #fff; background: linear-gradient(#7a7fdc, #4d52a8); box-shadow: inset 0 1px 0 #ffffff66, 0 6px 16px -6px #4d52a8; }
 .mg-script { min-height: 0; padding: 9px 11px; resize: vertical; line-height: 1.55; font: calc(12 * var(--px))/1.55 ui-monospace, "SF Mono", Menlo, "Cascadia Mono", Consolas, monospace !important; user-select: text; -webkit-user-select: text; }
 .mg-when { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; min-height: 40px; animation: mg-page .22s ease; }
-.mg-when .mg-number { width: 68px; text-align: center; } .mg-when .mg-time { width: 108px; }
+.mg-when .mg-number { width: 68px; text-align: center; } .mg-when .mg-time { width: 128px; }
 .mg-days { display: flex; gap: 5px; }
 .mg-days button { width: 42px; height: 34px; border-radius: 10px; background: var(--hover); transition: transform .15s, background .15s; } .mg-days button:active { transform: scale(.92); }
 .mg-days [aria-pressed=true] { color: #fff; font-weight: 600; background: linear-gradient(#6b70cc, #4d52a8); }
 .mg-says { display: flex; gap: 9px; padding: 9px 12px; border-radius: 11px; background: color-mix(in srgb, #6b70cc 13%, transparent); } .mg-says svg { flex: none; margin-top: 1px; color: #6b70cc; }
 .mg-who { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .mg-label { display: grid; gap: 5px; color: var(--dim); }
+
+/* a new line of cron */
+.mg-add { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 8px; font-weight: 550; background: var(--card); box-shadow: 0 0 0 .5px var(--edge); } .mg-add:hover { background: var(--hover); }
+.mg-add:disabled { opacity: .5; } .mg-add .spinner { width: 12px; height: 12px; }
+.mg-check { display: flex; align-items: center; gap: 12px; } .mg-check small { flex: 1; }
+.mg-found { display: grid; gap: 6px; animation: mg-page .22s ease; }
+.mg-found li { display: flex; gap: 9px; padding: 8px 12px; border-radius: 11px; } .mg-found svg { flex: none; margin-top: 1px; } .mg-found span { min-width: 0; overflow-wrap: anywhere; }
+.mg-found .good { background: color-mix(in srgb, var(--good) 13%, transparent); } .mg-found .good svg { color: var(--good); }
+.mg-found .bad { background: var(--bad-back); } .mg-found .bad svg { color: var(--bad); }
+.mg-part { display: grid; gap: 4px; flex: 1 1 64px; max-width: 110px; font-size: calc(11.5 * var(--px)); color: var(--dim); } .mg-part input { width: 100%; text-align: center; color: var(--text); }
+.mg-out { flex: 1 1 180px; width: auto; min-width: 0; }
+.mg-newline { overflow: hidden; border-radius: 14px; color: #d7e0e5; background: #12191f; box-shadow: inset 0 0 0 .5px #ffffff24; }
+.mg-newline header { padding: 9px 14px 0; font-size: calc(11.5 * var(--px)); color: #93a3ad; }
+.mg-newline code { display: block; padding: 5px 14px 12px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.mg-newline b { font-weight: 600; color: #a9b1ff; } .mg-newline i { font-style: normal; color: #7d8c96; } .mg-newline u { text-decoration: none; color: #8ff0c4; }
 
 /* the last start */
 .mg-rail { position: relative; display: flex; align-items: flex-start; gap: 5px; margin-top: 17px; padding-right: 30px; }

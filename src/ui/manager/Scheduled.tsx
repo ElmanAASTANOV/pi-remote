@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { age, deviceTime, span } from '../../format'
 import { changeCron, changeTask, changeTimer, pauseCron, readAllTasks, showLog, useManager } from '../../manager'
 import { describeSchedule, parseSchedule } from '../../probe/cron'
@@ -9,6 +9,7 @@ import { useNow } from '../Desktop'
 import { Icon } from '../icons'
 import { OverAll, Switch } from '../settings/parts'
 import { Empty, Hero, Loading, Trouble, useReading } from './shared'
+import { CronForm } from './CronForm'
 import { TaskForm } from './TaskForm'
 
 const TONES = ['a', 'b', 'c', 'd', 'e', 'f']
@@ -19,8 +20,11 @@ export function Scheduled() {
   const { tasks, timers } = useManager()
   const [form, setForm] = useState<Task | 'new' | null>(null)
   const [line, setLine] = useState<Job | null>(null)
+  const [adding, setAdding] = useState(false)
+  const [added, setAdded] = useState(false)
   useReading(readAllTasks, 15)
   const now = info.clock.now + (useNow(5_000) - takenAt)
+  if (adding) return <CronForm close={(done) => { setAdding(false); setAdded(done) }} />
   if (form) return <TaskForm kind="job" task={form === 'new' ? null : form} close={() => setForm(null)} />
 
   const mine = (tasks ?? []).filter((t) => t.id.startsWith('job-'))
@@ -40,7 +44,7 @@ export function Scheduled() {
           <div className="sm-bar"><h3>Your jobs{bad > 0 && <span className="mg-tag bad">{bad} failed</span>}</h3></div>
           {mine.length === 0 ? <Empty icon="clock" title="No jobs yet" text="Copy files at night, water the plants, restart a camera: write the commands and choose a time."><button className="sm-go" onClick={() => setForm('new')}>Make the first one</button></Empty>
             : <ul className="mg-cards">{mine.map((t) => <TaskCard key={t.id} task={t} now={now} edit={() => setForm(t)} />)}</ul>}
-          {(cron.length > 0 || !info.sawOtherUsers) && <CronLines jobs={cron} now={now} edit={setLine} all={info.sawOtherUsers} />}
+          <CronLines jobs={cron} now={now} edit={setLine} show={added} add={() => setAdding(true)} all={info.sawOtherUsers} />
           {timers.length > 0 && <Timers timers={timers} now={now} />}
         </>
       )}
@@ -112,11 +116,13 @@ export function TaskCard({ task: t, now, edit }: { task: Task; now: number; edit
   )
 }
 
-function CronLines({ jobs, now, edit, all }: { jobs: Job[]; now: number; edit: (j: Job) => void; all: boolean }) {
+function CronLines({ jobs, now, edit, add, show, all }: { jobs: Job[]; now: number; edit: (j: Job) => void; add: () => void; /** Just added to, so it scrolls into view. */ show: boolean; all: boolean }) {
+  const list = useRef<HTMLUListElement>(null)
+  useEffect(() => { if (show) list.current?.scrollIntoView({ block: 'center' }) }, [show])
   return (
     <>
-      <div className="sm-bar"><h3>In cron</h3><small>Set by hand or by programs on the Pi</small></div>
-      <ul className="mg-list">{jobs.map((j) => <CronRow key={j.id} job={j} now={now} edit={() => edit(j)} />)}</ul>
+      <div className="sm-bar"><h3>In cron</h3><small>Set by hand or by programs on the Pi</small><button className="mg-add" onClick={add}><Icon name="plus" size={14} /> Add cron job</button></div>
+      {jobs.length > 0 ? <ul className="mg-list" ref={list}>{jobs.map((j) => <CronRow key={j.id} job={j} now={now} edit={() => edit(j)} />)}</ul> : <p className="hint">No jobs in cron yet.</p>}
       {!all && <p className="hint">Jobs of other users don’t show here, because the Pi asks for a password to read them.</p>}
     </>
   )

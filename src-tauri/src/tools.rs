@@ -93,6 +93,7 @@ const TOOLS: &[(&str, &str, &[Is])] = &[
     ("task", include_str!("tools/task.sh"), &[OneOf(&["run", "stop", "on", "off", "delete"]), Task]),
     ("timer", include_str!("tools/timer.sh"), &[OneOf(&["on", "off", "run"]), Timer]),
     ("cron", include_str!("tools/cron.sh"), &[Maybe(&User), Maybe(&CronFile), Line, Line]),
+    ("cron-check", include_str!("tools/cron-check.sh"), &[]),
     ("journal", include_str!("tools/journal.sh"), &[Number, Maybe(&Unit), Maybe(&OneOf(&["0", "1", "2", "3", "4", "5", "6", "7"])), Line, Line, Line, YES, Line, YES]),
     ("journal-facts", include_str!("tools/journal-facts.sh"), &[]),
     ("journal-do", include_str!("tools/journal-do.sh"), &[OneOf(&["keep", "forget", "shrink"]), Maybe(&SIZES)]),

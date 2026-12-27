@@ -233,7 +233,7 @@ export function demoTools(passwordGiven: () => boolean): Pick<Backend, 'tool' | 
         if (no) return failWith(...no)
         if (a !== 'run') timers.get(b)!.on = a === 'on'
         return ''
-      case 'cron': return failWith('other', 'The demo can’t change these lines. On a real Pi it works')
+      case 'cron': case 'cron-check': return failWith('other', 'demo.ts answers this')
       case 'journal': {
         const { n, fits } = pick(args)
         return lines(past.filter(fits).slice(-n))

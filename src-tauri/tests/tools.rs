@@ -116,6 +116,34 @@ fn edits_one_line_of_cron() {
 }
 
 #[test]
+fn adds_a_line_to_a_crontab_and_checks_its_files() {
+    both(|pi| {
+        let before = pi.sh("crontab -u pi -l");
+        let line = r#"0 3 * * 1,3,5 (/home/pi/a.sh; date +\%F) >> "$HOME/cron.log" 2>&1"#;
+        pi.tool(&pi.me, "cron", &["", "", "", line], "").unwrap();
+        assert_eq!(pi.sh("crontab -u pi -l"), format!("{before}\n{line}"));
+        // The first line of somebody who has no crontab yet.
+        pi.sh("crontab -r -u anna");
+        assert_eq!(pi.tool(&pi.me, "cron", &["anna", "", "", "@reboot true"], "").unwrap_err().kind, ErrorKind::Denied);
+        pi.tool(&pi.root, "cron", &["anna", "", "", "@reboot true"], "").unwrap();
+        assert_eq!(pi.sh("crontab -u anna -l"), "@reboot true");
+        assert!(pi.tool(&pi.me, "cron", &["", "", "", "99 * * * * true"], "").unwrap_err().message.contains("cron did not take it"));
+
+        pi.sh("cd /home/pi; printf 'true\n' > 'my app.sh'; cp 'my app.sh' plain.sh; cp plain.sh secret.py; chmod 755 'my app.sh'; chmod 644 plain.sh; chmod 600 secret.py; mkdir -p box
+               chown -R pi:pi /home/pi; chmod 755 /home/pi; printf 'true\n' > /home/anna/hers.sh; chmod 755 /home/anna/hers.sh; mkdir -p /opt/own; cp 'my app.sh' /opt/own/special; chmod 755 /opt/own/special");
+        let check = |d: &Device, files: &str| pi.tool(d, "cron-check", &[], files).unwrap();
+        let asked = "run\t/home/pi/my app.sh\nrun\t~/my app.sh\nrun\t./my app.sh\nrun\t/home/pi/plain.sh\nread\t$HOME/plain.sh\nrun\t/home/pi/gone.sh\nrun\t/home/pi/box\nrun\t/home/anna/hers.sh\nrun\tsh\nrun\tspecial\nrun\t$(reboot)\n";
+        assert_eq!(check(&pi.me, asked).replace("/usr/bin/sh", "/bin/sh"), "ok\t/home/pi/my app.sh\nok\t/home/pi/my app.sh\nok\t./my app.sh\nnoexec\t/home/pi/plain.sh\nok\t/home/pi/plain.sh\nmissing\t\nfolder\t/home/pi/box\nclosed\t/home/anna\nok\t/bin/sh\nmissing\t\nmissing\t\n");
+        // The answer is for the one who runs it.
+        let anna = Device { run_as: Some(RunAs { user: "anna".into(), password: pi.root.run_as.as_ref().unwrap().password.clone() }), ..pi.me.clone() };
+        assert_eq!(check(&anna, "run\t~/hers.sh\nread\t/home/pi/secret.py\n"), "ok\t/home/anna/hers.sh\nnoread\t/home/pi/secret.py\n");
+        assert_eq!(check(&pi.root, "run\t/home/anna/hers.sh\nrun\t/home/pi/plain.sh\n"), "ok\t/home/anna/hers.sh\nnoexec\t/home/pi/plain.sh\n");
+        pi.sh("printf 'PATH=\"/opt/own:/usr/bin\"\n' | crontab -u pi -");
+        assert_eq!(check(&pi.me, "run\tspecial"), "ok\t/opt/own/special\n");
+    }, "cron-add");
+}
+
+#[test]
 fn reads_logs_once_and_live() {
     both(|pi| {
         pi.sh("logger -t oven 'the bread is ready'; logger -t oven -p user.err 'the bread burns'; journalctl --sync");

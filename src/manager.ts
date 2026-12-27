@@ -2,6 +2,7 @@
 import { create } from 'zustand'
 import { backend, newWatch, toSshError } from './backend'
 import { guard, refused } from './guard'
+import { readChecked, type Checked, type Needed } from './probe/command'
 import { PAUSED } from './probe/cron'
 import { journalArgs, readJournal, readJournalFacts, type JournalFacts, type LogFilter, type LogLine } from './probe/journal'
 import type { Job } from './probe/read'
@@ -143,6 +144,16 @@ export async function changeCron(job: Job, line: string): Promise<boolean> {
     points: [line ? `The line is in ${file}. The system or a program on it put it there.` : 'The line is gone for good. To keep it for later, pause it instead.'],
   }))) return false
   return change(job.id, () => onDevice(as, (on) => backend.tool(on, 'cron', [who, file, job.line ?? '', line])), refresh)
+}
+/** Adds a line at the end of the crontab of `user`. The lines that are there stay as they are. */
+export const addCron = (user: string, line: string) => {
+  const mine = user === useApp.getState().info?.user
+  return change('cron-new', () => onDevice(mine ? null : admin(), (on) => backend.tool(on, 'cron', [mine ? '' : user, '', '', line])), refresh, `Added to the crontab of ${user}.`)
+}
+/** Looks at the files of a command as the user who will run it, because the answer depends on who asks. */
+export async function checkFiles(user: string, needed: Needed[]): Promise<Checked[]> {
+  const as = user === useApp.getState().info?.user ? null : user
+  return readChecked(needed, await onDevice(as, (on) => backend.tool(on, 'cron-check', [], needed.map((n) => `${n.how}\t${n.file}\n`).join(''))))
 }
 export const pauseCron = (job: Job) => changeCron(job, job.paused ? job.line!.slice(PAUSED.length) : PAUSED + job.line!)
 
