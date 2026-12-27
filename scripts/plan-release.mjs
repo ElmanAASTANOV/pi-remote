@@ -1,8 +1,9 @@
 // Works out which version a release is and what is new in it, for .github/workflows/release.yml.
-// Takes TAG, the tag of a release made on GitHub, or KIND: patch, minor or major. NOTES may be empty.
+// Takes TAG, the tag of a release made on GitHub, or KIND: patch, minor, major, or this for the
+// number that is in package.json already. NOTES may be empty.
 // Writes `version` to $GITHUB_OUTPUT and the text to notes.txt. Needs the whole history with its tags.
 import { execFileSync } from 'node:child_process'
-import { appendFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
 import { isNewer, numbers, stop } from './builds.mjs'
 
 const { TAG, KIND, NOTES = '', GITHUB_OUTPUT } = process.env
@@ -13,11 +14,11 @@ if (TAG && !TAG.startsWith('v')) stop(`The tag is "${TAG}". It has to start with
 const before = git('tag', '--list', 'v*').split('\n').filter((t) => t !== TAG && numbers(t))
 const last = before.sort((a, b) => (isNewer(numbers(a), numbers(b)) ? 1 : -1)).at(-1)
 const [a, b, c] = last ? numbers(last) : [0, 0, 0]
-const next = { patch: [a, b, c + 1], minor: [a, b + 1, 0], major: [a + 1, 0, 0] }
+const next = { patch: [a, b, c + 1], minor: [a, b + 1, 0], major: [a + 1, 0, 0], this: numbers(JSON.parse(readFileSync('package.json', 'utf8')).version) }
 const version = TAG ? numbers(TAG) : next[KIND]
-if (!version) stop(`"${KIND}" is not patch, minor or major.`)
+if (!version) stop(`"${KIND}" is not patch, minor, major or this.`)
 // The app only ever goes up, so nobody would get this one.
-if (!isNewer(version, [a, b, c])) stop(`${TAG} is not newer than ${last}.`)
+if (!isNewer(version, [a, b, c])) stop(`${TAG || `Version ${version.join('.')} in package.json`} is not newer than ${last}.`)
 
 // GitHub can write the notes too. Of those, the app shows only the titles.
 const said = NOTES.replaceAll('\r', '').split('\n')

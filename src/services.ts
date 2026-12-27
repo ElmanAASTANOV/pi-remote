@@ -340,8 +340,8 @@ export type Progress = (step: string, part: number | null) => void
 async function send(parcel: Parcel, config: ServiceConfig, progress: Progress) {
   const id = newUpload()
   const [folder, as] = [folderOf(config), asUser(config.user)]
-  // It has its own place on the screen, so it is not `slow`. Being in this list keeps the app from quitting in the middle.
-  const upload: Upload = { id, kind: 'upload', title: titleOf(config), folder, as, sent: 0, total: 0, state: 'running', slow: false, message: null, retry: null }
+  // It has its own place on the screen, so it is not `shown`. Being in this list keeps the app from quitting in the middle.
+  const upload: Upload = { id, kind: 'upload', title: titleOf(config), folder, as, sent: 0, total: 0, state: 'running', shown: false, message: null, retry: null }
   useApp.setState((s) => ({ uploads: [...s.uploads, upload] }))
   progress('Uploading', 0)
   try {
@@ -355,7 +355,7 @@ async function send(parcel: Parcel, config: ServiceConfig, progress: Progress) {
   }
 }
 
-export const stopSending = () => useApp.getState().uploads.filter((u) => !u.slow && u.state === 'running').forEach((u) => backend.stopUpload(u.id))
+export const stopSending = () => useApp.getState().uploads.filter((u) => !u.shown && u.state === 'running').forEach((u) => backend.stopUpload(u.id))
 
 export async function replaceFiles(s: Service, parcel: Parcel, progress: Progress): Promise<string | null> {
   try {

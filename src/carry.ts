@@ -3,11 +3,11 @@
  * folder path, as for files from Finder, or data-trash, or data-pin for the sidebar. A picture of the items follows the pointer.
  */
 import { create } from 'zustand'
-import { sameDisk, sendItems, trashItems, type How } from './actions'
-import type { Entry } from './backend'
+import { addDownload, knownSize, sameDisk, sendItems, trashItems, type How } from './actions'
+import { backend, type Entry } from './backend'
 import { together } from './clipboard'
-import { mark } from './drag'
-import { isWithin, joinPath, opensAs } from './files'
+import { mark, ours } from './drag'
+import { isWithin, joinPath, opensAs, parentOf } from './files'
 import { addPins } from './ui/files/Favourites'
 import { fileName, useApp } from './store'
 import { isMac } from './system'
@@ -109,6 +109,55 @@ export function drop(load: Load, at: At): boolean {
   return true
 }
 
+// ---- out of the window ----
+
+const outside = ({ clientX: x, clientY: y }: At) => x < 0 || y < 0 || x >= innerWidth || y >= innerHeight
+/** What went out, for when macOS asks for it. That can be long after you let go. */
+const out: { load: Load; device: unknown; stopped: boolean }[] = []
+let asking = false
+/** How many drags outside have ended. */
+let ended = 0
+
+/** Once the pointer leaves the window, macOS goes on with the drag, and other apps can take the files. `gone` runs if it does. */
+export function handOut(load: Load, at: At, gone: () => void) {
+  if (!isMac || asking || ours.take || !outside(at)) return // elsewhere nothing can be promised that is not here yet
+  asking = true
+  const before = ended
+  const drag = out.push({ load, device: useApp.getState().device, stopped: false }) - 1
+  void backend.dragOut(drag, load.entries.map((e) => ({ name: e.name, folder: opensAs(e) === 'folder' }))).catch(() => false).then((went) => {
+    asking = false
+    if (!went) return
+    gone()
+    letGo()
+    if (ended !== before) return // a quick flick is over before this answer comes
+    // Back over the window it is the same drag as before.
+    ours.take = (e) => {
+      if (e.type === 'leave') return letGo()
+      const here = { clientX: e.x, clientY: e.y, altKey: false, metaKey: false, ctrlKey: false, shiftKey: false }
+      if (e.type === 'over') hover(load, here, true)
+      else if (!drop(load, here)) letGo()
+    }
+  })
+}
+
+export function watchDragOut() {
+  backend.onDragOut(({ key, drag, number, path }) => {
+    const from = out[drag]
+    const entry = from?.load.entries[number]
+    const done = (error: string | null) => void backend.draggedOut(key, error)
+    if (!from || !entry || from.stopped || from.device !== useApp.getState().device) return done('Pi Remote is no longer connected to this device, or you stopped it.')
+    const { folder, as } = from.load
+    addDownload({ folder, as, names: [entry.name], size: knownSize([entry]), to: parentOf(path), exact: { path, done: (error) => {
+      if (error?.kind === 'stopped') from.stopped = true // the others of this drag are no longer wanted either
+      done(error?.message ?? null)
+    } } })
+  }, () => {
+    ended++
+    ours.take = null
+    if (!get().ends) letGo()
+  })
+}
+
 /** For a press on an item in a list. `grab` says what goes along, once it is clear that this is no click. */
 export function press(e: { button: number; ctrlKey: boolean; clientX: number; clientY: number }, grab: () => Load | null) {
   if (e.button !== 0 || (isMac && e.ctrlKey)) return // that is a right click on a Mac
@@ -150,6 +199,7 @@ export function press(e: { button: number; ctrlKey: boolean; clientX: number; cl
       }, 30)
     }
     hover(load, at, true)
+    handOut(load, at, stop)
   })
   on('pointerup', () => {
     if (load && drop(load, at)) stop()

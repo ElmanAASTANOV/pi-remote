@@ -2480,9 +2480,11 @@ dependencies = [
 
 [[package]]
 name = "pi-remote"
-version = "0.6.0"
+version = "0.8.0"
 dependencies = [
  "anyhow",
+ "block2",
+ "flate2",
  "getrandom 0.4.4",
  "keyring",
  "objc2",
@@ -2493,6 +2495,7 @@ dependencies = [
  "security-framework",
  "serde",
  "serde_json",
+ "sha2",
  "tar",
  "tauri",
  "tauri-build",

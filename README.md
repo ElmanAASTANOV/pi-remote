@@ -139,6 +139,18 @@ It also works with other Linux machines you reach over SSH. Debian and systems m
       See how long the Pi took to start and what held it up, and run your own scripts at each start.
     </td>
   </tr>
+  <tr>
+    <td valign="top">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/backup-dark.webp"><img src="site/img/backup-light.webp" alt="The Backup page, with a list of backups and what was new in each"></picture>
+      <h3>Backup</h3>
+      Back up the Pi to your Mac, by hand or once a day. Only files that changed travel, and each is kept once.
+    </td>
+    <td valign="top">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/restore-dark.webp"><img src="site/img/restore-light.webp" alt="A backup from inside, with a button to put back each file"></picture>
+      <h3>Single files back</h3>
+      Open a backup like a folder. Put one file or folder back where it was, or save it to your Mac.
+    </td>
+  </tr>
 </table>
 
 There is more: a calendar and the date and time of the Pi, restart and shut down from the menu at the top left, a processor that runs up to 5% faster, a terminal with tabs, windows side by side, a Dock that hides, and your own wallpaper. [Use it](#use-it) says where to find each.
@@ -182,6 +194,8 @@ On Linux this makes an AppImage and a `.deb` in `src-tauri/target/release/bundle
 
 - Where this page says Cmd, press Ctrl. Delete does what Cmd-Backspace does.
 - Saved passwords go into your keyring on Linux, such as GNOME Keyring or KWallet, and into the Credential Manager on Windows. Without a keyring, the app works but can't save a password.
+- Dragging files out of the window works on the Mac only. Elsewhere, right-click and choose "Save to this computer…".
+- Windows can't keep links or names with characters such as `:` and `?`. When you save files there, the app leaves those out and says so.
 - The app uses the `ssh` of the system. The one of Windows can't share a connection, so each action opens its own and takes a little longer. If you turn SSH off from Windows, the app can't turn it on again.
 - The app keeps its device list and the last values in `~/.local/share/dev.piremote.desktop` on Linux and `%APPDATA%\dev.piremote.desktop` on Windows.
 
@@ -196,6 +210,11 @@ The page is [`site/index.html`](site/index.html), with its styles in [`site/styl
 | To do this | Do that |
 |---|---|
 | Upload files or folders | Drag them from Finder onto the desktop, a Files window or a folder in it. Or right-click there and choose "Add files or folders from this Mac…" |
+| Save files to your Mac | Drag them out of the window, onto the desktop of the Mac, into Finder or into a mail. Or right-click and choose "Save to this Mac…" |
+| Stop an upload or download, or see how far it is | The panel that shows while it runs |
+| Back up the device | Settings, Backup, "Back up now". After the first one, the app makes one a day while it is open and connected |
+| Choose what a backup holds, where it goes and how many stay | Settings, Backup, "What is saved" and "Where and when" |
+| Get a file back from a backup | Settings, Backup. Click a backup, open its folders, then "Put back" or "Save to this Mac…" |
 | Copy or move files on the device | Cmd-C or Cmd-X, then Cmd-V, on the desktop or in Files. Option-Cmd-V moves what you copied. Cmd-D makes a second one beside the first. Undo is in the message that follows |
 | Move files with the mouse | Drag them onto a folder. To another disk it is a copy, as on a Mac. Hold Option to copy or Cmd to move in any case. Rest on a folder to open it |
 | Change how Files shows a folder | The four signs at its top, or Cmd-1 to 4: icons, list, columns, gallery. The button next to them groups and sorts |
@@ -395,6 +414,7 @@ A push changes nothing for people who use the app. They get a new version only f
 pnpm release patch                       # 0.2.0 becomes 0.2.1, for repairs
 pnpm release minor "What is new
 One line for each change"                # 0.2.1 becomes 0.3.0, for new features
+pnpm release this                        # the number stays, if it was raised before
 ```
 
 Without a text, the titles of the commits since the last version say what is new. The workflow runs [all tests](#test-it), builds the app for the Mac, Linux and Windows, signs it, and puts the files on GitHub. That takes about 45 minutes. If a step fails, nobody gets the version. Run the failed jobs again, or repair it and publish a higher number.
@@ -414,7 +434,7 @@ The key to sign with is `~/.tauri/pi-remote.key` on the Mac that made the first 
 | `pnpm check` | Types |
 | `pnpm test` | Reading the device's answers, the System Monitor's sums and process tree, Wi-Fi, Bluetooth, users, disks, kinds, order and groups of files, favourites, the folder map, changes that wait for the device, cron schedules, permissions, line ends |
 | `PI_REMOTE_VM=2250 pnpm test:ssh --test firewall -- --ignored` | Where apps may go, and a restart with the firewall on. Docker can't do that, so it takes a machine of its own, such as Debian in QEMU, with its SSH on this port of the Mac. Everything on it may get lost |
-| `pnpm fake-pi`, then `pnpm test:ssh` | SSH, host keys, signing in with a password, the terminal, file actions, copies to another disk, Trash, uploads, acting as others, live readings, logs, ending processes, Wi-Fi, users, date and time, restarting, Bluetooth, the processor speed, the firewall, and Stoker, against the mock Pis. `far_away` puts a line with 400 ms delay in between and counts the trips. It empties the Trash on `fake-pi` |
+| `pnpm fake-pi`, then `pnpm test:ssh` | SSH, host keys, signing in with a password, the terminal, file actions, copies to another disk, Trash, uploads, downloads, backups, acting as others, live readings, logs, ending processes, Wi-Fi, users, date and time, restarting, Bluetooth, the processor speed, the firewall, and Stoker, against the mock Pis. `far_away` puts a line with 400 ms delay in between and counts the trips. It empties the Trash on `fake-pi` |
 | `scripts/test-stoker` | Stoker, the program in `stoker/` that keeps services running, on the running `fake-pi` |
 | `PI_REMOTE_OPEN=fake-pi pnpm try` | Opens that device at once and prints the timings |
 
@@ -442,6 +462,8 @@ Their Bluetooth is a stand-in for BlueZ, the Bluetooth service of Linux: it hear
 - `src-tauri/src/files.rs`: the file actions, one short script each
 - `src-tauri/src/copying.rs`: copies and moves on the device, also to another disk
 - `src-tauri/src/trash.rs` and `upload.rs`: the Trash on the device, and sending files to it
+- `src-tauri/src/download.rs`: brings files from the device. `pack.rs` and `unpack.rs` do the packing on each system, and `dragging.rs` hands files to macOS when you drag them out
+- `src-tauri/src/backup.rs`, `src/backup.ts` and `src/ui/settings/BackupPage.tsx`: backups
 - `src-tauri/src/wifi.rs`: reads, saves and joins Wi-Fi networks
 - `src-tauri/src/users.rs`: the accounts on the device
 - `src-tauri/src/bluetooth.rs`: finds, pairs and connects Bluetooth devices
@@ -481,6 +503,11 @@ Their Bluetooth is a stand-in for BlueZ, the Bluetooth service of Linux: it hear
 - Saving as root asks first and keeps the old version in `/var/backups/pi-remote` on the device.
 - The desktop shows `~/Desktop` on the device. The app creates that folder when you first put something there.
 - An upload never overwrites. It asks, and Replace moves the old item to the Trash. A stopped upload leaves nothing behind.
+- A download never overwrites either: a file whose name is taken gets a number, as in Finder. A Mac can't keep two names that differ only in capital letters, such as `a.txt` and `A.txt`, so only the first one arrives, and the app says which are missing.
+- A backup holds the home folders, `/etc`, `/opt`, `/srv`, `/usr/local`, the data of Stoker, the jobs of all users, and a list of the programs you installed. Caches and the Trash stay out. It is no picture of the whole card, so on a new card you install the system first. A database that is written to meanwhile may be saved half-way, so export it first.
+- The device only lists its files and sends those that changed, with low priority. Your Mac compares them, and keeps each content once, compressed. It keeps one backup for each of the last 7 days and the last 4 weeks, unless you choose other numbers.
+- What you put back takes its old place, and the version of now goes to the Trash. If the Trash is on another disk, that version stays next to the new one with "(before)" in its name. Folders at the top, such as `/etc`, only come back in parts.
+- A backup holds passwords and keys of the device. Only your user on the Mac can open its folder, but it is not encrypted. If root was closed to the app, the backup lacks what your user may not read, and says so.
 - The device copies its own files, one job at a time and with low priority. A copy first goes to a hidden folder and moves into place when all of it is there, so a stopped one leaves nothing behind. A move to another disk deletes the old files only when the new ones are safely written.
 - Your Mac sorts, groups and searches files, and makes the previews. The device only lists the folder and sends the file you look at, up to 25 MB for a picture and the first 32 KB of a text. The search looks at the names in the open folder only. Your Mac keeps the favourites, for each device.
 - Files copied in the Mac's Finder can't be pasted with Cmd-V yet. Drag them in instead.

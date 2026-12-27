@@ -1,6 +1,7 @@
 # Tests, builds, signs and publishes a new version. Two ways start it:
 #   - Publish a release on GitHub, with a new tag such as v1.2.3. The number of the version is the one of the tag.
-#   - Run this workflow on main and say how large the change is. The number then follows from the last tag.
+#   - Run this workflow on main and say how large the change is. The number then follows from the last tag, or
+#     with "this" from package.json.
 #
 # The app of every user looks at the newest release, so a release must not be the newest before all its files are there.
 # One made on GitHub is a pre-release until then. One that was a pre-release from the start stays one: nobody gets it as
@@ -16,9 +17,9 @@ on:
   workflow_dispatch:
     inputs:
       kind:
-        description: How large the change is
+        description: How large the change is, or "this" for the number that is in package.json already
         type: choice
-        options: [patch, minor, major]
+        options: [patch, minor, major, this]
       notes:
         description: What is new. Without it, the titles of the commits
         type: string

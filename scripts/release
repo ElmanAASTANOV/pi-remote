@@ -1,8 +1,9 @@
 #!/bin/sh
 # Starts a new version. GitHub tests, builds, signs and publishes it: see .github/workflows/release.yml.
 #   pnpm release patch|minor|major [what is new, one line each]
+#   pnpm release this [what is new]     publishes the number that is in package.json already
 # Without a text, the titles of the commits since the last version say what is new.
 set -eu
-case "${1:-}" in patch | minor | major) ;; *) echo 'Say how large the change is: pnpm release patch|minor|major' >&2; exit 1 ;; esac
+case "${1:-}" in patch | minor | major | this) ;; *) echo 'Say how large the change is: pnpm release patch|minor|major, or "this" if the number is raised already' >&2; exit 1 ;; esac
 gh workflow run release.yml --ref main -f "kind=$1" -f "notes=${2:-}"
 echo 'GitHub is at work. It takes about 45 minutes until everybody gets the new version: gh run list --workflow release.yml'

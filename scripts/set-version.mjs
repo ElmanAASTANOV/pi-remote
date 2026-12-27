@@ -1,5 +1,5 @@
 // Writes the version into all files that hold it: set-version.mjs 1.2.3
-// The number of a release comes from its tag. What the files on main say does not count.
+// The number of a release comes from plan-release.mjs. What the files on main say counts only for `pnpm release this`.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { numbers, stop } from './builds.mjs'
 

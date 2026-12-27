@@ -3,6 +3,7 @@ import { useApp, type SettingsPage } from '../../store'
 import { BoardView } from '../BoardView'
 import type { IconName } from '../icons'
 import { About } from './About'
+import { BackupPage } from './BackupPage'
 import { BluetoothPage } from './BluetoothPage'
 import { FirewallPage } from './FirewallPage'
 import { HardwarePage } from './HardwarePage'
@@ -33,6 +34,7 @@ export function Settings() {
     [
       { id: 'look', name: 'Appearance', icon: 'picture', tint: 'orange', shown: true },
       { id: 'updates', name: 'App updates', icon: 'refresh', tint: 'slate', shown: true },
+      { id: 'backup', name: 'Backup', icon: 'backup', tint: 'mint', shown: true },
     ],
   ]
   const current = groups.flat().some((p) => p.id === page && p.shown) ? page : 'about'
@@ -57,6 +59,7 @@ export function Settings() {
       {current === 'network' && <NetworkPage network={info.network!} host={info.host} />}
       {current === 'bluetooth' && <BluetoothPage />}
       {current === 'storage' && <StoragePage info={info} />}
+      {current === 'backup' && <BackupPage />}
       {current === 'hardware' && <HardwarePage />}
       {current === 'firewall' && <FirewallPage />}
       {current === 'ssh' && <SshPage />}

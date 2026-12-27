@@ -203,6 +203,7 @@ pub(crate) fn error_for(code: i32, stderr: &str) -> Option<SshError> {
         EXISTS => error(ErrorKind::Exists, "Something with this name is already there"),
         CHANGED => error(ErrorKind::Changed, "The file changed on the device since you opened it"),
         NOT_A_FILE => error(ErrorKind::Other, "This only works on a plain file or folder"),
+        32 => SshError::other("This is a mounted disk, or it holds your home folder. Open it and choose what you need."),
         TOO_LARGE => error(ErrorKind::TooLarge, "This file is larger than 2 MB, too large to edit here"),
         _ if stderr.contains("No space left") => SshError::other("The device has no space left. Nothing was changed."),
         _ if stderr.contains("Read-only file system") => SshError::other("This part of the device is read only"),

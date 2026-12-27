@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
-import { createItem, openEntry, renameItem, sendItems, startUpload, trashItems } from '../actions'
+import { createItem, openEntry, renameItem, saveToMac, sendItems, startUpload, trashItems } from '../actions'
 import type { Entry } from '../backend'
-import { desktopSpot, drop, hover, letGo, useCarried } from '../carry'
+import { desktopSpot, drop, handOut, hover, letGo, useCarried } from '../carry'
 import { chooseHere } from '../choose'
 import { dropCut, keepForPaste, paste, pasteLabel, useClip } from '../clipboard'
 import { howFrom, NOTHING, opensAs, joinPath, pick, sortEntries, type Picked } from '../files'
@@ -128,7 +128,9 @@ export function DesktopItems() {
     }
     setDrag({ names: p.names, x, y })
     const load = loadOf(p.names)
-    if (load) hover(load, e, false)
+    if (!load) return
+    hover(load, e, false)
+    if (load.entries.length) handOut(load, e, () => { press.current = null; setDrag(null) })
   }
 
   const loadOf = (names: ReadonlySet<string>) => (ready ? { folder, as, entries: shown.filter((e) => names.has(e.name) && e.usable) } : null)
@@ -198,6 +200,7 @@ export function DesktopItems() {
         { label: 'Cut', icon: 'cut', keys: '⌘X', run: () => keep(all, true) },
         ...(into && clip ? [{ label: `Paste into “${one!.name}”`, icon: 'paste' as const, run: () => paste(into, as) }] : []),
         { label: 'Duplicate', keys: '⌘D', run: () => duplicate(all) },
+        { label: `Save to this ${COMPUTER}…`, icon: 'download', disabled: !ready, run: () => folder && void saveToMac(folder, all, as) },
         ...(into ? [{ label: 'Add to sidebar', icon: 'plus' as const, run: () => addPins([into]) }] : []),
         null,
         ...(one ? [{ label: 'Rename', keys: '↩', run: () => rename(one) }] : []),

@@ -13,8 +13,11 @@ import './disks.css'
 import './https.css'
 import './speed.css'
 import './update.css'
+import './backup.css'
 import { createRoot } from 'react-dom/client'
 import { backend } from './backend'
+import { watchBackups } from './backup'
+import { watchDragOut } from './carry'
 import { watchDrags } from './drag'
 import { APPS } from './ui/icons'
 import { Safe } from './ui/Safe'
@@ -58,6 +61,8 @@ window.addEventListener('contextmenu', (e) => {
 })
 
 watchDrags()
+watchDragOut()
+watchBackups()
 restInBackground()
 void loadWallpaper()
 void startUpdates()

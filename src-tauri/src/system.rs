@@ -75,6 +75,33 @@ pub fn private_file() -> fs::OpenOptions {
     options
 }
 
+/// Gives a file or folder the mode it has on a device. Windows has nothing like it.
+pub fn set_mode(_path: &Path, _mode: u32) {
+    #[cfg(unix)]
+    let _ = fs::set_permissions(_path, std::os::unix::fs::PermissionsExt::from_mode(_mode));
+}
+
+/// The mode of a file, where there is such a thing.
+pub fn mode_of(_about: &fs::Metadata) -> Option<u32> {
+    #[cfg(unix)]
+    return Some(std::os::unix::fs::PermissionsExt::mode(&_about.permissions()) & 0o7777);
+    #[cfg(not(unix))]
+    None
+}
+
+/// Windows can't have some names that are fine on a device. There, a `\` or a `:` in one could even lead somewhere else.
+pub fn can_keep(path: &str) -> bool {
+    !cfg!(windows) || fits_windows(path)
+}
+
+fn fits_windows(path: &str) -> bool {
+    let taken = |part: &str| {
+        let stem = part.split('.').next().unwrap_or_default().trim_end().to_ascii_uppercase();
+        matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL") || ["COM", "LPT"].iter().any(|p| stem.strip_prefix(p).is_some_and(|n| n.chars().count() == 1 && n != "0"))
+    };
+    !path.contains(|c: char| c < ' ' || "<>:\"\\|?*\u{fffd}".contains(c)) && path.split('/').all(|p| p == "." || (!p.ends_with(['.', ' ']) && !taken(p)))
+}
+
 /// Shows a web page in the user's browser.
 pub fn open_page(address: &str) -> io::Result<()> {
     #[cfg(target_os = "macos")]
@@ -88,6 +115,14 @@ pub fn open_page(address: &str) -> io::Result<()> {
         open
     };
     start(open.arg(address))
+}
+
+/// Shows several files at once where the system can do that, or else the first one.
+pub fn show_files(files: &[PathBuf]) -> io::Result<()> {
+    #[cfg(target_os = "macos")]
+    return if files.is_empty() { Ok(()) } else { start(program("open").arg("-R").args(files)) };
+    #[cfg(not(target_os = "macos"))]
+    files.first().map_or(Ok(()), |file| show_file(file))
 }
 
 /// Shows a file in Finder, Explorer or what Linux uses for it. On Linux that is only the folder it lies in.
@@ -136,6 +171,16 @@ mod tests {
         assert_eq!(without("//tmp/.mount_Pi/usr/lib/gtk-3.0", app), Some(None));
         for other in ["/usr/bin:/bin", "", "C.UTF-8", app] {
             assert_eq!(without(other, app), None, "{other}");
+        }
+    }
+
+    #[test]
+    fn knows_what_windows_can_not_keep() {
+        for good in ["a", "./a b/ü.txt", ".bashrc", "console.log", "in/.", "com10"] {
+            assert!(fits_windows(good), "{good}");
+        }
+        for bad in ["a:b", "..", "../x", "..\\..\\x", "C:\\x", "in/what?", "end.", "end ", "nul", "in/COM1.txt", "new\nline"] {
+            assert!(!fits_windows(bad), "{bad}");
         }
     }
 

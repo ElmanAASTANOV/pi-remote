@@ -1,11 +1,11 @@
 /** What you can do with files, shared by the Files windows and the desktop. All of it shows on the screen at once. */
-import { backend, toSshError, type Entry, type Trashed } from './backend'
+import { backend, toSshError, type Entry, type SshError, type Trashed } from './backend'
 import { freeName, isWithin, joinPath, mountOf, nameProblem, opensAs, parentOf } from './files'
 import { edit, folderNow, knowNew, leaveTrash, moveKnown, newEntry, settledAt } from './folders'
 import { placeRenamed } from './places'
 import { explain } from './ui/errors'
 import { ask, BAD_NEWS_STAYS, desktopFolder, fileName, filesChanged, onDevice, openApp, pathRenamed, tell, trustAgain, useApp, type Upload } from './store'
-import { localName } from './system'
+import { CANT_KEEP, COMPUTER, localName } from './system'
 
 const { getState: get, setState: set } = useApp
 type As = string | null
@@ -283,7 +283,7 @@ export function askToEmpty(items: { trashName: string; from: string }[] | null, 
   })
 }
 
-// ---- uploads, one after the other ----
+// ---- uploads, downloads and copies, one after the other ----
 
 let nextUpload = 1
 export const newUpload = () => nextUpload++
@@ -299,8 +299,8 @@ function addCopy(folder: string, to: string, items: [string, string][], as: As, 
   const old = folderNow(as, folder)?.entries ?? []
   const names = items.map((i) => i[0])
   const word = how === 'move' ? 'moved' : 'copied'
-  set((s) => ({ uploads: [...s.uploads, { id, kind: how, title: some(names), folder: to, as, sent: 0, total: 0, state: 'waiting', slow: false, message: null, retry: null }] }))
-  setTimeout(() => change(id, { slow: true }), 700)
+  set((s) => ({ uploads: [...s.uploads, { id, kind: how, title: some(names), folder: to, as, sent: 0, total: 0, state: 'waiting', shown: false, message: null, retry: null }] }))
+  setTimeout(() => change(id, { shown: true }), 700)
   const listed = () => get().device === device && get().uploads.some((u) => u.id === id)
   const work = line.then(async (): Promise<ReadonlySet<string>> => {
     if (!listed()) throw { kind: 'stopped', message: 'You stopped it' }
@@ -367,8 +367,7 @@ function addToLine(paths: string[], folder: string, replace: boolean, as: As) {
   const id = newUpload()
   const device = get().device
   if (!device) return
-  set((s) => ({ uploads: [...s.uploads, { id, kind: 'upload', title: some(paths.map(localName)), folder, as, sent: 0, total: 0, state: 'waiting', slow: false, message: null, retry: null }] }))
-  setTimeout(() => change(id, { slow: true }), 700)
+  set((s) => ({ uploads: [...s.uploads, { id, kind: 'upload', title: some(paths.map(localName)), folder, as, sent: 0, total: 0, state: 'waiting', shown: true, message: null, retry: null }] }))
   const listed = () => get().device === device && get().uploads.some((u) => u.id === id)
   line = line.then(async () => {
     if (!listed()) return // stopped while waiting
@@ -377,24 +376,14 @@ function addToLine(paths: string[], folder: string, replace: boolean, as: As) {
       await settledAt(folder)
       const request = { upload: id, paths, folder, create: folder === desktopFolder(), replace }
       await onDevice(as, (on) => backend.upload(on, request, (sent, total) => change(id, { sent, total })))
-      hideUpload(id) // the new files on screen say enough
+      finished(id)
     } catch (e) {
       const error = toSshError(e)
       if (error.kind === 'stopped') hideUpload(id)
       else if (error.kind === 'denied' && as !== 'root') {
         hideUpload(id)
         offerUploadAs(paths, folder, replace, error.helper ?? 'root')
-      } else {
-        const problem = explain(error, device)
-        const retry = () => {
-          hideUpload(id)
-          addToLine(paths, folder, replace, as)
-        }
-        const untrusted = error.kind === 'hostKeyUnknown'
-        change(id, { state: 'failed', message: untrusted ? 'The app no longer knows the key of this device. Trust it, then try again.' : problem.known ? `${problem.title}. ${problem.advice}` : error.message, retry })
-        setTimeout(() => hideUpload(id), BAD_NEWS_STAYS)
-        if (untrusted) trustAgain()
-      }
+      } else failedFor(id, error, () => addToLine(paths, folder, replace, as))
     }
     if (get().device === device) filesChanged()
   })
@@ -407,6 +396,109 @@ function offerUploadAs(paths: string[], folder: string, replace: boolean, helper
     text: helper === 'root' ? 'Only root can. The files will belong to root.' : `It belongs to ${helper}. The files will belong to ${helper} too.`,
     answers: [{ label: 'Cancel' }, { label: `Upload as ${helper}`, run: () => addToLine(paths, folder, replace, helper) }],
   })
+}
+
+interface Download {
+  folder: string
+  names: string[]
+  size: number | null
+  /** On this computer, a folder. */
+  to: string
+  as: As
+  /** Set for a file that you dragged out: the full path that macOS wants, and how to tell it the end. */
+  exact?: { path: string; done: (error: SshError | null) => void }
+}
+
+/** Asks for a folder on this computer and puts them there. */
+export async function saveToMac(folder: string, entries: Entry[], as: As) {
+  const all = entries.filter((e) => e.usable)
+  if (!all.length) return tell({ bad: true, text: "This name is not valid text, so the app can't save it." })
+  try {
+    const to = await backend.chooseFolder()
+    if (to) addDownload({ folder, names: all.map((e) => e.name), size: knownSize(all), to, as })
+  } catch (e) {
+    tell({ bad: true, text: toSshError(e).message })
+  }
+}
+
+/** Only files say how big they are. */
+export const knownSize = (all: Entry[]) => (all.every((e) => e.kind === 'file') ? all.reduce((sum, e) => sum + e.size, 0) : null)
+
+export function addDownload(what: Download) {
+  const { folder, names, size, to, as, exact } = what
+  const id = newUpload()
+  const { device } = get()
+  const gone = () => exact?.done({ kind: 'stopped', message: 'You stopped it' })
+  if (!device) return gone()
+  set((s) => ({ uploads: [...s.uploads, { id, kind: 'download', title: some(names), folder: localName(to) || to, as, sent: 0, total: 0, state: 'waiting', shown: true, message: null, retry: null }] }))
+  line = line.then(async () => {
+    if (get().device !== device || !get().uploads.some((u) => u.id === id)) return gone() // stopped while waiting
+    change(id, { state: 'running' })
+    try {
+      await Promise.all([settledAt(folder), ...names.map((n) => settledAt(joinPath(folder, n)))])
+      const request = { download: id, folder, names, to: exact?.path ?? to, exact: !!exact, size }
+      const { paths, left_out } = await onDevice(as, (on) => backend.download(on, request, (sent, total) => change(id, { sent, total })))
+      finished(id, paths)
+      exact?.done(null)
+      if (left_out.length) tell({ bad: true, text: `Saved, but without ${some(left_out)}. ${CANT_KEEP}` })
+    } catch (e) {
+      const error = toSshError(e)
+      exact?.done(error)
+      // What macOS wanted is settled by now. Another try saves it into the same folder.
+      const again = { folder, names, size, to, as }
+      if (error.kind === 'stopped') hideUpload(id)
+      else if (error.kind === 'denied' && as !== 'root') {
+        hideUpload(id)
+        const helper = error.helper ?? 'root'
+        ask({
+          title: `You may not read ${some(names)}`,
+          text: helper === 'root' ? `Only root may read all of it. The copy on this ${COMPUTER} will belong to you.` : `It belongs to ${helper}. The copy on this ${COMPUTER} will belong to you.`,
+          answers: [{ label: 'Cancel' }, { label: `Save as ${helper}`, run: () => addDownload({ ...again, as: helper }) }],
+        })
+      } else failedFor(id, error, () => addDownload(again))
+    }
+  })
+}
+
+/** Anything else that sends or fetches: it waits for its turn in the same line and shows in the same panel. */
+export function addWork<T>(what: Pick<Upload, 'kind' | 'title' | 'folder' | 'as' | 'shown'>, run: (id: number, progress: (sent: number, total: number) => void) => Promise<T>, pathsOf?: (result: T) => string[]): Promise<T> {
+  const id = newUpload()
+  const { device } = get()
+  const stopped = { kind: 'stopped', message: 'You stopped it' }
+  if (!device) return Promise.reject(stopped)
+  set((s) => ({ uploads: [...s.uploads, { ...what, id, sent: 0, total: 0, state: 'waiting', message: null, retry: null }] }))
+  const work = line.then(async () => {
+    if (get().device !== device || !get().uploads.some((u) => u.id === id)) throw stopped
+    change(id, { state: 'running' })
+    try {
+      const result = await run(id, (sent, total) => change(id, { sent, total }))
+      if (what.shown) finished(id, pathsOf?.(result))
+      else hideUpload(id)
+      return result
+    } catch (e) {
+      hideUpload(id)
+      throw e
+    }
+  })
+  line = work.catch(() => {})
+  return work
+}
+
+/** Says in the panel that it is there, for a moment. Only the last one stays, or a long row of files would fill the screen. */
+function finished(id: number, paths?: string[]) {
+  set((s) => ({ uploads: s.uploads.filter((u) => u.state !== 'done').map((u) => (u.id === id ? { ...u, state: 'done', paths } : u)) }))
+  setTimeout(() => hideUpload(id), paths ? 8000 : 3500)
+}
+
+/** Says in the panel why it failed, with a way to try again. */
+function failedFor(id: number, error: SshError, again: () => void) {
+  const { device } = get()
+  const problem = device ? explain(error, device) : null
+  const untrusted = error.kind === 'hostKeyUnknown'
+  const message = untrusted ? 'The app no longer knows the key of this device. Trust it, then try again.' : problem?.known ? `${problem.title}. ${problem.advice}` : error.message
+  change(id, { state: 'failed', message, retry: () => { hideUpload(id); again() } })
+  setTimeout(() => hideUpload(id), BAD_NEWS_STAYS)
+  if (untrusted) trustAgain()
 }
 
 export function stopUpload(u: Upload) {

@@ -185,6 +185,69 @@ export interface UploadRequest {
   replace: boolean
 }
 
+export interface DownloadRequest {
+  download: number
+  folder: string
+  names: string[]
+  /** A folder on the Mac. With `exact` it is the path that the only item gets. Nothing is ever replaced. */
+  to: string
+  exact: boolean
+  /** What the screen knows about the size. A small one can do without a connection of its own. */
+  size: number | null
+}
+
+/** What a backup saves, and where. */
+export interface BackupPlan {
+  /** A folder on this Mac. Null for the app's own. */
+  to: string | null
+  folders: string[]
+  leaveOut: string[]
+  daily: boolean
+  /** How many days and weeks keep one. */
+  days: number
+  weeks: number
+}
+
+export interface BackupRun {
+  /** When it began by the Mac's clock, in milliseconds. Also its name. */
+  at: number
+  took: number
+  /** Root read it, so nothing was closed to it. */
+  whole: boolean
+  files: number
+  bytes: number
+  /** What had to be fetched, since the rest was here already. */
+  fresh: number
+  freshBytes: number
+  missing: string[]
+  missed: number
+  programs: string[]
+}
+
+export interface Backups {
+  plan: BackupPlan
+  place: string
+  /** The newest first. */
+  runs: BackupRun[]
+  /** What all of them take up on this Mac. */
+  size: number
+  /** The folder you chose is not there, maybe because its disk is not plugged in. */
+  gone: boolean
+}
+
+export interface BackupItem {
+  name: string
+  kind: 'f' | 'd' | 'l'
+  size: number
+  /** In nanoseconds. */
+  modified: number
+  /** Of all that is in it. Root if they are several. */
+  owner: string
+}
+
+/** A file that you dragged out, at the moment when macOS wants it. */
+export interface Wanted { key: number; drag: number; number: number; path: string }
+
 export interface CopyRequest {
   copy: number
   folder: string
@@ -360,7 +423,9 @@ export interface Backend {
   macKeys(id: string, make: boolean): Promise<MacKeys>
   /** Puts a text file into Downloads on this Mac and shows it in Finder. Gives back its full path. */
   saveText(name: string, text: string): Promise<string>
-  /** Stops an upload or a copy. */
+  /** `paths` are the new ones here. This computer can't keep the names in `left_out`. */
+  download(on: Target, request: DownloadRequest, onProgress: (sent: number, total: number) => void): Promise<{ paths: string[]; left_out: string[] }>
+  /** Stops an upload, a download or a copy. */
   stopUpload(upload: number): void
   stokerState(id: string): Promise<StokerState>
   /** Also brings an older one up to date. Services that run start again, the others stay as they are. */
@@ -378,6 +443,23 @@ export interface Backend {
   openWeb(address: string): Promise<void>
   /** Shows the system's window to pick files, or folders. The Mac's takes both at once. Empty if none were picked. */
   chooseFiles(folders: boolean): Promise<string[]>
+  backups(id: string): Promise<Backups>
+  setBackupPlan(id: string, plan: BackupPlan): Promise<void>
+  /** Ends with stopUpload(upload). Tells zeros while it counts. */
+  backUp(on: Target, upload: number, onProgress: (sent: number, total: number) => void): Promise<BackupRun>
+  backupFolder(id: string, at: number, path: string): Promise<BackupItem[]>
+  saveFromBackup(id: string, at: number, paths: string[], to: string): Promise<{ paths: string[]; left_out: string[] }>
+  /** The old one goes to the Trash. Gives back its new name if it had to stay. */
+  putBackFromBackup(on: Target, at: number, path: string, upload: number, onProgress: (sent: number, total: number) => void): Promise<string | null>
+  deleteBackup(id: string, at: number): Promise<void>
+  /** Shows the system's window to pick one folder. */
+  chooseFolder(): Promise<string | null>
+  showInFinder(paths: string[]): Promise<void>
+  /** Goes on with a drag outside the window. False if there it can't, or if the button is up already. */
+  dragOut(drag: number, items: { name: string; folder: boolean }[]): Promise<boolean>
+  /** `wanted` must answer with draggedOut. `over` comes when the mouse button is up. */
+  onDragOut(wanted: (file: Wanted) => void, over: () => void): void
+  draggedOut(key: number, error: string | null): Promise<void>
   /** What of these files could start a service, and what will not run on this kind of processor. */
   lookAtFiles(paths: string[], machine: string): Promise<Parcel>
   onDrag(handler: (event: DragEvent) => void): void
@@ -418,6 +500,11 @@ async function tauri(): Promise<Backend> {
   const { getCurrentWebview } = await import('@tauri-apps/api/webview')
   const { getCurrentWindow } = await import('@tauri-apps/api/window')
   const at = (on: Target) => ({ id: on.id, runAs: on.as })
+  const parts = (onProgress: (sent: number, total: number) => void) => {
+    const progress = new Channel<[number, number]>()
+    progress.onmessage = ([sent, total]) => onProgress(sent, total)
+    return progress
+  }
   return {
     listDevices: () => invoke('list_devices'),
     addDevice: (d) => invoke('add_device', { ...d }),
@@ -529,6 +616,11 @@ async function tauri(): Promise<Backend> {
     },
     macKeys: (id, make) => invoke('mac_keys', { id, make }),
     saveText: (name, text) => invoke('save_text', { name, text }),
+    download(on, request, onProgress) {
+      const progress = new Channel<[number, number]>()
+      progress.onmessage = ([sent, total]) => onProgress(sent, total)
+      return invoke('download', { ...at(on), request, progress })
+    },
     stopUpload: (upload) => void invoke('stop_upload', { upload }),
     stokerState: (id) => invoke('stoker_state', { id }),
     stokerInstall: (on) => invoke('stoker_install', at(on)),
@@ -547,6 +639,21 @@ async function tauri(): Promise<Backend> {
     folderSize: (on, folder) => invoke('folder_size', { ...at(on), folder }),
     openWeb: (address) => invoke('open_web', { address }),
     chooseFiles: (folders) => invoke('choose_files', { folders }),
+    chooseFolder: () => invoke('choose_folder'),
+    backups: (id) => invoke('backups', { id }),
+    setBackupPlan: (id, plan) => invoke('set_backup_plan', { id, plan }),
+    backUp: (on, upload, onProgress) => invoke('back_up', { ...at(on), upload, progress: parts(onProgress) }),
+    backupFolder: (id, at, path) => invoke('backup_folder', { id, at, path }),
+    saveFromBackup: (id, at, paths, to) => invoke('save_from_backup', { id, at, paths, to }),
+    putBackFromBackup: (on, when, path, upload, onProgress) => invoke('put_back_from_backup', { ...at(on), at: when, path, upload, progress: parts(onProgress) }),
+    deleteBackup: (id, at) => invoke('delete_backup', { id, at }),
+    showInFinder: (paths) => invoke('show_in_finder', { paths }),
+    dragOut: (drag, items) => invoke('drag_out', { drag, items }),
+    onDragOut(wanted, over) {
+      void listen<Wanted>('wanted', (e) => wanted(e.payload))
+      void listen('drag-over', over)
+    },
+    draggedOut: (key, error) => invoke('dragged_out', { key, error }),
     lookAtFiles: (paths, machine) => invoke('look_at_files', { paths, machine }),
     onDrag: (handler) =>
       void getCurrentWebview().onDragDropEvent(({ payload: e }) => {

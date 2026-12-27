@@ -1,11 +1,16 @@
 [package]
 name = "pi-remote"
-version = "0.6.0"
+version = "0.8.0"
 edition = "2021"
 
 [lib]
 name = "pi_remote"
 crate-type = ["rlib"]
+
+# Must run on the main thread, which the usual way of testing does not give.
+[[test]]
+name = "dragging"
+harness = false
 
 [build-dependencies]
 tauri-build = { version = "2.8", features = [] }
@@ -18,16 +23,21 @@ portable-pty = "0.9"
 anyhow = "1" # the error type portable-pty returns
 getrandom = "0.4" # random numbers of the system, also where there is no /dev/urandom
 tauri-plugin-updater = { version = "2.14.1", default-features = false, features = ["native-tls"] }
+# For backups. All three come along with Tauri and its updater anyway. Linux and Windows also pack uploads with tar,
+# while the Mac's own tar knows better what only a Mac has.
+sha2 = "0.11"
+tar = { version = "0.4", default-features = false }
+flate2 = "1"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 security-framework = { version = "3", default-features = false } # the keychain, for saved passwords
-# The window to pick files. Tauri brings these two along anyway.
+# The window to pick files, and dragging files out. Tauri brings these along anyway.
 objc2 = "0.6"
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSString", "NSURL"] }
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSOpenPanel", "NSPanel", "NSResponder", "NSSavePanel", "NSWindow"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSDictionary", "NSError", "NSGeometry", "NSOperation", "NSProcessInfo", "NSString", "NSURL"] }
+block2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "block2", "NSApplication", "NSDragging", "NSDraggingItem", "NSDraggingSession", "NSEvent", "NSFilePromiseProvider", "NSGraphicsContext", "NSImage", "NSOpenPanel", "NSPanel", "NSPasteboard", "NSResponder", "NSSavePanel", "NSView", "NSWindow"] }
 
 [target.'cfg(not(target_os = "macos"))'.dependencies]
-tar = { version = "0.4", default-features = false } # packs uploads. The Mac's own tar knows better what only a Mac has
 tauri-plugin-dialog = "2" # the window to pick files
 
 [target.'cfg(target_os = "linux")'.dependencies]
