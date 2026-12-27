@@ -92,7 +92,7 @@ const TOOLS: &[(&str, &str, &[Is])] = &[
     ("task-save", include_str!("tools/task-save.sh"), &[Task, Line, User, Line, YES, YES]),
     ("task", include_str!("tools/task.sh"), &[OneOf(&["run", "stop", "on", "off", "delete"]), Task]),
     ("timer", include_str!("tools/timer.sh"), &[OneOf(&["on", "off", "run"]), Timer]),
-    ("cron", include_str!("tools/cron.sh"), &[Maybe(&User), Maybe(&CronFile), Line, Line]),
+    ("cron", include_str!("tools/cron.sh"), &[Maybe(&User), Maybe(&CronFile), Line, Line, Line, Line]),
     ("cron-check", include_str!("tools/cron-check.sh"), &[]),
     ("journal", include_str!("tools/journal.sh"), &[Number, Maybe(&Unit), Maybe(&OneOf(&["0", "1", "2", "3", "4", "5", "6", "7"])), Line, Line, Line, YES, Line, YES]),
     ("journal-facts", include_str!("tools/journal-facts.sh"), &[]),
@@ -269,11 +269,12 @@ mod tests {
         for bad in ["job-", "night", "job-../x", "job-A", "startup--x", "job-a b", ""] {
             assert!(!ok("task", &["delete", bad]), "{bad}");
         }
-        assert!(ok("cron", &["", "/etc/cron.d/pihole", "a", ""]));
+        assert!(ok("cron", &["", "/etc/cron.d/pihole", "a", "", "", ""]));
         for bad in ["/etc/passwd", "/etc/cron.d/", "/etc/cron.d/../passwd", "/etc/cron.d/a.b"] {
-            assert!(!ok("cron", &["", bad, "a", ""]), "{bad}");
+            assert!(!ok("cron", &["", bad, "a", "", "", ""]), "{bad}");
         }
-        assert!(!ok("cron", &["", "", "a", "b\nc"]));
+        assert!(!ok("cron", &["", "", "a", "b\nc", "", ""]));
+        assert!(!ok("cron", &["", "", "a", "b", "", "a name\n* * * * * reboot"]));
         let disk = |name: &str, label: &str| ok("disk", &["format", name, "123", "ext4", label, "pi", "", ""]);
         assert!(disk("mmcblk0p2", "Photos-2"));
         for (name, label) in [("/dev/sda", "a"), ("../sda", "a"), ("", "a"), ("sda 1", "a"), ("sda1", "-L"), ("sda1", "a b"), ("sda1", "much-too-long")] {

@@ -1,0 +1,80 @@
+# Puts the landing page on Cloudflare. Runs after each release, as its last step, and by "Run workflow" on main for a
+# change to the page alone. A push to main does not put it online.
+#
+# Needs in the settings of the repository, under Secrets and variables, Actions:
+#   secret   CLOUDFLARE_API_TOKEN    may edit Workers scripts in the one account, nothing else
+#   secret   CLOUDFLARE_ACCOUNT_ID
+#   variable SITE_URL                the public address of the page, see scripts/site
+name: Website
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      version:
+        description: The release it belongs to, such as 1.2.3
+        type: string
+        required: true
+    secrets:
+      CLOUDFLARE_API_TOKEN:
+      CLOUDFLARE_ACCOUNT_ID:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website
+
+jobs:
+  deploy:
+    name: Put the website online
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      SITE_URL: ${{ vars.SITE_URL }}
+    steps:
+      - name: Is this main?
+        if: github.event_name == 'workflow_dispatch' && !inputs.version && github.ref != 'refs/heads/main'
+        run: |
+          echo '::error::Only the page on main goes online. Choose main in "Run workflow".'
+          exit 1
+      - name: Are the settings there?
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+        run: |
+          missing=
+          [ "$TOKEN" = true ] || missing="$missing CLOUDFLARE_API_TOKEN (secret)"
+          [ "$ACCOUNT" = true ] || missing="$missing CLOUDFLARE_ACCOUNT_ID (secret)"
+          [ -n "$SITE_URL" ] || missing="$missing SITE_URL (variable)"
+          [ -z "$missing" ] && exit
+          echo "::error::Missing in the settings of the repository, under Secrets and variables, Actions:$missing"
+          exit 1
+      # Running an old release again must not bring its page back.
+      - name: Is it the newest release?
+        if: inputs.version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: v${{ inputs.version }}
+        run: |
+          # GitHub can take a moment to name a new release as the latest.
+          for wait in 0 10 20; do
+            sleep "$wait"
+            latest=$(gh release view --json tagName --jq .tagName) || latest=
+            [ "$latest" = "$TAG" ] && exit
+          done
+          echo "::error::The newest release is ${latest:-unknown}, not $TAG, so the website stays as it is."
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          rust: 'false'
+      - name: Deploy to Cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: npx --yes wrangler@4.177.0 deploy

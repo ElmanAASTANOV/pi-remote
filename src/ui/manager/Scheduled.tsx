@@ -1,54 +1,70 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { age, deviceTime, span } from '../../format'
 import { changeCron, changeTask, changeTimer, pauseCron, readAllTasks, showLog, useManager } from '../../manager'
-import { describeSchedule, parseSchedule } from '../../probe/cron'
 import { jobsAt, type Job } from '../../probe/read'
 import { fromCalendar, runsWithin, sayWhen, toCron, type SystemTimer, type Task } from '../../probe/tasks'
 import { showMenu, useApp } from '../../store'
 import { useNow } from '../Desktop'
 import { Icon } from '../icons'
-import { OverAll, Switch } from '../settings/parts'
+import { Switch } from '../settings/parts'
 import { Empty, Hero, Loading, Trouble, useReading } from './shared'
-import { CronForm } from './CronForm'
-import { TaskForm } from './TaskForm'
+import { JobForm } from './JobForm'
 
 const TONES = ['a', 'b', 'c', 'd', 'e', 'f']
+
+/** Shows the lines in /etc too, which the system and its programs set up. */
+const SYSTEM_JOBS = 'systemJobs'
 
 export function Scheduled() {
   const info = useApp((s) => s.info)!
   const takenAt = useApp((s) => s.takenAt)
   const { tasks, timers } = useManager()
-  const [form, setForm] = useState<Task | 'new' | null>(null)
-  const [line, setLine] = useState<Job | null>(null)
-  const [adding, setAdding] = useState(false)
-  const [added, setAdded] = useState(false)
+  const [form, setForm] = useState<{ line?: Job; task?: Task } | null>(null)
+  const [system, setSystem] = useState(() => localStorage.getItem(SYSTEM_JOBS) === 'yes')
+  // The form takes the place of the list. Back in the list, it is where it was.
+  const scrolled = useRef(0)
+  const page = useCallback((el: HTMLDivElement | null) => { if (el) el.scrollTop = scrolled.current }, [])
   useReading(readAllTasks, 15)
   const now = info.clock.now + (useNow(5_000) - takenAt)
-  if (adding) return <CronForm close={(done) => { setAdding(false); setAdded(done) }} />
-  if (form) return <TaskForm kind="job" task={form === 'new' ? null : form} close={() => setForm(null)} />
+  if (form) return <JobForm {...form} close={() => setForm(null)} />
 
   const mine = (tasks ?? []).filter((t) => t.id.startsWith('job-'))
-  const cron = jobsAt(info, now).filter((j) => j.group !== 'timers' && j.schedule !== '@reboot')
-  const nextTask = [...mine.filter((t) => t.on && t.next).map((t) => ({ title: t.title, next: t.next! })), ...cron.filter((j) => j.next).map((j) => ({ title: j.title, next: j.next! }))].sort((a, b) => a.next - b.next)[0]
+  const all = jobsAt(info, now).filter((j) => j.group !== 'timers' && j.schedule !== '@reboot')
+  const ofSystem = all.filter((j) => j.group === 'system').length
+  const cron = system ? all : all.filter((j) => j.group !== 'system')
+  // What runs next comes first, and what is paused last.
+  const jobs = [
+    ...mine.map((t) => ({ id: t.id, title: t.title, next: t.on ? t.next : null, row: <JobRow key={t.id} task={t} now={now} edit={() => setForm({ task: t })} /> })),
+    ...cron.map((j) => ({ id: j.id, title: j.title, next: j.next, row: <JobRow key={j.id} line={j} now={now} edit={() => setForm({ line: j })} /> })),
+  ].sort((a, b) => (a.next ?? Infinity) - (b.next ?? Infinity) || a.title.localeCompare(b.title))
+  const first = jobs.find((j) => j.next)
   const bad = mine.filter((t) => t.last && !t.last.ok).length
+  function showSystem(on: boolean) {
+    setSystem(on)
+    localStorage.setItem(SYSTEM_JOBS, on ? 'yes' : 'no')
+  }
   return (
-    <div className="sm-page">
-      <Trouble />
-      <Hero tone="indigo" icon="clock" title={nextTask ? <>Next job in <b className="mg-count">{span(Math.max(0, nextTask.next - now))}</b></> : 'Let the Pi do it for you'}
-        about={nextTask ? `${nextTask.title}, at ${deviceTime(nextTask.next, info.clock, { hour: '2-digit', minute: '2-digit' })}` : 'A job runs by itself at the time you choose.'}
-        below={<Day mine={mine} cron={cron} now={now} />}>
-        <button className="sm-go mg-light" onClick={() => setForm('new')}><Icon name="plus" size={15} /> New job</button>
-      </Hero>
+    <div className="sm-page mg-jobs" ref={page} onScroll={(e) => (scrolled.current = e.currentTarget.scrollTop)}>
+      <div className="mg-stay">
+        <Trouble />
+        <Hero tone="indigo" icon="clock" title={first ? <>Next job in <b className="mg-count">{span(Math.max(0, first.next! - now))}</b></> : 'Let the Pi do it for you'}
+          about={first ? `${first.title}, at ${deviceTime(first.next!, info.clock, { hour: '2-digit', minute: '2-digit' })}` : 'A job runs by itself at the time you choose.'}
+          below={<Day mine={mine} cron={cron} now={now} />}>
+          <button className="sm-go mg-light" onClick={() => setForm({})}><Icon name="plus" size={15} /> New job</button>
+        </Hero>
+      </div>
       {!tasks ? <Loading text="Reading the jobs…" /> : (
         <>
-          <div className="sm-bar"><h3>Your jobs{bad > 0 && <span className="mg-tag bad">{bad} failed</span>}</h3></div>
-          {mine.length === 0 ? <Empty icon="clock" title="No jobs yet" text="Copy files at night, water the plants, restart a camera: write the commands and choose a time."><button className="sm-go" onClick={() => setForm('new')}>Make the first one</button></Empty>
-            : <ul className="mg-cards">{mine.map((t) => <TaskCard key={t.id} task={t} now={now} edit={() => setForm(t)} />)}</ul>}
-          <CronLines jobs={cron} now={now} edit={setLine} show={added} add={() => setAdding(true)} all={info.sawOtherUsers} />
+          <div className="sm-bar">
+            <h3>Your jobs{bad > 0 && <span className="mg-tag bad">{bad} failed</span>}</h3>
+            {ofSystem > 0 && <label className="mg-system"><span>System cron jobs ({ofSystem})</span><Switch on={system} label="Show system cron jobs" onChange={showSystem} /></label>}
+          </div>
+          {jobs.length === 0 ? <Empty icon="clock" title="No jobs yet" text="Copy files at night, water the plants, restart a camera: write the command and choose a time."><button className="sm-go" onClick={() => setForm({})}>Make the first one</button></Empty>
+            : <ul className="mg-list">{jobs.map((j) => j.row)}</ul>}
+          {!info.sawOtherUsers && <p className="hint">Jobs of other users don’t show here, because the Pi asks for a password to read them.</p>}
           {timers.length > 0 && <Timers timers={timers} now={now} />}
         </>
       )}
-      {line && <LineSheet job={line} close={() => setLine(null)} />}
     </div>
   )
 }
@@ -84,27 +100,25 @@ function Day({ mine, cron, now }: { mine: Task[]; cron: Job[]; now: number }) {
   )
 }
 
+/** A script that runs when the Pi starts. */
 export function TaskCard({ task: t, now, edit }: { task: Task; now: number; edit: () => void }) {
-  const clock = useApp((s) => s.info!.clock)
   const busy = useManager((s) => s.busy.has(t.id))
-  const job = t.id.startsWith('job-')
   const unit = `pi-remote-${t.id}.service`
   const menu = [
     { label: 'Edit', run: edit }, { label: 'Show its log', run: () => showLog(unit) }, null,
-    { label: t.on ? (job ? 'Pause' : 'Turn off') : job ? 'Go on' : 'Turn on', run: () => void changeTask(t, t.on ? 'off' : 'on') },
+    { label: t.on ? 'Turn off' : 'Turn on', run: () => void changeTask(t, t.on ? 'off' : 'on') },
     { label: 'Delete…', run: () => void changeTask(t, 'delete') },
   ]
   return (
     <li className={`mg-card${t.on ? '' : ' paused'}${t.running ? ' running' : ''}`} onContextMenu={(e) => showMenu(e, menu)}>
       <header>
-        <button className="mg-name" onClick={edit}><b>{t.title}</b><small>{job ? (t.when ? sayWhen(t.when) : 'No set time') : t.net ? 'Once the Pi is in the network' : 'As soon as the Pi starts'}, as {t.user}</small></button>
-        <Switch on={t.on} label={t.on ? `Pause ${t.title}` : `Turn ${t.title} on`} disabled={busy} onChange={(on) => void changeTask(t, on ? 'on' : 'off')} />
+        <button className="mg-name" onClick={edit}><b>{t.title}</b><small>{t.net ? 'Once the Pi is in the network' : 'As soon as the Pi starts'}, as {t.user}</small></button>
+        <Switch on={t.on} label={`Turn ${t.title} ${t.on ? 'off' : 'on'}`} disabled={busy} onChange={(on) => void changeTask(t, on ? 'on' : 'off')} />
       </header>
       <div className="mg-result">
         {t.running ? <span className="mg-badge run"><span className="spinner" />Runs now</span>
           : t.last ? <span className={t.last.ok ? 'mg-badge good' : 'mg-badge bad'}><Icon name={t.last.ok ? 'check' : 'warning'} size={13} />{t.last.ok ? 'Worked' : `Failed with error ${t.last.code}`}{t.last.at !== null && `, ${age(now - t.last.at)}`}</span>
             : <span className="mg-badge">Did not run yet</span>}
-        {job && <span className="mg-next">{!t.on ? 'Paused' : t.next ? <>Next in <b>{span(Math.max(0, t.next - now))}</b>, {deviceTime(t.next, clock, { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</> : ''}</span>}
       </div>
       <footer>
         {t.running ? <button disabled={busy} onClick={() => void changeTask(t, 'stop')}><Icon name="stop" size={14} /> Stop</button> : <button disabled={busy} onClick={() => void changeTask(t, 'run')}><Icon name="play" size={14} /> Run now</button>}
@@ -116,25 +130,54 @@ export function TaskCard({ task: t, now, edit }: { task: Task; now: number; edit
   )
 }
 
-function CronLines({ jobs, now, edit, add, show, all }: { jobs: Job[]; now: number; edit: (j: Job) => void; add: () => void; /** Just added to, so it scrolls into view. */ show: boolean; all: boolean }) {
-  const list = useRef<HTMLUListElement>(null)
-  useEffect(() => { if (show) list.current?.scrollIntoView({ block: 'center' }) }, [show])
+/** Lines that run the scripts of a whole folder belong to the system and stay as they are. */
+const canChange = (j: Job) => j.line !== null && j.scripts.length === 0
+
+/** A job in one row, the same for both kinds. Only timers know how a run went, and can run at once. */
+function JobRow({ task: t, line: j, now, edit }: { task?: Task; line?: Job; now: number; edit: () => void }) {
+  const clock = useApp((s) => s.info!.clock)
+  const job = (t ?? j)!
+  const busy = useManager((s) => s.busy.has(job.id))
+  const own = !j || canChange(j)
+  const on = t ? t.on : !j!.paused
+  const unit = `pi-remote-${job.id}.service`
+  const turn = () => void (t ? changeTask(t, on ? 'off' : 'on') : pauseCron(j!))
+  const remove = () => void (t ? changeTask(t, 'delete') : changeCron(j!, ''))
+  const menu = [
+    { label: 'Edit', run: edit }, ...(t ? [{ label: t.running ? 'Stop' : 'Run now', run: () => void changeTask(t, t.running ? 'stop' : 'run') }, { label: 'Show its log', run: () => showLog(unit) }] : []), null,
+    { label: on ? 'Pause' : 'Go on', run: turn }, { label: 'Delete…', run: remove },
+  ]
+  const about = t ? (t.when ? sayWhen(t.when) : 'No set time') : j!.when
   return (
-    <>
-      <div className="sm-bar"><h3>In cron</h3><small>Set by hand or by programs on the Pi</small><button className="mg-add" onClick={add}><Icon name="plus" size={14} /> Add cron job</button></div>
-      {jobs.length > 0 ? <ul className="mg-list" ref={list}>{jobs.map((j) => <CronRow key={j.id} job={j} now={now} edit={() => edit(j)} />)}</ul> : <p className="hint">No jobs in cron yet.</p>}
-      {!all && <p className="hint">Jobs of other users don’t show here, because the Pi asks for a password to read them.</p>}
-    </>
+    <li className={`mg-row mg-job${on ? '' : ' paused'}`} onContextMenu={own ? (e) => showMenu(e, menu) : undefined}>
+      <div className="mg-line">
+        <button className="mg-name" disabled={!own} title={j?.command} onClick={edit}><b>{job.title}{j?.group === 'system' && <span className="mg-tag own">System</span>}</b><small>{about}{job.user ? `, as ${job.user}` : ''}</small></button>
+        {t && (t.running ? <span className="mg-badge run"><span className="spinner" />Runs now</span>
+          : t.last && <span className={t.last.ok ? 'mg-badge good' : 'mg-badge bad'} title={t.last.ok ? undefined : `Failed with error ${t.last.code}`}><Icon name={t.last.ok ? 'check' : 'warning'} size={13} />{t.last.ok ? 'Worked' : 'Failed'}{t.last.at !== null && `, ${age(now - t.last.at)}`}</span>)}
+        <span className="mg-word" title={on && job.next ? deviceTime(job.next, clock, { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : undefined}>{!on ? 'Paused' : job.next ? `in ${span(Math.max(0, job.next - now))}` : ''}</span>
+        <span className="mg-acts" aria-busy={busy}>
+          {busy ? <span className="spinner" /> : own && <>
+            {t && <>
+              <button title={t.running ? 'Stop' : 'Run now'} aria-label={t.running ? `Stop ${t.title}` : `Run ${t.title} now`} onClick={() => void changeTask(t, t.running ? 'stop' : 'run')}><Icon name={t.running ? 'stop' : 'play'} size={15} /></button>
+              <button title="Log" aria-label={`Log of ${t.title}`} onClick={() => showLog(unit)}><Icon name="log" size={15} /></button>
+            </>}
+            <button title="Edit" aria-label={`Edit ${job.title}`} onClick={edit}><Icon name="edit" size={15} /></button>
+            <button title="Delete" aria-label={`Delete ${job.title}`} onClick={remove}><Icon name="trash" size={15} /></button>
+          </>}
+        </span>
+        <span className="mg-turn">{own && <Switch on={on} label={on ? `Pause ${job.title}` : `Go on with ${job.title}`} disabled={busy} onChange={turn} />}</span>
+      </div>
+    </li>
   )
 }
 
 export function CronRow({ job: j, now, edit }: { job: Job; now: number; edit: () => void }) {
   const busy = useManager((s) => s.busy.has(j.id))
-  const own = j.line !== null && j.scripts.length === 0
+  const own = canChange(j)
   return (
     <li className={`mg-row${j.paused ? ' paused' : ''}`}>
       <div className="mg-line cron">
-        <button className="mg-name" disabled={!own} onClick={edit}><b className="command">{j.title}</b><small>{j.when}{j.user ? `, as ${j.user}` : ''} · {j.source}</small></button>
+        <button className="mg-name" disabled={!own} onClick={edit}><b>{j.title}</b><small>{j.when}{j.user ? `, as ${j.user}` : ''} · {j.source}</small></button>
         <span className="mg-word">{j.paused ? 'Paused' : j.next ? `in ${span(Math.max(0, j.next - now))}` : ''}</span>
         <span className="mg-acts" aria-busy={busy}>
           {busy ? <span className="spinner" /> : own && <>
@@ -145,38 +188,6 @@ export function CronRow({ job: j, now, edit }: { job: Job; now: number; edit: ()
         </span>
       </div>
     </li>
-  )
-}
-
-/** Edits one line of cron. It stays where it is. */
-export function LineSheet({ job, close }: { job: Job; close: () => void }) {
-  const mark = job.paused ? job.line!.slice(0, job.line!.indexOf('# ') + 2) : ''
-  const bare = job.line!.slice(mark.length)
-  const command = bare.slice(bare.length - job.title.length)
-  const [time, setTime] = useState(job.schedule ?? '')
-  const [what, setWhat] = useState(command)
-  const [saving, setSaving] = useState(false)
-  const good = time === '@reboot' || !!parseSchedule(time.trim())
-  async function save(e: FormEvent) {
-    e.preventDefault()
-    if (!good || !what.trim()) return
-    setSaving(true)
-    const user = job.source.startsWith('/etc/') ? `${job.user} ` : ''
-    const worked = await changeCron(job, `${mark}${time.trim()} ${user}${what.trim()}`)
-    setSaving(false)
-    if (worked) close()
-  }
-  return (
-    <OverAll>
-      <form className="sheet" role="dialog" aria-label="Edit a line of cron" onSubmit={(e) => void save(e)} onKeyDown={(e) => e.key === 'Escape' && close()}>
-        <h2>Edit this job</h2>
-        <label className="mg-label">When, as cron writes it<input className="sm-field command" value={time} autoFocus onChange={(e) => setTime(e.target.value)} {...{ autoComplete: 'off', autoCorrect: 'off', spellCheck: false }} /></label>
-        <p className="mg-says"><Icon name={good ? 'clock' : 'warning'} size={15} /><span>{good ? <b>{describeSchedule(time.trim())}.</b> : 'cron does not understand this. It takes five parts: minute, hour, day, month and weekday.'}</span></p>
-        <label className="mg-label">What<textarea className="sm-field mg-script" rows={3} value={what} onChange={(e) => setWhat(e.target.value.replace(/\n/g, ' '))} spellCheck={false} /></label>
-        <small>The line is in {job.source}.</small>
-        <div className="buttons"><button type="button" onClick={close}>Cancel</button><button className="primary" disabled={!good || !what.trim() || saving}>{saving ? 'Saving…' : 'Save'}</button></div>
-      </form>
-    </OverAll>
   )
 }
 

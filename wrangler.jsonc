@@ -1,0 +1,10 @@
+// The Cloudflare Worker that serves the website. .github/workflows/website.yml deploys it, and wrangler runs the build first.
+// The public address is the variable SITE_URL in GitHub's Actions settings, and the route is set in Cloudflare's
+// dashboard, so this file does not name the domain.
+{
+  "name": "pi-remote",
+  "compatibility_date": "2026-12-01",
+  "build": { "command": "scripts/site" },
+  "assets": { "directory": "./dist-site" },
+  "preview_urls": false
+}

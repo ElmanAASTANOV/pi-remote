@@ -9,7 +9,7 @@
   </picture>
 </p>
 
-Pi Remote is a light app for Mac, Linux and Windows that opens a macOS style desktop for a Raspberry Pi. For [Android](#android) there is an app with the same features, on pages made for a phone. Your computer or phone draws everything. The Pi only runs small shell scripts, and nothing gets installed on it, unless you use a feature that needs it. To keep your own apps running, the app puts [Stoker](#service-manager-and-stoker), a small program, on the Pi. For the [firewall](#firewall), it puts a script and a systemd service there, and each [job or startup script](#the-other-pages) you make is a script with a systemd service of its own. Connecting only reads. Files, users, networks and processes change only when you say so.
+Pi Remote is a light app for Mac, Linux and Windows that opens a macOS style desktop for a Raspberry Pi. For [Android](#android) there is an app with the same features, on pages made for a phone. Your computer or phone draws everything. The Pi only runs small shell scripts, and nothing gets installed on it, unless you use a feature that needs it. To keep your own apps running, the app puts [Stoker](#service-manager-and-stoker), a small program, on the Pi. For the [firewall](#firewall), it puts a script and a systemd service there, and each [timer or startup script](#the-other-pages) you make is a script with a systemd service of its own. Connecting only reads. Files, users, networks and processes change only when you say so.
 
 It also works with other Linux machines you reach over SSH. Debian and systems made from it fit best. Stoker and the firewall need systemd, and Stoker also needs an ARM processor, so it does not run on a PC.
 
@@ -86,9 +86,9 @@ It also works with other Linux machines you reach over SSH. Debian and systems m
       Everything systemd runs, in plain words. Start, stop or restart it, see why it failed, and choose what starts with the Pi.
     </td>
     <td valign="top">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/scheduled-dark.webp"><img src="site/img/scheduled-light.webp" alt="Jobs of the next 24 hours on a line, with a card for each"></picture>
+      <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/scheduled-dark.webp"><img src="site/img/scheduled-light.webp" alt="Jobs of the next 24 hours on a line, with a row for each below"></picture>
       <h3>Jobs and startup scripts</h3>
-      Write a script, choose when it runs, and see if it worked the last time. Lines of cron and timers of the system are there too, and you can add a line to cron.
+      Give a job a name, a command and a time. See what runs in the next 24 hours, and check first that the script is there and may run.
     </td>
   </tr>
   <tr>
@@ -207,7 +207,7 @@ On Linux this makes an AppImage and a `.deb` in `src-tauri/target/release/bundle
   <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/phone-firewall-dark.webp"><img src="site/img/phone-firewall-light.webp" width="250" alt="The firewall on the phone"></picture>
 </p>
 
-The first release after 0.8.0 brings `Pi-Remote.apk` for phones with Android 10 or newer and a 64-bit ARM chip, which nearly all have.
+From version 0.9.0 on, each release has `Pi-Remote.apk` for phones with Android 10 or newer and a 64-bit ARM chip, which nearly all have.
 
 1. Download `Pi-Remote.apk` on the phone from the [newest release](https://github.com/ElmanAASTANOV/pi-remote/releases/latest) and open it. It is not in the Play Store, so Android asks if your browser may install apps.
 2. Tap "Add a device" and type the address, user and password of your Pi.
@@ -229,7 +229,7 @@ To look at the desktop app without a Pi, run `pnpm dev:demo` and open http://127
 
 ## Landing page
 
-The page is [`site/index.html`](site/index.html), with its styles in [`site/style.css`](site/style.css), its script in [`site/page.js`](site/page.js) and its pictures in [`site/img`](site/img). The demo and the download on it only work after a build: `pnpm site` puts everything together in `dist-site` and shows it at http://127.0.0.1:1422.
+The page is [`site/index.html`](site/index.html), with its styles in [`site/style.css`](site/style.css), its script in [`site/page.js`](site/page.js) and its pictures in [`site/img`](site/img). The demo on it only works after a build: `pnpm site` puts everything together in `dist-site` and shows it at http://127.0.0.1:1422/pi-remote/. The downloads are links to the newest release on GitHub.
 
 ## Use it
 
@@ -290,9 +290,10 @@ The page is [`site/index.html`](site/index.html), with its styles in [`site/styl
 | Put a new version of your app on the Pi | Service Manager, click the service, then "Upload new version" |
 | Update Stoker | "Update now" at the top of Service Manager. It shows only when there is a newer one |
 | Start, stop or restart a service of the system | Service Manager, System services |
-| Run a script every day, every few minutes or at each start | Service Manager, Scheduled, "New job", or At startup, "New script" |
-| Add a line to cron | Service Manager, Scheduled, "Add cron job" next to "In cron". "Check the file" says if the script is there and may run |
-| Pause or change a line of cron | Service Manager, Scheduled, below your jobs |
+| Run a script every day or every few minutes | Service Manager, Scheduled, "New job". Choose a cron job or a systemd timer there. "Check the file" says if the script is there and may run |
+| Run a script at each start | Service Manager, At startup, "New script" |
+| Name, pause, change or delete a job | Service Manager, Scheduled. The switch in its row pauses it, and "Edit" opens the same form |
+| See the cron jobs of the system | Service Manager, Scheduled, the switch "System cron jobs". It shows only if there are any |
 | Read and save the logs of the Pi | Service Manager, Logs |
 | Give an app an https address | Service Manager, Certificates. The Pi needs Tailscale for it |
 | Sign in with a key, turn off passwords, change the SSH port | Settings, SSH |
@@ -387,8 +388,10 @@ Stoker reads the files in `/etc/stoker/services` only when it starts itself. If 
 
 System services, Scheduled, At startup, Certificates and Logs work without Stoker. They need systemd, which Raspberry Pi OS and Debian have. Each page asks the Pi only while it is open, and nothing new keeps running there.
 
-- A job or a startup script is a timer and a service of systemd in `/etc/systemd/system`, with names that start with `pi-remote-`. Its script is in `/etc/pi-remote/tasks`. The Pi runs them without the app.
-- A cron job is a plain line in the crontab of the user you choose. The app adds it at the end and leaves the other lines as they are. For another user or root, the Pi may ask for your password. If it does, the job does not show in the list afterwards, because reading it takes the password too.
+- A job is a cron job or a systemd timer, as you choose when you make it.
+- A cron job is a line in the crontab of the user you choose. The app adds it at the end and leaves the other lines as they are. Its name is a comment above it, which starts with `#pi-remote-name#`. A cron job without a name shows as the script it starts. If the Pi is off at the time of a run, that run is skipped.
+- A systemd timer or a startup script is a service of systemd in `/etc/systemd/system`, with a name that starts with `pi-remote-`, and a timer has a second file for its time. The script is in `/etc/pi-remote/tasks`. Both have a log, "Run now" and the result of the last run. A timer makes up for a missed run when the Pi is on again.
+- The Pi runs all of these without the app. For another user or root, the Pi may ask for your password. If it does, a cron job does not show in the list afterwards, because reading it takes the password too.
 - "Check the file" looks as the user the job runs as. A program or script has to be executable. A script that `python3`, `sh` or the like gets only has to be readable. It can't check what is only known when the job runs, such as a path with a variable in it, and it does not run anything.
 - What a cron job prints is lost on most Pis, unless you let the app add it to a file.
 - https goes through `tailscale serve`. Only your own devices in Tailscale can open the address. Your network has to allow https once, and the app shows the page for it. The plain address stays.
@@ -427,8 +430,8 @@ Settings, Firewall decides who gets in at each port of the Pi, and where its app
 | `pnpm release patch` | Let GitHub publish a new version, see [below](#publish-a-new-version). `minor` and `major` for larger changes |
 | `pnpm try` | Open the built app with the two mock Pis (needs Docker) |
 | `pnpm dev:demo` | Work on the screens in a browser with made-up data, at http://127.0.0.1:1421. `?open=Pi%20Zero%202` opens a device at once, `?ping=800` makes the line slow |
-| `pnpm site` | Build the landing page with the demo, and the DMG and APK of the newest release, and show it at http://127.0.0.1:1422 |
-| `pnpm site:build` | Only build it. `dist-site` then holds all a web server needs |
+| `pnpm site` | Build the landing page with the demo, and show it at http://127.0.0.1:1422/pi-remote/ |
+| `SITE_URL=https://example.com/pi-remote pnpm site:build` | Only build it, for that address. `dist-site` then holds all a web server needs |
 
 ## Publish a new version
 
@@ -451,7 +454,19 @@ Without a text, the titles of the commits since the last version say what is new
 - A release made on GitHub is marked as a pre-release until its files are there. The app always looks at the newest full release, so a release without files would leave everybody without updates.
 - To try a version first, tick "Set as a pre-release" yourself. It gets its files too, but stays one, so nobody gets it as an update. Later, make it the latest release to give it to everybody.
 - Only what is on `main` can become a release.
-- `pnpm site:build` then puts the landing page together with the new DMG and APK. Upload `dist-site` to your web server yourself.
+- The last step puts the [landing page](#put-the-landing-page-online) online, as it is in that version. If only that step fails, the release is out all the same.
+
+### Put the landing page online
+
+The page is a Cloudflare Worker with static files, see [`wrangler.jsonc`](wrangler.jsonc). A push to `main` does not change it. Each release does, and for a change to the page alone there is Actions, Website, "Run workflow". It has to be set up once:
+
+1. In the settings of the repository, under Secrets and variables, Actions, add the secrets `CLOUDFLARE_API_TOKEN` (allowed to edit Workers scripts in the one account, nothing else) and `CLOUDFLARE_ACCOUNT_ID`, and the variable `SITE_URL`, such as `https://example.com/pi-remote`.
+2. Run the workflow once, so that Cloudflare has the Worker `pi-remote`.
+3. In Cloudflare, open that Worker, Settings, Domains & Routes, and add the route `example.com/pi-remote*`. Other routes of the domain stay as they are.
+
+The page has a `sitemap.xml` to hand in at Google Search Console and Bing Webmaster Tools. A `robots.txt` only counts at the top of the domain, so there is none here.
+
+### The keys
 
 The key to sign with is `~/.tauri/pi-remote.key` on the Mac that made the first releases, and the secret `TAURI_SIGNING_PRIVATE_KEY` in the settings of the repository, under Secrets and variables, Actions. It is not in this repository. Keep a copy in a safe place: the app installs only updates signed with this key, so without it nobody gets an update again. Whoever has it can send updates to every user, and so can everybody who may push to the repository, because a workflow can use the secret. Pull requests from forks can't.
 

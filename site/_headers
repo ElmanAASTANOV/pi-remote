@@ -1,0 +1,10 @@
+# What Cloudflare sends along with each file. The demo is a frame on the page, so the page may hold it, and no other site may.
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+# Search engines should find the page, not the made-up Pi in the demo.
+__PATH__/demo/*
+  X-Robots-Tag: noindex

@@ -7,6 +7,13 @@ export interface Needed {
   /** What reads the script, such as python3. */
   by?: string
 }
+/** What to call a command that nobody gave a name: the script it starts, or all of it if that is not a file. */
+export function shortName(command: string): string {
+  const files = filesOf(command)
+  const file = files.find((f) => f.how === 'read') ?? files.find((f) => f.file.includes('/'))
+  return (file && nameOf(file.file)) || command
+}
+
 export type Found = 'ok' | 'missing' | 'folder' | 'closed' | 'noexec' | 'noread'
 export interface Checked extends Needed { found: Found; /** Where cron finds a program that has no folder in its name. */ at: string }
 
@@ -15,6 +22,18 @@ const WRAPPERS = new Set(['nice', 'nohup', 'exec', 'time', 'sudo'])
 /** The shell does these itself. */
 const BUILT_IN = new Set(['cd', 'echo', 'test', '[', 'true', 'false', 'export', '.', 'source', 'set', 'exit', 'if', 'then', 'else', 'fi', 'for', 'do', 'done', 'while'])
 const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1)
+
+/** Takes the file for the output off a command, if it is written as the app writes it. */
+export function outputOf(command: string): { command: string; file: string | null } {
+  const m = /^(.+) >> "(?:\$HOME\/)?([^"]+)" 2>&1$/.exec(command)
+  if (!m) return { command, file: null }
+  const [, before = '', file = ''] = m
+  // The brackets are the app's own, if there is only this one pair.
+  return { command: /^\([^()]*\)$/.test(before) ? before.slice(1, -1) : before, file: file.replace(/\\%/g, '%') }
+}
+
+/** The commands of a script in one line, without its comments. */
+export const linesOf = (script: string) => script.replace(/\\\n/g, ' ').split('\n').filter((l) => !/^\s*#/.test(l)).join('; ')
 
 export function filesOf(command: string): Needed[] {
   const all: Needed[] = []

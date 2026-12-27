@@ -5,7 +5,8 @@ import type { BootTimes, Task } from '../../probe/tasks'
 import { openApp, useApp } from '../../store'
 import { useNow } from '../Desktop'
 import { Icon } from '../icons'
-import { CronRow, LineSheet, TaskCard } from './Scheduled'
+import { JobForm } from './JobForm'
+import { CronRow, TaskCard } from './Scheduled'
 import { Empty, Hero, Loading, Trouble, useReading } from './shared'
 import { TaskForm } from './TaskForm'
 
@@ -20,7 +21,8 @@ export function Startup() {
   useReading(readAllTasks, 15)
   useEffect(() => void readLastBoot(), [])
   const now = info.clock.now + (useNow(5_000) - takenAt)
-  if (form) return <TaskForm kind="startup" task={form === 'new' ? null : form} close={() => setForm(null)} />
+  if (line) return <JobForm line={line} close={() => setLine(null)} />
+  if (form) return <TaskForm task={form === 'new' ? null : form} close={() => setForm(null)} />
   const mine = (tasks ?? []).filter((t) => t.id.startsWith('startup-'))
   const lines = jobsAt(info, now).filter((j) => j.schedule === '@reboot')
   const total = boot?.parts.reduce((all, p) => all + p.seconds, 0) ?? 0
@@ -43,7 +45,6 @@ export function Startup() {
           {boot && boot.slowest.length > 0 && <Slowest boot={boot} />}
         </>
       )}
-      {line && <LineSheet job={line} close={() => setLine(null)} />}
     </div>
   )
 }

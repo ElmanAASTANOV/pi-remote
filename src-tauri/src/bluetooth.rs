@@ -19,7 +19,10 @@ all() { busctl --auto-start=no call org.bluez / org.freedesktop.DBus.ObjectManag
 facts() {
   if command -v busctl >/dev/null && command -v bluetoothctl >/dev/null; then echo programs:yes; else echo programs:no; fi
   for h in /sys/class/bluetooth/hci*; do [ -e "$h" ] && echo radio:yes && break; done
-  service=$(systemctl is-active bluetooth 2>/dev/null)
+  # Right after the device started, the service may still be starting. That is not a stopped one.
+  waits=0
+  while service=$(systemctl is-active bluetooth 2>/dev/null); [ "$service" = activating ] && [ $waits -lt 10 ]; do
+    sleep .5; waits=$((waits + 1)); done
   echo "service:$service"
   cat /boot/firmware/config.txt /boot/config.txt 2>/dev/null | grep -Eq '^[[:space:]]*dtoverlay=(pi3-)?disable-bt' && echo config:disabled
   for r in /sys/class/rfkill/rfkill*; do

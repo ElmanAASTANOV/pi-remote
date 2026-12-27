@@ -1,3 +1,4 @@
+import { shortName } from './command'
 import { describeSchedule, nextRun, parseCrontab } from './cron'
 import { splitSections, type Section } from './sections'
 
@@ -49,7 +50,11 @@ export type JobGroup = 'mine' | 'others' | 'system' | 'timers'
 export interface Job {
   id: string
   group: JobGroup
+  /** The name somebody gave it, or a short word for what it starts. */
   title: string
+  name?: string | null
+  /** What cron runs. Timers have none. */
+  command?: string
   when: string
   user: string | null
   /** Where it is set, such as /etc/crontab. */
@@ -273,7 +278,9 @@ function readCron(sections: Section[], clock: DeviceInfo['clock'], me: string): 
       jobs.push({
         id: `${source}:${jobs.length}`,
         group,
-        title: folder ? `${folder[0]!.toUpperCase()}${folder.slice(1)} system scripts` : cron.command,
+        title: folder ? `${folder[0]!.toUpperCase()}${folder.slice(1)} system scripts` : cron.name ?? shortName(cron.command),
+        name: cron.name,
+        command: cron.command,
         when: describeSchedule(cron.schedule),
         user: cron.user ?? owner,
         source,
