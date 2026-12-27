@@ -1,10 +1,18 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useApp, type Question } from '../store'
 
 type Answer = Question['answers'][number]
 
 export function QuestionSheet() {
   const question = useApp((s) => s.question)
+  // The keys go back to where they were before, or a shortcut would do nothing after an answer.
+  const before = useRef<HTMLElement | null>(null)
+  if (question && !before.current) before.current = document.activeElement as HTMLElement | null
+  useEffect(() => {
+    if (question) return
+    if (document.activeElement === document.body) before.current?.focus({ preventScroll: true })
+    before.current = null
+  }, [question])
   if (!question) return null
   const answer = (a: Answer) => {
     useApp.setState({ question: null })

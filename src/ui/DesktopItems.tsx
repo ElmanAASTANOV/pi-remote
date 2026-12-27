@@ -1,13 +1,20 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
-import { createItem, openEntry, renameItem, trashItems } from '../actions'
-import type { Entry } from '../backend'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
+import { createItem, openEntry, renameItem, sendItems, startUpload, trashItems } from '../actions'
+import { backend, toSshError, type Entry } from '../backend'
 import { desktopSpot, drop, hover, letGo, useCarried } from '../carry'
+import { dropCut, keepForPaste, paste, pasteLabel, useClip } from '../clipboard'
 import { howFrom, NOTHING, opensAs, joinPath, pick, sortEntries, type Picked } from '../files'
+import { flipHidden, useFilesView } from '../filesView'
 import { useFolder } from '../folders'
+import { keyName } from '../keys'
+import { lasso } from '../lasso'
 import { layOut, savePlaces, settle, useSavedPlaces, type Place, type Places } from '../places'
-import { desktopFolder, openApp, openSettings, showMenu, tell, useApp } from '../store'
+import { canPeek } from '../preview'
+import { desktopFolder, openApp, openSettings, showMenu, tell, useApp, type MenuItem } from '../store'
 import { useTextSize } from '../textSize'
-import { ItemIcon } from './icons'
+import { addPins } from './files/Favourites'
+import { QuickLook } from './files/Preview'
+import { EntryIcon, ItemIcon } from './icons'
 import { NameBox } from './NameBox'
 
 /** The gap between two items, and the strip at the bottom that new items leave to the Dock. */
@@ -23,6 +30,10 @@ export function DesktopItems() {
   const live = useApp((s) => s.live)
   const home = useApp((s) => s.home)
   const as = useApp((s) => s.as)
+  const hidden = useFilesView((s) => s.hidden)
+  const clip = useClip((s) => s.clip)
+  const [quick, setQuick] = useState(false)
+  const closeQuick = useCallback(() => setQuick(false), [])
   const [picked, setPicked] = useState<Picked>(NOTHING)
   const [naming, setNaming] = useState<Naming | null>(null)
   const layer = useRef<HTMLDivElement>(null)
@@ -40,7 +51,7 @@ export function DesktopItems() {
   const known = useFolder(as, folder)
   const ready = live && folder !== null
 
-  const shown = sortEntries((known?.entries ?? []).filter((e) => !e.name.startsWith('.')), 'name', false)
+  const shown = sortEntries((known?.entries ?? []).filter((e) => hidden || !e.name.startsWith('.')), 'name', false)
   const saved = useSavedPlaces(device, folder)
   const cell = 92 * useTextSize((s) => s.scale)
   const step = cell + GAP
@@ -54,7 +65,27 @@ export function DesktopItems() {
   })
   const chosen = shown.filter((e) => picked.names.has(e.name))
 
-  const open = (e: Entry) => folder && openEntry(folder, e, as)
+  const open = (e: Entry) => {
+    if (!folder) return
+    if (canPeek(e) !== 'picture') return openEntry(folder, e, as)
+    setPicked(pick([], NOTHING, e.name, 'one'))
+    setQuick(true)
+  }
+  const usable = (all: Entry[]) => all.filter((e) => e.usable).map((e) => e.name)
+  const keep = (all: Entry[], cut: boolean) => folder && keepForPaste(folder, usable(all), as, cut)
+  const mark = (names: string[]) => setPicked({ names: new Set(names), from: names[0] ?? null, at: names.at(-1) ?? null })
+  /** With a place, the new items land there. */
+  const pasteHere = (move = false, at?: { x: number; y: number }) => folder && ready && paste(folder, as, move, (names) => { mark(names); if (at) desktopSpot.put?.(names, at.x, at.y) })
+  const duplicate = (all: Entry[]) => folder && void sendItems('copy', folder, usable(all), folder, as, mark)
+  const cut = clip?.cut && clip.folder === folder ? clip.names : null
+  const upload = async () => {
+    try {
+      const paths = await backend.chooseFiles()
+      if (paths.length && folder) await startUpload(paths, folder, as)
+    } catch (e) {
+      tell({ bad: true, text: toSshError(e).message })
+    }
+  }
   const rename = (e: Entry) => (e.usable ? setNaming({ type: 'rename', from: e.name }) : tell({ bad: true, text: "This name is not valid text, so the app can't change it." }))
   const toTrash = (all: Entry[]) => folder && void trashItems(folder, all.filter((e) => e.usable).map((e) => e.name), as)
 
@@ -85,6 +116,8 @@ export function DesktopItems() {
     dragged.current = false
     if (e.button !== 0 || e.ctrlKey || naming) return
     press.current = { name, x: e.clientX, y: e.clientY, names: null }
+    // From the start, or a quick flick would leave the icon before it notices.
+    e.currentTarget.setPointerCapture(e.pointerId)
   }
 
   function onMove(e: PointerEvent) {
@@ -93,7 +126,6 @@ export function DesktopItems() {
     const [x, y] = [e.clientX - p.x, e.clientY - p.y]
     if (!p.names) {
       if (Math.hypot(x, y) < 5) return
-      e.currentTarget.setPointerCapture(e.pointerId)
       p.names = picked.names.has(p.name) ? picked.names : new Set([p.name])
       if (!picked.names.has(p.name)) setPicked(pick(order, NOTHING, p.name, 'one'))
       dragged.current = true
@@ -101,7 +133,7 @@ export function DesktopItems() {
     }
     setDrag({ names: p.names, x, y })
     const load = loadOf(p.names)
-    if (load) hover(load, e.clientX, e.clientY, false)
+    if (load) hover(load, e, false)
   }
 
   const loadOf = (names: ReadonlySet<string>) => (ready ? { folder, as, entries: shown.filter((e) => names.has(e.name) && e.usable) } : null)
@@ -132,7 +164,7 @@ export function DesktopItems() {
     const names = press.current?.names
     const load = names && loadOf(names)
     const [x, y] = press.current ? [e.clientX - press.current.x, e.clientY - press.current.y] : [0, 0]
-    if (load && drop(load, e.clientX, e.clientY)) {
+    if (load && drop(load, e)) {
       press.current = null
       return setDrag(null)
     }
@@ -161,20 +193,31 @@ export function DesktopItems() {
   function onMenu(e: MouseEvent, target: Entry | null) {
     const all = target && picked.names.has(target.name) ? chosen : target ? [target] : []
     if (all.length < 2) setPicked(target ? pick(order, NOTHING, target.name, 'one') : NOTHING)
-    if (all.length > 1) return showMenu(e, [{ label: `Move ${all.length} items to Trash`, run: () => toTrash(all) }])
-    if (target) {
+    const at = { x: e.clientX, y: e.clientY }
+    if (all.length) {
+      const one = all.length === 1 ? all[0]! : null
+      const into = one && folder && opensAs(one) === 'folder' && one.usable ? joinPath(folder, one.name) : null
       return showMenu(e, [
-        { label: 'Open', run: () => open(target) },
-        { label: 'Rename', run: () => rename(target) },
-        { label: 'Show in Files', run: () => openApp('files', false, folder) },
+        ...(one ? [{ label: 'Open', run: () => open(one) }, { label: 'Quick look', icon: 'eye' as const, keys: 'space', run: () => setQuick(true) }, { label: 'Show in Files', run: () => openApp('files', false, folder) }, null] : []),
+        { label: one ? 'Copy' : `Copy ${all.length} items`, icon: 'copy', keys: '⌘C', run: () => keep(all, false) },
+        { label: 'Cut', icon: 'cut', keys: '⌘X', run: () => keep(all, true) },
+        ...(into && clip ? [{ label: `Paste into “${one!.name}”`, icon: 'paste' as const, run: () => paste(into, as) }] : []),
+        { label: 'Duplicate', keys: '⌘D', run: () => duplicate(all) },
+        ...(into ? [{ label: 'Add to sidebar', icon: 'plus' as const, run: () => addPins([into]) }] : []),
         null,
-        { label: 'Move to Trash', run: () => toTrash([target]) },
-      ])
+        ...(one ? [{ label: 'Rename', keys: '↩', run: () => rename(one) }] : []),
+        { label: one ? 'Move to Trash' : `Move ${all.length} items to Trash`, icon: 'trash', keys: '⌘⌫', run: () => toTrash(all) },
+      ] satisfies MenuItem[])
     }
     showMenu(e, [
-      { label: 'New folder', disabled: !ready, run: () => setNaming({ type: 'folder' }) },
-      { label: 'New file', disabled: !ready, run: () => setNaming({ type: 'file' }) },
+      { label: 'New folder', icon: 'newFolder', keys: '⇧⌘N', disabled: !ready, run: () => setNaming({ type: 'folder' }) },
+      { label: 'New file', icon: 'newFile', disabled: !ready, run: () => setNaming({ type: 'file' }) },
+      { label: 'Add files or folders from this Mac…', icon: 'upload', disabled: !ready, run: () => void upload() },
       null,
+      { label: pasteLabel(clip), icon: 'paste', keys: '⌘V', disabled: !ready || !clip, run: () => pasteHere(false, at) },
+      ...(clip && !clip.cut ? [{ label: 'Move here instead', keys: '⌥⌘V', disabled: !ready, run: () => pasteHere(true, at) }] : []),
+      null,
+      { label: hidden ? 'Don’t show hidden files' : 'Show hidden files', keys: '⇧⌘.', run: flipHidden },
       { label: 'Line up by name', disabled: Object.keys(saved).length === 0, run: () => device && folder && savePlaces(device, folder, null) },
       { label: 'Wallpaper and appearance…', run: () => openSettings('look') },
     ])
@@ -191,14 +234,24 @@ export function DesktopItems() {
     const actions: Record<string, () => void> = {
       ArrowDown: () => move(1),
       ArrowUp: () => move(-1),
+      'shift+ArrowDown': () => move(1),
+      'shift+ArrowUp': () => move(-1),
       Enter: () => one && rename(one),
-      'cmd+a': () => setPicked({ names: new Set(order), from: order[0] ?? null, at: order.at(-1) ?? null }),
+      Space: () => one && setQuick(true),
+      'cmd+a': () => mark(order),
+      'cmd+c': () => keep(chosen, false),
+      'cmd+x': () => keep(chosen, true),
+      'cmd+v': () => pasteHere(),
+      'cmd+alt+v': () => pasteHere(true),
+      'cmd+d': () => duplicate(chosen),
+      'cmd+shift+n': () => ready && setNaming({ type: 'folder' }),
+      'cmd+shift+.': flipHidden,
       'cmd+o': () => one && open(one),
       'cmd+ArrowDown': () => one && open(one),
       'cmd+Backspace': () => toTrash(chosen),
-      Escape: () => (press.current ? stopDrag() : setPicked(NOTHING)),
+      Escape: () => (press.current ? stopDrag() : dropCut() || setPicked(NOTHING)),
     }
-    const action = actions[e.metaKey ? `cmd+${e.key}` : e.key]
+    const action = actions[keyName(e)]
     if (!action) return
     e.preventDefault()
     action()
@@ -211,17 +264,18 @@ export function DesktopItems() {
 
   return (
     <div className="backdrop" ref={layer} tabIndex={0} role="listbox" aria-multiselectable aria-label="Desktop" data-drop={ready ? folder : undefined} data-as={as ?? undefined}
-      onClick={() => !dragged.current && setPicked(NOTHING)} onPointerDownCapture={() => (dragged.current = false)} onContextMenu={(e) => onMenu(e, null)} onKeyDown={onKey}>
+      onClick={() => !dragged.current && setPicked(NOTHING)} onPointerDownCapture={() => (dragged.current = false)}
+      onPointerDown={(e) => !naming && !(e.target as Element).closest('.item') && lasso(e, e.currentTarget, (names, add) => setPicked((old) => ({ names: new Set(add ? [...old.names, ...names] : names), from: names[0] ?? null, at: null })))} onContextMenu={(e) => onMenu(e, null)} onKeyDown={onKey}>
       <div className="items" ref={area}>
         {shown.map((e) => {
           const isFolder = opensAs(e) === 'folder'
           return (
-            <div key={e.name} className={`item${known?.waiting.has(e.name) ? ' sent' : ''}${drag?.names.has(e.name) ? (away ? ' dragged away' : ' dragged') : ''}`} style={at(e.name)} role="option" aria-selected={picked.names.has(e.name)} title={e.name}
+            <div key={e.name} data-name={e.name} className={`item${known?.waiting.has(e.name) ? ' sent' : ''}${cut?.includes(e.name) ? ' cut' : ''}${e.name.startsWith('.') ? ' faint' : ''}${drag?.names.has(e.name) ? (away ? ' dragged away' : ' dragged') : ''}`} style={at(e.name)} role="option" aria-selected={picked.names.has(e.name)} title={e.name}
               data-drop={ready && isFolder && e.usable ? joinPath(folder, e.name) : undefined} data-as={as ?? undefined}
               onPointerDown={(ev) => onPress(ev, e.name)} onPointerMove={onMove} onPointerUp={onRelease} onPointerCancel={stopDrag}
               onClick={(ev) => { ev.stopPropagation(); if (!dragged.current) setPicked(pick(order, picked, e.name, howFrom(ev))) }}
               onDoubleClick={() => open(e)} onContextMenu={(ev) => onMenu(ev, e)}>
-              <ItemIcon folder={isFolder} link={e.kind === 'link'} />
+              <EntryIcon entry={e} />
               {naming?.type === 'rename' && naming.from === e.name ? (
                 <NameBox start={e.name} finish={finishNaming} cancel={() => setNaming(null)} />
               ) : (
@@ -232,11 +286,12 @@ export function DesktopItems() {
         })}
         {naming && naming.type !== 'rename' && (
           <div className="item" style={at(FRESH)}>
-            <ItemIcon folder={naming.type === 'folder'} link={false} />
+            <ItemIcon drawing={naming.type === 'folder' ? 'folder' : 'plain'} />
             <NameBox fresh start={naming.type === 'file' ? 'untitled.txt' : 'untitled folder'} finish={finishNaming} cancel={() => setNaming(null)} />
           </div>
         )}
       </div>
+      {quick && folder && chosen.length === 1 && <QuickLook folder={folder} entry={chosen[0]!} as={as} close={closeQuick} open={() => open(chosen[0]!)} />}
     </div>
   )
 }

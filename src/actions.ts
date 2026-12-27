@@ -1,6 +1,6 @@
 /** What you can do with files, shared by the Files windows and the desktop. All of it shows on the screen at once. */
 import { backend, toSshError, type Entry, type Trashed } from './backend'
-import { freeName, isWithin, joinPath, nameProblem, opensAs, parentOf } from './files'
+import { freeName, isWithin, joinPath, mountOf, nameProblem, opensAs, parentOf } from './files'
 import { edit, folderNow, knowNew, leaveTrash, moveKnown, newEntry, settledAt } from './folders'
 import { placeRenamed } from './places'
 import { explain } from './ui/errors'
@@ -104,20 +104,39 @@ export async function trashItems(folder: string, names: string[], as: As) {
   filesChanged()
 }
 
-// ---- moving to another folder ----
+// ---- moving and copying to another folder ----
+
+export type How = 'move' | 'copy'
+
+/** On one disk, a move only changes where the device looks for the files. To another disk, it has to copy every byte. */
+export const sameDisk = (a: string, b: string) => {
+  const mounts = (get().info?.volumes ?? []).map((v) => v.mount)
+  return mountOf(a, mounts) === mountOf(b, mounts)
+}
 
 /** Asks first if something with the same name is there. `placed` hears the names the items get. */
-export async function moveItems(folder: string, names: string[], to: string, as: As, placed?: (names: string[]) => void) {
-  if (names.length === 0 || to === folder || names.some((n) => isWithin(to, joinPath(folder, n)))) return
+export async function sendItems(how: How, folder: string, names: string[], to: string, as: As, placed?: (names: string[]) => void) {
+  if (names.length === 0 || names.some((n) => isWithin(to, joinPath(folder, n)))) return
+  if (to === folder && how === 'move') return
   const known = folderNow(as, to) ?? (await onDevice(as, (on) => backend.listFolder(on, to)).catch(() => null))
   const there = new Set(known?.entries.map((e) => e.name))
   const taken = names.filter((n) => there.has(n))
   const go = (items: [string, string][]) => {
     placed?.(items.map((i) => i[1]))
-    return carry(folder, to, items, as, true)
+    return how === 'move' && sameDisk(folder, to) ? carry(folder, to, items, as, true) : addCopy(folder, to, items, as, how, true)
+  }
+  const numbered = () => {
+    const used = new Set([...there, ...names])
+    return names.map((n): [string, string] => {
+      if (!there.has(n)) return [n, n]
+      const free = freeName(n, used)
+      used.add(free)
+      return [n, free]
+    })
   }
   const same = names.map((n): [string, string] => [n, n])
   if (taken.length === 0) return go(same)
+  if (to === folder) return go(numbered()) // a second one beside the first
   // The one in the way may be the very folder the items come from. That one can't go to the Trash.
   const safe = !taken.some((n) => isWithin(folder, joinPath(to, n)))
   ask({
@@ -126,18 +145,7 @@ export async function moveItems(folder: string, names: string[], to: string, as:
     answers: [
       { label: 'Cancel' },
       ...(safe ? [{ label: 'Replace', run: () => void replace() }] : []),
-      {
-        label: 'Keep both',
-        run: () => {
-          const used = new Set([...there, ...names])
-          void go(names.map((n) => {
-            if (!there.has(n)) return [n, n]
-            const free = freeName(n, used)
-            used.add(free)
-            return [n, free]
-          }))
-        },
-      },
+      { label: 'Keep both', run: () => void go(numbered()) },
     ],
   })
   async function replace() {
@@ -151,7 +159,7 @@ export async function moveItems(folder: string, names: string[], to: string, as:
       const rest = same.filter(([n]) => !stayed.includes(n))
       if (rest.length) await go(rest)
     } catch (e) {
-      tell({ bad: true, text: `Nothing was moved. ${toSshError(e).message}` })
+      tell({ bad: true, text: `Nothing was ${how === 'move' ? 'moved' : 'copied'}. ${toSshError(e).message}` })
       filesChanged()
     }
   }
@@ -282,6 +290,60 @@ let line: Promise<unknown> = Promise.resolve()
 const change = (id: number, part: Partial<Upload>) => set((s) => ({ uploads: s.uploads.map((u) => (u.id === id ? { ...u, ...part } : u)) }))
 export const hideUpload = (id: number) => set((s) => ({ uploads: s.uploads.filter((u) => u.id !== id) }))
 
+/** Copies on the device itself, one after the other, so that it never has two at once. The new items show at once, and the panel says how far it is. */
+function addCopy(folder: string, to: string, items: [string, string][], as: As, how: How, mayUndo: boolean) {
+  const id = newUpload()
+  const { device } = get()
+  if (!device) return
+  const old = folderNow(as, folder)?.entries ?? []
+  const names = items.map((i) => i[0])
+  const word = how === 'move' ? 'moved' : 'copied'
+  set((s) => ({ uploads: [...s.uploads, { id, kind: how, title: some(names), folder: to, as, sent: 0, total: 0, state: 'waiting', slow: false, message: null, retry: null }] }))
+  setTimeout(() => change(id, { slow: true }), 700)
+  const listed = () => get().device === device && get().uploads.some((u) => u.id === id)
+  const work = line.then(async (): Promise<ReadonlySet<string>> => {
+    if (!listed()) throw { kind: 'stopped', message: 'You stopped it' }
+    change(id, { state: 'running' })
+    await Promise.all([settledAt(folder), ...names.map((n) => settledAt(joinPath(folder, n)))])
+    const request = { copy: id, folder, to, items, move: how === 'move', create: to === desktopFolder() }
+    const failed = await onDevice(as, (on) => backend.copyItems(on, request, (sent, total) => change(id, { sent, total })))
+    hideUpload(id)
+    const stayed = new Set(failed.map((f) => f.name))
+    const done = items.filter(([n]) => !stayed.has(n))
+    if (how === 'move') done.forEach(([a, b]) => pathRenamed(joinPath(folder, a), joinPath(to, b)))
+    if (failed.some((f) => f.kind === 'denied') && as !== 'root') offerAsRoot(failed.map((f) => f.name))
+    else if (failed.length) tell({ bad: true, text: everything(failed) })
+    else {
+      tell({
+        text: mayUndo ? `${how === 'move' ? 'Moved' : 'Copied'} ${some(names)} to ${fileName(to) || 'the top folder'}.` : `Moved ${some(items.map((i) => i[1]))} back.`,
+        action: mayUndo ? { label: 'Undo', run: () => (how === 'move' ? addCopy(to, folder, done.map(([a, b]) => [b, a]), as, 'move', false) : void trashItems(to, done.map((i) => i[1]), as)) } : undefined,
+      })
+    }
+    return stayed
+  })
+  line = work.catch(() => {})
+  for (const [from, name] of items) {
+    const entry = old.find((e) => e.name === from)
+    if (entry) edit(to, { kind: 'create', entry: { ...entry, name } }, [joinPath(to, name)], async () => {
+      if ((await work).has(from)) throw new Error('it did not arrive')
+    }).catch(() => {}) // the message says why
+  }
+  void work.catch((e) => {
+    const error = toSshError(e)
+    hideUpload(id)
+    if (error.kind === 'denied' && as !== 'root') offerAsRoot(names, error.helper)
+    else if (error.kind !== 'stopped') tell({ bad: true, text: `Nothing was ${word}. ${error.message}` })
+  }).then(() => get().device === device && filesChanged())
+  function offerAsRoot(which: string[], helper = 'root') {
+    const again = items.filter(([n]) => which.includes(n))
+    ask({
+      title: `You may not ${how} ${some(which)}`,
+      text: helper === 'root' ? 'Only root may read or write all of it.' : `The folder belongs to ${helper}.`,
+      answers: [{ label: 'Cancel' }, { label: `${how === 'move' ? 'Move' : 'Copy'} as ${helper}`, run: () => addCopy(folder, to, again, helper, how, mayUndo) }],
+    })
+  }
+}
+
 export async function startUpload(paths: string[], folder: string, as: As) {
   const names = paths.map(fileName)
   // What the screen shows is good enough to ask. If it is old, the device gives the new files a number and loses none.
@@ -304,7 +366,7 @@ function addToLine(paths: string[], folder: string, replace: boolean, as: As) {
   const id = newUpload()
   const device = get().device
   if (!device) return
-  set((s) => ({ uploads: [...s.uploads, { id, title: some(paths.map(fileName)), folder, as, sent: 0, total: 0, state: 'waiting', slow: false, message: null, retry: null }] }))
+  set((s) => ({ uploads: [...s.uploads, { id, kind: 'upload', title: some(paths.map(fileName)), folder, as, sent: 0, total: 0, state: 'waiting', slow: false, message: null, retry: null }] }))
   setTimeout(() => change(id, { slow: true }), 700)
   const listed = () => get().device === device && get().uploads.some((u) => u.id === id)
   line = line.then(async () => {

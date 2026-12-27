@@ -43,6 +43,8 @@ pub struct Entry {
     pub group: String,
     /// False when the name is not valid text, so we can show it but not address it.
     pub usable: bool,
+    /// A folder with something in it. False if this user may not look inside.
+    pub filled: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -86,13 +88,14 @@ helper() {
 deny() { printf '\nhelper=%s\n' "$(helper "$1")" >&2; exit 13; }
 "#;
 
+// A folder with something in it gets a + in front. To find that out, find only opens it and looks for one name.
 const LIST: &str = r#"
 d=$1; [ -n "$d" ] || d=$HOME
 [ -d "$d" ] || { [ -e "$d" ] && exit 21; exit 12; }
 [ -r "$d" ] && cd -- "$d" 2>/dev/null || deny "$d"
 printf '%s\0' "$PWD"
 if [ -w . ]; then printf 'yes\0'; else printf 'no %s\0' "$(helper "$PWD")"; fi
-find . -mindepth 1 -maxdepth 1 -printf '%y/%Y/%m/%s/%T@/%u/%g/%f/%l\0' 2>/dev/null | head -z -n "$2"
+find . -mindepth 1 -maxdepth 1 \( -type d -readable -executable ! -empty -printf '+' \) , -printf '%y/%Y/%m/%s/%T@/%u/%g/%f/%l\0' 2>/dev/null | head -z -n "$2"
 "#;
 
 /// Sizes in KB of all folders of 1 MB and more, three levels deep, on this one disk. It gives way to all other programs.
@@ -142,6 +145,15 @@ sum=$(sha256sum < "$1") || exit
 [ -w "$1" ] && w=yes || w="no $(helper "$1")"
 printf '%s %s\n' "${sum%% *}" "$w"
 head -c "$(($2 + 1))" < "$1"
+"#;
+
+// $2 bytes at most. With "whole", a longer file is refused.
+const PEEK: &str = r#"
+[ -e "$1" ] || exit 12
+[ -f "$1" ] || exit 21
+[ -r "$1" ] || deny "$1"
+[ "$3" = part ] || [ "$(stat -Lc %s -- "$1")" -le "$2" ] || exit 24
+head -c "$2" < "$1"
 "#;
 
 // The new text first arrives whole in a temporary file beside the old one, then takes its place in one step.
@@ -309,6 +321,13 @@ impl Ssh {
         Ok(TextFile { text: text.to_string(), version: version.to_string(), writable, helper })
     }
 
+    /// The first bytes of a file, for a preview.
+    pub fn peek(&self, device: &Device, path: &str, most: u32, whole: bool) -> Result<Vec<u8>, SshError> {
+        check_path(path)?;
+        self.file_script(device, &format!("{DENY}{PEEK}"), &[path, &most.to_string(), if whole { "whole" } else { "part" }], b"")
+            .map_err(|e| if e.kind == ErrorKind::TooLarge { SshError { message: "This file is too large to show here".into(), ..e } } else { e })
+    }
+
     /// Saves and returns the new version. Refuses if the file is no longer at `version`, unless forced.
     pub fn write_text(&self, device: &Device, path: &str, text: &str, version: &str, force: bool) -> Result<Saved, SshError> {
         check_path(path)?;
@@ -333,6 +352,7 @@ fn parse_folder(output: &[u8]) -> Result<Folder, SshError> {
 }
 
 fn parse_entry(record: &[u8]) -> Option<Entry> {
+    let (filled, record) = record.strip_prefix(b"+").map_or((false, record), |rest| (true, rest));
     let fields: Vec<&[u8]> = record.splitn(9, |b| *b == b'/').collect();
     let [kind, target_kind, mode, size, modified, owner, group, name, target] = fields[..] else { return None };
     let text = |b: &[u8]| String::from_utf8_lossy(b).into_owned();
@@ -356,5 +376,6 @@ fn parse_entry(record: &[u8]) -> Option<Entry> {
         modified: text(modified).parse::<f64>().map_or(0, |s| (s.max(0.0) * 1000.0) as u64),
         owner: text(owner),
         group: text(group),
+        filled,
     })
 }

@@ -1,12 +1,14 @@
 /**
  * Dragging files inside the app, from the desktop and from Files windows. Places that take them carry data-drop with a
- * folder path, as for files from Finder, or data-trash. A picture of the items follows the pointer.
+ * folder path, as for files from Finder, or data-trash, or data-pin for the sidebar. A picture of the items follows the pointer.
  */
 import { create } from 'zustand'
-import { moveItems, trashItems } from './actions'
+import { sameDisk, sendItems, trashItems, type How } from './actions'
 import type { Entry } from './backend'
+import { together } from './clipboard'
 import { mark } from './drag'
-import { isWithin, joinPath } from './files'
+import { isWithin, joinPath, opensAs } from './files'
+import { addPins } from './ui/files/Favourites'
 import { fileName, useApp } from './store'
 
 export interface Load { folder: string; entries: Entry[]; as: string | null }
@@ -34,13 +36,22 @@ const OPENS_AFTER = 850
 let waitsOn: Element | null = null
 let opening = 0
 
-function target(x: number, y: number, load: Load): HTMLElement | null {
+/** Where the pointer is, and the keys that are held. */
+export interface At { clientX: number; clientY: number; altKey: boolean; metaKey: boolean }
+
+/** As on a Mac: to another disk is a copy. ⌥ always copies and ⌘ always moves. */
+const howTo = (load: Load, to: string, at: At): How => (at.altKey ? 'copy' : at.metaKey || sameDisk(load.folder, to) ? 'move' : 'copy')
+
+function target({ clientX: x, clientY: y, altKey }: At, load: Load): HTMLElement | null {
   const top = document.elementsFromPoint(x, y).find((el) => !el.closest('.dragged'))
-  const place = top?.closest<HTMLElement>('[data-drop], [data-trash]')
+  const place = top?.closest<HTMLElement>('[data-drop], [data-trash], [data-pin]')
   if (!place) return null
+  const sidebar = load.entries.every((e) => opensAs(e) === 'folder') ? place.closest<HTMLElement>('[data-pin]') : null
+  if (place.dataset.pin !== undefined) return sidebar
   const to = place.dataset.drop
   if (to === undefined) return place
-  return to === load.folder || load.entries.some((e) => isWithin(to, joinPath(load.folder, e.name))) ? null : place
+  // A row of the sidebar that can't take a folder still lets it join the row.
+  return (to === load.folder && !altKey) || load.entries.some((e) => isWithin(to, joinPath(load.folder, e.name))) ? sidebar : place
 }
 
 /** Also opens the folder under the pointer after a while, so you can go deeper without letting go. */
@@ -54,12 +65,13 @@ function wait(place: HTMLElement | null) {
 
 const away = (x: number, y: number) => !!document.elementsFromPoint(x, y).find((el) => !el.closest('.dragged'))?.closest('.window, .dock')
 
-export function hover(load: Load, x: number, y: number, always: boolean) {
-  const place = target(x, y, load)
+export function hover(load: Load, at: At, always: boolean) {
+  const { clientX: x, clientY: y } = at
+  const place = target(at, load)
   mark(place)
   wait(place)
   const to = place?.dataset.drop
-  set({ load, x, y, shown: always || away(x, y), ends: null, says: !place ? null : to === undefined ? 'Move to Trash' : `Move to ${fileName(to) || 'the top folder'}` })
+  set({ load, x, y, shown: always || away(x, y), ends: null, says: !place ? null : place.dataset.pin !== undefined ? 'Add to the sidebar' : to === undefined ? 'Move to Trash' : `${howTo(load, to, at) === 'copy' ? 'Copy' : 'Move'} to ${fileName(to) || 'the top folder'}` })
 }
 
 function end(how: 'in' | 'back' | null, x: number, y: number) {
@@ -74,8 +86,9 @@ function end(how: 'in' | 'back' | null, x: number, y: number) {
 export const letGo = () => end(null, 0, 0)
 
 /** Moves the items if this place takes them. Returns false if it does not. */
-export function drop(load: Load, x: number, y: number): boolean {
-  const place = target(x, y, load)
+export function drop(load: Load, at: At): boolean {
+  const { clientX: x, clientY: y } = at
+  const place = target(at, load)
   const { question, hostKey, login, password } = useApp.getState()
   if (!place || question || hostKey || login || password) return false
   const names = load.entries.map((e) => e.name)
@@ -84,12 +97,10 @@ export function drop(load: Load, x: number, y: number): boolean {
   // A row or an icon swallows them. On a whole list or the desktop they land where they are.
   const small = box.height < 160
   end('in', small ? box.left + Math.min(box.width / 2, 60) : x, small ? box.top + box.height / 2 : y)
+  if (place.dataset.pin !== undefined) return addPins(load.entries.map((e) => joinPath(load.folder, e.name))), true
   if (to === undefined) return void trashItems(load.folder, names, load.as), true
-  const theirs = place.dataset.as ?? null
-  // Both folders have to allow it. Root may do so in any case.
-  const as = load.as === 'root' || theirs === 'root' ? 'root' : (theirs ?? load.as)
   const onDesktop = place.classList.contains('backdrop')
-  void moveItems(load.folder, names, to, as, onDesktop ? (all) => desktopSpot.put?.(all, x, y) : undefined)
+  void sendItems(howTo(load, to, at), load.folder, names, to, together(load.as, place.dataset.as ?? null), onDesktop ? (all) => desktopSpot.put?.(all, x, y) : undefined)
   return true
 }
 
@@ -97,7 +108,7 @@ export function drop(load: Load, x: number, y: number): boolean {
 export function press(e: { button: number; ctrlKey: boolean; clientX: number; clientY: number }, grab: () => Load | null) {
   if (e.button !== 0 || e.ctrlKey) return
   const [x0, y0] = [e.clientX, e.clientY]
-  let [x, y] = [x0, y0]
+  let at: At = { clientX: x0, clientY: y0, altKey: false, metaKey: false }
   let load: Load | null = null
   let scroll = 0
   const over = new AbortController()
@@ -117,31 +128,39 @@ export function press(e: { button: number; ctrlKey: boolean; clientX: number; cl
     if (load) end('back', x0, y0)
   }
   on('pointermove', (m) => {
-    ;[x, y] = [m.clientX, m.clientY]
+    at = m
     if (!load) {
-      if (Math.hypot(x - x0, y - y0) < 5) return
+      if (Math.hypot(m.clientX - x0, m.clientY - y0) < 5) return
       load = grab()
       if (!load) return stop()
       document.documentElement.classList.add('carrying')
       scroll = window.setInterval(() => {
-        const list = document.elementFromPoint(x, y)?.closest('.list')
+        const list = document.elementFromPoint(at.clientX, at.clientY)?.closest('.list')
         if (!list || !load) return
         const box = list.getBoundingClientRect()
-        const by = y < box.top + 26 ? -9 : y > box.bottom - 26 ? 9 : 0
+        const by = at.clientY < box.top + 26 ? -9 : at.clientY > box.bottom - 26 ? 9 : 0
         if (!by) return
         list.scrollTop += by
-        hover(load, x, y, true)
+        hover(load, at, true)
       }, 30)
     }
-    hover(load, x, y, true)
+    hover(load, at, true)
   })
   on('pointerup', () => {
-    if (load && drop(load, x, y)) stop()
+    if (load && drop(load, at)) stop()
     else giveUp()
   })
   on('pointercancel', giveUp)
   on('blur', (b) => b.target === window && giveUp()) // not when the focus only moves inside the app
+  // ⌥ and ⌘ change what letting go does, also while the pointer rests.
+  const keys = (k: KeyboardEvent) => {
+    if (!load || (k.key !== 'Alt' && k.key !== 'Meta')) return
+    at = { clientX: at.clientX, clientY: at.clientY, altKey: k.altKey, metaKey: k.metaKey }
+    hover(load, at, true)
+  }
+  on('keyup', keys)
   on('keydown', (k) => {
+    keys(k)
     if (k.key !== 'Escape' || !load) return
     k.stopPropagation()
     k.preventDefault()

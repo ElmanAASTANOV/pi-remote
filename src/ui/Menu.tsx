@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useApp } from '../store'
+import { Icon } from './icons'
 
 const close = () => useApp.setState({ menu: null })
 
@@ -41,11 +42,20 @@ export function Menu() {
   }, [menu])
 
   if (!menu) return null
+  // Where some rows have a sign, the words of all of them line up.
+  const signs = menu.items.some((i) => i && 'icon' in i && i.icon)
   return (
-    <div className="menu" role="menu" ref={box}>
+    <div className={menu.items.some((i) => i && 'on' in i) ? 'menu ticks' : 'menu'} role="menu" ref={box}>
       {menu.items.map((item, i) =>
-        item ? (
-          <button key={item.label} role="menuitem" disabled={item.disabled} onClick={() => { close(); item.run() }}>{item.label}</button>
+        item && 'head' in item ? (
+          <h5 key={i}>{item.head}</h5>
+        ) : item ? (
+          <button key={i} role={item.on === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={item.on} disabled={item.disabled} onClick={() => { close(); item.run() }}>
+            {item.on && <i className="tick"><Icon name="check" size={13} /></i>}
+            {item.icon ? <Icon name={item.icon} size={15} /> : signs && item.on === undefined && <i className="no-sign" />}
+            <span>{item.label}</span>
+            {item.keys && <kbd>{item.keys}</kbd>}
+          </button>
         ) : (
           <hr key={i} />
         ),

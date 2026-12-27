@@ -18,6 +18,7 @@ import { APPS, AppIcon, Icon, TrashIcon } from './icons'
 import { Monitor } from './Monitor'
 import { Toast, Uploads } from './Notices'
 import { Services } from './Services'
+import { Safe } from './Safe'
 import { Settings } from './settings/Settings'
 import { Terminal } from './Terminal'
 import { UserMenu } from './UserMenu'
@@ -46,12 +47,14 @@ export function Desktop() {
       <HalfOffer order={windows.length} />
       {stable.map((w) => (
         <Window key={w.id} win={w} order={windows.indexOf(w)} active={w.id === front?.id}>
-          {w.app === 'files' && <Files win={w} active={w.id === front?.id} />}
-          {w.app === 'editor' && <Editor win={w} active={w.id === front?.id} />}
-          {w.app === 'monitor' && <Monitor win={w} active={w.id === front?.id} />}
-          {w.app === 'settings' && <Settings />}
-          {w.app === 'services' && <Services win={w} />}
-          {w.app === 'terminal' && <Terminal win={w} active={w.id === front?.id} />}
+          <Safe name={APPS[w.app].title}>
+            {w.app === 'files' && <Files win={w} active={w.id === front?.id} />}
+            {w.app === 'editor' && <Editor win={w} active={w.id === front?.id} />}
+            {w.app === 'monitor' && <Monitor win={w} active={w.id === front?.id} />}
+            {w.app === 'settings' && <Settings />}
+            {w.app === 'services' && <Services win={w} />}
+            {w.app === 'terminal' && <Terminal win={w} active={w.id === front?.id} />}
+          </Safe>
         </Window>
       ))}
       <Uploads />

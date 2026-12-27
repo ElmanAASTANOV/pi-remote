@@ -1,3 +1,5 @@
+import { pinsRenamed } from './pins'
+import type { IconName } from './ui/icons'
 import { create } from 'zustand'
 import { backend, toSshError, type Device, type HostKey, type Snapshot, type SshError, type Target } from './backend'
 import { joinPath, TRASH } from './files'
@@ -31,6 +33,8 @@ export type Side = 'left' | 'right'
 
 export interface Upload {
   id: number
+  /** A copy or a move goes from one place on the device to another. */
+  kind: 'upload' | 'copy' | 'move'
   title: string
   folder: string
   as: string | null
@@ -58,7 +62,16 @@ export interface Notice {
 }
 
 /** One line of a right-click menu, or a gap between groups. */
-export type MenuItem = { label: string; run: () => void; disabled?: boolean } | null
+export type MenuItem = {
+  label: string
+  run: () => void
+  disabled?: boolean
+  /** The keys that do the same, such as ⌘C. */
+  keys?: string
+  /** For a choice: a tick if it is on. */
+  on?: boolean
+  icon?: IconName
+} | { head: string } | null
 
 interface State {
   devices: Device[] | null
@@ -361,7 +374,7 @@ export const losses = (s: State): string[] => {
   const names = unsavedNames(s)
   return [
     ...(names.length > 0 ? [`you lose the changes in ${names.join(', ')}`] : []),
-    ...(s.uploads.some(isActive) ? ['the upload stops and nothing of it is kept'] : []),
+    ...(s.uploads.some(isActive) ? ['what is being copied stops, and nothing of it is kept'] : []),
   ]
 }
 
@@ -402,7 +415,7 @@ useApp.subscribe((now, before) => {
 // ---- windows ----
 
 let nextWindow = 1
-const SIZES: Record<AppName, [number, number]> = { files: [860, 520], monitor: [1120, 680], editor: [720, 500], settings: [880, 680], services: [1060, 700], terminal: [760, 470] }
+const SIZES: Record<AppName, [number, number]> = { files: [1040, 620], monitor: [1120, 680], editor: [720, 500], settings: [880, 680], services: [1060, 700], terminal: [760, 470] }
 
 // A higher menu bar must not cover the top of a window, the only part to drag it by.
 useTextSize.subscribe(() => set(({ windows }) => ({ windows: windows.map((w) => (w.y < menuBar() ? { ...w, y: menuBar() } : w)) })))
@@ -471,6 +484,7 @@ export function requestClose(id: number) {
 
 /** Keeps open editors on their file after it, or a folder above it, gets a new name. */
 export function pathRenamed(from: string, to: string) {
+  if (get().device) pinsRenamed(get().device!.id, from, to)
   set({
     windows: get().windows.map((w) =>
       w.path === from || w.path?.startsWith(`${from}/`) ? { ...w, path: to + w.path.slice(from.length) } : w,

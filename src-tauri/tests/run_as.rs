@@ -3,6 +3,7 @@
 mod common;
 
 use common::{on_pi, setup, Bench};
+use pi_remote::copying::CopyRequest;
 use pi_remote::devices::{Device, RunAs};
 use pi_remote::ssh::ErrorKind;
 use pi_remote::upload::Job;
@@ -40,6 +41,10 @@ fn works_as_anna(b: &Bench, pi: &Device, anna: &Device) {
     let got = b.ssh.upload(anna, &Job::default(), &[up.clone()], &dir, false, false, |_, _| {}).unwrap();
     std::fs::remove_file(&up).unwrap();
     assert_eq!(b.ssh.read_text(anna, &format!("{dir}/{}", got[0])).unwrap().text, "sent");
+    // The password must not end up in the input of a copy either, whose end tells it to stop.
+    let request = CopyRequest { copy: 1, folder: dir.clone(), to: dir.clone(), items: vec![("note".into(), "note 2".into())], moves: false, create: false };
+    assert!(b.ssh.copy_items(anna, &Job::default(), &request, |_, _| {}).unwrap().is_empty());
+    assert_eq!(b.ssh.read_text(anna, &format!("{dir}/note 2")).unwrap().text, "first line\nsecond\n");
     for entry in b.ssh.list_folder(anna, &dir).unwrap().entries {
         assert_eq!(entry.owner, "anna", "{}", entry.name);
     }

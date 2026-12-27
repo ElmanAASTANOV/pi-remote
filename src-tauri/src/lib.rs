@@ -1,5 +1,6 @@
 pub mod bluetooth;
 pub mod clock;
+pub mod copying;
 pub mod devices;
 pub mod files;
 pub mod firewall;
@@ -761,6 +762,22 @@ async fn upload(app: State<'_, App>, id: String, run_as: Option<String>, request
     result
 }
 
+/// A copy counts as an upload, so that stop_upload ends it too.
+#[tauri::command]
+async fn copy_items(app: State<'_, App>, id: String, run_as: Option<String>, request: copying::CopyRequest, progress: Channel<(u64, u64)>) -> Result<Vec<trash::Failure>, SshError> {
+    let job = Arc::new(Job::default());
+    let copy = request.copy;
+    app.uploads.lock().unwrap().insert(copy, Arc::clone(&job));
+    let result = on_device(app.clone(), id, run_as, move |ssh, d| ssh.copy_items(d, &job, &request, |done, total| drop(progress.send((done, total))))).await;
+    app.uploads.lock().unwrap().remove(&copy);
+    result
+}
+
+#[tauri::command]
+async fn peek(app: State<'_, App>, id: String, run_as: Option<String>, path: String, most: u32, whole: bool) -> Result<tauri::ipc::Response, SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.peek(d, &path, most, whole)).await.map(tauri::ipc::Response::new)
+}
+
 #[tauri::command]
 fn stop_upload(app: State<App>, upload: u32) {
     let job = app.uploads.lock().unwrap().get(&upload).cloned();
@@ -896,6 +913,9 @@ pub fn run() {
                 quit_or_ask(window.app_handle());
             }
         })
+        // macOS may end the process that draws the page, for example to free memory. Without this, the window stays empty.
+        // The page opens the device and windows again that were open before.
+        .on_web_content_process_terminate(|page| drop(page.reload()))
         .setup(|tauri_app| {
             let paths = tauri_app.path();
             let ssh_dir = paths.home_dir()?.join(".ssh");
@@ -927,7 +947,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             list_devices, add_device, device_settings, saved_password, edit_device, remove_device, saved_snapshot, read_device, sign_in_with, scan_host_key,
             trust_host_key, disconnect, terminal_open, terminal_write, terminal_resize, terminal_close,
-            auto_open, report, list_folder, new_file, new_folder, rename, move_items, set_mode, read_text, write_text,
+            auto_open, report, list_folder, new_file, new_folder, rename, move_items, copy_items, peek, set_mode, read_text, write_text,
             set_unsaved, quit, trash, delete_forever, list_trash, put_back, empty_trash, upload, stop_upload,
             bluetooth, search_bluetooth, change_bluetooth, pair_bluetooth, show_bluetooth, tell_watch, watch, stop_watch, process_details, process_log, end_processes, wifi, wifi_details, wifi_password, edit_wifi, save_wifi, set_wifi_password, change_wifi, join_wifi,
             users, add_user, set_user_password, set_admin, delete_user, time_facts, set_time_zone, set_auto_time, set_clock, power, came_back, firewall, set_firewall, tool, watch_tool, mac_keys, save_text, speed, try_speed, test_speed, settle_speed, space, give_password, screen_started, save_wallpaper, load_wallpaper,

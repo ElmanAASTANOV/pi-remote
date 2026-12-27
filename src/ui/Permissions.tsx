@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { changeMode } from '../actions'
 import { toSshError, type Entry } from '../backend'
-import { flipRight, hasRight, modeText, opensAs, type Right, type Who } from '../files'
-import { bytes } from '../format'
+import { flipRight, hasRight, modeText, type Right, type Who } from '../files'
 import { useApp } from '../store'
 
 const WHO: { id: Who; name: (e: Entry) => string }[] = [
@@ -14,10 +13,8 @@ const RIGHTS: Right[] = ['read', 'write', 'run']
 
 const shellQuote = (s: string) => (/^[\w./-]+$/.test(s) ? s : `'${s.replaceAll("'", `'\\''`)}'`)
 
-/** The panel beside the list: what the selected item is, and who may do what with it. */
-export function Permissions({ entry, path, as, actAs, open, rename, remove }: {
-  entry: Entry; path: string; as: string | null; actAs: (who: string) => void; open: () => void; rename: (() => void) | null; remove: (() => void) | null
-}) {
+/** Who may do what with an item. A part of the panel beside the list. */
+export function Permissions({ entry, path, as, actAs }: { entry: Entry; path: string; as: string | null; actAs: (who: string) => void }) {
   const signedIn = useApp((s) => s.info!.user)
   const user = as ?? signedIn
   const [mode, setMode] = useState(entry.mode)
@@ -43,14 +40,7 @@ export function Permissions({ entry, path, as, actAs, open, rename, remove }: {
   }
 
   return (
-    <aside className="info" aria-label="Details">
-      <h3>{entry.name}</h3>
-      <p>{isLink ? `Link to ${entry.target}` : isFolder ? 'Folder' : entry.kind === 'file' ? `File, ${bytes(entry.size)}` : 'Special file'}</p>
-      <div className="buttons left">
-        <button onClick={open}>{opensAs(entry) === 'file' ? 'Edit' : 'Open'}</button>
-        <button disabled={!rename} title={rename ? undefined : 'Your user may not rename things in this folder'} onClick={() => rename?.()}>Rename</button>
-        <button disabled={!remove} title={remove ? 'Move to Trash' : 'Your user may not delete things in this folder'} onClick={() => remove?.()}>Delete</button>
-      </div>
+    <section className="fs-rights">
       <h4>Permissions</h4>
       {isLink ? (
         <p>A link has none of its own. Open what it points to and change them there.</p>
@@ -87,6 +77,6 @@ export function Permissions({ entry, path, as, actAs, open, rename, remove }: {
           {problem && <p className="problem" role="alert">{problem}</p>}
         </>
       )}
-    </aside>
+    </section>
   )
 }

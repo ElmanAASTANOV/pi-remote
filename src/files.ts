@@ -1,5 +1,6 @@
 /** Small helpers for paths and permissions. */
 import type { Entry } from './backend'
+import { kindOf } from './kinds'
 
 /** Stands for the Trash where a window has a folder. Not a path, so it can't clash with a real one. */
 export const TRASH = 'trash:'
@@ -34,7 +35,7 @@ export function crumbs(path: string): { name: string; path: string }[] {
 }
 
 /** What opening an entry leads to. Links count as what they point to. */
-export const opensAs = (e: Entry) => (e.kind === 'link' ? e.targetKind : e.kind)
+export const opensAs = (e: Pick<Entry, 'kind' | 'targetKind'>) => (e.kind === 'link' ? e.targetKind : e.kind)
 
 export type Who = 'owner' | 'group' | 'others'
 export type Right = 'read' | 'write' | 'run'
@@ -62,16 +63,23 @@ export function modeText(mode: string): string {
     .join('')
 }
 
-export type SortKey = 'name' | 'size' | 'modified'
+export type SortKey = 'name' | 'size' | 'modified' | 'kind'
 
-/** Folders first, then by the chosen column. "file10" comes after "file9". */
-export function sortEntries(entries: Entry[], key: SortKey, down: boolean): Entry[] {
-  const byName = (a: Entry, b: Entry) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
-  const order = (a: Entry, b: Entry) => (key === 'name' ? byName(a, b) : a[key] - b[key] || byName(a, b))
+const names = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
+
+/** By the chosen column, and folders before all else if wanted. "file10" comes after "file9". */
+export function sortEntries(entries: Entry[], key: SortKey, down: boolean, foldersFirst = true): Entry[] {
+  const kinds = key === 'kind' ? new Map(entries.map((e) => [e, kindOf(e).name])) : null
+  const byName = (a: Entry, b: Entry) => names.compare(a.name, b.name)
+  const order = (a: Entry, b: Entry) =>
+    key === 'name' ? byName(a, b) : (kinds ? names.compare(kinds.get(a)!, kinds.get(b)!) : (a[key as 'size'] - b[key as 'size'])) || byName(a, b)
   return entries.toSorted(
-    (a, b) => Number(opensAs(b) === 'folder') - Number(opensAs(a) === 'folder') || (down ? order(b, a) : order(a, b)),
+    (a, b) => (foldersFirst ? Number(opensAs(b) === 'folder') - Number(opensAs(a) === 'folder') : 0) || (down ? order(b, a) : order(a, b)),
   )
 }
+
+/** The mounted disk that `path` lies on. */
+export const mountOf = (path: string, mounts: string[]) => mounts.filter((m) => isWithin(path, m)).reduce((a, b) => (b.length > a.length ? b : a), '/')
 
 /** Text boxes turn every line end into \n, so remember the file's own and put it back on saving. */
 export type LineEnds = '\n' | '\r\n' | 'mixed'

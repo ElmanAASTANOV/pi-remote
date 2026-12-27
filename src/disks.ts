@@ -91,3 +91,20 @@ export const growPart = (p: DiskPart, d: DiskDetails, by: number) => sure(
     'The app can’t make it smaller again.',
   ] },
   () => change('grow', p, 'Growing…', `${d.system ? 'The system' : nameOf(p)} now has ${bytes(by)} more room.`))
+
+/** For places that know a disk only by its name. The device tells the rest first. */
+export async function ejectByName(name: string) {
+  await loadDisks()
+  const disk = get().facts?.disks.find((d) => d.name === name)
+  if (disk) await ejectDisk(disk)
+  else tell({ bad: true, text: get().problem ?? 'This disk is no longer there.' })
+}
+
+/** Opens a part and gives back its folder. */
+export async function openPart(name: string): Promise<string | null> {
+  const find = () => get().facts?.disks.flatMap((d) => [...d.parts, ...(d.whole ? [d.whole] : [])]).find((p) => p.name === name)
+  await loadDisks()
+  const part = find()
+  if (!part) return tell({ bad: true, text: get().problem ?? 'This disk is no longer there.' }), null
+  return part.mount ?? ((await mountPart(part)) ? (find()?.mount ?? null) : null)
+}

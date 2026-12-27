@@ -17,13 +17,19 @@ export function Toast() {
   )
 }
 
-/** Uploads that take a while, with a way to stop them, and those that failed. One that worked says nothing. */
+const WORDS = {
+  upload: { doing: 'to', last: 'All sent. The device is putting it in place…', not: 'uploaded' },
+  copy: { doing: 'copied to', last: 'Almost done…', not: 'copied' },
+  move: { doing: 'moved to', last: 'Almost done…', not: 'moved' },
+}
+
+/** Uploads and copies that take a while, with a way to stop them, and those that failed. One that worked says nothing. */
 export function Uploads() {
   const all = useApp((s) => s.uploads)
   const uploads = all.filter((u) => u.slow || u.state === 'failed')
   if (uploads.length === 0) return null
   return (
-    <section className="uploads" aria-label="Uploads">
+    <section className="uploads" aria-label="Copying">
       {uploads.map((u) => (
         <div key={u.id} className={u.state}>
           <div>
@@ -37,8 +43,8 @@ export function Uploads() {
           {u.state !== 'failed' && <div className={u.total && u.sent < u.total ? 'meter' : 'meter busy'}><i style={{ width: `${u.total ? (u.sent / u.total) * 100 : 0}%` }} /></div>}
           <small>
             {u.state === 'waiting' && 'Waiting for the one before'}
-            {u.state === 'running' && (!u.total ? 'Counting…' : u.sent >= u.total ? 'All sent. The device is putting it in place…' : `${bytes(u.sent)} of ${bytes(u.total)} to ${u.folder}`)}
-            {u.state === 'failed' && `Not uploaded. ${u.message}`}
+            {u.state === 'running' && (!u.total ? 'Counting…' : u.sent >= u.total ? WORDS[u.kind].last : `${bytes(u.sent)} of ${bytes(u.total)} ${WORDS[u.kind].doing} ${u.folder}`)}
+            {u.state === 'failed' && `Not ${WORDS[u.kind].not}. ${u.message}`}
           </small>
           {u.retry && <button className="retry" onClick={u.retry}>Try again</button>}
         </div>

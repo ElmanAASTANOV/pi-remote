@@ -1,3 +1,6 @@
+import type { ReactNode } from 'react'
+import type { Entry } from '../backend'
+import { kindOf, kindOfName, type Drawing } from '../kinds'
 import type { AppName } from '../store'
 
 const line = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
@@ -26,9 +29,9 @@ const PATHS = {
   trash: <path d="M4 5.5h12M8 5.5V3.8h4v1.7M5.5 5.5l.8 11h7.4l.8-11M8.5 8.5v5M11.5 8.5v5" />,
   putBack: <path d="M7 4 3.5 7.5 7 11M4 7.5h7.5a4.5 4.5 0 0 1 0 9H8" />,
   lock: <><rect x="5" y="9" width="10" height="7.5" rx="1.6" /><path d="M7 9V6.8a3 3 0 0 1 6 0V9" /></>,
-  key: <><circle cx="6.6" cy="13.400" r="3.600" /><path d="m9.200 10.800 7-7M13.200 6.800l2.400 2.400M11.200 8.800l1.500 1.500" /></>,
-  shield: <path d="M10 2.8 16 5v4.6c0 3.600-2.400 6.300-6 7.600-3.600-1.300-6-4-6-7.600V5zM7.300 9.900l2 2 3.500-3.700" />,
-  mesh: <><circle cx="10" cy="4.800" r="2" /><circle cx="4.800" cy="14.200" r="2" /><circle cx="15.200" cy="14.200" r="2" /><path d="M9 6.600 5.800 12.400M11 6.600l3.200 5.800M6.800 14.200h6.400" /></>,
+  key: <><circle cx="6.6" cy="13.4" r="3.6" /><path d="m9.2 10.8 7-7M13.2 6.800l2.4 2.400M11.2 8.800l1.5 1.5" /></>,
+  shield: <path d="M10 2.8 16 5v4.6c0 3.6-2.4 6.3-6 7.6-3.6-1.3-6-4-6-7.600V5zM7.3 9.900l2 2 3.5-3.7" />,
+  mesh: <><circle cx="10" cy="4.8" r="2" /><circle cx="4.8" cy="14.2" r="2" /><circle cx="15.2" cy="14.2" r="2" /><path d="M9 6.6 5.8 12.400M11 6.600l3.2 5.800M6.8 14.200h6.4" /></>,
   person: <><circle cx="10" cy="7" r="3.2" /><path d="M4 16.5a6 6 0 0 1 12 0" /></>,
   people: <><circle cx="7.5" cy="7.5" r="2.8" /><path d="M2.5 16a5 5 0 0 1 10 0" /><path d="M12.5 5a2.7 2.7 0 0 1 0 5.2M14.5 12a4.6 4.6 0 0 1 3 4" /></>,
   copy: <><rect x="7" y="7" width="9.5" height="9.5" rx="2" /><path d="M13 7V5a1.8 1.8 0 0 0-1.8-1.8H5A1.8 1.8 0 0 0 3.2 5v6.2A1.8 1.8 0 0 0 5 13h2" /></>,
@@ -52,9 +55,21 @@ const PATHS = {
   program: <><path d="M10 2.8 16.5 6.4v7.2L10 17.2 3.5 13.6V6.4z" /><path d="M3.7 6.5 10 10l6.3-3.5M10 10v7" /></>,
   heart: <path d="M2.8 10h3l1.7-3.8 3 8 2-5.2.8 1h3.9" />,
   stop: <rect x="5.5" y="5.5" width="9" height="9" rx="1.4" />,
+  download: <path d="M10 3.5v8.7M6.500 9l3.5 3.5L13.5 9M3.5 12v2.5a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V12" />,
   upload: <path d="M10 12.5V3.8M6.5 7 10 3.5 13.5 7M3.5 12v2.5a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V12" />,
   edit: <path d="M4 16l.8-3.4L13 4.4a1.6 1.6 0 0 1 2.3 0l.3.3a1.6 1.6 0 0 1 0 2.3l-8.2 8.2zM11.6 5.8l2.6 2.6" />,
   close: <path d="m5 5 10 10M15 5 5 15" />,
+  icons: <><rect x="3.5" y="3.5" width="5" height="5" rx="1.2" /><rect x="11.5" y="3.5" width="5" height="5" rx="1.2" /><rect x="3.5" y="11.5" width="5" height="5" rx="1.2" /><rect x="11.5" y="11.5" width="5" height="5" rx="1.2" /></>,
+  columns: <><rect x="3" y="4" width="14" height="12" rx="2" /><path d="M7.7 4v12M12.3 4v12" /></>,
+  gallery: <><rect x="3" y="3.5" width="14" height="8.5" rx="1.8" /><path d="M4 15.500v.1M8 15.500v.1M12 15.500v.1M16 15.500v.1" strokeWidth={2.6} /></>,
+  group: <><path d="M3.5 4.500h.1M7.5 4.500h9M3.5 8.200h.1M7.5 8.200h9M3.5 11.800h.1M7.5 11.800h9M3.5 15.500h.1M7.5 15.500h9" /></>,
+  desktop: <><rect x="2.5" y="4" width="15" height="10" rx="1.8" /><path d="M7.5 16.800h5" /></>,
+  eject: <path d="M10 4.5 15.5 11h-11zM4.5 14.500h11" />,
+  usb: <><path d="M10 16.500V3.500M8 5.500l2-2 2 2M10 13.5 5.8 11V8.800M10 11.500l4.2-2.200V7.2" /><circle cx="10" cy="16.2" r="1" /></>,
+  panel: <><rect x="2.8" y="4" width="14.4" height="12" rx="2" /><path d="M12.3 4v12M14.3 7h.6M14.3 9.500h.6" /></>,
+  eye: <><path d="M2.5 10S5.2 5.2 10 5.2 17.5 10 17.5 10 14.8 14.8 10 14.8 2.5 10 2.5 10z" /><circle cx="10" cy="10" r="2.2" /></>,
+  cut: <><circle cx="5.5" cy="14.5" r="2" /><circle cx="14.5" cy="14.5" r="2" /><path d="M6.7 12.9 13.5 3.500M13.3 12.9 6.5 3.5" /></>,
+  paste: <><rect x="4.5" y="4.5" width="11" height="12.5" rx="1.8" /><path d="M7.5 4.500a2.5 1.5 0 0 1 5 0v1.200h-5zM7.5 10h5M7.5 13h3.5" /></>,
   power: <path d="M10 3v7M6.2 5.4a6.6 6.6 0 1 0 7.6 0" />,
   bluetooth: <path d="m5.8 6.3 8.4 7.2L10 17.2V2.8l4.2 3.7-8.4 7.2" />,
   headphones: <><path d="M3.5 12.5V10a6.5 6.5 0 0 1 13 0v2.5" /><rect x="2.8" y="11.2" width="3.4" height="5.3" rx="1.5" /><rect x="13.8" y="11.2" width="3.4" height="5.3" rx="1.5" /></>,
@@ -167,15 +182,64 @@ export function TrashIcon({ full }: { full: boolean }) {
   )
 }
 
-export function ItemIcon({ folder, link }: { folder: boolean; link: boolean }) {
+/** The colour of the letters and the drawing on a file. */
+const INK: Record<Exclude<Drawing, 'folder'>, string> = {
+  picture: '#2f8fd0', film: '#8a56c9', sound: '#d6457e', archive: '#a8752f', code: '#2f9a6b', web: '#dd6b2c', text: '#7b8791', settings: '#5f7383', pdf: '#d3412f', program: '#39434b', image: '#5a6bc4', data: '#2a96a0', key: '#b58a1c', plain: '#8c979f',
+}
+const SKETCH: Record<Exclude<Drawing, 'folder'>, ReactNode> = {
+  picture: <><rect x="21" y="19" width="22" height="16" rx="2" fill="currentColor" opacity=".2" stroke="none" /><circle cx="27" cy="24" r="2" fill="currentColor" stroke="none" /><path d="m21.5 34 7-6.5 4.5 4 3.5-3 6 5.5" /></>,
+  film: <><rect x="21" y="19" width="22" height="16" rx="3" fill="currentColor" stroke="none" /><path d="M29.5 23v8l7-4z" fill="#fff" stroke="none" /></>,
+  sound: <><path d="M28 33V20.500l11-2.500v12.5" /><circle cx="25.5" cy="33" r="2.7" fill="currentColor" stroke="none" /><circle cx="36.5" cy="30.5" r="2.7" fill="currentColor" stroke="none" /></>,
+  archive: <path d="M32 4v3M32 10v3M32 16v3M32 22v2M29.5 25h5v7a2.5 2.5 0 0 1-5 0z" />,
+  code: <path d="m27 21-5.5 6 5.5 6M37 21l5.5 6-5.5 6M34 19l-4 16" />,
+  web: <><circle cx="32" cy="27" r="9" /><path d="M23 27h18M32 18c5 5 5 13 0 18M32 18c-5 5-5 13 0 18" /></>,
+  text: <path d="M22 20h13M22 26h20M22 32h16" />,
+  settings: <path d="M22 21h20M22 27h20M22 33h20M35 19v4M27 25v4M38 31v4" />,
+  pdf: <path d="M25 34c5-3 8-10 7-15-3 0 1 11 10 11-5-1.5-13 0-17 4z" />,
+  program: <><rect x="21" y="18" width="22" height="17" rx="3" fill="currentColor" stroke="none" /><path d="m25 23 3.5 3-3.5 3M31.5 30h5" stroke="#8fe0b0" strokeWidth="2" /></>,
+  image: <><circle cx="32" cy="27" r="9" /><circle cx="32" cy="27" r="2.5" /></>,
+  data: <><ellipse cx="32" cy="20.5" rx="9" ry="3" /><path d="M23 20.500v13c0 1.7 4 3 9 3s9-1.3 9-3v-13M23 27c0 1.7 4 3 9 3s9-1.3 9-3" /></>,
+  key: <><circle cx="27" cy="30" r="4.5" /><path d="m30.5 27 9-9M36.5 21l3.5 3.5" /></>,
+  plain: null,
+}
+/** Folders that most systems have get a sign, as on a Mac. */
+const SIGNS: Record<string, ReactNode> = {
+  desktop: <><rect x="23" y="28" width="18" height="11" rx="1.8" /><path d="M29 43h6" /></>,
+  documents: <path d="M26 26.500h8.500l3.5 3.500v13H26zM29.5 34h5M29.5 38.500h5" />,
+  downloads: <path d="M32 26v11M27 32.500l5 5 5-5M25 42.500h14" />,
+  music: <><path d="M29 41V28.500l9-2V39" /><circle cx="26.7" cy="41" r="2.3" /><circle cx="35.7" cy="39" r="2.3" /></>,
+  pictures: <><rect x="22.5" y="27" width="19" height="15" rx="2" /><path d="m23 40 6-6 4 4 3-2.5 5 4.5" /></>,
+  videos: <><rect x="22" y="28.5" width="14" height="12" rx="2" /><path d="m36 33 6-3v9l-6-3" /></>,
+  '~': <path d="M23 35.5 32 27l9 8.500M26 34v8.500h12V34" />,
+}
+const SAME_SIGN: Record<string, string> = { photos: 'pictures', images: 'pictures', movies: 'videos', films: 'videos' }
+
+/** A folder shows papers when something is in it. A file shows what it is. */
+export function ItemIcon({ name = '', drawing, filled = false, link = false }: { name?: string; drawing: Drawing; filled?: boolean; link?: boolean }) {
+  const id = name.toLowerCase()
+  const kind = drawing === 'folder' ? null : kindOfName(name)
   return (
     <svg className="item-icon" viewBox="0 0 64 56" aria-hidden="true">
-      {folder ? (
-        <><path d="M6 12a5 5 0 0 1 5-5h13l6 6h23a5 5 0 0 1 5 5v5H6z" fill="#c47a2c" /><rect className="front" x="6" y="18" width="52" height="33" rx="5" fill="#eba750" /></>
+      {drawing === 'folder' ? (
+        <>
+          <path d="M6 12a5 5 0 0 1 5-5h13l6 6h23a5 5 0 0 1 5 5v28H6z" fill="#c47a2c" />
+          {filled && <g className="papers" stroke="#0000001f" strokeWidth=".8"><rect x="12" y="6" width="37" height="30" rx="2.5" fill="#e9eef1" transform="rotate(-3.5 30 30)" /><rect x="14" y="9.5" width="37" height="28" rx="2.5" fill="#fff" transform="rotate(2.5 32 30)" /><path d="M20 14.700l19 .8" stroke="#a9b7c0" strokeWidth="1.6" strokeLinecap="round" /></g>}
+          <g className="front">
+            <rect x="6" y="18" width="52" height="33" rx="5" fill="#eba750" /><path d="M11 18.600h42" stroke="#ffd596" strokeWidth="1.2" strokeLinecap="round" />
+            {(SIGNS[SAME_SIGN[id] ?? id]) && <g fill="none" stroke="#b06a20" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" opacity=".85">{SIGNS[SAME_SIGN[id] ?? id]}</g>}
+          </g>
+        </>
       ) : (
-        <><path d="M15 7a4 4 0 0 1 4-4h18l12 12v34a4 4 0 0 1-4 4H19a4 4 0 0 1-4-4z" fill="#fdfcf8" stroke="#00000026" /><path d="M37 3v9a3 3 0 0 0 3 3h9z" fill="#d9d5ca" /><path d="M22 25h20M22 32h20M22 39h13" stroke="#a9b3ba" strokeWidth="2.6" strokeLinecap="round" /></>
+        <>
+          <path d="M14 7a4 4 0 0 1 4-4h20l12 12v34a4 4 0 0 1-4 4H18a4 4 0 0 1-4-4z" fill="#fdfcf8" stroke="#00000026" />
+          <path d="M38 3v9a3 3 0 0 0 3 3h9z" fill="#d9d5ca" />
+          <g color={INK[drawing]} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">{SKETCH[drawing]}</g>
+          {kind?.tag && <text x="32" y="48" textAnchor="middle" fontSize="9.5" fontWeight="750" letterSpacing=".3" fill={INK[drawing]}>{kind.tag}</text>}
+        </>
       )}
-      {link && <><circle cx="16" cy="44" r="9" fill="#1f6f78" /><path d="M12.5 47.5 19 41M14 40.5h5.5V46" stroke="#fff" strokeWidth="2.2" fill="none" strokeLinecap="round" /></>}
+      {link && <><circle cx="15" cy="45" r="9" fill="#1f6f78" stroke="#fff" /><path d="M11.5 48.5 18 42M13 41.500h5.500V47" stroke="#fff" strokeWidth="2.2" fill="none" strokeLinecap="round" /></>}
     </svg>
   )
 }
+
+export const EntryIcon = ({ entry: e }: { entry: Entry }) => <ItemIcon name={e.name} drawing={kindOf(e).drawing} filled={e.filled} link={e.kind === 'link'} />

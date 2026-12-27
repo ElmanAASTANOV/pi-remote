@@ -346,7 +346,7 @@ async function send(parcel: Parcel, config: ServiceConfig, progress: Progress) {
   const id = newUpload()
   const [folder, as] = [folderOf(config), asUser(config.user)]
   // It has its own place on the screen, so it is not `slow`. Being in this list keeps the app from quitting in the middle.
-  const upload: Upload = { id, title: titleOf(config), folder, as, sent: 0, total: 0, state: 'running', slow: false, message: null, retry: null }
+  const upload: Upload = { id, kind: 'upload', title: titleOf(config), folder, as, sent: 0, total: 0, state: 'running', slow: false, message: null, retry: null }
   useApp.setState((s) => ({ uploads: [...s.uploads, upload] }))
   progress('Uploading', 0)
   try {

@@ -39,10 +39,49 @@ const devices: Device[] = [
   { id: 'config:attic', name: 'attic', target: 'attic', user: null, port: null, source: 'config' },
 ]
 
-interface Node extends Omit<Entry, 'name' | 'usable' | 'size'> { text: string }
+interface Node extends Omit<Entry, 'name' | 'usable' | 'size' | 'filled'> { text: string; /** For files that only pretend to be large. */ size?: number }
 const node = (kind: Entry['kind'], text = '', mode = kind === 'folder' ? '755' : '644', owner = 'pi', target: string | null = null): Node => ({
   kind, text, mode, owner, group: owner, target, targetKind: target ? 'folder' : null, modified: Date.now() - text.length * 3600_000,
 })
+/** More to look at: every kind of file, on two disks and with many dates. */
+function madeUp(): [string, Node][] {
+  const file = (path: string, size: number, days: number, text = '\0', mode = '644', owner = 'pi'): [string, Node] => [path, { ...node('file', text, mode, owner), size, modified: Date.now() - days * 86_400_000 - 3_000_000 }]
+  const folder = (path: string, days: number, owner = 'pi'): [string, Node] => [path, { ...node('folder', '', '755', owner), modified: Date.now() - days * 86_400_000 }]
+  return [
+    folder('/home/pi/Desktop', 0), folder('/home/pi/Documents', 3), folder('/home/pi/Downloads', 0), folder('/home/pi/Music', 40), folder('/home/pi/weather', 1), folder('/home/pi/.config', 60), folder('/home/pi/empty folder', 12),
+    folder('/home/pi/Desktop/Holiday', 6), file('/home/pi/Desktop/Holiday/beach.jpg', 2_840_000, 6), file('/home/pi/Desktop/shopping.txt', 41, 0, 'Milk\nBread\nA longer cable for the camera\n'), folder('/home/pi/Desktop/To sort', 2),
+    file('/home/pi/.config/user-dirs.dirs', 633, 60, 'XDG_DESKTOP_DIR="$HOME/Desktop"\n'),
+    file('/home/pi/Documents/manual.pdf', 1_930_000, 3), file('/home/pi/Documents/budget.csv', 212, 9, 'month,power,rent\nOctober,41,700\nNovember,47,700\nDecember,52,700\n'), file('/home/pi/Documents/letter.odt', 28_400, 34),
+    file('/home/pi/Downloads/raspios-lite.img.xz', 432_000_000, 1), file('/home/pi/Downloads/node-v24.tar.gz', 48_300_000, 0), file('/home/pi/Downloads/film.mp4', 1_240_000_000, 20),
+    file('/home/pi/Music/morning.mp3', 5_900_000, 40), file('/home/pi/Music/rain.flac', 31_000_000, 300),
+    file('/home/pi/photos/garden.jpg', 3_120_000, 2), file('/home/pi/photos/sunset.jpg', 2_610_000, 15), file('/home/pi/photos/snow.png', 5_300_000, 400), file('/home/pi/photos/lake.webp', 910_000, 90),
+    file('/home/pi/weather/app.py', 1_940, 1, 'import json, time\nfrom sensor import read\n\n\ndef main():\n    while True:\n        print(json.dumps(read()))\n        time.sleep(60)\n\n\nmain()\n'), file('/home/pi/weather/config.yaml', 96, 1, 'port: 8080\nplace: garden\nevery: 60\n'), file('/home/pi/weather/readings.db', 8_200_000, 0),
+    folder('/mnt', 500, 'root'), folder('/mnt/disk', 5), folder('/mnt/disk/Backups', 1), folder('/mnt/disk/Films', 30), folder('/mnt/disk/photos', 1),
+    file('/mnt/disk/Backups/home-2026-12.tar.gz', 6_200_000_000, 1), file('/mnt/disk/Films/holiday.mkv', 3_400_000_000, 30), file('/mnt/disk/photos/cat.jpg', 48_213, 1),
+    folder('/boot', 300, 'root'), folder('/boot/firmware', 300, 'root'), file('/boot/firmware/config.txt', 1_480, 60, '# For more options see http://rptl.io/configtxt\ndtparam=audio=on\n', '755', 'root'),
+    file('/var/log/syslog', 341_000, 0, 'Dec 27 10:12:01 pi-zero systemd[1]: Started cron.service\n', '640', 'root'), file('/etc/fstab', 310, 200, 'proc /proc proc defaults 0 0\n', '644', 'root'), folder('/etc/ssh', 200, 'root'), file('/etc/ssh/sshd_config', 3_200, 200, 'Include /etc/ssh/sshd_config.d/*.conf\n', '644', 'root'),
+  ]
+}
+/** A made-up picture, painted anew for each name. */
+async function paint(name: string): Promise<ArrayBuffer> {
+  const canvas = new OffscreenCanvas(960, 640)
+  const c = canvas.getContext('2d')!
+  let seed = [...name].reduce((a, l) => (a * 31 + l.charCodeAt(0)) >>> 0, 7)
+  const some = () => (seed = (seed * 1_103_515_245 + 12_345) >>> 0) / 2 ** 32
+  const hue = some() * 360
+  const sky = c.createLinearGradient(0, 0, 0, 640)
+  sky.addColorStop(0, `hsl(${hue} 60% 38%)`); sky.addColorStop(1, `hsl(${hue + 50} 80% 78%)`)
+  c.fillStyle = sky; c.fillRect(0, 0, 960, 640)
+  c.fillStyle = '#fff6d8'; c.beginPath(); c.arc(200 + some() * 560, 150 + some() * 90, 46, 0, 7); c.fill()
+  for (let i = 0; i < 4; i++) {
+    c.fillStyle = `hsl(${hue + 20 + i * 12} 42% ${52 - i * 11}%)`; c.beginPath(); c.moveTo(0, 640)
+    const [a, b] = [some() * 6, 90 - i * 12]
+    for (let x = 0; x <= 960; x += 12) c.lineTo(x, 330 + i * 72 + Math.sin(x / (120 - i * 16) + a) * b * 0.6 + Math.sin(x / 47 + a) * 9)
+    c.lineTo(960, 640); c.fill()
+  }
+  return (await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.8 })).arrayBuffer()
+}
+
 const disk = new Map<string, Node>([
   ['/', node('folder', '', '755', 'root')],
   ['/root', node('folder', '', '700', 'root')],
@@ -59,6 +98,7 @@ const disk = new Map<string, Node>([
   ['/home/pi/photos', node('folder')],
   ['/home/pi/photos/cat.jpg', node('file', '\0'.repeat(48_213))],
   ['/var/log', node('folder', '', '755', 'root')],
+  ...madeUp(),
 ])
 const failWith = (kind: SshError['kind'], message: string) => Promise.reject({ kind, message } satisfies SshError)
 const join = (folder: string, name: string) => (folder === '/' ? `/${name}` : `${folder}/${name}`)
@@ -194,7 +234,7 @@ const answers: Backend = {
       more: false,
       entries: names.map((p) => {
         const { text, ...rest } = disk.get(p)!
-        return { ...rest, name: p.slice(prefix.length), size: text.length, usable: true }
+        return { ...rest, name: p.slice(prefix.length), size: rest.size ?? text.length, usable: true, filled: rest.kind === 'folder' && [...disk.keys()].some((q) => q.startsWith(`${p}/`)) }
       }),
     }
   },
@@ -237,6 +277,39 @@ const answers: Backend = {
       }
     }
     return failed
+  },
+  async copyItems(on, { copy, folder, to, items, move, create }, onProgress) {
+    await check(on, folder, 'open')
+    if (create && !disk.has(to)) disk.set(to, node('folder'))
+    if (!disk.has(to)) return failWith('missing', 'It is no longer there')
+    await check(on, to, 'change')
+    const all = items.flatMap(([from]) => under(join(folder, from)))
+    const total = all.reduce((sum, [, n]) => sum + (n.size ?? n.text.length), 0)
+    const steps = Math.min(40, Math.ceil(total / 40_000_000))
+    for (let i = 0; i <= steps; i++) {
+      if (stopped.has(copy)) return failWith('stopped', 'You stopped it')
+      onProgress(steps ? (total * i) / steps : 0, total)
+      await wait(110)
+    }
+    const failed = []
+    for (const [from, name] of items) {
+      const [old, next] = [join(folder, from), join(to, name)]
+      if (!disk.has(old)) failed.push({ name: from, kind: 'missing' as const, message: 'It is no longer there' })
+      else if (disk.has(next)) failed.push({ name: from, kind: 'exists' as const, message: 'Something with this name is already there' })
+      else for (const [path, item] of under(old)) {
+        disk.set(next + path.slice(old.length), { ...item })
+        if (move) disk.delete(path)
+      }
+    }
+    return failed
+  },
+  async peek(on, path, most, whole) {
+    await wait(120)
+    await check(on, path, 'open')
+    const item = disk.get(path)
+    if (!item) return failWith('missing', 'It is no longer there')
+    if (whole && (item.size ?? 0) > most) return failWith('tooLarge', 'This file is too large to show here')
+    return /\.(jpg|png|webp)$/.test(path) ? paint(path.slice(path.lastIndexOf('/') + 1)) : new TextEncoder().encode(item.text.slice(0, most)).buffer
   },
   async setMode(on, path, mode) {
     const item = disk.get(path)!
@@ -357,7 +430,7 @@ const answers: Backend = {
 }
 
 /** What the device itself answers. All else the Mac does without asking it. */
-const FAR = ['readDevice', 'listFolder', 'newFile', 'newFolder', 'rename', 'moveItems', 'tool', 'macKeys', 'setMode', 'readText', 'writeText', 'trash', 'deleteForever', 'listTrash', 'putBack', 'emptyTrash', 'givePassword', 'openShell', 'upload', 'processDetails', 'processLog', 'endProcesses', 'wifi', 'wifiDetails', 'wifiPassword', 'editWifi', 'saveWifi', 'setWifiPassword', 'changeWifi', 'joinWifi', 'users', 'addUser', 'setUserPassword', 'setAdmin', 'deleteUser', 'bluetooth', 'changeBluetooth', 'speed', 'testSpeed', 'settleSpeed', 'timeFacts', 'setTimeZone', 'setAutoTime', 'setClock', 'power', 'space', 'stokerState', 'stokerInstall', 'stokerUninstall', 'stokerCall', 'folderSize'] as const
+const FAR = ['readDevice', 'listFolder', 'newFile', 'newFolder', 'rename', 'moveItems', 'copyItems', 'peek', 'tool', 'macKeys', 'setMode', 'readText', 'writeText', 'trash', 'deleteForever', 'listTrash', 'putBack', 'emptyTrash', 'givePassword', 'openShell', 'upload', 'processDetails', 'processLog', 'endProcesses', 'wifi', 'wifiDetails', 'wifiPassword', 'editWifi', 'saveWifi', 'setWifiPassword', 'changeWifi', 'joinWifi', 'users', 'addUser', 'setUserPassword', 'setAdmin', 'deleteUser', 'bluetooth', 'changeBluetooth', 'speed', 'testSpeed', 'settleSpeed', 'timeFacts', 'setTimeZone', 'setAutoTime', 'setClock', 'power', 'space', 'stokerState', 'stokerInstall', 'stokerUninstall', 'stokerCall', 'folderSize'] as const
 
 export const demo: Backend = ping
   ? { ...answers, ...Object.fromEntries(FAR.map((name) => [name, async (...all: unknown[]) => { await wait(ping); return (answers[name] as (...all: unknown[]) => unknown)(...all) }])) }

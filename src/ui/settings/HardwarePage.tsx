@@ -58,7 +58,9 @@ function Pins({ near }: { near: WayName | null }) {
   const { pins, pinProblem, mayswitch } = useHardware()
   const [chosen, setChosen] = useState<number | null>(null)
   const [over, setOver] = useState<number | null>(null)
-  const seen = usePageVisible() && !useApp((s) => !s.windows.some((w) => w.app === 'settings' && !w.minimized))
+  const visible = usePageVisible()
+  const open = useApp((s) => s.windows.some((w) => w.app === 'settings' && !w.minimized))
+  const seen = visible && open
   useEffect(() => (seen ? followPins() : undefined), [seen])
   const model = useApp((s) => s.info!.model)
   const count = pinCount(model)

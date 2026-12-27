@@ -1,5 +1,6 @@
 import '@xterm/xterm/css/xterm.css'
 import './styles.css'
+import './files.css'
 import './settings.css'
 import './services.css'
 import './manager.css'
@@ -16,6 +17,7 @@ import { createRoot } from 'react-dom/client'
 import { backend } from './backend'
 import { watchDrags } from './drag'
 import { APPS } from './ui/icons'
+import { Safe } from './ui/Safe'
 import { restInBackground } from './rest'
 import { frontWindow, lastSession, loadDevices, openApp, openDevice, quit, refresh, requestClose, savers, switchUser, useApp } from './store'
 import { closeTab, newTab } from './tabs'
@@ -26,7 +28,7 @@ import { loadWallpaper } from './wallpaper'
 
 loadTextSize()
 backend.onMacButtons((shown) => document.documentElement.classList.toggle('mac-buttons', shown))
-createRoot(document.getElementById('root')!).render(<App />)
+createRoot(document.getElementById('root')!).render(<Safe><App /></Safe>)
 
 backend.onMenu((item) => {
   const { windows, info } = useApp.getState()

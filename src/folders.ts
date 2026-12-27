@@ -131,7 +131,7 @@ export function knowNew(as: As, path: string): () => void {
 }
 
 export function newEntry(kind: 'file' | 'folder', name: string, owner: string, now: number): Entry {
-  return { name, kind, target: null, targetKind: null, mode: kind === 'folder' ? '755' : '644', size: 0, modified: now, owner, group: owner, usable: true }
+  return { name, kind, target: null, targetKind: null, mode: kind === 'folder' ? '755' : '644', size: 0, modified: now, owner, group: owner, usable: true, filled: false }
 }
 
 // ---- the Trash

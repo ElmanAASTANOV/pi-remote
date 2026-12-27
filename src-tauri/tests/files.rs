@@ -3,8 +3,10 @@
 mod common;
 
 use common::{on_pi, setup};
+use pi_remote::copying::CopyRequest;
 use pi_remote::files::Kind;
 use pi_remote::ssh::ErrorKind;
+use pi_remote::upload::Job;
 
 #[test]
 fn creates_lists_and_renames_with_awkward_names() {
@@ -203,4 +205,114 @@ fn moves_into_folders_without_loss() {
     let denied = b.ssh.move_items(&d, &dir, "/etc", &[("same".into(), "same".into())]).unwrap_err();
     assert_eq!((denied.kind, denied.helper.as_deref()), (ErrorKind::Denied, Some("root")));
     assert_eq!(b.ssh.move_items(&d, &dir, &format!("{dir}/none"), &[("same".into(), "same".into())]).unwrap_err().kind, ErrorKind::Missing);
+}
+
+fn copy(folder: &str, to: &str, items: &[(&str, &str)], moves: bool) -> CopyRequest {
+    let items = items.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect();
+    CopyRequest { copy: 1, folder: folder.into(), to: to.into(), items, moves, create: false }
+}
+
+#[test]
+fn says_which_folders_hold_something() {
+    let (b, d, dir) = setup("filled");
+    on_pi(&b, "\ncd \"$1\" && mkdir empty full hidden closed '+' && touch full/x hidden/.x closed/x '+file' && ln -s full link && chmod 000 closed", &[&dir]);
+    let list = b.ssh.list_folder(&d, &dir).unwrap().entries;
+    let mut filled: Vec<_> = list.iter().filter(|e| e.filled).map(|e| e.name.as_str()).collect();
+    filled.sort();
+    assert_eq!(filled, ["full", "hidden"]);
+    assert_eq!(list.len(), 7, "every item is there once");
+    assert!(list.iter().any(|e| e.name == "+" && e.kind == Kind::Folder) && list.iter().any(|e| e.name == "+file" && e.kind == Kind::File));
+    on_pi(&b, "\nchmod 700 \"$1/closed\"", &[&dir]);
+}
+
+#[test]
+fn copies_without_loss_also_to_another_disk() {
+    let (b, d, dir) = setup("copies");
+    let sh = |script: &str| on_pi(&b, &format!("\ncd \"$1\" || exit\n{script}"), &[&dir]);
+    let cp = |from: &str, to: &str, items: &[(&str, &str)]| b.ssh.copy_items(&d, &Job::default(), &copy(&format!("{dir}{from}"), &format!("{dir}{to}"), items, false), |_, _| {});
+    sh("mkdir -p in/deep 'it'\"'\"'s $(id)' goal shut/sub; echo a > -a; echo x > in/deep/x; touch -d 2020-05-01 in/deep/x; chmod 640 in/deep/x; ln -s x in/deep/link; ln -s nowhere broken; echo old > goal/-a; echo s > shut/sub/s; chmod 500 shut/sub shut");
+
+    // Awkward names, links as links, times and rights, and a folder that nobody may write to.
+    assert!(cp("", "/goal", &[("in", "in"), ("-a", "-a 2"), ("broken", "broken"), ("it's $(id)", "it's $(id)"), ("shut", "shut")]).unwrap().is_empty());
+    assert_eq!(sh("cat goal/in/deep/x 'goal/-a 2' goal/shut/sub/s; stat -c '%a %y' goal/in/deep/x | cut -c1-14; readlink goal/in/deep/link goal/broken; stat -c %a goal/shut; ls -A goal | wc -l; cat -- -a"), "x\na\ns\n640 2020-05-01\nx\nnowhere\n500\n6\na");
+    // A second one beside the first.
+    assert!(cp("", "", &[("in", "in 2")]).unwrap().is_empty());
+    assert_eq!(sh("cat 'in 2/deep/x'"), "x");
+    // What is there stays, and the others still arrive.
+    let failed = cp("", "/goal", &[("-a", "-a"), ("gone", "gone"), ("-a", "-a 3")]).unwrap();
+    assert_eq!(failed.iter().map(|f| (f.name.as_str(), f.kind.clone())).collect::<Vec<_>>(), [("-a", ErrorKind::Exists), ("gone", ErrorKind::Missing)]);
+    assert_eq!(sh("cat goal/-a 'goal/-a 3'"), "old\na");
+    assert!(cp("", "/in/deep", &[("in", "in")]).unwrap()[0].message.contains("into itself"));
+    assert!(b.ssh.copy_items(&d, &Job::default(), &copy("/", &dir, &[("proc", "proc")], false), |_, _| {}).unwrap()[0].message.contains("nothing to copy"));
+
+    // To another disk. A move takes the old one away, but only then.
+    let other = on_pi(&b, "\nmktemp -d /dev/shm/pi-remote-test-XXXXXX", &[]);
+    b.litter.lock().unwrap().push(other.clone());
+    let seen = std::cell::RefCell::new(Vec::new());
+    let moved = b.ssh.copy_items(&d, &Job::default(), &copy(&dir, &other, &[("in", "in"), ("goal", "goal")], true), |done, total| seen.borrow_mut().push((done, total))).unwrap();
+    assert!(moved.is_empty(), "{moved:?}");
+    assert_eq!(on_pi(&b, "\ncd \"$1\" && cat in/deep/x goal/-a && ls -A", &[&other]), "x\nold\ngoal\nin");
+    assert_eq!(sh("ls -A"), "-a\nbroken\nin 2\nit's $(id)\nshut");
+    let last = *seen.borrow().last().unwrap();
+    assert!(last.1 > 0 && last.0 == last.1, "it says when all is done: {last:?}");
+    // Too large for it: nothing starts and the old one stays.
+    sh("head -c 70M /dev/zero > large");
+    let full = b.ssh.copy_items(&d, &Job::default(), &copy(&dir, &other, &[("large", "large")], true), |_, _| {}).unwrap_err();
+    assert!(full.message.contains("not enough space"), "{full:?}");
+    assert_eq!(sh("stat -c %s large"), "73400320");
+
+    // Only the goal has to allow a copy, and it says who may help.
+    assert!(b.ssh.copy_items(&d, &Job::default(), &copy("/etc", &dir, &[("hostname", "hostname")], false), |_, _| {}).unwrap().is_empty());
+    let denied = b.ssh.copy_items(&d, &Job::default(), &copy(&dir, "/etc", &[("-a", "-a")], false), |_, _| {}).unwrap_err();
+    assert_eq!((denied.kind, denied.helper.as_deref()), (ErrorKind::Denied, Some("root")));
+    let secret = b.ssh.copy_items(&d, &Job::default(), &copy("/etc", &dir, &[("shadow", "shadow")], false), |_, _| {}).unwrap();
+    assert_eq!(secret[0].kind, ErrorKind::Denied);
+    assert_eq!(b.ssh.copy_items(&d, &Job::default(), &copy(&dir, &format!("{dir}/none"), &[("-a", "-a")], false), |_, _| {}).unwrap_err().kind, ErrorKind::Missing);
+    let made = CopyRequest { create: true, ..copy(&dir, &format!("{dir}/new/Desktop"), &[("-a", "-a")], false) };
+    assert!(b.ssh.copy_items(&d, &Job::default(), &made, |_, _| {}).unwrap().is_empty());
+    assert_eq!(sh("cat new/Desktop/-a"), "a");
+    assert_eq!(on_pi(&b, "\nfind \"$1\" \"$2\" -name '.pi-remote-copy*' | wc -l", &[&dir, &other]), "0", "nothing hidden is left");
+}
+
+#[test]
+fn tells_how_far_a_copy_is() {
+    let (b, d, _) = setup("copyfar");
+    // Many small files on the disk, not in memory: slow enough to be seen, small enough for any computer.
+    let dir = on_pi(&b, "\nd=$(mktemp -d /home/pi/pi-remote-test-XXXXXX) && mkdir \"$d/many\" && cd \"$d/many\" && seq 60000 | split -l 1 -a 4 && echo \"$d\"", &[]);
+    b.litter.lock().unwrap().push(dir.clone());
+    let seen = std::cell::RefCell::new(Vec::new());
+    assert!(b.ssh.copy_items(&d, &Job::default(), &copy(&dir, &dir, &[("many", "many 2")], false), |done, total| seen.borrow_mut().push((done, total))).unwrap().is_empty());
+    let seen = seen.into_inner();
+    assert!(seen.iter().any(|(n, all)| *n > 0 && n < all), "{seen:?}");
+    assert!(seen.is_sorted(), "{seen:?}");
+}
+
+#[test]
+fn a_stopped_copy_leaves_nothing() {
+    let (b, d, dir) = setup("copystop");
+    on_pi(&b, "\ncd \"$1\" && mkdir many goal && cd many && seq 30000 | xargs touch", &[&dir]);
+    let job = Job::default();
+    let error = std::thread::scope(|scope| {
+        let work = scope.spawn(|| b.ssh.copy_items(&d, &job, &copy(&dir, &format!("{dir}/goal"), &[("many", "many")], true), |_, _| {}).unwrap_err());
+        // Wait until it is in the middle.
+        let half = "\ni=0; until [ -n \"$(ls -A \"$1\"/goal/.pi-remote-copy-*/item 2>/dev/null | head -n 1)\" ]; do i=$((i + 1)); [ $i -lt 200 ] || exit 1; sleep 0.02; done";
+        on_pi(&b, half, &[&dir]);
+        job.stop();
+        work.join().unwrap()
+    });
+    assert_eq!(error.kind, ErrorKind::Stopped);
+    let left = on_pi(&b, "\ni=0; while [ -n \"$(ls -A \"$1/goal\")\" ] && [ $i -lt 60 ]; do i=$((i + 1)); sleep 0.1; done; ls -A \"$1/goal\"; ls \"$1/many\" | wc -l", &[&dir]);
+    assert_eq!(left, "30000");
+}
+
+#[test]
+fn peeks_into_files() {
+    let (b, d, dir) = setup("peek");
+    on_pi(&b, "\ncd \"$1\" && printf 'a\\000b\\377c' > raw && mkdir folder", &[&dir]);
+    assert_eq!(b.ssh.peek(&d, &format!("{dir}/raw"), 100, true).unwrap(), b"a\0b\xffc");
+    assert_eq!(b.ssh.peek(&d, &format!("{dir}/raw"), 3, false).unwrap(), b"a\0b");
+    assert_eq!(b.ssh.peek(&d, &format!("{dir}/raw"), 3, true).unwrap_err().kind, ErrorKind::TooLarge);
+    assert_eq!(b.ssh.peek(&d, &format!("{dir}/none"), 3, true).unwrap_err().kind, ErrorKind::Missing);
+    assert_eq!(b.ssh.peek(&d, "/etc/shadow", 3, true).unwrap_err().helper.as_deref(), Some("root"));
+    assert!(b.ssh.peek(&d, &format!("{dir}/folder"), 3, true).is_err());
 }

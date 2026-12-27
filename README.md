@@ -45,9 +45,9 @@ It also works with other Linux machines you reach over SSH. Debian and systems m
   </tr>
   <tr>
     <td valign="top">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/files-dark.webp"><img src="site/img/files-light.webp" alt="A Files window with permissions"></picture>
+      <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/files-dark.webp"><img src="site/img/files-light.webp" alt="A Files window with folders, disks in the sidebar and the details of a folder"></picture>
       <h3>Files</h3>
-      Drag files and folders in from the Mac. Rename, edit, change permissions, and use the Trash.
+      Icons, list, columns or gallery. Copy, cut and paste between folders, the desktop and other disks, look into files with the space bar, and bring things in from the Mac.
     </td>
     <td valign="top">
       <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/users-dark.webp"><img src="site/img/users-light.webp" alt="The users page"></picture>
@@ -172,8 +172,15 @@ The page is [`site/index.html`](site/index.html), with its styles in [`site/styl
 
 | To do this | Do that |
 |---|---|
-| Upload files or folders | Drag them from Finder onto the desktop, a Files window or a folder in it |
-| Move files into a folder | Drag them onto it, on the desktop or in Files. Hold them over a folder to open it. Undo is in the message that follows |
+| Upload files or folders | Drag them from Finder onto the desktop, a Files window or a folder in it. Or right-click there and choose "Add files or folders from this Mac…" |
+| Copy or move files on the device | Cmd-C or Cmd-X, then Cmd-V, on the desktop or in Files. Option-Cmd-V moves what you copied. Cmd-D makes a second one beside the first. Undo is in the message that follows |
+| Move files with the mouse | Drag them onto a folder. To another disk it is a copy, as on a Mac. Hold Option to copy or Cmd to move in any case. Rest on a folder to open it |
+| Change how Files shows a folder | The four signs at its top, or Cmd-1 to 4: icons, list, columns, gallery. The button next to them groups and sorts |
+| Look into a picture or text without opening it | Space |
+| Find a file in the open folder | Cmd-F, or type the first letters of its name |
+| Show hidden files | Shift-Cmd-. or the "…" menu in Files |
+| Change the favourites in the sidebar of Files | The pen next to "Favourites". Or drag a folder onto that word, drag favourites up or down, or drag one out |
+| Open or eject a USB disk | Click it in the sidebar of Files. The arrow next to it ejects it |
 | Delete | Cmd-Backspace, or right-click and Move to Trash. Open the Trash in the Dock to put things back or empty it |
 | Mark several items | Cmd-click, Shift-click or Cmd-A |
 | Create a file or folder | Right-click on the desktop or in Files |
@@ -302,9 +309,9 @@ The key to sign with is `~/.tauri/pi-remote.key` on the Mac that publishes. It i
 | Command | What it checks |
 |---|---|
 | `pnpm check` | Types |
-| `pnpm test` | Reading the device's answers, the System Monitor's sums and process tree, Wi-Fi, Bluetooth, users, disks, the folder map, changes that wait for the device, cron schedules, permissions, line ends |
+| `pnpm test` | Reading the device's answers, the System Monitor's sums and process tree, Wi-Fi, Bluetooth, users, disks, kinds, order and groups of files, favourites, the folder map, changes that wait for the device, cron schedules, permissions, line ends |
 | `PI_REMOTE_VM=2250 pnpm test:ssh --test firewall -- --ignored` | Where apps may go, and a restart with the firewall on. Docker can't do that, so it takes a machine of its own, such as Debian in QEMU, with its SSH on this port of the Mac. Everything on it may get lost |
-| `pnpm fake-pi`, then `pnpm test:ssh` | SSH, host keys, signing in with a password, the terminal, file actions, Trash, uploads, acting as others, live readings, logs, ending processes, Wi-Fi, users, date and time, restarting, Bluetooth, the processor speed, the firewall, and Stoker, against the mock Pis. `far_away` puts a line with 400 ms delay in between and counts the trips. It empties the Trash on `fake-pi` |
+| `pnpm fake-pi`, then `pnpm test:ssh` | SSH, host keys, signing in with a password, the terminal, file actions, copies to another disk, Trash, uploads, acting as others, live readings, logs, ending processes, Wi-Fi, users, date and time, restarting, Bluetooth, the processor speed, the firewall, and Stoker, against the mock Pis. `far_away` puts a line with 400 ms delay in between and counts the trips. It empties the Trash on `fake-pi` |
 | `scripts/test-stoker` | Stoker, the program in `stoker/` that keeps services running, on the running `fake-pi` |
 | `PI_REMOTE_OPEN=fake-pi pnpm try` | Opens that device at once and prints the timings |
 
@@ -328,6 +335,7 @@ Their Bluetooth is a stand-in for BlueZ, the Bluetooth service of Linux: it hear
 - `src-tauri/src/keychain.rs`: saves passwords in the Mac's keychain
 - `src-tauri/src/login.rs`: keeps the password to sign in with and hands it to `ssh`
 - `src-tauri/src/files.rs`: the file actions, one short script each
+- `src-tauri/src/copying.rs`: copies and moves on the device, also to another disk
 - `src-tauri/src/trash.rs` and `upload.rs`: the Trash on the device, and sending files to it
 - `src-tauri/src/wifi.rs`: reads, saves and joins Wi-Fi networks
 - `src-tauri/src/users.rs`: the accounts on the device
@@ -346,6 +354,9 @@ Their Bluetooth is a stand-in for BlueZ, the Bluetooth service of Linux: it hear
 - `src/folders.ts` and `changes.ts`: what the app shows before the device has answered
 - `src/update.ts` and `src-tauri/src/update.rs`: look for a new version of the app and install it
 - `scripts/release`: publishes one
+- `src/ui/Files.tsx` and `src/ui/files/`: the Files window, its views and its sidebar. `src/kinds.ts` tells what a file is from its name, `src/arrange.ts` sorts and groups
+- `src/clipboard.ts` and `src/carry.ts`: copy, cut and paste, and dragging inside the app
+- `src/pins.ts`: the favourites
 - `src/places.ts`: where the icons on the desktop lie
 - `src/dock.ts`: when the Dock hides and comes back
 - `src/ui/Window.tsx`: moves and resizes windows, and fills a half of the screen with them
@@ -364,6 +375,9 @@ Their Bluetooth is a stand-in for BlueZ, the Bluetooth service of Linux: it hear
 - Saving as root asks first and keeps the old version in `/var/backups/pi-remote` on the device.
 - The desktop shows `~/Desktop` on the device. The app creates that folder when you first put something there.
 - An upload never overwrites. It asks, and Replace moves the old item to the Trash. A stopped upload leaves nothing behind.
+- The device copies its own files, one job at a time and with low priority. A copy first goes to a hidden folder and moves into place when all of it is there, so a stopped one leaves nothing behind. A move to another disk deletes the old files only when the new ones are safely written.
+- Your Mac sorts, groups and searches files, and makes the previews. The device only lists the folder and sends the file you look at, up to 25 MB for a picture and the first 32 KB of a text. The search looks at the names in the open folder only. Your Mac keeps the favourites, for each device.
+- Files copied in the Mac's Finder can't be pasted with Cmd-V yet. Drag them in instead.
 - On a slow line the app shows a change at once, marks it as sent, and takes it back with a message if the device refuses. The menu bar says what it waits for. Typing in the Terminal still shows up only after one trip there and back.
 - The System Monitor reads every 2 seconds unless you choose otherwise, and only while its window is open and visible. It asks as root if `sudo` needs no password. If not, it shows what your user may see and offers "Show everything".
 - The model in the Overview comes from the name the device gives itself. A device without one, such as a PC, shows as a server. The models are simplified, not exact copies.

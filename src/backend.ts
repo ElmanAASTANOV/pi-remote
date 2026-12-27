@@ -112,6 +112,8 @@ export interface Entry {
   owner: string
   group: string
   usable: boolean
+  /** A folder with something in it. False if this user may not look inside. */
+  filled: boolean
 }
 
 export interface Folder {
@@ -180,6 +182,18 @@ export interface UploadRequest {
   create: boolean
   /** Move old items with the same name to the Trash. Otherwise the new ones get a number. */
   replace: boolean
+}
+
+export interface CopyRequest {
+  copy: number
+  folder: string
+  to: string
+  /** The old and the new name of each. */
+  items: [string, string][]
+  /** Take each away from its old place once all of it has arrived. */
+  move: boolean
+  /** Make the folder if it isn't there yet. */
+  create: boolean
 }
 
 /** A Wi-Fi network to save on the device. */
@@ -253,6 +267,10 @@ export interface Backend {
   rename(on: Target, folder: string, from: string, to: string): Promise<void>
   /** Each item with its old and its new name. Never replaces anything. Gives back those that had to stay. */
   moveItems(on: Target, folder: string, to: string, items: [string, string][]): Promise<Failure[]>
+  /** The device copies by itself, so nothing goes over the network. Never replaces anything. Gives back those that did not arrive. */
+  copyItems(on: Target, request: CopyRequest, onProgress: (done: number, total: number) => void): Promise<Failure[]>
+  /** The first bytes of a file, for a preview. With `whole`, a longer file fails with "tooLarge". */
+  peek(on: Target, path: string, most: number, whole: boolean): Promise<ArrayBuffer>
   setMode(on: Target, path: string, mode: string): Promise<void>
   readText(on: Target, path: string): Promise<TextFile>
   /** Gives back the new version. Fails with "changed" if the file is no longer at `version`, unless forced. */
@@ -341,6 +359,7 @@ export interface Backend {
   macKeys(id: string, make: boolean): Promise<MacKeys>
   /** Puts a text file into Downloads on this Mac and shows it in Finder. Gives back its full path. */
   saveText(name: string, text: string): Promise<string>
+  /** Stops an upload or a copy. */
   stopUpload(upload: number): void
   stokerState(id: string): Promise<StokerState>
   /** Also brings an older one up to date. Services that run start again, the others stay as they are. */
@@ -440,6 +459,12 @@ async function tauri(): Promise<Backend> {
       progress.onmessage = ([sent, total]) => onProgress(sent, total)
       return invoke('upload', { ...at(on), request, progress })
     },
+    copyItems(on, request, onProgress) {
+      const progress = new Channel<[number, number]>()
+      progress.onmessage = ([done, total]) => onProgress(done, total)
+      return invoke('copy_items', { ...at(on), request, progress })
+    },
+    peek: (on, path, most, whole) => invoke('peek', { ...at(on), path, most, whole }),
     givePassword: (on, password) => invoke('give_password', { ...at(on), password }),
     watch(on, watch, seconds, onReading) {
       const readings = new Channel<string>()

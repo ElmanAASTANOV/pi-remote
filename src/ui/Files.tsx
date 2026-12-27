@@ -1,30 +1,71 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
-import { createItem, openEntry, renameItem, trashItems } from '../actions'
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
+import { createItem, openEntry, renameItem, sendItems, startUpload, trashItems } from '../actions'
+import { arrange, type GroupKey } from '../arrange'
 import { backend, toSshError, type Entry, type SshError } from '../backend'
 import { press, useCarried } from '../carry'
-import { crumbs, howFrom, joinPath, modeText, NOTHING, opensAs, parentOf, pick, sortEntries, TRASH, type Picked, type SortKey } from '../files'
+import { dropCut, keepForPaste, paste, pasteLabel, useClip } from '../clipboard'
+import { crumbs, howFrom, joinPath, mountOf, NOTHING, opensAs, parentOf, pick, TRASH, type Picked } from '../files'
+import { flipHidden, showHidden, useFilesView, useOwnView, type View } from '../filesView'
 import { readFolder, useFolder } from '../folders'
-import { bytes, deviceTime } from '../format'
-import { changeWindow, fileName, showMenu, tell, useApp, type Win } from '../store'
-import { Icon, type IconName } from './icons'
+import { bytes } from '../format'
+import { keyName } from '../keys'
+import { lasso } from '../lasso'
+import { canPeek } from '../preview'
+import { changeWindow, fileName, showMenu, tell, useApp, type MenuItem, type Win } from '../store'
+import { Details } from './files/Details'
+import { addPins } from './files/Favourites'
+import { QuickLook } from './files/Preview'
+import { mounted, Sidebar } from './files/Sidebar'
+import { Columns, COLUMNS, Gallery, Icons, List, ListHead, type Shelf } from './files/views'
+import { Icon, ItemIcon, type IconName } from './icons'
 import { NameBox } from './NameBox'
-import { Permissions } from './Permissions'
 import { Trash } from './Trash'
 
-const PLACES: { name: string; path: string; icon: IconName }[] = [
-  { name: 'Home', path: '', icon: 'home' },
-  { name: 'Whole device', path: '/', icon: 'storage' },
-  { name: 'Configuration', path: '/etc', icon: 'gear' },
-  { name: 'Logs', path: '/var/log', icon: 'log' },
-  { name: 'Trash', path: TRASH, icon: 'trash' },
+const VIEWS: { id: View; name: string; icon: IconName }[] = [
+  { id: 'icons', name: 'Icons', icon: 'icons' },
+  { id: 'list', name: 'List', icon: 'list' },
+  { id: 'columns', name: 'Columns', icon: 'columns' },
+  { id: 'gallery', name: 'Gallery', icon: 'gallery' },
 ]
+const GROUPS: { id: GroupKey; name: string }[] = [{ id: 'none', name: 'No groups' }, { id: 'kind', name: 'Kind' }, { id: 'modified', name: 'Date changed' }, { id: 'size', name: 'Size' }]
+/** How many items are drawn at first. More come as you scroll, so that a folder with thousands opens at once. */
+const FIRST = 300
 
 /** A name being typed: for a new item, or for an existing one. */
 type Naming = { type: 'file' | 'folder' } | { type: 'rename'; from: string }
 
+/** The item next to `at` in the direction of an arrow key, by where the items stand on the screen. */
+function beside(box: HTMLElement, at: string, key: string): string | null {
+  const all = [...box.querySelectorAll<HTMLElement>('[data-name]')].map((el) => ({ name: el.dataset.name!, box: el.getBoundingClientRect() }))
+  const from = all.find((i) => i.name === at)?.box
+  if (!from) return null
+  const down = key === 'ArrowDown'
+  let best: { name: string; far: number } | null = null
+  for (const { name, box: r } of all) {
+    const y = down ? r.top - from.top : from.top - r.top
+    if (y < 4) continue
+    const far = y * 10_000 + Math.abs(r.left - from.left)
+    if (!best || far < best.far) best = { name, far }
+  }
+  return best?.name ?? null
+}
+
+/** Draws more of a long list once its end comes near. */
+function More({ show }: { show: () => void }) {
+  const mark = useRef<HTMLDivElement>(null)
+  const run = useRef(show)
+  run.current = show
+  useEffect(() => {
+    const watch = new IntersectionObserver((all) => all.some((e) => e.isIntersecting) && run.current(), { rootMargin: '600px' })
+    watch.observe(mark.current!)
+    return () => watch.disconnect()
+  })
+  return <div ref={mark} className="fs-more"><span className="spinner" /></div>
+}
+
 export function Files({ win, active }: { win: Win; active: boolean }) {
-  const clock = useApp((s) => s.info!.clock)
-  const user = useApp((s) => s.info!.user)
+  const info = useApp((s) => s.info!)
+  const { user, clock } = info
   const version = useApp((s) => s.filesVersion)
   const { as } = win
   const signedInHome = useApp((s) => (s.as === as ? s.home : null))
@@ -35,8 +76,14 @@ export function Files({ win, active }: { win: Win; active: boolean }) {
   /** Why the folder can't be shown at all. */
   const [blocked, setBlocked] = useState<SshError | null>(null)
   const [loading, setLoading] = useState(true)
-  const [hidden, setHidden] = useState(false)
-  const [sort, setSort] = useState<{ key: SortKey; down: boolean }>({ key: 'name', down: false })
+  const [{ view, sort, group }, setView] = useOwnView()
+  const { hidden, foldersFirst, details, iconSize } = useFilesView()
+  const [needle, setNeedle] = useState('')
+  const [most, setMost] = useState(FIRST)
+  const [quick, setQuick] = useState(false)
+  const clip = useClip((s) => s.clip)
+  /** Which way the last step went, so that the new folder comes from there. */
+  const way = useRef('')
   const list = useRef<HTMLDivElement>(null)
   const [foundHome, setHome] = useState<string | null>(null)
   const home = foundHome ?? signedInHome
@@ -99,14 +146,19 @@ export function Files({ win, active }: { win: Win; active: boolean }) {
     setNaming(null)
     setProblem(null)
     setBlocked(null)
+    setNeedle('')
+    setMost(FIRST)
   }
-  const go = (path: string) => {
+  const go = (path: string, mark?: string) => {
     clear()
     path ||= home ?? ''
+    way.current = path === TRASH || view === 'columns' ? '' : path.startsWith(here === '/' ? here : `${here}/`) ? 'deeper' : 'back'
+    if (mark) setPicked(pick([], NOTHING, mark, 'one'))
     setTrail(({ paths, at }) => (paths[at] === path ? { paths, at } : { paths: [...paths.slice(0, at + 1), path], at: at + 1 }))
   }
   const step = (by: number) => {
     clear()
+    way.current = by > 0 ? 'deeper' : 'back'
     setTrail(({ paths, at }) => ({ paths, at: at + by }))
   }
   function actAs(who: string | null) {
@@ -115,11 +167,23 @@ export function Files({ win, active }: { win: Win; active: boolean }) {
     changeWindow(win.id, { as: who })
   }
 
-  const shown = useMemo(
-    () => sortEntries((folder?.entries ?? []).filter((e) => hidden || !e.name.startsWith('.')), sort.key, sort.down),
-    [folder, hidden, sort],
-  )
+  const entries = folder?.entries
+  const groups = useMemo(() => {
+    const word = needle.trim().toLowerCase()
+    const some = (entries ?? []).filter((e) => (hidden || !e.name.startsWith('.')) && (!word || e.name.toLowerCase().includes(word)))
+    return arrange(some, sort, group, foldersFirst, clock.now, clock.offsetMinutes)
+  }, [entries, hidden, needle, sort, group, foldersFirst, clock.now, clock.offsetMinutes])
+  const shown = useMemo(() => groups.flatMap((g) => g.entries), [groups])
   const order = useMemo(() => shown.map((e) => e.name), [shown])
+  /** Only as many as are drawn. */
+  const drawn = useMemo(() => {
+    let left = most
+    return groups.flatMap((g) => {
+      const part = g.entries.slice(0, Math.max(0, left))
+      left -= g.entries.length
+      return part.length ? [{ ...g, entries: part }] : []
+    })
+  }, [groups, most])
   // Items that are gone by now don't count.
   const chosen = shown.filter((e) => picked.names.has(e.name))
   const entry = chosen.length === 1 ? chosen[0]! : null
@@ -150,10 +214,17 @@ export function Files({ win, active }: { win: Win; active: boolean }) {
     if (active && !naming) list.current?.focus({ preventScroll: true })
   }, [active, naming, wanted, blocked])
   useEffect(() => {
-    list.current?.querySelector('[data-at]')?.scrollIntoView({ block: 'nearest' })
-  }, [picked])
+    const at = picked.at === null ? -1 : order.indexOf(picked.at)
+    if (at >= most) setMost(at + 100)
+    list.current?.querySelector('[data-at]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [picked, view, order, most])
 
-  const open = (e: Entry) => openEntry(here, e, as, go)
+  /** A picture opens as a quick look, since there is nothing to edit in it. */
+  const open = (e: Entry) => {
+    if (canPeek(e) !== 'picture') return openEntry(here, e, as, go)
+    setPicked(pick([], NOTHING, e.name, 'one'))
+    setQuick(true)
+  }
   const startRename = (e: Entry) => (e.usable ? setNaming({ type: 'rename', from: e.name }) : setProblem("This name is not valid text, so the app can't change it."))
   const startNew = (type: 'file' | 'folder') => {
     setPicked(NOTHING)
@@ -170,82 +241,213 @@ export function Files({ win, active }: { win: Win; active: boolean }) {
     const refused = naming.type === 'rename' ? renameItem(here, naming.from, name, as) : createItem(here, naming.type, name, as)
     setProblem(refused)
     if (refused) return false
-    if (name.startsWith('.')) setHidden(true) // otherwise it would seem to vanish
+    if (name.startsWith('.')) showHidden(true) // otherwise it would seem to vanish
     setNaming(null)
     setPicked(pick([], NOTHING, name, 'one'))
     return true
   }
 
-  function onKey(e: KeyboardEvent) {
-    if (naming || (e.target as Element).closest('input, .info')) return
-    const move = (by: number) => {
-      const at = picked.at === null ? -1 : order.indexOf(picked.at)
-      const next = order[at < 0 ? (by > 0 ? 0 : order.length - 1) : Math.max(0, Math.min(at + by, order.length - 1))]
-      if (next) setPicked(pick(order, picked, next, e.shiftKey ? 'range' : 'one'))
+  // ---- copy, cut and paste ----
+
+  const usable = (all: Entry[]) => all.filter((e) => e.usable).map((e) => e.name)
+  const keep = (all: Entry[], cut: boolean) => keepForPaste(here, usable(all), as, cut)
+  const mark = (names: string[]) => setPicked({ names: new Set(names), from: names[0] ?? null, at: names.at(-1) ?? null })
+  const pasteHere = (move = false) => paste(here, as, move, mark)
+  const duplicate = (all: Entry[]) => void sendItems('copy', here, usable(all), here, as, mark)
+  const cut = clip?.cut && clip.folder === here ? clip.names : null
+  const upload = async () => {
+    try {
+      const paths = await backend.chooseFiles()
+      if (paths.length) await startUpload(paths, here, as)
+    } catch (e) {
+      tell({ bad: true, text: toSshError(e).message })
     }
-    const key = e.metaKey ? `cmd+${e.key}` : e.key
+  }
+  const search = useRef<HTMLInputElement>(null)
+  /** Letters typed one after the other go to the first name that starts with them. */
+  const typed = useRef({ text: '', at: 0 })
+  const closeQuick = useCallback(() => setQuick(false), [])
+  /** The folder that the columns show beside this one. */
+  const inside = view === 'columns' && entry && opensAs(entry) === 'folder' && entry.usable ? joinPath(here, entry.name) : null
+
+  function onKey(e: KeyboardEvent) {
+    if (naming || inTrash || (e.target as Element).closest('input, textarea, .fs-quick')) return
+    const key = keyName(e)
+    if ((key === 'Enter' || key === 'Space') && (e.target as Element).closest('button')) return
+    // Text marked in the panel is what ⌘C means then.
+    if (key === 'cmd+c' && getSelection()?.toString()) return
+    const step1 = (by: number) => {
+      const at = picked.at === null ? -1 : order.indexOf(picked.at)
+      return order[at < 0 ? (by > 0 ? 0 : order.length - 1) : Math.max(0, Math.min(at + by, order.length - 1))]
+    }
+    const to = (name: string | null | undefined) => name && setPicked(pick(order, picked, name, e.shiftKey ? 'range' : 'one'))
+    const arrow = !e.metaKey && !e.altKey && e.key.startsWith('Arrow') ? e.key : null
+    if (arrow) {
+      const sideways = arrow === 'ArrowLeft' || arrow === 'ArrowRight'
+      const by = arrow === 'ArrowDown' || arrow === 'ArrowRight' ? 1 : -1
+      if (view === 'columns' && sideways) {
+        if (by > 0 && inside) go(inside, folderFirst(inside))
+        else if (by < 0 && here !== '/') go(parentOf(here), fileName(here))
+      } else if (view === 'list' && sideways) return
+      else if (view === 'icons' && !sideways && picked.at !== null) to(beside(list.current!, picked.at, arrow))
+      else to(step1(by))
+      return e.preventDefault()
+    }
     const actions: Record<string, () => void> = {
-      ArrowDown: () => move(1),
-      ArrowUp: () => move(-1),
       Enter: () => entry && canWrite && startRename(entry),
-      'cmd+a': () => setPicked({ names: new Set(order), from: order[0] ?? null, at: order.at(-1) ?? null }),
+      Space: () => (entry ?? shown[0]) && (entry || mark([shown[0]!.name]), setQuick(true)),
+      'cmd+a': () => mark(order),
+      'cmd+c': () => keep(chosen, false),
+      'cmd+x': () => canWrite && keep(chosen, true),
+      'cmd+v': () => pasteHere(),
+      'cmd+alt+v': () => pasteHere(true),
+      'cmd+d': () => canWrite && duplicate(chosen),
+      'cmd+f': () => search.current?.focus(),
+      'cmd+i': () => useFilesView.setState({ details: !details }),
+      'cmd+1': () => setView({ view: 'icons' }),
+      'cmd+2': () => setView({ view: 'list' }),
+      'cmd+3': () => setView({ view: 'columns' }),
+      'cmd+4': () => setView({ view: 'gallery' }),
+      'cmd+shift+n': () => canWrite && startNew('folder'),
+      'cmd+shift+.': flipHidden,
+      'cmd+shift+h': () => go(''),
+      'cmd+shift+d': () => home && go(joinPath(home, 'Desktop')),
       'cmd+Backspace': () => canWrite && toTrash(chosen),
       'cmd+ArrowDown': () => entry && open(entry),
       'cmd+o': () => entry && open(entry),
-      'cmd+ArrowUp': () => here !== '/' && go(parentOf(here)),
+      'cmd+ArrowUp': () => here !== '/' && go(parentOf(here), fileName(here)),
       'cmd+[': () => trail.at > 0 && step(-1),
       'cmd+]': () => trail.at < trail.paths.length - 1 && step(1),
-      Escape: () => setPicked(NOTHING),
+      Escape: () => (needle ? setNeedle('') : dropCut() || setPicked(NOTHING)),
     }
-    if (!actions[key]) return
+    if (actions[key]) {
+      e.preventDefault()
+      return actions[key]()
+    }
+    if (e.metaKey || e.altKey || e.ctrlKey || e.key.length !== 1) return
     e.preventDefault()
-    actions[key]()
+    typed.current = { text: (e.timeStamp - typed.current.at < 900 ? typed.current.text : '') + e.key.toLowerCase(), at: e.timeStamp }
+    const found = order.find((n) => n.toLowerCase().startsWith(typed.current.text))
+    if (found) mark([found])
   }
+  /** The first item of a folder we have seen, to go on from there with the arrow keys. */
+  const seenInside = useFolder(as, inside)
+  const folderFirst = (_path: string) => arrange((seenInside?.entries ?? []).filter((e) => hidden || !e.name.startsWith('.')), sort, group, foldersFirst, clock.now, clock.offsetMinutes)[0]?.entries[0]?.name
+
+  // ---- menus ----
+
+  const pasteItems = (): MenuItem[] => [
+    { label: pasteLabel(clip), icon: 'paste', keys: '⌘V', disabled: !canWrite || !clip, run: () => pasteHere() },
+    ...(clip && !clip.cut ? [{ label: 'Move here instead', keys: '⌥⌘V', disabled: !canWrite, run: () => pasteHere(true) }] : []),
+  ]
+  const itemItems = (all: Entry[]): MenuItem[] => {
+    const one = all.length === 1 ? all[0]! : null
+    const into = one && opensAs(one) === 'folder' && one.usable ? joinPath(here, one.name) : null
+    return [
+      ...(one ? [{ label: 'Open', run: () => open(one) }, { label: 'Quick look', icon: 'eye' as const, keys: 'space', run: () => setQuick(true) }, null] : []),
+      { label: all.length > 1 ? `Copy ${all.length} items` : 'Copy', icon: 'copy', keys: '⌘C', run: () => keep(all, false) },
+      { label: 'Cut', icon: 'cut', keys: '⌘X', disabled: !canWrite, run: () => keep(all, true) },
+      ...(into && clip ? [{ label: `Paste into “${one!.name}”`, icon: 'paste' as const, run: () => paste(into, as) }] : []),
+      { label: 'Duplicate', keys: '⌘D', disabled: !canWrite, run: () => duplicate(all) },
+      ...(all.every((e) => opensAs(e) === 'folder' && e.usable) ? [{ label: 'Add to sidebar', icon: 'plus' as const, run: () => addPins(all.map((e) => joinPath(here, e.name))) }] : []),
+      null,
+      ...(one ? [{ label: 'Rename', keys: '↩', disabled: !canWrite, run: () => startRename(one) }] : []),
+      { label: all.length > 1 ? `Move ${all.length} items to Trash` : 'Move to Trash', icon: 'trash', keys: '⌘⌫', disabled: !canWrite, run: () => toTrash(all) },
+    ]
+  }
+  const newItems = (): MenuItem[] => [
+    { label: 'New folder', icon: 'newFolder', keys: '⇧⌘N', disabled: !canWrite, run: () => startNew('folder') },
+    { label: 'New file', icon: 'newFile', disabled: !canWrite, run: () => startNew('file') },
+    { label: 'Add files or folders from this Mac…', icon: 'upload', disabled: !canWrite, run: () => void upload() },
+  ]
+  const helperItems = (): MenuItem[] => (!canWrite && helper ? [null, { label: `Act as ${helper} here`, icon: 'key', run: () => actAs(helper) }] : [])
 
   function onMenu(e: MouseEvent, target: Entry | null) {
     // A right click on one of several marked items means all of them.
     const all = target && picked.names.has(target.name) ? chosen : target ? [target] : []
     if (all.length < 2) setPicked(target ? pick(order, NOTHING, target.name, 'one') : NOTHING)
-    showMenu(e, [
-      ...(all.length === 1 ? [{ label: 'Open', run: () => open(all[0]!) }, { label: 'Rename', disabled: !canWrite, run: () => startRename(all[0]!) }] : []),
-      ...(all.length ? [{ label: all.length > 1 ? `Move ${all.length} items to Trash` : 'Move to Trash', disabled: !canWrite, run: () => toTrash(all) }, null] : []),
-      { label: 'New folder', disabled: !canWrite, run: () => startNew('folder') },
-      { label: 'New file', disabled: !canWrite, run: () => startNew('file') },
-      ...(!canWrite && helper ? [null, { label: `Act as ${helper} here`, run: () => actAs(helper) }] : []),
-    ])
+    showMenu(e, all.length ? [...itemItems(all), ...helperItems()] : [...newItems(), null, ...pasteItems(), null, { label: 'Add this folder to the sidebar', icon: 'plus', run: () => addPins([here]) }, { label: hidden ? 'Don’t show hidden files' : 'Show hidden files', keys: '⇧⌘.', run: flipHidden }, ...helperItems()])
   }
+  /** Opens a menu under its button. */
+  const under = (items: () => MenuItem[]) => (e: MouseEvent<HTMLElement>) => {
+    const box = e.currentTarget.getBoundingClientRect()
+    showMenu({ clientX: box.left, clientY: box.bottom + 4, preventDefault: () => e.preventDefault(), stopPropagation: () => e.stopPropagation() }, items())
+  }
+  const orderMenu = under(() => [
+    { head: 'Group by' },
+    ...GROUPS.map((g) => ({ label: g.name, on: group === g.id, run: () => setView({ group: g.id }) })),
+    null,
+    { head: 'Sort by' },
+    ...COLUMNS.map((c) => ({ label: c.name === 'Changed' ? 'Date changed' : c.name, on: sort.key === c.key, run: () => setView({ sort: { key: c.key, down: c.key === 'modified' || c.key === 'size' } }) })),
+    null,
+    { label: 'The other way round', on: sort.down, run: () => setView({ sort: { ...sort, down: !sort.down } }) },
+    { label: 'Folders first', on: foldersFirst, run: () => useFilesView.setState({ foldersFirst: !foldersFirst }) },
+  ])
+  const moreMenu = under(() => [
+    ...newItems(), null,
+    ...(chosen.length ? itemItems(chosen).filter((i) => !(i && 'label' in i && i.label.startsWith('Paste'))) : []), ...(chosen.length ? [null] : []),
+    ...pasteItems(), null,
+    { label: 'Show hidden files', keys: '⇧⌘.', on: hidden, run: flipHidden },
+    { label: 'Show details', keys: '⌘I', on: details, run: () => useFilesView.setState({ details: !details }) },
+  ])
 
-  const column = (key: SortKey, name: string) => (
-    <button aria-label={`Sort by ${name}`} onClick={() => setSort((s) => ({ key, down: s.key === key && !s.down }))}>
-      {name}{sort.key === key && (sort.down ? ' ↓' : ' ↑')}
-    </button>
-  )
+  // ---- what the views show ----
+
   const dropHere = { 'data-drop': blocked ? undefined : here, 'data-as': as ?? undefined }
+  const shelf: Shelf = {
+    here, as, groups: drawn,
+    props: (e) => ({
+      role: 'option',
+      title: e.name,
+      'aria-selected': picked.names.has(e.name),
+      'data-name': e.name,
+      'data-at': picked.at === e.name ? '' : undefined,
+      className: [e.name.startsWith('.') && 'faint', folder?.waiting.has(e.name) && 'sent', carried?.some((c) => c.name === e.name) && 'carried', cut?.includes(e.name) && 'cut'].filter(Boolean).join(' '),
+      ...(opensAs(e) === 'folder' && e.usable ? { ...dropHere, 'data-drop': joinPath(here, e.name), 'data-opens': '' } : {}),
+      onPointerDown: (ev: PointerEvent) => !naming && press(ev, () => grab(e)),
+      onClick: (ev: MouseEvent) => { ev.stopPropagation(); setPicked(pick(order, picked, e.name, howFrom(ev))) },
+      onDoubleClick: () => open(e),
+      onContextMenu: (ev: MouseEvent) => onMenu(ev, e),
+    }),
+    label: (e) => naming?.type === 'rename' && naming.from === e.name
+      ? <NameBox start={e.name} finish={finishNaming} cancel={() => setNaming(null)} />
+      : <span className="name"><span>{e.name}</span>{folder?.waiting.has(e.name) && <span className="spinner" />}</span>,
+    fresh: naming && naming.type !== 'rename'
+      ? { type: naming.type, box: <NameBox fresh start={naming.type === 'file' ? 'untitled.txt' : 'untitled folder'} finish={finishNaming} cancel={() => setNaming(null)} /> }
+      : null,
+  }
+  const disks = mounted(info)
+  const volume = info.volumes.find((v) => v.mount === mountOf(here, info.volumes.map((x) => x.mount)))
+  const root = [home, ...disks.map((d) => d.volume.mount)].find((p) => p && (here === p || here.startsWith(`${p}/`))) ?? '/'
+  const nameFor = (path: string) => (path === '/' ? info.host : (disks.find((d) => d.volume.mount === path)?.name ?? fileName(path)))
+  const inGallery = view === 'gallery' ? (chosen.at(-1) ?? shown[0] ?? null) : null
 
   return (
-    <div className="split files" ref={main} onKeyDown={onKey}>
-      <nav className="sidebar">
-        {PLACES.map((p) => (
-          <button key={p.name} aria-current={(inTrash ? p.path === TRASH : (p.path || home) === here) ? 'page' : undefined} {...(p.path === TRASH ? { 'data-trash': '' } : { 'data-drop': p.path || home || undefined, 'data-as': as ?? undefined, 'data-opens': '' })} onClick={() => go(p.path)}>
-            <Icon name={p.icon} /> {p.name}
-          </button>
-        ))}
-        <label className="check"><input type="checkbox" checked={hidden} onChange={(e) => setHidden(e.target.checked)} /> Hidden files</label>
-      </nav>
+    // A click on a button gives it no focus in WebKit. The window takes it then, so that the keys go on working.
+    <div className="split files" ref={main} tabIndex={-1} onKeyDown={onKey}>
+      <Sidebar here={inTrash ? TRASH : here} home={home} as={as} go={go} />
       <div className="files-main">
-        <div className="toolbar">
-          <button aria-label="Back" disabled={trail.at === 0} onClick={() => step(-1)}><Icon name="back" /></button>
-          <button aria-label="Forward" disabled={trail.at === trail.paths.length - 1} onClick={() => step(1)}><Icon name="chevron" /></button>
-          <button aria-label="Folder above" disabled={inTrash || here === '/'} onClick={() => go(parentOf(here))}><Icon name="up" /></button>
-          <nav className="crumbs" aria-label="Path">
-            {inTrash ? <button>Trash</button> : crumbs(here).map((c) => <button key={c.path} data-drop={c.path} data-as={as ?? undefined} data-opens="" onClick={() => go(c.path)}>{c.name}</button>)}
-          </nav>
-          {loading && !inTrash && <span className="spinner" />}
+        <div className="toolbar fs-bar">
+          <button aria-label="Back" title="Back (⌘[)" disabled={trail.at === 0} onClick={() => step(-1)}><Icon name="back" /></button>
+          <button aria-label="Forward" title="Forward (⌘])" disabled={trail.at === trail.paths.length - 1} onClick={() => step(1)}><Icon name="chevron" /></button>
           {!inTrash && (
             <>
-              <button disabled={!canWrite} title="New file" aria-label="New file" onClick={() => startNew('file')}><Icon name="newFile" /></button>
-              <button disabled={!canWrite} title="New folder" aria-label="New folder" onClick={() => startNew('folder')}><Icon name="newFolder" /></button>
-              <button disabled={!canWrite || chosen.length === 0} title="Move to Trash (⌘⌫)" aria-label="Move to Trash" onClick={() => toTrash(chosen)}><Icon name="trash" /></button>
+              <button aria-label="Folder above" title="Folder above (⌘↑)" disabled={here === '/'} onClick={() => go(parentOf(here), fileName(here))}><Icon name="up" /></button>
+              <span className="fs-busy">{loading && <span className="spinner" />}</span>
+              <div className="fs-views" role="radiogroup" aria-label="View" style={{ '--at': VIEWS.findIndex((v) => v.id === view) } as React.CSSProperties}>
+                {VIEWS.map((v, i) => <button key={v.id} role="radio" aria-checked={view === v.id} aria-label={v.name} title={`${v.name} (⌘${i + 1})`} onClick={() => setView({ view: v.id })}><Icon name={v.icon} /></button>)}
+              </div>
+              <button className="fs-drop" aria-label="Group and sort" title="Group and sort" onClick={orderMenu}><Icon name="group" /><Icon name="chevron" size={9} /></button>
+              <button aria-label="New folder" title="New folder (⇧⌘N)" disabled={!canWrite} onClick={() => startNew('folder')}><Icon name="newFolder" /></button>
+              <button aria-label="Move to Trash" title="Move to Trash (⌘⌫)" disabled={!canWrite || !chosen.length} onClick={() => toTrash(chosen)}><Icon name="trash" /></button>
+              <button aria-label="Details" title="Details (⌘I)" aria-pressed={details} onClick={() => useFilesView.setState({ details: !details })}><Icon name="panel" /></button>
+              <button aria-label="More" title="More" onClick={moreMenu}><Icon name="dots" /></button>
+              <label className={needle ? 'fs-search on' : 'fs-search'}>
+                <Icon name="search" size={15} />
+                <input ref={search} placeholder="Search" aria-label="Search in this folder" value={needle} spellCheck={false} autoCorrect="off" autoCapitalize="off" onChange={(e) => { setNeedle(e.target.value); setPicked(NOTHING) }}
+                  onKeyDown={(e) => { if (e.key === 'Escape') setNeedle(''); if (e.key === 'Escape' || e.key === 'Enter' || e.key === 'ArrowDown') { e.preventDefault(); list.current?.focus() } }} />
+                {needle && <button aria-label="Clear the search" onClick={() => setNeedle('')}><Icon name="close" size={11} /></button>}
+              </label>
             </>
           )}
         </div>
@@ -261,7 +463,7 @@ export function Files({ win, active }: { win: Win; active: boolean }) {
           <Trash as={as} active={active} />
         ) : blocked ? (
           <div className="blocked" ref={list} tabIndex={0}>
-            <Icon name={blocked.kind === 'denied' ? 'lock' : 'folder'} size={38} />
+            {blocked.kind === 'denied' ? <span className="fs-locked"><ItemIcon name={fileName(wanted)} drawing="folder" /><Icon name="lock" size={17} /></span> : <ItemIcon drawing="folder" />}
             {blocked.kind === 'missing' ? (
               <><h3>This folder is no longer there</h3><button onClick={() => go('')}>Go to Home</button></>
             ) : (
@@ -275,47 +477,51 @@ export function Files({ win, active }: { win: Win; active: boolean }) {
           </div>
         ) : (
           <>
-            <div className="columns">{column('name', 'Name')}{column('size', 'Size')}{column('modified', 'Changed')}<span>Permissions</span></div>
-            <div className="list" role="listbox" aria-multiselectable aria-label={`Files in ${here}`} tabIndex={0} ref={list} {...dropHere}
-              onClick={() => setPicked(NOTHING)} onContextMenu={(e) => onMenu(e, null)}>
-              {naming && naming.type !== 'rename' && (
-                <div className="entry"><Icon name={naming.type} /><NameBox fresh start={naming.type === 'file' ? 'untitled.txt' : 'untitled folder'} finish={finishNaming} cancel={() => setNaming(null)} /></div>
-              )}
-              {shown.map((e) => (
-                <div key={e.name} role="option" aria-selected={picked.names.has(e.name)} className={`entry${e.name.startsWith('.') ? ' faint' : ''}${folder?.waiting.has(e.name) ? ' sent' : ''}${carried?.some((c) => c.name === e.name) ? ' carried' : ''}`}
-                  data-at={picked.at === e.name ? '' : undefined}
-                  {...(opensAs(e) === 'folder' && e.usable ? { ...dropHere, 'data-drop': joinPath(here, e.name), 'data-opens': '' } : {})}
-                  onPointerDown={(ev) => !naming && press(ev, () => grab(e))}
-                  onClick={(ev) => { ev.stopPropagation(); setPicked(pick(order, picked, e.name, howFrom(ev))) }}
-                  onDoubleClick={() => open(e)} onContextMenu={(ev) => onMenu(ev, e)}>
-                  <Icon name={opensAs(e) === 'folder' ? 'folder' : e.kind === 'link' ? 'link' : 'file'} />
-                  {naming?.type === 'rename' && naming.from === e.name ? (
-                    <NameBox start={e.name} finish={finishNaming} cancel={() => setNaming(null)} />
-                  ) : (
-                    <span className="name">{e.name}{e.kind === 'link' && <small> to {e.target}</small>}{folder?.waiting.has(e.name) && <span className="spinner" />}</span>
-                  )}
-                  <span>{opensAs(e) === 'folder' ? '' : bytes(e.size)}</span>
-                  <span>{deviceTime(e.modified, clock, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
-                  <span className="mode">{modeText(e.mode)}</span>
-                </div>
-              ))}
-              {!folder && loading && <div className="reading"><span className="spinner" /> Reading {fileName(here) || 'the top folder'}…</div>}
+            {view === 'list' && <ListHead sort={sort} setSort={(next) => setView({ sort: next })} />}
+            <div className={`fs-room as-${view}${view === 'columns' ? '' : ' list'}`} role="listbox" aria-multiselectable aria-label={`Files in ${here}`} tabIndex={0} ref={list} {...dropHere}
+              onClick={() => setPicked(NOTHING)} onContextMenu={(e) => onMenu(e, null)}
+              onPointerDown={(e) => { if (!naming && (view === 'icons' || view === 'list')) lasso(e, e.currentTarget, (names, add) => setPicked((old) => ({ names: new Set(add ? [...old.names, ...names] : names), from: names[0] ?? null, at: null }))) }}>
+              <div key={`${here}:${view}`} className={`fs-view ${way.current}`}>
+                {view === 'icons' && <Icons shelf={shelf} />}
+                {view === 'list' && <List shelf={shelf} />}
+                {view === 'columns' && <Columns shelf={shelf} root={root} sort={sort} inside={inside} go={go} open={(at, e) => openEntry(at, e, as, go)} />}
+                {view === 'gallery' && <Gallery shelf={shelf} shown={inGallery} open={open} />}
+              </div>
+              {!folder && loading && view !== 'columns' && <div className="reading"><span className="spinner" /> Reading {fileName(here) || 'the top folder'}…</div>}
               {folder && shown.length === 0 && !naming && (
-                <p className="empty">{folder.entries.length ? 'This folder has only hidden files.' : canWrite ? 'This folder is empty. Drop files from your Mac here.' : 'This folder is empty.'}</p>
+                <div className="fs-empty">
+                  {needle ? <><Icon name="search" size={34} /><h3>Nothing here is called “{needle}”</h3><p>The search looks at the names in this folder.</p></>
+                    : <>
+                        <ItemIcon drawing="folder" />
+                        <h3>{folder.entries.length ? 'Only hidden files' : 'This folder is empty'}</h3>
+                        {folder.entries.length ? <button className="pill" onClick={flipHidden}>Show them</button> : canWrite && <p>Drop files here, paste them, or add some from this Mac.</p>}
+                      </>}
+                </div>
               )}
+              {shown.length > most && view !== 'columns' && <More show={() => setMost((n) => n + 500)} />}
               {folder?.more && <p className="empty">Only the first {folder.entries.length} items are shown.</p>}
             </div>
-            <footer className="status">
-              <span>{!folder ? '' : chosen.length > 1 ? `${chosen.length} of ${shown.length} items marked` : `${shown.length} ${shown.length === 1 ? 'item' : 'items'}`}</span>
+            <nav className="fs-path" aria-label="Path">
+              {crumbs(here).filter((c) => c.path === '/' || c.path !== '/mnt').map((c, i) => (
+                <span key={c.path}>
+                  {i > 0 && <Icon name="chevron" size={9} />}
+                  <button title={c.path} data-drop={c.path} data-as={as ?? undefined} data-opens="" onClick={() => c.path !== here && go(c.path)}>
+                    {c.path === '/' ? <Icon name="board" size={14} /> : disks.some((d) => d.volume.mount === c.path) ? <Icon name="usb" size={14} /> : <ItemIcon name={c.path === home ? '~' : c.name} drawing="folder" />}
+                    {nameFor(c.path)}
+                  </button>
+                </span>
+              ))}
+            </nav>
+            <footer className="status fs-status">
+              <span>{!folder ? '' : `${chosen.length > 1 ? `${chosen.length} of ` : ''}${shown.length} ${shown.length === 1 ? 'item' : 'items'}${volume ? `, ${bytes(volume.free)} free` : ''}`}{cut && ` · ${cut.length} cut, paste to move`}</span>
               {folder && !canWrite && helper && <span>{actingUser} can only read here <button onClick={() => actAs(helper)}>Act as {helper}</button></span>}
+              {view === 'icons' && <input type="range" aria-label="Size of the icons" title="Size of the icons" min={40} max={128} step={4} value={iconSize} onChange={(e) => useFilesView.setState({ iconSize: Number(e.target.value) })} />}
             </footer>
           </>
         )}
       </div>
-      {entry && !carried && !inTrash && !blocked && (
-        <Permissions key={`${here}/${entry.name}/${entry.mode}`} entry={entry} path={joinPath(here, entry.name)} as={as} actAs={actAs}
-          open={() => open(entry)} rename={canWrite ? () => startRename(entry) : null} remove={canWrite ? () => toTrash([entry]) : null} />
-      )}
+      {details && !inTrash && !blocked && <Details here={here} folder={folder} chosen={inGallery && !chosen.length ? [inGallery] : chosen} as={as} actAs={actAs} open={open} large={view === 'gallery'} />}
+      {quick && entry && active && <QuickLook folder={here} entry={entry} as={as} close={closeQuick} open={() => open(entry)} />}
     </div>
   )
 }
