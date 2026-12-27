@@ -16,7 +16,10 @@ permissions:
 jobs:
   mac:
     name: macOS
-    runs-on: macos-latest # with an Apple chip, as the app needs
+    # A Mac with an Intel chip, not macos-26: GitHub is short of those with an Apple chip, and cancels a job that gets none
+    # in 15 minutes (actions/runner-images#15291). The app is still built for Apple chips. Temporary: once the shortage is
+    # over, or GitHub retires its Intel Macs, set macos-26 or newer here and in checks.yml. Nothing else has to change.
+    runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -27,16 +30,18 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
         run: node scripts/set-version.mjs "$VERSION"
-      - run: pnpm app:dmg
+      - run: rustup target add aarch64-apple-darwin
+      - run: pnpm app:dmg --target aarch64-apple-darwin
       - name: Check the app, and pack it for the DMG and for updates
         run: |
-          app='src-tauri/target/release/bundle/macos/Pi Remote.app'
+          bundle=src-tauri/target/aarch64-apple-darwin/release/bundle
+          app="$bundle/macos/Pi Remote.app"
           codesign --verify --deep --strict "$app"
           [ "$(lipo -archs "$app/Contents/MacOS/pi-remote")" = arm64 ]
           mkdir out
-          cp src-tauri/target/release/bundle/dmg/*.dmg out/Pi-Remote.dmg
+          cp "$bundle"/dmg/*.dmg out/Pi-Remote.dmg
           # Without the extra files that tar on a Mac adds for each one. They would break the signature of the app.
-          COPYFILE_DISABLE=1 tar -czf out/Pi-Remote.app.tar.gz -C src-tauri/target/release/bundle/macos 'Pi Remote.app'
+          COPYFILE_DISABLE=1 tar -czf out/Pi-Remote.app.tar.gz -C "$bundle/macos" 'Pi Remote.app'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mac
