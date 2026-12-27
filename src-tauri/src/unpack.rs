@@ -236,8 +236,9 @@ mod other {
             // A link that leads out ends it all. That is no download anybody wants.
             #[cfg(unix)]
             assert!(result.is_err());
+            // Windows can't have a name like "..", so the app leaves that one out and says so.
             #[cfg(windows)]
-            assert_eq!(result.unwrap(), ["first"]);
+            assert_eq!(result.unwrap(), ["first", "../out"]);
             assert_eq!(fs::read_to_string(dir.join("first")).unwrap(), "one");
             assert_eq!(fs::read_to_string(dir.join("shut/same")).unwrap(), "two");
             assert!(!dir.join("shut/pipe").exists());
