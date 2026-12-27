@@ -1,0 +1,114 @@
+# Tests, builds, signs and publishes a new version. Two ways start it:
+#   - Publish a release on GitHub, with a new tag such as v1.2.3. The number of the version is the one of the tag.
+#   - Run this workflow on main and say how large the change is. The number then follows from the last tag.
+#
+# The app of every user looks at the newest release, so a release must not be the newest before all its files are there.
+# One made on GitHub is a pre-release until then. One that was a pre-release from the start stays one: nobody gets it as
+# an update, so it is good for a trial.
+#
+# Needs the secret TAURI_SIGNING_PRIVATE_KEY: what is in ~/.tauri/pi-remote.key. Pull requests never start this workflow,
+# and no other one names the secret.
+name: Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      kind:
+        description: How large the change is
+        type: choice
+        options: [patch, minor, major]
+      notes:
+        description: What is new. Without it, the titles of the commits
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+
+env:
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      # First of all, so that the app finds the last version again within seconds.
+      - if: github.event_name == 'release' && !github.event.release.prerelease
+        run: gh release edit "$TAG" --prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+      - name: Is the key there?
+        env:
+          THERE: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+        run: |
+          [ "$THERE" = true ] && exit
+          echo '::error::The secret TAURI_SIGNING_PRIVATE_KEY is missing. It is what is in ~/.tauri/pi-remote.key. Add it in the settings of the repository, under Secrets and variables, Actions.'
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Is it on main?
+        run: |
+          git merge-base --is-ancestor HEAD origin/main || { echo '::error::Only what is on main can become a release.'; exit 1; }
+      - id: plan
+        run: node scripts/plan-release.mjs
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          KIND: ${{ inputs.kind }}
+          NOTES: ${{ inputs.notes || github.event.release.body }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: notes
+          path: notes.txt
+
+  test:
+    name: Test
+    needs: plan
+    uses: ./.github/workflows/checks.yml
+    with:
+      version: ${{ needs.plan.outputs.version }}
+
+  publish:
+    name: Sign and publish
+    needs: [plan, test]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          rust: 'false'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: out
+          merge-multiple: true
+      # Only this step gets the key. Nothing that the builds made runs here.
+      - run: node scripts/sign-builds.mjs out "$VERSION"
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      - run: node scripts/make-list.mjs out "$VERSION" out/notes.txt "$GH_REPO"
+      - name: Publish
+        run: scripts/publish out "$VERSION"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ github.sha }}
+          TRIAL: ${{ github.event.release.prerelease || false }}

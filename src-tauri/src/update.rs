@@ -1,6 +1,6 @@
 //! Looks for a newer version of this app on GitHub and puts it in place of the running one.
 //!
-//! `scripts/release` puts a list of the newest version there. A new version only gets in if it is signed with the key
+//! The release workflow (.github/workflows/release.yml) puts a list of the newest version there. A new version only gets in if it is signed with the key
 //! that belongs to `pubkey` in tauri.conf.json, for the very version the list names.
 
 use crate::system::COMPUTER;
@@ -30,8 +30,7 @@ fn explain(e: Error) -> String {
     use std::io::ErrorKind::{PermissionDenied, ReadOnlyFilesystem};
     match e {
         Error::Reqwest(_) | Error::Network(_) => format!("GitHub did not answer. Check if this {COMPUTER} is online, then try again."),
-        // The builds for Linux and Windows follow a while after the one for the Mac.
-        Error::TargetNotFound(_) | Error::TargetsNotFound(_) => "There is a new version, but not for this system yet. Try again in an hour.".into(),
+        Error::TargetNotFound(_) | Error::TargetsNotFound(_) => "There is a new version, but not for this system.".into(),
         Error::ReleaseNotFound => "GitHub has no version of the app to download right now.".into(),
         Error::Minisign(_) | Error::Base64(_) | Error::SignatureUtf8(_) | Error::SignedVersionMismatch { .. } | Error::MissingSignedVersion => {
             "The download is not signed with the key of this app, so it was not installed.".into()

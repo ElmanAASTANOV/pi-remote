@@ -1,83 +1,8 @@
 #!/bin/sh
-# Publishes a new version: raises its number, tests, builds, signs it and puts it on GitHub, where the app looks for it.
+# Starts a new version. GitHub tests, builds, signs and publishes it: see .github/workflows/release.yml.
 #   pnpm release patch|minor|major [what is new, one line each]
 # Without a text, the titles of the commits since the last version say what is new.
 set -eu
-cd "$(dirname "$0")/.."
-REPO=ElmanAASTANOV/pi-remote
-KEY="$HOME/.tauri/pi-remote.key"
-OUT=src-tauri/target/release/bundle
-UP=src-tauri/target/publish
-NUMBERS="package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock"
-stop() { echo "$*" >&2; exit 1; }
-
-KIND=${1:-}
-case "$KIND" in patch | minor | major) ;; *) stop 'Say how large the change is: pnpm release patch|minor|major' ;; esac
-[ -f "$KEY" ] || stop "The key to sign with is missing: $KEY"
-[ "$(cat "$KEY.pub")" = "$(node -p 'require("./src-tauri/tauri.conf.json").plugins.updater.pubkey')" ] || stop 'This key is not the one the app trusts, so nobody could install the update.'
-[ "$(git branch --show-current)" = main ] || stop 'Switch to main first.'
-[ -z "$(git status --porcelain)" ] || stop 'Commit your changes first.'
-gh auth status >/dev/null 2>&1 || stop 'Sign in to GitHub first: gh auth login'
-# Some networks block the normal port of SSH. GitHub also listens on 443.
-if ! GIT_SSH_COMMAND='ssh -o BatchMode=yes -o ConnectTimeout=8' git ls-remote -q origin main >/dev/null 2>&1; then
-  export GIT_SSH_COMMAND='ssh -o ConnectTimeout=8 -o HostName=ssh.github.com -o Port=443 -o HostKeyAlias=github.com'
-fi
-git fetch -q --tags origin main
-git merge-base --is-ancestor origin/main HEAD || stop 'GitHub has commits you do not have. Pull first.'
-
-OLD=$(node -p 'require("./package.json").version')
-NEW=$(node -e 'const [v, kind] = process.argv.slice(1); const [a, b, c] = v.split(".").map(Number)
-console.log(kind === "major" ? `${a + 1}.0.0` : kind === "minor" ? `${a}.${b + 1}.0` : `${a}.${b}.${c + 1}`)' "$OLD" "$KIND")
-if git rev-parse -q --verify "refs/tags/v$NEW" >/dev/null; then stop "Version $NEW is already there."; fi
-LAST=$(git describe --tags --abbrev=0 2>/dev/null || git rev-list --max-parents=0 HEAD | tail -n 1)
-NOTES=${2:-$(git log --format=%s "$LAST..HEAD")}
-[ -n "$NOTES" ] || stop 'Nothing has changed since the last version.'
-
-# Until the commit, a failure puts the old number back.
-trap 'git checkout -q -- $NUMBERS' EXIT
-trap 'exit 1' INT TERM
-node - "$OLD" "$NEW" <<'JS'
-const { readFileSync, writeFileSync } = require('fs')
-const [old, now] = process.argv.slice(2)
-const change = (file, from, to) => {
-  const text = readFileSync(file, 'utf8')
-  if (text.split(from).length !== 2) throw new Error(`${file} does not hold version ${old} once`)
-  writeFileSync(file, text.replace(from, () => to))
-}
-for (const file of ['package.json', 'src-tauri/tauri.conf.json']) change(file, `"version": "${old}"`, `"version": "${now}"`)
-for (const file of ['src-tauri/Cargo.toml', 'src-tauri/Cargo.lock']) change(file, `name = "pi-remote"\nversion = "${old}"`, `name = "pi-remote"\nversion = "${now}"`)
-JS
-
-echo "Testing and building version ${NEW}"
-pnpm check
-pnpm test
-scripts/with-rust cargo test --manifest-path src-tauri/Cargo.toml --lib
-rm -f "$OUT"/dmg/*.dmg "$OUT"/macos/*.tar.gz "$OUT"/macos/*.sig
-TAURI_SIGNING_PRIVATE_KEY=$KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD='' pnpm app:dmg --config '{"bundle":{"createUpdaterArtifacts":true}}'
-
-rm -rf "$UP"
-mkdir -p "$UP"
-cp "$OUT"/dmg/*.dmg "$UP/Pi-Remote.dmg"
-cp "$OUT/macos/Pi Remote.app.tar.gz" "$UP/Pi-Remote.app.tar.gz"
-printf '%s\n' "$NOTES" >"$UP/notes.txt"
-node - "$NEW" "$REPO" "$UP" "$OUT/macos/Pi Remote.app.tar.gz.sig" <<'JS'
-const { readFileSync, writeFileSync } = require('fs')
-const [version, repo, up, sig] = process.argv.slice(2)
-writeFileSync(`${up}/latest.json`, JSON.stringify({
-  version, notes: readFileSync(`${up}/notes.txt`, 'utf8').trim(), pub_date: new Date().toISOString(),
-  platforms: { 'darwin-aarch64': { signature: readFileSync(sig, 'utf8').trim(), url: `https://github.com/${repo}/releases/download/v${version}/Pi-Remote.app.tar.gz` } },
-}, null, 2) + '\n')
-JS
-
-printf '\nVersion %s, up from %s. What is new:\n%s\n\nPublish it for everyone? [y/N] ' "$NEW" "$OLD" "$NOTES"
-read -r YES || YES=n
-[ "$YES" = y ] || stop 'Not published. The number is back at the old one.'
-
-git commit -q -m "Release $NEW" -- $NUMBERS
-trap - EXIT
-git tag -a "v$NEW" -m "Pi Remote $NEW"
-git push -q --atomic origin main "v$NEW" || stop "The push failed. Undo with: git tag -d v$NEW && git reset --hard HEAD~1"
-gh release create "v$NEW" -R "$REPO" --verify-tag --title "Pi Remote $NEW" --notes-file "$UP/notes.txt" "$UP/Pi-Remote.dmg" "$UP/Pi-Remote.app.tar.gz" "$UP/latest.json" ||
-  stop "The files are not on GitHub yet. Try again with: gh release create v$NEW -R $REPO --verify-tag --title 'Pi Remote $NEW' --notes-file $UP/notes.txt $UP/Pi-Remote.dmg $UP/Pi-Remote.app.tar.gz $UP/latest.json"
-scripts/site
-echo "Version $NEW is out: https://github.com/$REPO/releases/latest"
+case "${1:-}" in patch | minor | major) ;; *) echo 'Say how large the change is: pnpm release patch|minor|major' >&2; exit 1 ;; esac
+gh workflow run release.yml --ref main -f "kind=$1" -f "notes=${2:-}"
+echo 'GitHub is at work. It takes about 45 minutes until everybody gets the new version: gh run list --workflow release.yml'
