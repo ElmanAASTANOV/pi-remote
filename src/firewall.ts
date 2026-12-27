@@ -1,6 +1,7 @@
 /** What the app knows about the device's firewall, and its changes. */
 import { create } from 'zustand'
 import { backend, toSshError } from './backend'
+import { guard } from './guard'
 import { doorsIn, PLACES, rulesOf, toggled, type Firewall, type NetApp, type Place, type Rule, type Way } from './probe/firewall'
 import { ask, askForAdmin, onDevice, tell, useApp } from './store'
 
@@ -139,11 +140,13 @@ export function saveRule(rule: Rule): Promise<boolean> {
   return apply({ ...f, own: f.own.some((r) => r.id === rule.id) ? f.own.map((r) => (r.id === rule.id ? rule : r)) : [...f.own, rule] })
 }
 
+export const dropRule = (id: string) => apply({ ...get().firewall!, own: get().firewall!.own.filter((r) => r.id !== id) })
+
 export function removeRule(rule: Rule) {
   ask({
     title: `Remove the rule "${rule.title}"?`,
     text: 'Then this port goes by what "New apps" says.',
-    answers: [{ label: 'Cancel' }, { label: 'Remove', run: () => { const f = get().firewall!; void apply({ ...f, own: f.own.filter((r) => r.id !== rule.id) }) } }],
+    answers: [{ label: 'Cancel' }, { label: 'Remove', run: () => void dropRule(rule.id) }],
   })
 }
 
@@ -165,12 +168,12 @@ export async function start(shut: number[]) {
   if (await apply({ ...withPorts(f, new Map(shut.map((p) => [p, []]))), on: true })) tell({ text: 'The firewall is on, and the Pi still answers.' })
 }
 
-export function askToStop() {
+export async function askToStop() {
   const f = get().firewall!
   const closed = doorsIn(f).filter((d) => d.open.length === 0).length
-  ask({
+  if (await guard({
     title: 'Turn off the firewall?',
-    text: `Then ${PLACES.home.in}${f.tailscale ? ', Tailscale' : ''} and whoever else gets as far as the Pi can use every port${closed ? `, also the ${closed === 1 ? 'one' : closed} you closed` : ''}. Your choices stay for the next time.`,
-    answers: [{ label: 'Cancel' }, { label: 'Turn off', run: () => void apply({ ...get().firewall!, on: false }) }],
-  })
+    button: 'Turn it off',
+    points: [`${PLACES.home.in[0]!.toUpperCase()}${PLACES.home.in.slice(1)}${f.tailscale ? ', Tailscale' : ''} and whoever else gets as far as the Pi can then use every port${closed ? `, also the ${closed === 1 ? 'one' : closed} you closed` : ''}.`, 'Your choices stay for the next time.'],
+  })) await apply({ ...get().firewall!, on: false })
 }

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { Entry } from './backend'
-import { crumbs, flipRight, fromBox, joinPath, lineEndsOf, modeText, parentOf, sortEntries, toBox, NOTHING, pick } from './files'
+import { crumbs, flipRight, freeName, isWithin, fromBox, joinPath, lineEndsOf, modeText, parentOf, sortEntries, toBox, NOTHING, pick } from './files'
 
 test('paths', () => {
   expect([joinPath('/', 'etc'), joinPath('/etc', 'cron.d')]).toEqual(['/etc', '/etc/cron.d'])
@@ -48,4 +48,13 @@ test('marks one, several and a range', () => {
   expect(names(pick(order, without, 'a', 'toggle'))).toBe('bda')
   expect(names(pick(order, NOTHING, 'c', 'range'))).toBe('c')
   expect(names(pick(['x', 'y'], b, 'y', 'range'))).toBe('y') // the start is no longer there
+})
+
+test('a name that is free', () => {
+  expect(freeName('notes.txt', new Set(['notes.txt', 'notes 2.txt']))).toBe('notes 3.txt')
+  expect([freeName('.bashrc', new Set()), freeName('photos', new Set())]).toEqual(['.bashrc 2', 'photos 2'])
+})
+
+test('knows what lies inside a folder', () => {
+  expect([isWithin('/a/b', '/a'), isWithin('/a', '/a'), isWithin('/ab', '/a'), isWithin('/a', '/')]).toEqual([true, true, false, true])
 })

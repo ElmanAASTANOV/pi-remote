@@ -12,7 +12,8 @@ export const takers = new Map<string, (paths: string[]) => void>()
 
 let over: HTMLElement | null = null
 
-function mark(next: HTMLElement | null) {
+/** Shows which place would take what is under the pointer. */
+export function mark(next: HTMLElement | null) {
   if (over === next) return
   over?.removeAttribute('data-over')
   next?.setAttribute('data-over', '')

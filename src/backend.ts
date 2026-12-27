@@ -156,6 +156,21 @@ export interface TrashItem extends Trashed {
   isFolder: boolean
 }
 
+export type ToolName =
+  | 'units' | 'unit' | 'unit-file' | 'boot' | 'tasks' | 'task-text' | 'task-save' | 'task' | 'timer' | 'cron'
+  | 'journal' | 'journal-facts' | 'journal-do'
+  | 'https-facts' | 'https' | 'cert-renew'
+  | 'disk-facts' | 'disk'
+  | 'hw-facts' | 'hw-set' | 'pins' | 'pin-set'
+  | 'ssh-facts' | 'ssh-port' | 'ssh-set' | 'ssh-user' | 'ssh-power' | 'ssh-key' | 'ssh-key-remove'
+
+/** The SSH keys of this Mac, only their public halves. */
+export interface MacKeys {
+  keys: { line: string; print: string }[]
+  /** The device lets this Mac in with one of them. */
+  works: boolean
+}
+
 export interface UploadRequest {
   upload: number
   /** Full paths on the Mac. */
@@ -236,6 +251,8 @@ export interface Backend {
   newFile(on: Target, folder: string, name: string): Promise<void>
   newFolder(on: Target, folder: string, name: string): Promise<void>
   rename(on: Target, folder: string, from: string, to: string): Promise<void>
+  /** Each item with its old and its new name. Never replaces anything. Gives back those that had to stay. */
+  moveItems(on: Target, folder: string, to: string, items: [string, string][]): Promise<Failure[]>
   setMode(on: Target, path: string, mode: string): Promise<void>
   readText(on: Target, path: string): Promise<TextFile>
   /** Gives back the new version. Fails with "changed" if the file is no longer at `version`, unless forced. */
@@ -316,6 +333,14 @@ export interface Backend {
   deleteUser(on: Target, name: string, withFiles: boolean, endPrograms: boolean): Promise<void>
   /** The text for readSpace. Looks at every folder, so it takes a while. */
   space(on: Target, path: string): Promise<string>
+  /** Runs one of the small scripts in src-tauri/src/tools and gives back what it prints. */
+  tool(on: Target, name: ToolName, args: string[], input?: string): Promise<string>
+  /** The same for one that goes on. Sends whole lines until stopWatch. Then it fails with "stopped". */
+  watchTool(on: Target, watch: number, name: ToolName, args: string[], onText: (text: string) => void): Promise<void>
+  /** With `make` this Mac first gets a key. */
+  macKeys(id: string, make: boolean): Promise<MacKeys>
+  /** Puts a text file into Downloads on this Mac and shows it in Finder. Gives back its full path. */
+  saveText(name: string, text: string): Promise<string>
   stopUpload(upload: number): void
   stokerState(id: string): Promise<StokerState>
   /** Also brings an older one up to date. Services that run start again, the others stay as they are. */
@@ -401,6 +426,7 @@ async function tauri(): Promise<Backend> {
     newFile: (on, folder, name) => invoke('new_file', { ...at(on), folder, name }),
     newFolder: (on, folder, name) => invoke('new_folder', { ...at(on), folder, name }),
     rename: (on, folder, from, to) => invoke('rename', { ...at(on), folder, from, to }),
+    moveItems: (on, folder, to, items) => invoke('move_items', { ...at(on), folder, to, items }),
     setMode: (on, path, mode) => invoke('set_mode', { ...at(on), path, mode }),
     readText: (on, path) => invoke('read_text', { ...at(on), path }),
     writeText: (on, path, text, version, force) => invoke('write_text', { ...at(on), path, text, version, force }),
@@ -468,6 +494,14 @@ async function tauri(): Promise<Backend> {
     setAdmin: (on, name, admin) => invoke('set_admin', { ...at(on), name, admin }),
     deleteUser: (on, name, withFiles, endPrograms) => invoke('delete_user', { ...at(on), name, withFiles, endPrograms }),
     space: (on, path) => invoke('space', { ...at(on), path }),
+    tool: (on, name, args, input) => invoke('tool', { ...at(on), name, args, input: input ?? null }),
+    watchTool(on, watch, name, args, onText) {
+      const text = new Channel<string>()
+      text.onmessage = onText
+      return invoke('watch_tool', { ...at(on), watch, name, args, text })
+    },
+    macKeys: (id, make) => invoke('mac_keys', { id, make }),
+    saveText: (name, text) => invoke('save_text', { name, text }),
     stopUpload: (upload) => void invoke('stop_upload', { upload }),
     stokerState: (id) => invoke('stoker_state', { id }),
     stokerInstall: (on) => invoke('stoker_install', at(on)),
@@ -540,6 +574,7 @@ function counted(b: Backend): Backend {
     newFile: (on, folder, name) => track(`Creating ${name}`, true, b.newFile(on, folder, name)),
     newFolder: (on, folder, name) => track(`Creating ${name}`, true, b.newFolder(on, folder, name)),
     rename: (on, folder, from, to) => track(`Renaming to ${to}`, true, b.rename(on, folder, from, to)),
+    moveItems: (on, folder, to, items) => track(`Moving ${several(items)} to ${last(to)}`, false, b.moveItems(on, folder, to, items)),
     setMode: (on, path, mode) => track(`Changing ${last(path)}`, true, b.setMode(on, path, mode)),
     readText: (on, path) => track(`Opening ${last(path)}`, false, b.readText(on, path)),
     writeText: (on, path, ...rest) => track(`Saving ${last(path)}`, false, b.writeText(on, path, ...rest)),

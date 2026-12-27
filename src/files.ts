@@ -7,6 +7,17 @@ export const TRASH = 'trash:'
 export const joinPath = (folder: string, name: string) => (folder === '/' ? `/${name}` : `${folder}/${name}`)
 export const parentOf = (path: string) => path.slice(0, path.lastIndexOf('/')) || '/'
 
+export const isWithin = (path: string, folder: string) => path === folder || path.startsWith(folder === '/' ? '/' : `${folder}/`)
+
+/** "notes.txt" becomes "notes 2.txt", or the next number that is free. */
+export function freeName(name: string, taken: ReadonlySet<string>): string {
+  const dot = name.lastIndexOf('.')
+  const [stem, end] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, '']
+  let n = 2
+  while (taken.has(`${stem} ${n}${end}`)) n++
+  return `${stem} ${n}${end}`
+}
+
 /** What is wrong with a name, or null. The device checks again. */
 export function nameProblem(name: string, taken: Entry[] = []): string | null {
   if (!name.trim()) return 'Enter a name'

@@ -3,6 +3,7 @@ import { Desktop } from './Desktop'
 import { DevicePicker } from './DevicePicker'
 import { Menu } from './Menu'
 import { LoginSheet, PasswordSheet } from './PasswordSheet'
+import { GuardSheet } from './GuardSheet'
 import { QuestionSheet } from './QuestionSheet'
 import { TrustSheet } from './TrustSheet'
 import { UpdateCard } from './UpdateCard'
@@ -25,6 +26,7 @@ export function App() {
       <FirewallSheet />
       <PasswordSheet />
       <QuestionSheet />
+      <GuardSheet />
       <Menu />
     </>
   )

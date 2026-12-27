@@ -65,7 +65,7 @@ export function UsersPage() {
 
 const value = (form: HTMLFormElement, name: string) => (form.elements.namedItem(name) as HTMLInputElement).value
 
-function NewUser({ close }: { close: () => void }) {
+export function NewUser({ close }: { close: () => void }) {
   const people = usePeople((s) => s.people)
   const [name, setName] = useState('')
   const [typed, setTyped] = useState(false)
@@ -99,7 +99,7 @@ function NewUser({ close }: { close: () => void }) {
   )
 }
 
-function NewPassword({ person, close }: { person: Person; close: () => void }) {
+export function NewPassword({ person, close }: { person: Person; close: () => void }) {
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   async function submit(e: FormEvent<HTMLFormElement>) {

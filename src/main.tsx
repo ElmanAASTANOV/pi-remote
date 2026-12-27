@@ -2,14 +2,20 @@ import '@xterm/xterm/css/xterm.css'
 import './styles.css'
 import './settings.css'
 import './services.css'
+import './manager.css'
 import './clock.css'
 import './bluetooth.css'
 import './firewall.css'
+import './ssh.css'
+import './hardware.css'
+import './disks.css'
+import './https.css'
 import './speed.css'
 import './update.css'
 import { createRoot } from 'react-dom/client'
 import { backend } from './backend'
 import { watchDrags } from './drag'
+import { APPS } from './ui/icons'
 import { restInBackground } from './rest'
 import { frontWindow, lastSession, loadDevices, openApp, openDevice, quit, refresh, requestClose, savers, switchUser, useApp } from './store'
 import { closeTab, newTab } from './tabs'
@@ -56,7 +62,7 @@ void backend.started().then(loadDevices).then(async () => {
   const again = before && useApp.getState().devices?.find((d) => d.id === before.device)
   if (again) {
     useApp.setState({ settingsPage: before.settingsPage })
-    await openDevice(again, before.windows)
+    await openDevice(again, before.windows.filter((w) => w.app in APPS)) // an older version may have had another app
     return void switchUser(before.as)
   }
   const name = await backend.autoOpen()

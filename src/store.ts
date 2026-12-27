@@ -6,8 +6,8 @@ import { readDevice, type DeviceInfo } from './probe/read'
 import { menuBar, useTextSize } from './textSize'
 import { forgetAnswers } from './waiting'
 
-export type AppName = 'files' | 'monitor' | 'settings' | 'jobs' | 'services' | 'terminal' | 'editor'
-export type SettingsPage = 'about' | 'network' | 'bluetooth' | 'firewall' | 'storage' | 'users' | 'time' | 'look' | 'updates'
+export type AppName = 'files' | 'monitor' | 'settings' | 'services' | 'terminal' | 'editor'
+export type SettingsPage = 'about' | 'network' | 'bluetooth' | 'firewall' | 'ssh' | 'hardware' | 'storage' | 'users' | 'time' | 'look' | 'updates'
 
 export interface Win {
   id: number
@@ -402,7 +402,7 @@ useApp.subscribe((now, before) => {
 // ---- windows ----
 
 let nextWindow = 1
-const SIZES: Record<AppName, [number, number]> = { files: [860, 520], monitor: [1120, 680], editor: [720, 500], settings: [860, 620], jobs: [860, 540], services: [1060, 700], terminal: [760, 470] }
+const SIZES: Record<AppName, [number, number]> = { files: [860, 520], monitor: [1120, 680], editor: [720, 500], settings: [880, 680], services: [1060, 700], terminal: [760, 470] }
 
 // A higher menu bar must not cover the top of a window, the only part to drag it by.
 useTextSize.subscribe(() => set(({ windows }) => ({ windows: windows.map((w) => (w.y < menuBar() ? { ...w, y: menuBar() } : w)) })))

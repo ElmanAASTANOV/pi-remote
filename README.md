@@ -79,9 +79,69 @@ It also works with other Linux machines you reach over SSH. Debian and systems m
       Keep your own Node apps and programs running. They start with the Pi and start again when they fail. <a href="#service-manager-and-stoker">Stoker</a>, a small program on the Pi, does the work.
     </td>
   </tr>
+  <tr>
+    <td valign="top">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/system-dark.webp"><img src="site/img/system-light.webp" alt="The list of system services, one of which failed"></picture>
+      <h3>System services</h3>
+      Everything systemd runs, in plain words. Start, stop or restart it, see why it failed, and choose what starts with the Pi.
+    </td>
+    <td valign="top">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/scheduled-dark.webp"><img src="site/img/scheduled-light.webp" alt="Jobs of the next 24 hours on a line, with a card for each"></picture>
+      <h3>Jobs and startup scripts</h3>
+      Write a script, choose when it runs, and see if it worked the last time. Lines of cron and timers of the system are there too.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/certificates-dark.webp"><img src="site/img/certificates-light.webp" alt="Apps with their https address, and a certificate with the days it has left"></picture>
+      <h3>https and certificates</h3>
+      With Tailscale, one switch gives an app an https address. You also see how long each certificate on the Pi lasts.
+    </td>
+    <td valign="top">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/logs-dark.webp"><img src="site/img/logs-light.webp" alt="The log of the whole Pi with errors in red"></picture>
+      <h3>Logs</h3>
+      All logs of the Pi in one place, live. Filter by service, time and how bad it is, or search.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/hardware-dark.webp"><img src="site/img/hardware-light.webp" alt="The 40 pins of the board, each in the colour of its job"></picture>
+      <h3>Pins and interfaces</h3>
+      See the 40 pins live and what each one does. Turn on I²C, SPI, 1-Wire or the serial port, and switch a pin by hand.
+    </td>
+    <td valign="top">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/ssh-dark.webp"><img src="site/img/ssh-light.webp" alt="The SSH page, with a lock between the Mac and the Pi"></picture>
+      <h3>SSH</h3>
+      Set up a key for your Mac, turn off passwords, or move the port. <a href="#dangerous-changes">You can't lock yourself out</a> by mistake.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/disk-dark.webp"><img src="site/img/disk-light.webp" alt="A USB disk with its two parts and free space"></picture>
+      <h3>Disks and their parts</h3>
+      Open, format, divide, enlarge and eject disks. The disk that the system runs from is safe from all of this.
+    </td>
+    <td valign="top">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/storage-dark.webp"><img src="site/img/storage-light.webp" alt="The memory card and a map of the largest folders"></picture>
+      <h3>Storage</h3>
+      What fills the card, on a map you can click.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/people-dark.webp"><img src="site/img/people-light.webp" alt="The users of the Pi, one of them open with its key"></picture>
+      <h3>Who may sign in</h3>
+      See every user, with what they get in and when they last did. Manage their keys, or keep somebody out with one switch.
+    </td>
+    <td valign="top">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/startup-dark.webp"><img src="site/img/startup-light.webp" alt="The last start of the Pi, with a card for each startup script"></picture>
+      <h3>Startup</h3>
+      See how long the Pi took to start and what held it up, and run your own scripts at each start.
+    </td>
+  </tr>
 </table>
 
-There is more: a calendar and the date and time of the Pi, restart and shut down from the menu at the top left, a processor that runs up to 5% faster, a terminal with tabs, scheduled jobs, windows side by side, a Dock that hides, and your own wallpaper. [Use it](#use-it) says where to find each.
+There is more: a calendar and the date and time of the Pi, restart and shut down from the menu at the top left, a processor that runs up to 5% faster, a terminal with tabs, windows side by side, a Dock that hides, and your own wallpaper. [Use it](#use-it) says where to find each.
 
 ## Install it
 
@@ -113,6 +173,7 @@ The page is [`site/index.html`](site/index.html), with its styles in [`site/styl
 | To do this | Do that |
 |---|---|
 | Upload files or folders | Drag them from Finder onto the desktop, a Files window or a folder in it |
+| Move files into a folder | Drag them onto it, on the desktop or in Files. Hold them over a folder to open it. Undo is in the message that follows |
 | Delete | Cmd-Backspace, or right-click and Move to Trash. Open the Trash in the Dock to put things back or empty it |
 | Mark several items | Cmd-click, Shift-click or Cmd-A |
 | Create a file or folder | Right-click on the desktop or in Files |
@@ -153,6 +214,15 @@ The page is [`site/index.html`](site/index.html), with its styles in [`site/styl
 | Open a service in the browser, or copy its address | Its address is under its name in Service Manager, with a button to copy it. On the service's page, click the address to open it |
 | Put a new version of your app on the Pi | Service Manager, click the service, then "Upload new version" |
 | Update Stoker | "Update now" at the top of Service Manager. It shows only when there is a newer one |
+| Start, stop or restart a service of the system | Service Manager, System services |
+| Run a script every day, every few minutes or at each start | Service Manager, Scheduled, "New job", or At startup, "New script" |
+| Pause or change a line of cron | Service Manager, Scheduled, below your jobs |
+| Read and save the logs of the Pi | Service Manager, Logs |
+| Give an app an https address | Service Manager, Certificates. The Pi needs Tailscale for it |
+| Sign in with a key, turn off passwords, change the SSH port | Settings, SSH |
+| Choose who may sign in over SSH, and manage their keys | Settings, SSH, People. The switch lets a user in or keeps them out. Click the user for keys, password and more |
+| Turn on I²C, SPI, 1-Wire or the serial port, or switch a pin | Settings, Hardware |
+| Format, divide, enlarge or eject a disk | Settings, Storage, "Manage…" on the disk |
 | Move around in the process list | Arrow keys. Left and Right close and open a branch, Cmd-Backspace asks to end it |
 
 ## Service Manager and Stoker
@@ -165,11 +235,27 @@ Service Manager keeps your own apps running on the Pi. When you open it the firs
 - It can pass a port on, such as 80 to 3000. This works for TCP. The form checks while you type if somebody else uses a port, and offers a free one.
 - A service with a port shows its address, such as `http://raspberrypi.local:3000`, ready to copy.
 - It shows CPU, memory, network and disk of each service. If the device can't count the network of a single service, the app shows "–".
-- It lists only services that Stoker runs. The System Monitor shows everything else.
+- "My apps" lists only services that Stoker runs. "System services" shows those of systemd.
 - The settings are files in `/etc/stoker/services`, one per service. On the Pi, `stoker help` shows how to do the same from a shell.
 - When the app brings a newer Stoker, it offers to update the one on the Pi. Services keep their settings, files and logs. What ran runs again, what was stopped stays so. If the new one does not start, the old one comes back.
 - After an update, and when the Pi starts, services start one after the other: the next one waits until the last has calmed down, 20 seconds at most.
 - "Remove Stoker from the device…" is in the menu with the three dots.
+
+### The other pages
+
+System services, Scheduled, At startup, Certificates and Logs work without Stoker. They need systemd, which Raspberry Pi OS and Debian have. Each page asks the Pi only while it is open, and nothing new keeps running there.
+
+- A job or a startup script is a timer and a service of systemd in `/etc/systemd/system`, with names that start with `pi-remote-`. Its script is in `/etc/pi-remote/tasks`. The Pi runs them without the app.
+- https goes through `tailscale serve`. Only your own devices in Tailscale can open the address. Your network has to allow https once, and the app shows the page for it. The plain address stays.
+- The app does not make certificates for names at home, such as `pi.local`, since browsers would warn about them.
+
+## Dangerous changes
+
+Some changes can break the Pi or lock you out: to turn off SSH or the firewall, stop a system service, format a disk, delete a user, and more. For these, a window says what will happen, and its button works only after 10 seconds. What nobody can bring back also wants a name typed in. Then the Pi asks for your password, if it has one for root.
+
+- **SSH:** the Pi tries a new port or a new way to sign in for 30 seconds. Pi Remote opens a new connection meanwhile. If it can't, the Pi takes the change back.
+- **Disks:** the Pi itself refuses to format, divide or erase the disk it runs from. Its last part can only grow.
+- **Pins:** the app switches a pin only after you allow it, and never one that an interface uses.
 
 ## Firewall
 

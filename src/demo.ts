@@ -18,6 +18,7 @@ import { demoMonitor } from './demoMonitor'
 import { demoPeople } from './demoPeople'
 import { demoServices } from './demoServices'
 import { demoSpeed } from './demoSpeed'
+import { demoTools } from './demoTools'
 import { demoTime } from './demoTime'
 import made from './probe/fixtures/made-up-zero2.txt?raw'
 
@@ -109,7 +110,10 @@ const services = demoServices(() => passwordGiven, (path, owner) => {
   if (!disk.has(path)) disk.set(path, node('folder', '', '750', owner))
 })
 
+const { stop: stopTool, ...tools } = demoTools(() => passwordGiven)
+
 const answers: Backend = {
+  ...tools,
   async trash(on, folder, names) {
     await check(on, folder, 'change')
     const moved = [], failed = []
@@ -217,6 +221,23 @@ const answers: Backend = {
       disk.set(next + path.slice(old.length), item)
     }
   },
+  async moveItems(on, folder, to, items) {
+    await check(on, folder, 'change')
+    if (!disk.has(to)) return failWith('missing', 'It is no longer there')
+    await check(on, to, 'change')
+    await wait(120)
+    const failed = []
+    for (const [from, name] of items) {
+      const [old, next] = [join(folder, from), join(to, name)]
+      if (!disk.has(old)) failed.push({ name: from, kind: 'missing' as const, message: 'It is no longer there' })
+      else if (disk.has(next)) failed.push({ name: from, kind: 'exists' as const, message: 'Something with this name is already there' })
+      else for (const [path, item] of under(old)) {
+        disk.delete(path)
+        disk.set(next + path.slice(old.length), item)
+      }
+    }
+    return failed
+  },
   async setMode(on, path, mode) {
     const item = disk.get(path)!
     if (!mine(on, path)) return denied()
@@ -245,6 +266,7 @@ const answers: Backend = {
   ...monitor,
   ...services,
   stopWatch: (watch) => {
+    if (stopTool(watch)) return
     if (stopBluetooth(watch)) return
     monitor.stopWatch(watch)
     services.stopServiceWatch(watch)
@@ -335,7 +357,7 @@ const answers: Backend = {
 }
 
 /** What the device itself answers. All else the Mac does without asking it. */
-const FAR = ['readDevice', 'listFolder', 'newFile', 'newFolder', 'rename', 'setMode', 'readText', 'writeText', 'trash', 'deleteForever', 'listTrash', 'putBack', 'emptyTrash', 'givePassword', 'openShell', 'upload', 'processDetails', 'processLog', 'endProcesses', 'wifi', 'wifiDetails', 'wifiPassword', 'editWifi', 'saveWifi', 'setWifiPassword', 'changeWifi', 'joinWifi', 'users', 'addUser', 'setUserPassword', 'setAdmin', 'deleteUser', 'bluetooth', 'changeBluetooth', 'speed', 'testSpeed', 'settleSpeed', 'timeFacts', 'setTimeZone', 'setAutoTime', 'setClock', 'power', 'space', 'stokerState', 'stokerInstall', 'stokerUninstall', 'stokerCall', 'folderSize'] as const
+const FAR = ['readDevice', 'listFolder', 'newFile', 'newFolder', 'rename', 'moveItems', 'tool', 'macKeys', 'setMode', 'readText', 'writeText', 'trash', 'deleteForever', 'listTrash', 'putBack', 'emptyTrash', 'givePassword', 'openShell', 'upload', 'processDetails', 'processLog', 'endProcesses', 'wifi', 'wifiDetails', 'wifiPassword', 'editWifi', 'saveWifi', 'setWifiPassword', 'changeWifi', 'joinWifi', 'users', 'addUser', 'setUserPassword', 'setAdmin', 'deleteUser', 'bluetooth', 'changeBluetooth', 'speed', 'testSpeed', 'settleSpeed', 'timeFacts', 'setTimeZone', 'setAutoTime', 'setClock', 'power', 'space', 'stokerState', 'stokerInstall', 'stokerUninstall', 'stokerCall', 'folderSize'] as const
 
 export const demo: Backend = ping
   ? { ...answers, ...Object.fromEntries(FAR.map((name) => [name, async (...all: unknown[]) => { await wait(ping); return (answers[name] as (...all: unknown[]) => unknown)(...all) }])) }

@@ -60,6 +60,8 @@ export interface Job {
   schedule: string | null
   /** Next run when the device was read, in milliseconds since 1970. Null when there is none. */
   next: number | null
+  /** Missing in copies saved by older versions of the app. */
+  paused?: boolean
 }
 
 export interface DeviceInfo {
@@ -225,7 +227,7 @@ function mountOf(p: Json): string | null {
   return null
 }
 
-function readDisks(lsblk: string, cards: string): Disk[] {
+export function readDisks(lsblk: string, cards: string): Disk[] {
   const devices: Json[] = json(lsblk)?.blockdevices ?? []
   const cardOf = (name: string) => {
     const [, type, made, maker, ...words] = cards.split('\n').map((l) => l.split(' ')).find((l) => l[0] === name) ?? []
@@ -278,7 +280,8 @@ function readCron(sections: Section[], clock: DeviceInfo['clock'], me: string): 
         line: cron.line,
         scripts: inFolder,
         schedule: cron.schedule,
-        next: runAfter(cron.schedule, clock.now, clock),
+        next: cron.paused ? null : runAfter(cron.schedule, clock.now, clock),
+        paused: cron.paused,
       })
     }
   }

@@ -58,6 +58,7 @@
 .sm-links .url { min-width: 0; font-weight: 550; overflow-wrap: anywhere; text-align: left; color: #fff; }
 .sm-links .url:hover:not(:disabled) { text-decoration: underline; }
 .sm-links .url:disabled { opacity: .75; }
+.sm-links .link { color: #ffcfa0; }
 .sm-links small { padding-right: 6px; color: #e9d7cb; }
 .sm-hero .sm-phase { color: #fff; }
 .sm-hero .tile { border-radius: 27%; }
@@ -71,7 +72,7 @@
 
 /* the services */
 .sm-units { display: grid; gap: 9px; }
-.sm-unit { position: relative; display: grid; grid-template-columns: auto minmax(calc(150 * var(--px)), 1.7fr) repeat(4, minmax(calc(84 * var(--px)), 1fr)) calc(106 * var(--px)) calc(66 * var(--px)); align-items: center; gap: 0 15px; padding: 12px 14px; border-radius: 16px; background: var(--lift); box-shadow: var(--raised); transition: transform .15s, box-shadow .15s; }
+.sm-unit { position: relative; display: grid; grid-template-columns: auto minmax(calc(130 * var(--px)), 1.7fr) repeat(4, minmax(calc(70 * var(--px)), 1fr)) calc(106 * var(--px)) calc(66 * var(--px)); align-items: center; gap: 0 12px; padding: 12px 14px; border-radius: 16px; background: var(--lift); box-shadow: var(--raised); transition: transform .15s, box-shadow .15s; }
 .sm-unit:hover { transform: translateY(-1px); box-shadow: var(--raised), 0 0 0 1.5px color-mix(in srgb, var(--ember2) 55%, transparent); }
 .sm-unit:is(.is-failed, .is-waiting) { background: linear-gradient(90deg, color-mix(in srgb, var(--bad) 11%, transparent), transparent 55%), var(--lift); }
 .sm-unit.is-stopped .tile { filter: grayscale(1); opacity: .65; }

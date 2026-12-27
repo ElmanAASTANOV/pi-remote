@@ -7,6 +7,7 @@ import { age } from '../format'
 import { openMonitor, useMonitor } from '../monitor'
 import { frontWindow, openApp, openFromDock, ownWindows, refresh, showMenu, useApp, type AppName } from '../store'
 import { newTab } from '../tabs'
+import { Carry } from './Carry'
 import { ClockMenu } from './Clock'
 import { Away, DeviceMenu } from './DeviceMenu'
 import { DesktopItems } from './DesktopItems'
@@ -14,7 +15,6 @@ import { Editor } from './Editor'
 import { explain } from './errors'
 import { Files } from './Files'
 import { APPS, AppIcon, Icon, TrashIcon } from './icons'
-import { Jobs } from './Jobs'
 import { Monitor } from './Monitor'
 import { Toast, Uploads } from './Notices'
 import { Services } from './Services'
@@ -50,7 +50,6 @@ export function Desktop() {
           {w.app === 'editor' && <Editor win={w} active={w.id === front?.id} />}
           {w.app === 'monitor' && <Monitor win={w} active={w.id === front?.id} />}
           {w.app === 'settings' && <Settings />}
-          {w.app === 'jobs' && <Jobs />}
           {w.app === 'services' && <Services win={w} />}
           {w.app === 'terminal' && <Terminal win={w} active={w.id === front?.id} />}
         </Window>
@@ -58,6 +57,7 @@ export function Desktop() {
       <Uploads />
       <div className="stack"><Banner /><Toast /></div>
       <Dock />
+      <Carry />
       <Away />
     </div>
   )
@@ -126,7 +126,7 @@ function Dock() {
         )
       })}
       <hr />
-      <button aria-label={inTrash ? `Trash, ${inTrash} ${inTrash === 1 ? 'item' : 'items'}` : 'Trash, empty'} onClick={openTrash}
+      <button aria-label={inTrash ? `Trash, ${inTrash} ${inTrash === 1 ? 'item' : 'items'}` : 'Trash, empty'} data-trash onClick={openTrash}
         onContextMenu={(e) => showMenu(e, [{ label: 'Open', run: openTrash }, null, { label: 'Empty Trash…', disabled: !inTrash, run: () => askToEmpty(null, inTrash, as) }])}>
         <span className="tip">Trash</span>
         <TrashIcon full={inTrash > 0} />

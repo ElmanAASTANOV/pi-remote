@@ -162,3 +162,45 @@ fn a_full_disk_leaves_the_old_text_in_place() {
     assert!(result.unwrap_err().message.contains("no space left"));
     assert_eq!((after.as_str(), left), ("precious\n", 1));
 }
+
+#[test]
+fn moves_into_folders_without_loss() {
+    let (b, d, dir) = setup("moves");
+    let sh = |script: &str| on_pi(&b, &format!("\ncd \"$1\" || exit\n{script}"), &[&dir]);
+    let mv = |from: &str, to: &str, items: &[(&str, &str)]| {
+        let items: Vec<_> = items.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect();
+        b.ssh.move_items(&d, &format!("{dir}{from}"), &if to.starts_with("//") { to[1..].to_string() } else { format!("{dir}{to}") }, &items)
+    };
+    sh("mkdir -p in/deep '* odd' same; echo a > -a; echo b > 'b\"$(id)'; echo new > c; echo old > in/c; ln -s in link; ln -s nowhere broken; echo x > in/deep/x");
+
+    // Awkward names, a link to a folder as the target, and a link that points nowhere.
+    assert!(mv("", "/link", &[("-a", "-a"), ("b\"$(id)", "b\"$(id)"), ("broken", "broken")]).unwrap().is_empty());
+    assert_eq!(sh("cat in/-a 'in/b\"$(id)'; readlink in/broken; ls -A | wc -l"), "a\nb\nnowhere\n5");
+
+    // What is there stays. A new name makes room.
+    let failed = mv("", "/in", &[("c", "c"), ("* odd", "* odd"), ("gone", "gone")]).unwrap();
+    assert_eq!(failed.iter().map(|f| (f.name.as_str(), f.kind.clone())).collect::<Vec<_>>(), [("c", ErrorKind::Exists), ("gone", ErrorKind::Missing)]);
+    assert_eq!(sh("cat c in/c; ls -d 'in/* odd'"), "new\nold\nin/* odd");
+    assert!(mv("", "/in", &[("c", "c 2")]).unwrap().is_empty());
+    assert_eq!(sh("cat 'in/c 2'"), "new");
+
+    // Not into itself, also by way of a link, and not the home folder.
+    for to in ["/in", "/in/deep", "/link"] {
+        assert!(mv("", to, &[("in", "in")]).unwrap()[0].message.contains("into itself"), "{to}");
+    }
+    assert_eq!(sh("cat in/deep/x"), "x");
+    let home = b.ssh.move_items(&d, "/home", &dir, &[("pi".into(), "pi".into())]);
+    assert_eq!(home.unwrap_err().kind, ErrorKind::Denied);
+
+    // To another disk and back.
+    let other = on_pi(&b, "\nmktemp -d /dev/shm/pi-remote-test-XXXXXX", &[]);
+    b.litter.lock().unwrap().push(other.clone());
+    assert!(mv("", &format!("/{other}"), &[("in", "in")]).unwrap().is_empty());
+    assert_eq!(on_pi(&b, "\ncat \"$1/in/deep/x\"", &[&other]), "x");
+    assert_eq!(sh("ls -d in 2>/dev/null || echo gone"), "gone");
+
+    // A folder of somebody else names who may help.
+    let denied = b.ssh.move_items(&d, &dir, "/etc", &[("same".into(), "same".into())]).unwrap_err();
+    assert_eq!((denied.kind, denied.helper.as_deref()), (ErrorKind::Denied, Some("root")));
+    assert_eq!(b.ssh.move_items(&d, &dir, &format!("{dir}/none"), &[("same".into(), "same".into())]).unwrap_err().kind, ErrorKind::Missing);
+}

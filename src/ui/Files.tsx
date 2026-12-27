@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { createItem, openEntry, renameItem, trashItems } from '../actions'
 import { backend, toSshError, type Entry, type SshError } from '../backend'
+import { press, useCarried } from '../carry'
 import { crumbs, howFrom, joinPath, modeText, NOTHING, opensAs, parentOf, pick, sortEntries, TRASH, type Picked, type SortKey } from '../files'
 import { readFolder, useFolder } from '../folders'
 import { bytes, deviceTime } from '../format'
@@ -125,6 +126,25 @@ export function Files({ win, active }: { win: Win; active: boolean }) {
   const canWrite = !!folder?.writable && !blocked
   const here = blocked ? wanted : (folder?.path ?? (wanted || home || '/'))
   const actingUser = as ?? user
+  const main = useRef<HTMLDivElement>(null)
+  /** The items of this folder that are being dragged right now. */
+  const carried = useCarried((s) => (s.load && !s.ends && s.load.folder === here && s.load.as === as ? s.load.entries : null))
+
+  // Something dragged has rested on a folder for a while.
+  const goLate = useRef(go)
+  goLate.current = go
+  useEffect(() => {
+    const opens = (e: Event) => goLate.current((e as CustomEvent<string>).detail)
+    const el = main.current!
+    el.addEventListener('opens', opens)
+    return () => el.removeEventListener('opens', opens)
+  }, [])
+
+  const grab = (e: Entry) => {
+    const all = (picked.names.has(e.name) ? chosen : [e]).filter((i) => i.usable)
+    if (!picked.names.has(e.name)) setPicked(pick(order, NOTHING, e.name, 'one'))
+    return all.length ? { folder: here, entries: all, as } : null
+  }
 
   useEffect(() => {
     if (active && !naming) list.current?.focus({ preventScroll: true })
@@ -203,10 +223,10 @@ export function Files({ win, active }: { win: Win; active: boolean }) {
   const dropHere = { 'data-drop': blocked ? undefined : here, 'data-as': as ?? undefined }
 
   return (
-    <div className="split files" onKeyDown={onKey}>
+    <div className="split files" ref={main} onKeyDown={onKey}>
       <nav className="sidebar">
         {PLACES.map((p) => (
-          <button key={p.name} aria-current={(inTrash ? p.path === TRASH : (p.path || home) === here) ? 'page' : undefined} onClick={() => go(p.path)}>
+          <button key={p.name} aria-current={(inTrash ? p.path === TRASH : (p.path || home) === here) ? 'page' : undefined} {...(p.path === TRASH ? { 'data-trash': '' } : { 'data-drop': p.path || home || undefined, 'data-as': as ?? undefined, 'data-opens': '' })} onClick={() => go(p.path)}>
             <Icon name={p.icon} /> {p.name}
           </button>
         ))}
@@ -218,7 +238,7 @@ export function Files({ win, active }: { win: Win; active: boolean }) {
           <button aria-label="Forward" disabled={trail.at === trail.paths.length - 1} onClick={() => step(1)}><Icon name="chevron" /></button>
           <button aria-label="Folder above" disabled={inTrash || here === '/'} onClick={() => go(parentOf(here))}><Icon name="up" /></button>
           <nav className="crumbs" aria-label="Path">
-            {inTrash ? <button>Trash</button> : crumbs(here).map((c) => <button key={c.path} onClick={() => go(c.path)}>{c.name}</button>)}
+            {inTrash ? <button>Trash</button> : crumbs(here).map((c) => <button key={c.path} data-drop={c.path} data-as={as ?? undefined} data-opens="" onClick={() => go(c.path)}>{c.name}</button>)}
           </nav>
           {loading && !inTrash && <span className="spinner" />}
           {!inTrash && (
@@ -262,9 +282,10 @@ export function Files({ win, active }: { win: Win; active: boolean }) {
                 <div className="entry"><Icon name={naming.type} /><NameBox fresh start={naming.type === 'file' ? 'untitled.txt' : 'untitled folder'} finish={finishNaming} cancel={() => setNaming(null)} /></div>
               )}
               {shown.map((e) => (
-                <div key={e.name} role="option" aria-selected={picked.names.has(e.name)} className={`entry${e.name.startsWith('.') ? ' faint' : ''}${folder?.waiting.has(e.name) ? ' sent' : ''}`}
+                <div key={e.name} role="option" aria-selected={picked.names.has(e.name)} className={`entry${e.name.startsWith('.') ? ' faint' : ''}${folder?.waiting.has(e.name) ? ' sent' : ''}${carried?.some((c) => c.name === e.name) ? ' carried' : ''}`}
                   data-at={picked.at === e.name ? '' : undefined}
-                  {...(opensAs(e) === 'folder' && e.usable ? { ...dropHere, 'data-drop': joinPath(here, e.name) } : {})}
+                  {...(opensAs(e) === 'folder' && e.usable ? { ...dropHere, 'data-drop': joinPath(here, e.name), 'data-opens': '' } : {})}
+                  onPointerDown={(ev) => !naming && press(ev, () => grab(e))}
                   onClick={(ev) => { ev.stopPropagation(); setPicked(pick(order, picked, e.name, howFrom(ev))) }}
                   onDoubleClick={() => open(e)} onContextMenu={(ev) => onMenu(ev, e)}>
                   <Icon name={opensAs(e) === 'folder' ? 'folder' : e.kind === 'link' ? 'link' : 'file'} />
@@ -291,7 +312,7 @@ export function Files({ win, active }: { win: Win; active: boolean }) {
           </>
         )}
       </div>
-      {entry && !inTrash && !blocked && (
+      {entry && !carried && !inTrash && !blocked && (
         <Permissions key={`${here}/${entry.name}/${entry.mode}`} entry={entry} path={joinPath(here, entry.name)} as={as} actAs={actAs}
           open={() => open(entry)} rename={canWrite ? () => startRename(entry) : null} remove={canWrite ? () => toTrash([entry]) : null} />
       )}

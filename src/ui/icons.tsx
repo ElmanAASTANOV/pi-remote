@@ -26,6 +26,7 @@ const PATHS = {
   trash: <path d="M4 5.5h12M8 5.5V3.8h4v1.7M5.5 5.5l.8 11h7.4l.8-11M8.5 8.5v5M11.5 8.5v5" />,
   putBack: <path d="M7 4 3.5 7.5 7 11M4 7.5h7.5a4.5 4.5 0 0 1 0 9H8" />,
   lock: <><rect x="5" y="9" width="10" height="7.5" rx="1.6" /><path d="M7 9V6.8a3 3 0 0 1 6 0V9" /></>,
+  key: <><circle cx="6.6" cy="13.400" r="3.600" /><path d="m9.200 10.800 7-7M13.200 6.800l2.400 2.400M11.200 8.800l1.500 1.500" /></>,
   shield: <path d="M10 2.8 16 5v4.6c0 3.600-2.400 6.300-6 7.600-3.600-1.300-6-4-6-7.600V5zM7.300 9.900l2 2 3.500-3.700" />,
   mesh: <><circle cx="10" cy="4.800" r="2" /><circle cx="4.800" cy="14.200" r="2" /><circle cx="15.200" cy="14.200" r="2" /><path d="M9 6.600 5.800 12.400M11 6.600l3.200 5.800M6.800 14.200h6.400" /></>,
   person: <><circle cx="10" cy="7" r="3.2" /><path d="M4 16.5a6 6 0 0 1 12 0" /></>,
@@ -109,7 +110,6 @@ export const APPS: Record<AppName, { title: string }> = {
   monitor: { title: 'System Monitor' },
   editor: { title: 'Text Editor' },
   settings: { title: 'Settings' },
-  jobs: { title: 'Scheduled Jobs' },
   services: { title: 'Service Manager' },
   terminal: { title: 'Terminal' },
 }
@@ -134,11 +134,6 @@ export function AppIcon({ app }: { app: AppName }) {
         <g stroke="#fff" strokeWidth="4" strokeLinecap="round">
           <path d="M15 21h34M15 32h34M15 43h34" opacity=".55" />
           <g fill="#fff" stroke="none"><circle cx="40" cy="21" r="5.5" /><circle cx="23" cy="32" r="5.5" /><circle cx="35" cy="43" r="5.5" /></g>
-        </g>
-      )}
-      {app === 'jobs' && (
-        <g fill="none" stroke="#2c3440" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="32" cy="32" r="18" /><path d="M32 21v11" /><path d="m32 32 8 5" stroke="#d9622b" />
         </g>
       )}
       {app === 'services' && (
@@ -176,7 +171,7 @@ export function ItemIcon({ folder, link }: { folder: boolean; link: boolean }) {
   return (
     <svg className="item-icon" viewBox="0 0 64 56" aria-hidden="true">
       {folder ? (
-        <><path d="M6 12a5 5 0 0 1 5-5h13l6 6h23a5 5 0 0 1 5 5v5H6z" fill="#c47a2c" /><rect x="6" y="18" width="52" height="33" rx="5" fill="#eba750" /></>
+        <><path d="M6 12a5 5 0 0 1 5-5h13l6 6h23a5 5 0 0 1 5 5v5H6z" fill="#c47a2c" /><rect className="front" x="6" y="18" width="52" height="33" rx="5" fill="#eba750" /></>
       ) : (
         <><path d="M15 7a4 4 0 0 1 4-4h18l12 12v34a4 4 0 0 1-4 4H19a4 4 0 0 1-4-4z" fill="#fdfcf8" stroke="#00000026" /><path d="M37 3v9a3 3 0 0 0 3 3h9z" fill="#d9d5ca" /><path d="M22 25h20M22 32h20M22 39h13" stroke="#a9b3ba" strokeWidth="2.6" strokeLinecap="round" /></>
       )}

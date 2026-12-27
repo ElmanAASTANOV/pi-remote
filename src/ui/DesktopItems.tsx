@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
 import { createItem, openEntry, renameItem, trashItems } from '../actions'
 import type { Entry } from '../backend'
+import { desktopSpot, drop, hover, letGo, useCarried } from '../carry'
 import { howFrom, NOTHING, opensAs, joinPath, pick, sortEntries, type Picked } from '../files'
 import { useFolder } from '../folders'
 import { layOut, savePlaces, settle, useSavedPlaces, type Place, type Places } from '../places'
@@ -25,15 +26,17 @@ export function DesktopItems() {
   const [picked, setPicked] = useState<Picked>(NOTHING)
   const [naming, setNaming] = useState<Naming | null>(null)
   const layer = useRef<HTMLDivElement>(null)
+  const folder = home && desktopFolder()
   const area = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
+  /** Over a window or the Dock, the picture at the pointer takes over from the icons. */
+  const away = useCarried((s) => s.shown && s.load?.folder === folder)
   const [drag, setDrag] = useState<{ names: ReadonlySet<string>; x: number; y: number } | null>(null)
   /** The press that may become a drag. */
   const press = useRef<{ name: string; x: number; y: number; names: ReadonlySet<string> | null } | null>(null)
   /** True after a drag, until the click that ends it has passed. */
   const dragged = useRef(false)
   const device = useApp((s) => s.device?.id)
-  const folder = home && desktopFolder()
   const known = useFolder(as, folder)
   const ready = live && folder !== null
 
@@ -97,16 +100,42 @@ export function DesktopItems() {
       layer.current?.focus()
     }
     setDrag({ names: p.names, x, y })
+    const load = loadOf(p.names)
+    if (load) hover(load, e.clientX, e.clientY, false)
   }
+
+  const loadOf = (names: ReadonlySet<string>) => (ready ? { folder, as, entries: shown.filter((e) => names.has(e.name) && e.usable) } : null)
+
+  // Items that come from a Files window land where the pointer is.
+  useEffect(() => {
+    desktopSpot.put = (names, x, y) => {
+      if (!device || !folder) return
+      const box = area.current!.getBoundingClientRect()
+      const next: Places = Object.fromEntries(shown.map(({ name }) => [name, Object.hasOwn(saved, name) ? saved[name]! : places.get(name)!]))
+      const others = Object.values(next)
+      for (const name of names) {
+        next[name] = settle({ col: (box.right - x - cell / 2) / step, row: (y - box.top - cell / 2) / step }, others, room)
+        others.push(next[name]!)
+      }
+      savePlaces(device, folder, next)
+    }
+    return () => void (desktopSpot.put = null)
+  })
 
   function stopDrag() {
     press.current = null
     setDrag(null)
+    letGo()
   }
 
   function onRelease(e: PointerEvent) {
     const names = press.current?.names
+    const load = names && loadOf(names)
     const [x, y] = press.current ? [e.clientX - press.current.x, e.clientY - press.current.y] : [0, 0]
+    if (load && drop(load, e.clientX, e.clientY)) {
+      press.current = null
+      return setDrag(null)
+    }
     stopDrag()
     if (!names || !device || !folder) return
     // Under a window nobody would find them again, so they go back.
@@ -187,7 +216,7 @@ export function DesktopItems() {
         {shown.map((e) => {
           const isFolder = opensAs(e) === 'folder'
           return (
-            <div key={e.name} className={`item${known?.waiting.has(e.name) ? ' sent' : ''}${drag?.names.has(e.name) ? ' dragged' : ''}`} style={at(e.name)} role="option" aria-selected={picked.names.has(e.name)} title={e.name}
+            <div key={e.name} className={`item${known?.waiting.has(e.name) ? ' sent' : ''}${drag?.names.has(e.name) ? (away ? ' dragged away' : ' dragged') : ''}`} style={at(e.name)} role="option" aria-selected={picked.names.has(e.name)} title={e.name}
               data-drop={ready && isFolder && e.usable ? joinPath(folder, e.name) : undefined} data-as={as ?? undefined}
               onPointerDown={(ev) => onPress(ev, e.name)} onPointerMove={onMove} onPointerUp={onRelease} onPointerCancel={stopDrag}
               onClick={(ev) => { ev.stopPropagation(); if (!dragged.current) setPicked(pick(order, picked, e.name, howFrom(ev))) }}

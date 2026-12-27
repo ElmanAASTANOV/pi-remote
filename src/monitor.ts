@@ -1,6 +1,7 @@
 /** The live side of the System Monitor: starts and stops the readings and keeps what they add up to. */
 import { create } from 'zustand'
 import { backend, newWatch, toSshError } from './backend'
+import { guard } from './guard'
 import { branch } from './probe/processes'
 import { observe, type Observed, type Process } from './probe/monitor'
 import { ask, fileName, onDevice, openApp, tell, useApp } from './store'
@@ -120,8 +121,21 @@ export function askToEnd(p: Process, withAll = false) {
   const others = [...new Set(all.map((x) => x.user).filter((u) => u && u !== user))]
   const below = branch(get().now?.processes ?? [], p.pid).length - 1
   const cancel = { label: 'Cancel' }
-  const forceQuit = { label: 'Force quit', run: () => void end(p, all, true) }
-  const quit = { label: 'Quit', run: () => void end(p, all, false) }
+  // What root runs is mostly the system itself, and this Mac may need it to get in.
+  const go = async (force: boolean) => {
+    if ((link || others.includes('root')) && !(await guard({
+      title: `${force ? 'Force' : 'Ask'} ${p.name} to quit?`,
+      button: force ? 'Force it to quit' : 'End it',
+      points: [
+        link ? 'The app reaches the device through this. You may be locked out until the device starts again.' : 'Root runs it, so it may be a part of the system. Something else may stop with it.',
+        ...(force ? ['It gets no time to save its work.'] : []),
+        ...(p.service ? [`It is part of ${p.service.name}. To stop it for longer, use System services in Service Manager.`] : []),
+      ],
+    }))) return
+    await end(p, all, force)
+  }
+  const forceQuit = { label: 'Force quit', run: () => void go(true) }
+  const quit = { label: 'Quit', run: () => void go(false) }
   ask({
     title: withAll ? `End ${p.name} and ${all.length - 1} ${all.length === 2 ? 'subprocess' : 'subprocesses'}?` : `End ${p.name}?`,
     text: [

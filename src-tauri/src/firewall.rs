@@ -4,18 +4,15 @@
 //! runs on trial: the device takes it back after 30 seconds, unless this Mac reaches it over a new connection and says
 //! that it may stay. The script that does this on the device is firewall.sh. It also puts the rules back at each start.
 
-use crate::devices::{Device, RunAs};
+use crate::devices::Device;
 use crate::ssh::{now_ms, ErrorKind, Ssh, SshError};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
-use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 const SCRIPT: &str = include_str!("firewall.sh");
-/// Shorter than the 30 seconds of the device, so our own word comes first.
-const PATIENCE: Duration = Duration::from_secs(24);
 /// The first Stoker that tells the firewall when it starts a service.
 const STOKER_TELLS: [u32; 3] = [0, 1, 3];
 
@@ -702,31 +699,9 @@ impl Ssh {
         self.confirm_firewall(device, &trial)
     }
 
-    /// Knocks at the front door like anybody else, since the connection that is open already proves nothing.
     fn confirm_firewall(&self, device: &Device, trial: &str) -> Result<(), SshError> {
         let since = Instant::now();
-        let mut says;
-        loop {
-            let mut command = self.own_connection(device, &["-o", "ConnectTimeout=5", "-o", "ServerAliveInterval=3", "-o", "ServerAliveCountMax=2"]);
-            command.arg(Self::script_line(device, SETTLE, &["keep", trial]));
-            let failed = |e: std::io::Error| SshError::other(format!("Can't run ssh: {e}"));
-            let mut child = command.stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::piped()).spawn().map_err(failed)?;
-            use std::io::Write;
-            let _ = child.stdin.take().unwrap().write_all(&Self::input_start(device));
-            let output = child.wait_with_output().map_err(failed)?;
-            says = String::from_utf8_lossy(&output.stderr).trim().to_string();
-            match output.status.code() {
-                Some(0) => return Ok(()),
-                Some(255) if since.elapsed() < PATIENCE => std::thread::sleep(Duration::from_millis(500)),
-                Some(255) => break,
-                Some(30) if device.run_as.as_ref().is_some_and(|r| r.password.is_some()) => {
-                    // Its sudo wants no password.
-                    let user = device.run_as.as_ref().unwrap().user.clone();
-                    return self.confirm_firewall(&Device { run_as: Some(RunAs { user, password: None }), ..device.clone() }, trial);
-                }
-                _ => break,
-            }
-        }
+        let Err(says) = self.keep_if_reached(device, &[], SETTLE, trial) else { return Ok(()) };
         // The old connection may still stand. Then there is no need to wait for the device to do it by itself.
         let undone = self.script(device, SETTLE, &["undo", trial], b"");
         match undone.map(|o| o.status.code()) {

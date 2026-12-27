@@ -157,13 +157,19 @@ export interface CronLine {
   user: string | null
   command: string
   line: string
+  /** Pi Remote put a mark in front of the line, so cron skips it. */
+  paused: boolean
 }
+
+export const PAUSED = '#pi-remote-paused# '
 
 /** Reads a crontab. Files in /etc name a user before the command, a user's own crontab does not. */
 export function parseCrontab(text: string, namesUser: boolean): CronLine[] {
   const jobs: CronLine[] = []
   for (const raw of text.split('\n')) {
-    const line = raw.trim()
+    const whole = raw.trim()
+    const paused = whole.startsWith(PAUSED)
+    const line = paused ? whole.slice(PAUSED.length) : whole
     if (!line || line.startsWith('#') || /^["']?\w+["']?\s*=/.test(line)) continue
     const match = (line.startsWith('@') ? /^(@\w+)\s+(.*)$/ : /^((?:\S+\s+){4}\S+)\s+(.*)$/).exec(line)
     if (!match) continue
@@ -175,7 +181,7 @@ export function parseCrontab(text: string, namesUser: boolean): CronLine[] {
       user = split[1]!
       command = split[2]!
     }
-    jobs.push({ schedule: match[1]!.replace(/\s+/g, ' '), user, command, line })
+    jobs.push({ schedule: match[1]!.replace(/\s+/g, ' '), user, command, line: whole, paused })
   }
   return jobs
 }

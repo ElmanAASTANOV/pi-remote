@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { bytes, percent, rate } from '../format'
 import { configOf, doorsOf, draftOf, shortSpan, titleOf, type Draft, type Sample, type Service } from '../probe/services'
 import { change, chooseFiles, configFor, goTo, openWeb, portTrouble, replaceFiles, saveChanges, sizeOf, stopSending, useServices, webAddress } from '../services'
+import { loadHttps, openPage, setHttps, useHttps } from '../https'
 import { showMenu, useApp } from '../store'
 import { Chart, type Series } from './Chart'
 import { Icon } from './icons'
@@ -54,6 +55,9 @@ export function ServicePage({ service: s }: { service: Service }) {
 /** Where to reach it from any computer in the network. */
 function Addresses({ service: s }: { service: Service }) {
   const doors = doorsOf(s)
+  const { facts, busy } = useHttps()
+  // Asked for once per visit to a device.
+  useEffect(() => { if (!useHttps.getState().facts) void loadHttps() }, [])
   return (
     <ul className="sm-links">
       {doors.map(({ port, inside }) => {
@@ -66,6 +70,14 @@ function Addresses({ service: s }: { service: Service }) {
             {inside !== null && <small>goes to port {inside}</small>}
             <Reach port={port} />
           </li>
+        )
+      })}
+      {facts?.name && s.ports.map((port) => {
+        const safe = facts.addresses.find((a) => a.to === port)
+        return safe ? (
+          <li key={`safe-${port}`} className="ht-link"><Icon name="lock" size={15} /><button className="url" title="Open in the browser" disabled={s.pid === null} onClick={() => openPage(safe.url)}>{safe.url}</button><Copy text={safe.url} /></li>
+        ) : (
+          <li key={`safe-${port}`} className="ht-add"><button disabled={busy.has(port)} title="A second address with https, for your devices in Tailscale" onClick={() => void setHttps(titleOf(s), port, true)}>{busy.has(port) ? <span className="spinner" /> : <Icon name="lock" size={14} />} Add https{s.ports.length > 1 && ` for port ${port}`}</button></li>
         )
       })}
       <OtherWays service={s} />

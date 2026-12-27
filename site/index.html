@@ -90,7 +90,7 @@
         <article class="panel sea">
           <div class="words">
             <h3>Move files as in Finder</h3>
-            <p>Drag files and folders in from your Mac. Rename, edit, change permissions, and put deleted things back from the Trash.</p>
+            <p>Drag files and folders in from your Mac, or onto a folder to move them. Rename, edit, change permissions, and put deleted things back from the Trash.</p>
           </div>
           <picture><source media="(prefers-color-scheme: dark)" srcset="img/files-dark.webp"><img loading="lazy" src="img/files-light.webp" width="1800" height="1080" alt="A Files window with the permissions of a script"></picture>
         </article>
@@ -115,6 +115,54 @@
             </ol>
           </div>
           <picture><source media="(prefers-color-scheme: dark)" srcset="img/network-dark.webp"><img loading="lazy" src="img/network-light.webp" width="1800" height="1320" alt="The network page, from the Mac over the Pi and the router to the internet"></picture>
+        </article>
+
+        <article class="panel violet across">
+          <div class="words">
+            <h3>See what the system runs</h3>
+            <p>Every service in plain words, with a light for each. Start or stop it, read why it failed, and choose what starts with the Pi.</p><p>Before anything dangerous, a window says what will happen, and its button works only after 10 seconds.</p>
+          </div>
+          <picture><source media="(prefers-color-scheme: dark)" srcset="img/system-dark.webp"><img loading="lazy" src="img/system-light.webp" width="2120" height="1280" alt="The list of system services, one of which failed"></picture>
+        </article>
+
+        <article class="panel dusk">
+          <div class="words">
+            <h3>Let the Pi work by the clock</h3>
+            <p>Write a script and choose when it runs: every few minutes, on some days, or at each start. A line shows the next 24 hours, and each card says if it worked.</p>
+          </div>
+          <picture><source media="(prefers-color-scheme: dark)" srcset="img/scheduled-dark.webp"><img loading="lazy" src="img/scheduled-light.webp" width="2120" height="1280" alt="Jobs of the next 24 hours on a line, with a card for each"></picture>
+        </article>
+
+        <article class="panel forest">
+          <div class="words">
+            <h3>See all 40 pins, live</h3>
+            <p>What each pin does and which ones carry a voltage. Turn on I²C, SPI or the serial port, and switch a free pin by hand.</p>
+          </div>
+          <picture><source media="(prefers-color-scheme: dark)" srcset="img/hardware-dark.webp"><img loading="lazy" src="img/hardware-light.webp" width="1800" height="1320" alt="The 40 pins of the board, each in the colour of its job"></picture>
+        </article>
+
+        <article class="panel berry across flip">
+          <div class="words">
+            <h3>Make SSH safer, without losing the way in</h3>
+            <p>Set up a key for your Mac with one click, then turn passwords off. A list shows every user, their keys and when they last came in, and one switch keeps somebody out.</p><p>The Pi tries each change for 30 seconds. If your Mac does not get in again, it takes the change back.</p>
+          </div>
+          <picture><source media="(prefers-color-scheme: dark)" srcset="img/ssh-dark.webp"><img loading="lazy" src="img/ssh-light.webp" width="1800" height="1320" alt="The SSH page, with a lock between the Mac and the Pi"></picture>
+        </article>
+
+        <article class="panel sea">
+          <div class="words">
+            <h3>Divide and format disks</h3>
+            <p>Plug in a disk, then open, format, divide or eject it. The disk that the system runs from is safe from all of this.</p>
+          </div>
+          <picture><source media="(prefers-color-scheme: dark)" srcset="img/disk-dark.webp"><img loading="lazy" src="img/disk-light.webp" width="1800" height="1320" alt="A USB disk with its two parts and free space"></picture>
+        </article>
+
+        <article class="panel ember">
+          <div class="words">
+            <h3>One switch for https</h3>
+            <p>If your Pi has Tailscale, each app can get an https address with a lock in the browser. A ring shows how long each certificate lasts.</p>
+          </div>
+          <picture><source media="(prefers-color-scheme: dark)" srcset="img/certificates-dark.webp"><img loading="lazy" src="img/certificates-light.webp" width="2120" height="1280" alt="Apps with their https address, and a certificate with the days it has left"></picture>
         </article>
 
         <article class="panel dusk">
@@ -177,7 +225,7 @@
         <div><dt>Shells in tabs</dt><dd>⌘T opens a tab, ⌘N another window. Copy, paste and scroll as in any Mac terminal.</dd></div>
         <div><dt>Other users</dt><dd>Open a window as root or as somebody else, without signing in again. Add, change and delete accounts.</dd></div>
         <div><dt>Saved networks</dt><dd>See the Wi-Fi password and all settings, or set up a network before it is in reach.</dd></div>
-        <div><dt>Scheduled jobs</dt><dd>See what runs by itself on the Pi, and when, in plain words.</dd></div>
+        <div><dt>Logs</dt><dd>All logs of the Pi in one place, live. Filter by service, time and how bad it is, or search and save them.</dd></div>
         <div><dt>A text editor</dt><dd>It warns you if a file changed on the Pi in the meantime, and keeps the old version of system files.</dd></div>
         <div><dt>Date and time</dt><dd>Click the time for a calendar and a clock. Set the date, the time and the time zone of the Pi.</dd></div>
         <div><dt>Restart and shut down</dt><dd>Both are in the menu at the top left and ask first. After a restart the app goes on where you were.</dd></div>

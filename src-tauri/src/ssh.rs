@@ -142,9 +142,9 @@ pub struct HostKey {
     pub fingerprints: Vec<String>,
     /// The exact lines to save if the user trusts them. Never sent to the screen side.
     #[serde(skip)]
-    lines: String,
+    pub(crate) lines: String,
     #[serde(skip)]
-    file: PathBuf,
+    pub(crate) file: PathBuf,
 }
 
 pub struct Ssh {
@@ -539,6 +539,27 @@ impl Ssh {
         })
     }
 
+    /// Every value of a setting that ssh would try, in its order.
+    pub(crate) fn resolve_all(&self, device: &Device, key: &str) -> Result<Vec<String>, SshError> {
+        let mut resolve = Command::new("/usr/bin/ssh");
+        resolve.arg("-G").args(self.base_args(device)).args(["--", &device.target]);
+        let resolved = String::from_utf8_lossy(&run(resolve, b"")?.stdout).into_owned();
+        Ok(resolved.lines().filter_map(|l| l.strip_prefix(key)?.strip_prefix(' ')).filter(|v| *v != "none").map(String::from).collect())
+    }
+
+    /// The name of this device in the list of known hosts, and that list. `None` if the name has nothing to do with the port.
+    pub(crate) fn known_as(&self, device: &Device) -> Result<Option<(String, PathBuf)>, SshError> {
+        let get = self.resolve(device)?;
+        if get("hostkeyalias").is_some() {
+            return Ok(None);
+        }
+        let host = get("hostname").unwrap_or_else(|| device.target.clone()).to_lowercase();
+        let port = get("port").unwrap_or_else(|| "22".into());
+        let files = get("userknownhostsfile").unwrap_or_default();
+        let file = expand_home(files.split_whitespace().next().unwrap_or("~/.ssh/known_hosts"));
+        Ok(Some((if port == "22" { host } else { format!("[{host}]:{port}") }, file)))
+    }
+
     /// Where ssh would go for this device, and as whom.
     pub fn settings(&self, device: &Device) -> Result<Settings, SshError> {
         let get = self.resolve(device)?;
@@ -724,7 +745,7 @@ fn waiting() -> String {
     format!("sh -c {}", quote(WAIT))
 }
 
-fn run(mut command: Command, input: &[u8]) -> Result<Output, SshError> {
+pub(crate) fn run(mut command: Command, input: &[u8]) -> Result<Output, SshError> {
     let child = command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn();
     finish(child.map_err(|e| SshError::other(format!("Can't run ssh: {e}")))?, input)
 }
@@ -740,7 +761,7 @@ fn finish(mut child: Child, input: &[u8]) -> Result<Output, SshError> {
     })
 }
 
-fn expand_home(path: &str) -> PathBuf {
+pub(crate) fn expand_home(path: &str) -> PathBuf {
     match (path.strip_prefix("~/"), std::env::var_os("HOME")) {
         (Some(rest), Some(home)) => Path::new(&home).join(rest),
         _ => PathBuf::from(path),

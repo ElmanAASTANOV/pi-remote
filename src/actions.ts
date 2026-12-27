@@ -1,6 +1,6 @@
 /** What you can do with files, shared by the Files windows and the desktop. All of it shows on the screen at once. */
 import { backend, toSshError, type Entry, type Trashed } from './backend'
-import { joinPath, nameProblem, opensAs, parentOf } from './files'
+import { freeName, isWithin, joinPath, nameProblem, opensAs, parentOf } from './files'
 import { edit, folderNow, knowNew, leaveTrash, moveKnown, newEntry, settledAt } from './folders'
 import { placeRenamed } from './places'
 import { explain } from './ui/errors'
@@ -100,6 +100,119 @@ export async function trashItems(folder: string, names: string[], as: As) {
     })
   } catch (e) {
     tell({ bad: true, text: `Not deleted. ${toSshError(e).message}` })
+  }
+  filesChanged()
+}
+
+// ---- moving to another folder ----
+
+/** Asks first if something with the same name is there. `placed` hears the names the items get. */
+export async function moveItems(folder: string, names: string[], to: string, as: As, placed?: (names: string[]) => void) {
+  if (names.length === 0 || to === folder || names.some((n) => isWithin(to, joinPath(folder, n)))) return
+  const known = folderNow(as, to) ?? (await onDevice(as, (on) => backend.listFolder(on, to)).catch(() => null))
+  const there = new Set(known?.entries.map((e) => e.name))
+  const taken = names.filter((n) => there.has(n))
+  const go = (items: [string, string][]) => {
+    placed?.(items.map((i) => i[1]))
+    return carry(folder, to, items, as, true)
+  }
+  const same = names.map((n): [string, string] => [n, n])
+  if (taken.length === 0) return go(same)
+  // The one in the way may be the very folder the items come from. That one can't go to the Trash.
+  const safe = !taken.some((n) => isWithin(folder, joinPath(to, n)))
+  ask({
+    title: taken.length === 1 ? `${taken[0]} is already in ${fileName(to) || '/'}` : `${taken.length} of these are already in ${fileName(to) || '/'}`,
+    text: safe ? 'Replace moves the old ones to the Trash. Keep both gives the new ones a number.' : 'Keep both gives the new ones a number.',
+    answers: [
+      { label: 'Cancel' },
+      ...(safe ? [{ label: 'Replace', run: () => void replace() }] : []),
+      {
+        label: 'Keep both',
+        run: () => {
+          const used = new Set([...there, ...names])
+          void go(names.map((n) => {
+            if (!there.has(n)) return [n, n]
+            const free = freeName(n, used)
+            used.add(free)
+            return [n, free]
+          }))
+        },
+      },
+    ],
+  })
+  async function replace() {
+    try {
+      let stayed: string[] = []
+      await takeOut(to, taken, async () => {
+        const { failed } = await onDevice(as, (on) => backend.trash(on, to, taken))
+        if (failed.length) tell({ bad: true, text: everything(failed) })
+        return (stayed = failed.map((f) => f.name))
+      })
+      const rest = same.filter(([n]) => !stayed.includes(n))
+      if (rest.length) await go(rest)
+    } catch (e) {
+      tell({ bad: true, text: `Nothing was moved. ${toSshError(e).message}` })
+      filesChanged()
+    }
+  }
+}
+
+/** Shows the items at their new place at once. Open windows and editors go along. */
+async function carry(folder: string, to: string, items: [string, string][], as: As, mayUndo: boolean) {
+  const old = folderNow(as, folder)?.entries ?? []
+  const backs = new Map(items.map(([from, name]) => {
+    const [a, b] = [joinPath(folder, from), joinPath(to, name)]
+    pathRenamed(a, b)
+    const back = moveKnown(a, b)
+    return [from, () => {
+      pathRenamed(b, a)
+      back()
+    }]
+  }))
+  let answer!: (stayed: ReadonlySet<string>) => void
+  const work = new Promise<ReadonlySet<string>>((done) => (answer = done))
+  const names = items.map((i) => i[0])
+  const paths = items.flatMap(([from, name]) => [joinPath(folder, from), joinPath(to, name)])
+  const left = edit(folder, { kind: 'remove', names }, paths, async () => {
+    const move = () => onDevice(as, (on) => backend.moveItems(on, folder, to, items))
+    const failed = await move().catch(async (e) => {
+      if (toSshError(e).kind !== 'missing' || to !== desktopFolder()) throw e
+      await onDevice(as, (on) => backend.newFolder(on, parentOf(to), fileName(to))) // there was no desktop yet
+      return move()
+    })
+    const stayed = new Set(failed.map((f) => f.name))
+    answer(stayed)
+    stayed.forEach((n) => backs.get(n)?.())
+    const moved = items.filter(([n]) => !stayed.has(n))
+    if (failed.length) tell({ bad: true, text: everything(failed) })
+    else {
+      tell({
+        text: mayUndo ? `Moved ${some(names)} to ${fileName(to) || 'the top folder'}.` : `Moved ${some(items.map((i) => i[1]))} back.`,
+        action: mayUndo ? { label: 'Undo', run: () => void carry(to, folder, moved.map(([a, b]) => [b, a]), as, false) } : undefined,
+      })
+    }
+    return stayed.size ? { kind: 'remove', names: names.filter((n) => !stayed.has(n)) } : undefined
+  })
+  for (const [from, name] of items) {
+    const entry = old.find((e) => e.name === from)
+    if (entry) edit(to, { kind: 'create', entry: { ...entry, name } }, [joinPath(to, name)], async () => {
+      if ((await work).has(from)) throw new Error('it stayed')
+    }).catch(() => {}) // the message says why
+  }
+  try {
+    await left
+  } catch (e) {
+    answer(new Set(names))
+    backs.forEach((back) => back())
+    const error = toSshError(e)
+    const helper = error.helper ?? 'root'
+    if (error.kind === 'denied' && as !== 'root') {
+      ask({
+        title: `You may not move ${some(names)} there`,
+        text: helper === 'root' ? 'Only root can change one of these two folders.' : `One of these two folders belongs to ${helper}.`,
+        answers: [{ label: 'Cancel' }, { label: `Move as ${helper}`, run: () => void carry(folder, to, items, helper, mayUndo) }],
+      })
+    } else if (error.kind !== 'stopped') tell({ bad: true, text: `Nothing was moved. ${error.message}` })
   }
   filesChanged()
 }

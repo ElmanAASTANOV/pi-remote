@@ -41,7 +41,7 @@ export function piece(from: number, to: number, inner: number, outer: number): s
   return `M${point(from, outer)}A${outer} ${outer} 0 ${large} 1 ${point(end, outer)}L${point(end, inner)}A${inner} ${inner} 0 ${large} 0 ${point(from, inner)}z`
 }
 
-export function PhysicalDisk({ disk, volumes }: { disk: Disk; volumes: Volume[] }) {
+export function PhysicalDisk({ disk, volumes, onManage }: { disk: Disk; volumes: Volume[]; onManage: () => void }) {
   const [over, setOver] = useState<string | null>(null)
   const all = slices(disk, volumes)
   const colour = (s: Slice, i: number) => (!s.part ? 'part-none' : `part-${(i % 4) + 1}`)
@@ -67,7 +67,7 @@ export function PhysicalDisk({ disk, volumes }: { disk: Disk; volumes: Volume[] 
         )}
       </svg>
       <div className="physical-text">
-        <h3>{disk.label}</h3>
+        <header><h3>{disk.label}</h3><button className="pill" onClick={onManage}>Manage…</button></header>
         <p className="chips">{disk.model && <span>{disk.model}</span>}{disk.made && <span>made {disk.made}</span>}{disk.readOnly && <span>read only</span>}<span>/dev/{disk.name}</span></p>
         <ul className="parts-list">
           {all.map((s, i) => {
@@ -92,7 +92,7 @@ export function PhysicalDisk({ disk, volumes }: { disk: Disk; volumes: Volume[] 
 const nameOf = ({ part }: Slice) => (!part ? 'Not divided' : part.mount ? placeName(part.mount) : (part.label ?? 'Unnamed part'))
 
 /** A small drawing of the kind of disk, for the middle of the ring. */
-function DiskSign({ kind }: { kind: DiskKind }) {
+export function DiskSign({ kind }: { kind: DiskKind }) {
   return (
     <g className="disk-sign" transform={`translate(${CENTER - 24} ${CENTER - 44})`}>
       {kind === 'card' && <><path d="M11 3h20l8 8v11l3 4v6l-3 3v9a3 3 0 0 1-3 3H11a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z" /><path className="gold" d="M14 9v7M19 9v7M24 9v7M29 9v7" /></>}

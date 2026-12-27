@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react'
+import { openDisk, useDisks } from '../../disks'
 import { bytes, percent } from '../../format'
 import type { DeviceInfo, Disk, Volume } from '../../probe/read'
 import type { Space } from '../../probe/space'
@@ -9,6 +10,7 @@ import { useTextSize } from '../../textSize'
 import { readableTreemap } from '../../treemap'
 import { Icon } from '../icons'
 import { isCard, Medium, partOf } from '../Medium'
+import { DiskView } from './DiskView'
 import { Page } from './parts'
 import { PhysicalDisk, placeName } from './PhysicalDisk'
 
@@ -22,6 +24,8 @@ export function StoragePage({ info }: { info: DeviceInfo }) {
     if (main && !useSpace.getState()[main.mount]) void measure(main.mount, main.used)
   }, [main?.mount])
 
+  const close = useDisks((s) => s.open)
+  if (close) return <DiskView name={close} />
   return (
     <Page icon="storage" tint="amber" title="Storage" about={main ? `${bytes(main.free)} free of ${bytes(main.size)}` : 'The disks of this device'}
       actions={<button className="pill" onClick={() => openMonitor('storage')}>Show activity</button>}>
@@ -43,7 +47,7 @@ export function StoragePage({ info }: { info: DeviceInfo }) {
       {disks.length > 0 && (
         <>
           <h3 className="over">Physical disks <small>What is plugged in, and how it is divided</small></h3>
-          {disks.map((d) => <PhysicalDisk key={d.name} disk={d} volumes={volumes} />)}
+          {disks.map((d) => <PhysicalDisk key={d.name} disk={d} volumes={volumes} onManage={() => openDisk(d.name)} />)}
         </>
       )}
     </Page>

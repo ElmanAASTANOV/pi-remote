@@ -3,6 +3,7 @@ import { takers } from '../drag'
 import { bytes, percent, rate } from '../format'
 import { doorsOf, shortSpan, portTexts, titleOf, type Sample, type Service } from '../probe/services'
 import { askToRemoveStoker, chooseFiles, goTo, installStoker, leaveServices, openServices, openWeb, takeFiles, useServices, webAddress } from '../services'
+import { goToPage, useManager, type ManagerPage } from '../manager'
 import { openApp, showMenu, useApp, type Win } from '../store'
 import { Spark } from './Chart'
 import { AppIcon, Icon, type IconName } from './icons'
@@ -10,11 +11,41 @@ import { Choice, usePageVisible } from './Monitor'
 import { NewService } from './ServiceForm'
 import { ServicePage } from './ServicePage'
 import { Controls, isOn, menuFor, Phase, RUNNERS, RunnerTile, USES, type Use } from './ServiceParts'
-import { Copy, Meter } from './settings/parts'
+import { Certificates } from './manager/Certificates'
+import { Logs } from './manager/Logs'
+import { Scheduled } from './manager/Scheduled'
+import { Startup } from './manager/Startup'
+import { SystemServices } from './manager/SystemServices'
+import { Copy, Meter, Tile, type Tint } from './settings/parts'
 
 takers.set('service', (paths) => void takeFiles(paths))
 
+const PAGES: { id: ManagerPage; name: string; icon: IconName; tint: Tint }[] = [
+  { id: 'apps', name: 'My apps', icon: 'program', tint: 'orange' },
+  { id: 'units', name: 'System services', icon: 'gear', tint: 'slate' },
+  { id: 'jobs', name: 'Scheduled', icon: 'clock', tint: 'indigo' },
+  { id: 'startup', name: 'At startup', icon: 'power', tint: 'green' },
+  { id: 'certs', name: 'Certificates', icon: 'lock', tint: 'blue' },
+  { id: 'logs', name: 'Logs', icon: 'log', tint: 'teal' },
+]
+
 export function Services({ win }: { win: Win }) {
+  const page = useManager((s) => s.page)
+  const failed = useManager((s) => s.units?.filter((u) => u.state === 'failed').length ?? 0)
+  const tasks = useManager((s) => s.tasks)
+  const lost = tasks?.filter((t) => t.last && !t.last.ok) ?? []
+  const marks: Partial<Record<ManagerPage, number>> = { units: failed, jobs: lost.filter((t) => t.id.startsWith('job-')).length, startup: lost.filter((t) => t.id.startsWith('startup-')).length }
+  return (
+    <div className="split mg">
+      <nav className="sidebar mg-side" aria-label="Pages">
+        {PAGES.map((p) => <button key={p.id} aria-current={p.id === page ? 'page' : undefined} title={p.name} onClick={() => goToPage(p.id)}><Tile icon={p.icon} tint={p.tint} /><span>{p.name}</span>{marks[p.id] ? <em title={`${marks[p.id]} failed`}>{marks[p.id]}</em> : null}</button>)}
+      </nav>
+      {page === 'apps' ? <Apps win={win} /> : <div className="sm mg-main" key={page}>{page === 'units' ? <SystemServices /> : page === 'jobs' ? <Scheduled /> : page === 'startup' ? <Startup /> : page === 'certs' ? <Certificates /> : <Logs />}</div>}
+    </div>
+  )
+}
+
+function Apps({ win }: { win: Win }) {
   const { stoker, doing, list, problem, place } = useServices()
   const device = useApp((s) => s.device!.id)
   const watching = usePageVisible() && !win.minimized

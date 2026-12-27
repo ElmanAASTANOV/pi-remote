@@ -106,9 +106,14 @@ impl Spare {
 
     /// `image` is one of those that test/fake-pi/up.sh builds.
     pub fn start_as(b: &Bench, image: &str) -> Self {
+        Self::start_with(b, image, &[])
+    }
+
+    /// `more` goes to `docker run`, such as another port to open.
+    pub fn start_with(b: &Bench, image: &str, more: &[&str]) -> Self {
         let mocks = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../test/fake-pi");
         let name = format!("pi-remote-test-{}-{}", std::process::id(), b.dir.file_name().unwrap().to_string_lossy());
-        docker(&["run", "-d", "--rm", "--name", &name, "--privileged", "--cgroupns=private", "--tmpfs", "/run", "--tmpfs", "/run/lock", "-p", "127.0.0.1::22", image]);
+        docker(&[&["run", "-d", "--rm", "--name", &name, "--privileged", "--cgroupns=private", "--tmpfs", "/run", "--tmpfs", "/run/lock", "-p", "127.0.0.1::22"], more, &[image]].concat());
         let spare = Spare(name);
         let name = &spare.0;
         for file in ["nmcli", "timedatectl", "date", "systemctl", "bluetoothd", "reboot"] {

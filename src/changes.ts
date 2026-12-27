@@ -3,6 +3,7 @@
  * it has, so you see them at once. A listing that was asked for after a change was done already has it.
  */
 import type { Entry } from './backend'
+import { isWithin as within } from './files'
 
 export type Edit =
   | { kind: 'create'; entry: Entry }
@@ -21,8 +22,6 @@ export interface Change {
   /** Ends when the device has answered, with or without success. */
   settled: Promise<unknown>
 }
-
-const within = (path: string, folder: string) => path === folder || path.startsWith(folder === '/' ? '/' : `${folder}/`)
 
 /** What has to finish before `path` can be used: a change to it, or to a folder above it. */
 export const holdsUp = (c: Change, path: string) => c.done === null && c.paths.some((p) => within(path, p))

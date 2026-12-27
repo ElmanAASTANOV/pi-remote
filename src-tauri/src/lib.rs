@@ -4,14 +4,17 @@ pub mod devices;
 pub mod files;
 pub mod firewall;
 pub mod keychain;
+pub mod keys;
 pub mod login;
 pub mod monitor;
+pub mod moving;
 pub mod parcel;
 pub mod power;
 pub mod speed;
 pub mod ssh;
 pub mod stoker;
 pub mod terminal;
+pub mod tools;
 pub mod trash;
 pub mod update;
 pub mod upload;
@@ -349,6 +352,11 @@ async fn new_folder(app: State<'_, App>, id: String, run_as: Option<String>, fol
 }
 
 #[tauri::command]
+async fn move_items(app: State<'_, App>, id: String, run_as: Option<String>, folder: String, to: String, items: Vec<(String, String)>) -> Result<Vec<trash::Failure>, SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.move_items(d, &folder, &to, &items)).await
+}
+
+#[tauri::command]
 async fn rename(app: State<'_, App>, id: String, run_as: Option<String>, folder: String, from: String, to: String) -> Result<(), SshError> {
     on_device(app, id, run_as, move |ssh, d| ssh.rename(d, &folder, &from, &to)).await
 }
@@ -449,10 +457,41 @@ async fn look_at_files(paths: Vec<PathBuf>, machine: String) -> Result<Parcel, S
 }
 
 /// Shows a page of a device in the Mac's browser. Takes nothing but a plain http address.
+/// A text file for Downloads on this Mac. An older one with the same name stays, and Finder shows the new one.
+#[tauri::command]
+async fn save_text(app: tauri::AppHandle, name: String, text: String) -> Result<PathBuf, SshError> {
+    let folder = app.path().download_dir().map_err(|e| SshError::other(e.to_string()))?;
+    blocking(move || save_new(&folder, &name, &text)).await?.inspect(|file| {
+        let _ = std::process::Command::new("/usr/bin/open").arg("-R").arg(file).spawn();
+    })
+}
+
+fn save_new(folder: &std::path::Path, name: &str, text: &str) -> Result<PathBuf, SshError> {
+    let plain: String = name.chars().map(|c| if c.is_ascii_alphanumeric() || " .-_".contains(c) { c } else { '-' }).collect();
+    let (stem, end) = plain.trim_start_matches('.').rsplit_once('.').map(|(s, e)| (s.to_string(), e.to_string())).unwrap_or((plain.clone(), "txt".into()));
+    for n in 1..1000 {
+        let file = folder.join(if n == 1 { format!("{stem}.{end}") } else { format!("{stem} {n}.{end}") });
+        match fs::File::create_new(&file) {
+            Ok(mut f) => return std::io::Write::write_all(&mut f, text.as_bytes()).map(|()| file).map_err(|e| SshError::other(format!("Could not save it: {e}"))),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(SshError::other(format!("Could not save it: {e}"))),
+        }
+    }
+    Err(SshError::other("Downloads holds too many files with this name"))
+}
+
+/// The front page of a device, or the page where Tailscale asks its owner to allow https. A device could make up any other link.
+fn may_open(address: &str) -> bool {
+    let plain = |s: &str, more: &[u8]| !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || more.contains(&b));
+    match address.strip_prefix("https://login.tailscale.com/") {
+        Some(page) => plain(page, b"/?=&-_."),
+        None => address.strip_prefix("http://").or(address.strip_prefix("https://")).is_some_and(|host| plain(host, b".-:[]")),
+    }
+}
+
 #[tauri::command]
 fn open_web(address: String) -> Result<(), String> {
-    let host = address.strip_prefix("http://").unwrap_or_default();
-    if host.is_empty() || !host.bytes().all(|b| b.is_ascii_alphanumeric() || b".-:[]".contains(&b)) {
+    if !may_open(&address) {
         return Err("The app can't open this address".into());
     }
     std::process::Command::new("/usr/bin/open").arg(&address).spawn().map(drop).map_err(|e| e.to_string())
@@ -497,6 +536,30 @@ fn tell_watch(app: State<App>, watch: u32, text: String) {
     if let Some(job) = app.watches.lock().unwrap().get(&watch).filter(|_| !text.contains(char::is_control)) {
         job.say(&text);
     }
+}
+
+/// Runs one of the small scripts in tools.rs and returns what it prints. `input` is the text for those that take one.
+#[tauri::command]
+async fn tool(app: State<'_, App>, id: String, run_as: Option<String>, name: String, args: Vec<String>, input: Option<String>) -> Result<String, SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.tool(d, &name, &args, input.as_deref().unwrap_or_default())).await
+}
+
+/// The keys of this Mac. With `make` it first gets one.
+#[tauri::command]
+async fn mac_keys(app: State<'_, App>, id: String, make: bool) -> Result<keys::MacKeys, SshError> {
+    on_device(app, id, None, move |ssh, d| {
+        if make {
+            ssh.make_key(d)?;
+        }
+        ssh.mac_keys(d)
+    })
+    .await
+}
+
+/// The same for one that goes on until `stop_watch`.
+#[tauri::command]
+async fn watch_tool(app: State<'_, App>, id: String, run_as: Option<String>, watch: u32, name: String, args: Vec<String>, text: Channel<String>) -> Result<(), SshError> {
+    on_and_on(app, id, run_as, watch, move |ssh, d, job| ssh.watch_tool(d, job, &name, &args, |more| drop(text.send(more)))).await
 }
 
 #[tauri::command]
@@ -864,10 +927,10 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             list_devices, add_device, device_settings, saved_password, edit_device, remove_device, saved_snapshot, read_device, sign_in_with, scan_host_key,
             trust_host_key, disconnect, terminal_open, terminal_write, terminal_resize, terminal_close,
-            auto_open, report, list_folder, new_file, new_folder, rename, set_mode, read_text, write_text,
+            auto_open, report, list_folder, new_file, new_folder, rename, move_items, set_mode, read_text, write_text,
             set_unsaved, quit, trash, delete_forever, list_trash, put_back, empty_trash, upload, stop_upload,
             bluetooth, search_bluetooth, change_bluetooth, pair_bluetooth, show_bluetooth, tell_watch, watch, stop_watch, process_details, process_log, end_processes, wifi, wifi_details, wifi_password, edit_wifi, save_wifi, set_wifi_password, change_wifi, join_wifi,
-            users, add_user, set_user_password, set_admin, delete_user, time_facts, set_time_zone, set_auto_time, set_clock, power, came_back, firewall, set_firewall, speed, try_speed, test_speed, settle_speed, space, give_password, screen_started, save_wallpaper, load_wallpaper,
+            users, add_user, set_user_password, set_admin, delete_user, time_facts, set_time_zone, set_auto_time, set_clock, power, came_back, firewall, set_firewall, tool, watch_tool, mac_keys, save_text, speed, try_speed, test_speed, settle_speed, space, give_password, screen_started, save_wallpaper, load_wallpaper,
             look, set_look, stoker_state, stoker_install, stoker_uninstall, stoker_call, stoker_watch, stoker_logs, folder_size, open_web, look_at_files, choose_files,
             update::app_version, update::look_for_update, update::install_update, update::restart_app
         ])
@@ -883,4 +946,17 @@ pub fn run() {
                 app.ssh.logins.close();
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn opens_only_front_pages() {
+        for good in ["http://pi.local:3000", "http://[fe80::1]:80", "https://pi.tail1.ts.net:8443", "https://login.tailscale.com/f/serve?node=n1_a"] {
+            assert!(super::may_open(good), "{good}");
+        }
+        for bad in ["", "http://", "file:///etc/passwd", "https://pi.local/x?y=1", "https://login.tailscale.com/a b", "https://login.tailscale.com.evil.org/f"] {
+            assert!(!super::may_open(bad), "{bad}");
+        }
+    }
 }

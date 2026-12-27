@@ -174,7 +174,7 @@ button:active { filter: brightness(.93); }
 .edge.nw { top: -4px; left: -4px; cursor: nwse-resize; } .edge.se { bottom: -4px; right: -4px; cursor: nwse-resize; }
 
 /* inside a window */
-.split { flex: 1; min-width: 0; display: flex; }
+.split { flex: 1; min-width: 0; min-height: 0; display: flex; }
 .sidebar { flex: none; width: calc(168 * var(--px)); padding: 10px 8px; display: flex; flex-direction: column; gap: 2px; background: var(--sidebar); border-right: .5px solid var(--rule); }
 .sidebar button { display: flex; align-items: center; gap: 8px; padding: 6px 9px; border-radius: 7px; text-align: left; }
 .sidebar button:not([aria-current]):hover { background: var(--hover); }
@@ -208,24 +208,11 @@ button:active { filter: brightness(.93); }
 .empty { color: var(--dim); padding: 24px 0; text-align: center; }
 .note { padding: 9px 12px; border-radius: 9px; color: var(--dim); background: var(--hover); }
 
-/* scheduled jobs */
+/* a search box */
 .search { display: flex; align-items: center; gap: 7px; padding: 0 9px; border-radius: 8px; color: var(--dim); background: var(--card); box-shadow: 0 0 0 .5px var(--edge); }
 .search:focus-within { box-shadow: 0 0 0 2px var(--accent); }
 .search input { flex: 1; padding: 6px 0; border: 0; outline: 0; background: none; color: var(--text); }
-.jobs ul { border-radius: 10px; background: var(--card); box-shadow: 0 0 0 .5px var(--rule); overflow: hidden; }
-.jobs ul:empty { display: none; }
-.job + .job { border-top: .5px solid var(--rule); }
-.job > button { width: 100%; display: flex; align-items: center; gap: 16px; padding: 9px 13px; text-align: left; }
-.job > button:hover { background: var(--hover); }
-.job > button:focus-visible { outline-offset: -2px; }
-.job-text { flex: 1; min-width: 0; display: grid; gap: 1px; }
 .command { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.next { flex: none; display: grid; justify-items: end; font-variant-numeric: tabular-nums; }
-.next b { font-weight: 550; }
-.job dl { display: grid; grid-template-columns: calc(60 * var(--px)) 1fr; gap: 5px 10px; padding: 2px 13px 12px; font-size: calc(12 * var(--px)); }
-.job dt { color: var(--dim); }
-.job dd { min-width: 0; user-select: text; -webkit-user-select: text; }
-.job code { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* terminal: always dark, in both modes */
 .shells { flex: 1; min-width: 0; display: flex; flex-direction: column; background: #14202a; color: #c9d5dc; }
@@ -263,7 +250,7 @@ button:active { filter: brightness(.93); }
 .tip { position: absolute; bottom: calc(100% + 14px); padding: 4px 10px; border-radius: 7px; white-space: nowrap; background: var(--window); box-shadow: 0 0 0 .5px var(--edge), 0 4px 12px #0003; opacity: 0; pointer-events: none; }
 .dock button:is(:hover, :focus-visible) .tip { opacity: 1; }
 .plate { stroke: #ffffff2e; stroke-width: 1; }
-.app-icon.settings .plate { fill: #5d7480; } .app-icon.jobs .plate { fill: #f4efe4; } .app-icon.terminal .plate { fill: #14202a; }
+.app-icon.settings .plate { fill: #5d7480; } .app-icon.terminal .plate { fill: #14202a; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } .spinner { animation-duration: 2s; } }
 
 /* files */
@@ -335,10 +322,40 @@ input[type=checkbox] { accent-color: var(--accent); margin: 0; }
 .menu hr, .popup hr { margin: 5px 8px; border: 0; border-top: .5px solid var(--rule); }
 .menu button:focus-visible { outline: 0; background: var(--accent); color: var(--on-accent); }
 
-/* places that take files from Finder */
+/* places that take files, from Finder or from another folder */
 [data-over] { box-shadow: inset 0 0 0 3px var(--accent) !important; }
 .entry[data-over] { box-shadow: inset 0 0 0 2px var(--accent) !important; }
 .item[data-over] { background: #ffffff4d; }
+.item-icon, .entry > svg { transition: transform .22s cubic-bezier(.3, 1.6, .5, 1); }
+.item-icon .front { transform-origin: 32px 51px; transition: transform .22s cubic-bezier(.3, 1.6, .5, 1); }
+.item[data-over] .item-icon { transform: scale(1.14); }
+.item[data-over] .item-icon .front { transform: skewX(-9deg) scaleY(.84); }
+.entry[data-over] > svg { transform: scale(1.3); }
+.dock button[data-over] { box-shadow: none !important; }
+.dock button[data-over] .app-icon, .dock button[data-over] > svg { transform: translateY(-7px) scale(1.16); }
+.dock button[data-over] .tip { opacity: 1; }
+.crumbs button[data-over], .sidebar button[data-over] { background: var(--hover); }
+.entry.carried { opacity: .4; }
+.backdrop:has([data-over]) .item.dragged .item-icon { transform: scale(.72); }
+.item.away { opacity: 0 !important; }
+
+/* what follows the pointer */
+.carry { position: fixed; left: 0; top: 0; z-index: 100000; pointer-events: none; will-change: transform; }
+.carry-pile { position: absolute; left: -26px; top: -23px; width: 52px; height: 46px; animation: lift .2s cubic-bezier(.3, 1.6, .5, 1); transition: transform .2s ease, opacity .2s ease; }
+.carry-pile .item-icon { position: absolute; inset: 0; }
+.carry-pile .item-icon:nth-last-of-type(2) { transform: rotate(-9deg) translate(-5px, 1px); }
+.carry-pile .item-icon:nth-last-of-type(3) { transform: rotate(10deg) translate(6px, 2px); }
+.carry-pile b { position: absolute; top: -7px; right: -9px; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; display: grid; place-items: center; background: #e5484d; color: #fff; font-size: 12px; font-variant-numeric: tabular-nums; box-shadow: 0 1px 4px #0005; }
+.carry-name { position: absolute; left: 24px; top: 14px; max-width: 240px; padding: 3px 10px; border-radius: 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(12 * var(--px)); font-weight: 550; background: var(--window); color: var(--text); box-shadow: 0 0 0 .5px var(--edge), 0 5px 16px #0004; transition: opacity .12s; }
+.carry.ready .carry-pile { transform: scale(.86); }
+.carry.ready .carry-name { background: var(--accent); color: var(--on-accent); }
+.carry.in, .carry.back { transition: transform .22s cubic-bezier(.4, 0, .3, 1); }
+.carry.in .carry-pile { transform: scale(.15); opacity: 0; }
+.carry.back .carry-pile { opacity: 0; }
+:is(.carry.in, .carry.back) .carry-name { opacity: 0; }
+.carrying, .carrying * { cursor: grabbing !important; }
+@keyframes lift { from { transform: scale(.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .carry-pile { animation: none; } }
 
 /* what lies on the desktop */
 .backdrop { position: absolute; inset: var(--menu-bar) 0 0; outline: 0; }
@@ -744,3 +761,24 @@ input[type=checkbox] { accent-color: var(--accent); margin: 0; }
 /* While another app is in front, see rest.ts. Only what never ends by itself: a pause in the middle of something else would look broken. */
 .resting .sm-phase i::after, .resting :is(.sm-ember, .sm-way > i, .wire i, .bt-eye, .fw-pi, .fw-end)::before,
 .resting :is(.fw-two i, .fw-badge i, .fw-mini *, .dock-play *) { animation-play-state: paused !important; }
+
+/* before a change that can do harm */
+.guard { text-align: center; }
+.guard-ring { position: relative; width: 96px; height: 96px; margin: 2px auto 12px; display: grid; place-items: center; color: var(--bad); animation: guard-in .45s cubic-bezier(.3, 1.6, .5, 1); }
+.guard-ring > svg:first-child { position: absolute; inset: 0; transform: rotate(-90deg); }
+.guard-ring circle { fill: color-mix(in srgb, var(--bad) 9%, transparent); stroke: color-mix(in srgb, var(--bad) 22%, transparent); stroke-width: 5; }
+.guard-ring .run { fill: none; stroke: currentColor; stroke-linecap: round; animation: guard-run linear both; }
+.guard-ring b { position: absolute; right: 4px; bottom: 4px; min-width: 27px; height: 27px; padding: 0 6px; border-radius: 14px; display: grid; place-items: center; color: #fff; background: #c8412f; box-shadow: 0 0 0 3px var(--window); font-size: 13px; font-variant-numeric: tabular-nums; animation: guard-tick .3s cubic-bezier(.3, 1.6, .5, 1); }
+.guard-ring.over > svg:nth-child(2) { animation: guard-tick .4s cubic-bezier(.3, 1.6, .5, 1); }
+.guard ul { display: grid; gap: 8px; margin: 12px 0 4px; padding: 12px 14px; border-radius: 12px; text-align: left; background: var(--bad-back); }
+.guard li { display: flex; gap: 9px; animation: guard-line .35s ease both; }
+.guard li svg { flex: none; margin-top: 1px; color: var(--bad); }
+.guard-type { display: grid; gap: 6px; margin-top: 12px; text-align: left; }
+.guard-type input { padding: 7px 10px; border-radius: 8px; border: 0; background: var(--card); box-shadow: 0 0 0 .5px var(--edge); user-select: text; -webkit-user-select: text; }
+.guard .guard-go { font-variant-numeric: tabular-nums; }
+.guard .guard-go:not(:disabled) { color: #fff; background: #c8412f; }
+@keyframes guard-run { from { stroke-dashoffset: var(--round); } to { stroke-dashoffset: 0; } }
+@keyframes guard-in { from { transform: scale(.5); opacity: 0; } }
+@keyframes guard-tick { from { transform: scale(1.35); } }
+@keyframes guard-line { from { transform: translateX(-10px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .guard-ring, .guard-ring b, .guard li, .guard-ring.over > svg { animation: none !important; } }

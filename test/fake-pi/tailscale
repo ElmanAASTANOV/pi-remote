@@ -1,0 +1,19 @@
+#!/bin/sh
+# A made-up tailscale: just enough of `status` and `serve`. /opt/tailscale-no-https says that the network does not allow HTTPS yet.
+f=/opt/tailscale-serve
+[ -f $f ] || : > $f
+case "$1 $2" in
+  'status --json') echo '{"Version":"1.90.1","BackendState":"Running","Self":{"DNSName":"fake-pi.tail1234.ts.net.","Online":true},"CertDomains":["fake-pi.tail1234.ts.net"]}' ;;
+  'serve status')
+    [ -s $f ] || { echo '{}'; exit 0; }
+    printf '{\n  "TCP": {'; sep=
+    while read -r p _; do printf '%s\n    "%s": {\n      "HTTPS": true\n    }' "$sep" "$p"; sep=,; done < $f
+    printf '\n  },\n  "Web": {'; sep=
+    while read -r p t; do printf '%s\n    "fake-pi.tail1234.ts.net:%s": {\n      "Handlers": {\n        "/": {\n          "Proxy": "%s"\n        }\n      }\n    }' "$sep" "$p" "$t"; sep=,; done < $f
+    printf '\n  }\n}\n' ;;
+  'serve --bg')
+    [ "$(id -u)" = 0 ] || { echo 'Access denied: serve config denied' >&2; exit 1; }
+    if [ -e /opt/tailscale-no-https ]; then printf 'Serve is not enabled on your tailnet.\nTo enable, visit:\n\n         https://login.tailscale.com/f/serve?node=n123\n\n'; sleep 100; fi
+    echo "${3#--https=} $4" >> $f ;;
+  'serve --https='*) sed -i "/^${2#--https=} /d" $f ;;
+esac
