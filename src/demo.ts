@@ -21,6 +21,7 @@ import { demoServices } from './demoServices'
 import { demoSpeed } from './demoSpeed'
 import { demoTools } from './demoTools'
 import { demoTime } from './demoTime'
+import { NAMED } from './probe/cron'
 import made from './probe/fixtures/made-up-zero2.txt?raw'
 
 const query = new URLSearchParams(location.search)
@@ -165,7 +166,7 @@ const backups = demoBackups(
 const { stop: stopTool, ...tools } = demoTools(() => passwordGiven)
 
 /** Changes a crontab in the made-up device, as cron.sh does on a real one. */
-function editCron([who, file, old, line]: string[]) {
+function editCron([who, file, old, line, oldName, name]: string[]) {
   if ((who || file) && !passwordGiven) return failWith('needsPassword', 'The device asks for your password first')
   const head = file === '/etc/crontab' ? 'cron-system' : file ? `cron-file ${file}` : who && who !== 'pi' ? `cron-of ${who}` : 'cron-user'
   const mark = `==pi:demo== ${head}\n`
@@ -173,8 +174,11 @@ function editCron([who, file, old, line]: string[]) {
   const from = text.indexOf(mark) + mark.length
   const to = text.indexOf('\n==pi:demo==', from - 1)
   const lines = text.slice(from, to).split('\n').filter(Boolean)
-  if (!old) lines.push(line!)
-  else lines.splice(lines.findIndex((l) => l.trim() === old), 1, ...(line ? [line] : []))
+  const fresh = line ? [...(name ? [NAMED + name] : []), line] : []
+  const nameAt = (i: number) => (lines[i - 1]?.startsWith(NAMED) ? lines[i - 1]!.slice(NAMED.length) : '')
+  const at = lines.findIndex((l, i) => l.trim() === old && nameAt(i) === oldName)
+  if (!old) lines.push(...fresh)
+  else lines.splice(oldName ? at - 1 : at, oldName ? 2 : 1, ...fresh)
   text = `${text.slice(0, from)}${lines.join('\n')}\n${text.slice(to)}`
   return Promise.resolve('')
 }

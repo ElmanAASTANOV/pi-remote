@@ -96,7 +96,6 @@
 .mg-card.paused :is(.mg-name, .mg-result) { opacity: .55; }
 .mg-card header { display: flex; align-items: flex-start; gap: 10px; } .mg-card .mg-name b { font-size: calc(14 * var(--px)); }
 .mg-result { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
-.mg-next { font-size: calc(12 * var(--px)); color: var(--dim); font-variant-numeric: tabular-nums; }
 .mg-badge { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 9px; font-size: calc(11.5 * var(--px)); font-weight: 550; color: var(--dim); background: var(--hover); }
 .mg-badge.good { color: var(--good); background: color-mix(in srgb, var(--good) 14%, transparent); } .mg-badge.bad { color: var(--bad); background: var(--bad-back); } .mg-badge.run { color: var(--accent); }
 .mg-badge .spinner { width: 11px; height: 11px; border-width: 1.6px; }
@@ -122,7 +121,6 @@
 .mg-days [aria-pressed=true] { color: #fff; font-weight: 600; background: linear-gradient(#6b70cc, #4d52a8); }
 .mg-says { display: flex; gap: 9px; padding: 9px 12px; border-radius: 11px; background: color-mix(in srgb, #6b70cc 13%, transparent); } .mg-says svg { flex: none; margin-top: 1px; color: #6b70cc; }
 .mg-who { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.mg-label { display: grid; gap: 5px; color: var(--dim); }
 
 /* a new line of cron */
 .mg-add { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 8px; font-weight: 550; background: var(--card); box-shadow: 0 0 0 .5px var(--edge); } .mg-add:hover { background: var(--hover); }
@@ -138,6 +136,18 @@
 .mg-newline header { padding: 9px 14px 0; font-size: calc(11.5 * var(--px)); color: #93a3ad; }
 .mg-newline code { display: block; padding: 5px 14px 12px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 .mg-newline b { font-weight: 600; color: #a9b1ff; } .mg-newline i { font-style: normal; color: #7d8c96; } .mg-newline u { text-decoration: none; color: #8ff0c4; }
+
+/* the next job stays in sight while the list goes by below it, and gets smaller in a low window */
+.mg-jobs { container-type: size; padding-top: 0; }
+.mg-stay { position: sticky; top: 0; z-index: 3; display: grid; gap: 13px; margin: 0 -16px -13px; padding: 14px 16px 13px; background: linear-gradient(var(--window) calc(100% - 13px), transparent); }
+.mg-jobs .mg-list button { scroll-margin-top: 270px; }
+@container (max-height: 600px) { .mg-stay .mg-legend { display: none; } .mg-stay .mg-day { margin-top: 10px; } }
+@container (max-height: 430px) { .mg-stay .mg-day { display: none; } .mg-stay .mg-hero { padding: 11px 14px; } .mg-jobs .mg-list button { scroll-margin-top: 100px; } }
+
+/* a job in one row, with its parts below each other */
+.mg-job .mg-badge { flex: none; } .mg-job .mg-word { width: 11ch; text-align: right; font-variant-numeric: tabular-nums; }
+.mg-job .mg-acts { min-width: 121px; } .mg-turn { flex: none; width: 36px; display: flex; }
+.mg-system { display: flex; align-items: center; gap: 9px; color: var(--dim); }
 
 /* the last start */
 .mg-rail { position: relative; display: flex; align-items: flex-start; gap: 5px; margin-top: 17px; padding-right: 30px; }
@@ -166,6 +176,6 @@
 .mg-journal .sm-lines span { min-width: 0; } .mg-journal .debug { opacity: .6; }
 .mg-logfoot { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; font-size: calc(12 * var(--px)); color: var(--dim); } .mg-logfoot span { display: flex; align-items: center; gap: 6px; } .mg-logfoot span:first-child { margin-right: auto; }
 
-@container (max-width: 620px) { .mg-mem i { display: none; } .mg-mem { width: auto; } .mg-hero-top { flex-wrap: wrap; } .mg-journal .sm-lines button { width: 10ch; } }
+@container (max-width: 620px) { .mg-mem i { display: none; } .mg-mem { width: auto; } .mg-hero-top { flex-wrap: wrap; } .mg-journal .sm-lines button { width: 10ch; } .mg-job .mg-line { flex-wrap: wrap; gap: 4px 10px; } .mg-job .mg-name { flex-basis: 100%; } .mg-job .mg-acts { margin-left: auto; } .mg-job .mg-word { width: auto; } }
 .resting :is(.mg-glow, .mg-dot, .mg-lane .next, .mg-live i), .resting :is(.mg-dot, .mg-lane .next, .mg-live i)::after { animation-play-state: paused !important; }
 @media (prefers-reduced-motion: reduce) { .mg *, .mg *::after { animation: none !important; } }

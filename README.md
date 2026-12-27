@@ -9,7 +9,7 @@
   </picture>
 </p>
 
-Pi Remote is a light app for Mac, Linux and Windows that opens a macOS style desktop for a Raspberry Pi. Your computer draws everything. The Pi only runs small shell scripts, and nothing gets installed on it, unless you use a feature that needs it. To keep your own apps running, the app puts [Stoker](#service-manager-and-stoker), a small program, on the Pi. For the [firewall](#firewall), it puts a script and a systemd service there, and each [job or startup script](#the-other-pages) you make is a script with a systemd service of its own. Connecting only reads. Files, users, networks and processes change only when you say so.
+Pi Remote is a light app for Mac, Linux and Windows that opens a macOS style desktop for a Raspberry Pi. Your computer draws everything. The Pi only runs small shell scripts, and nothing gets installed on it, unless you use a feature that needs it. To keep your own apps running, the app puts [Stoker](#service-manager-and-stoker), a small program, on the Pi. For the [firewall](#firewall), it puts a script and a systemd service there, and each [timer or startup script](#the-other-pages) you make is a script with a systemd service of its own. Connecting only reads. Files, users, networks and processes change only when you say so.
 
 It also works with other Linux machines you reach over SSH. Debian and systems made from it fit best. Stoker and the firewall need systemd, and Stoker also needs an ARM processor, so it does not run on a PC.
 
@@ -86,9 +86,9 @@ It also works with other Linux machines you reach over SSH. Debian and systems m
       Everything systemd runs, in plain words. Start, stop or restart it, see why it failed, and choose what starts with the Pi.
     </td>
     <td valign="top">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/scheduled-dark.webp"><img src="site/img/scheduled-light.webp" alt="Jobs of the next 24 hours on a line, with a card for each"></picture>
+      <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/scheduled-dark.webp"><img src="site/img/scheduled-light.webp" alt="Jobs of the next 24 hours on a line, with a row for each below"></picture>
       <h3>Jobs and startup scripts</h3>
-      Write a script, choose when it runs, and see if it worked the last time. Lines of cron and timers of the system are there too, and you can add a line to cron.
+      Give a job a name, a command and a time. See what runs in the next 24 hours, and check first that the script is there and may run.
     </td>
   </tr>
   <tr>
@@ -264,9 +264,10 @@ The page is [`site/index.html`](site/index.html), with its styles in [`site/styl
 | Put a new version of your app on the Pi | Service Manager, click the service, then "Upload new version" |
 | Update Stoker | "Update now" at the top of Service Manager. It shows only when there is a newer one |
 | Start, stop or restart a service of the system | Service Manager, System services |
-| Run a script every day, every few minutes or at each start | Service Manager, Scheduled, "New job", or At startup, "New script" |
-| Add a line to cron | Service Manager, Scheduled, "Add cron job" next to "In cron". "Check the file" says if the script is there and may run |
-| Pause or change a line of cron | Service Manager, Scheduled, below your jobs |
+| Run a script every day or every few minutes | Service Manager, Scheduled, "New job". Choose a cron job or a systemd timer there. "Check the file" says if the script is there and may run |
+| Run a script at each start | Service Manager, At startup, "New script" |
+| Name, pause, change or delete a job | Service Manager, Scheduled. The switch in its row pauses it, and "Edit" opens the same form |
+| See the cron jobs of the system | Service Manager, Scheduled, the switch "System cron jobs". It shows only if there are any |
 | Read and save the logs of the Pi | Service Manager, Logs |
 | Give an app an https address | Service Manager, Certificates. The Pi needs Tailscale for it |
 | Sign in with a key, turn off passwords, change the SSH port | Settings, SSH |
@@ -360,8 +361,10 @@ Stoker reads the files in `/etc/stoker/services` only when it starts itself. If 
 
 System services, Scheduled, At startup, Certificates and Logs work without Stoker. They need systemd, which Raspberry Pi OS and Debian have. Each page asks the Pi only while it is open, and nothing new keeps running there.
 
-- A job or a startup script is a timer and a service of systemd in `/etc/systemd/system`, with names that start with `pi-remote-`. Its script is in `/etc/pi-remote/tasks`. The Pi runs them without the app.
-- A cron job is a plain line in the crontab of the user you choose. The app adds it at the end and leaves the other lines as they are. For another user or root, the Pi may ask for your password. If it does, the job does not show in the list afterwards, because reading it takes the password too.
+- A job is a cron job or a systemd timer, as you choose when you make it.
+- A cron job is a line in the crontab of the user you choose. The app adds it at the end and leaves the other lines as they are. Its name is a comment above it, which starts with `#pi-remote-name#`. A cron job without a name shows as the script it starts. If the Pi is off at the time of a run, that run is skipped.
+- A systemd timer or a startup script is a service of systemd in `/etc/systemd/system`, with a name that starts with `pi-remote-`, and a timer has a second file for its time. The script is in `/etc/pi-remote/tasks`. Both have a log, "Run now" and the result of the last run. A timer makes up for a missed run when the Pi is on again.
+- The Pi runs all of these without the app. For another user or root, the Pi may ask for your password. If it does, a cron job does not show in the list afterwards, because reading it takes the password too.
 - "Check the file" looks as the user the job runs as. A program or script has to be executable. A script that `python3`, `sh` or the like gets only has to be readable. It can't check what is only known when the job runs, such as a path with a variable in it, and it does not run anything.
 - What a cron job prints is lost on most Pis, unless you let the app add it to a file.
 - https goes through `tailscale serve`. Only your own devices in Tailscale can open the address. Your network has to allow https once, and the app shows the page for it. The plain address stays.

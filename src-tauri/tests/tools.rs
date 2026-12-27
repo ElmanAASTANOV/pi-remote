@@ -105,7 +105,7 @@ fn jobs_and_scripts_come_and_go() {
 #[test]
 fn edits_one_line_of_cron() {
     both(|pi| {
-        let cron = |d: &Device, args: &[&str]| pi.tool(d, "cron", args, "");
+        let cron = |d: &Device, args: &[&str]| pi.tool(d, "cron", &[args, &["", ""]].concat(), "");
         pi.sh("printf '# mine\\n0 1 * * *  a \\\\n b\\n0 1 * * * twice\\n0 1 * * * twice\\n' > /etc/cron.d/own");
         cron(&pi.root, &["", "/etc/cron.d/own", "0 1 * * *  a \\n b", "5 5 * * * new & \\1"]).unwrap();
         cron(&pi.root, &["", "/etc/cron.d/own", "0 1 * * * twice", ""]).unwrap();
@@ -116,18 +116,38 @@ fn edits_one_line_of_cron() {
 }
 
 #[test]
+fn keeps_the_name_of_a_job_with_its_line() {
+    both(|pi| {
+        let cron = |old: &str, new: &str, old_name: &str, name: &str| pi.tool(&pi.me, "cron", &["", "", old, new, old_name, name], "");
+        let now = || pi.sh("crontab -u pi -l");
+        pi.sh("printf '# mine\\n0 1 * * * twice\\n' | crontab -u pi -");
+        cron("", "0 1 * * * twice", "", r"Night & \1 100%").unwrap();
+        assert_eq!(now(), "# mine\n0 1 * * * twice\n#pi-remote-name# Night & \\1 100%\n0 1 * * * twice");
+        // Of two equal lines the one with this name.
+        cron("0 1 * * * twice", "#pi-remote-paused# 0 1 * * * twice", r"Night & \1 100%", "Night").unwrap();
+        assert_eq!(now(), "# mine\n0 1 * * * twice\n#pi-remote-name# Night\n#pi-remote-paused# 0 1 * * * twice");
+        assert!(cron("0 1 * * * twice", "", "Night", "").unwrap_err().message.contains("in the meantime"));
+        cron("0 1 * * * twice", "0 2 * * * once", "", "Day").unwrap();
+        cron("#pi-remote-paused# 0 1 * * * twice", "", "Night", "").unwrap();
+        assert_eq!(now(), "# mine\n#pi-remote-name# Day\n0 2 * * * once");
+        cron("0 2 * * * once", "0 2 * * * once", "Day", "").unwrap();
+        assert_eq!(now(), "# mine\n0 2 * * * once");
+    }, "cron-name");
+}
+
+#[test]
 fn adds_a_line_to_a_crontab_and_checks_its_files() {
     both(|pi| {
         let before = pi.sh("crontab -u pi -l");
         let line = r#"0 3 * * 1,3,5 (/home/pi/a.sh; date +\%F) >> "$HOME/cron.log" 2>&1"#;
-        pi.tool(&pi.me, "cron", &["", "", "", line], "").unwrap();
+        pi.tool(&pi.me, "cron", &["", "", "", line, "", ""], "").unwrap();
         assert_eq!(pi.sh("crontab -u pi -l"), format!("{before}\n{line}"));
         // The first line of somebody who has no crontab yet.
         pi.sh("crontab -r -u anna");
-        assert_eq!(pi.tool(&pi.me, "cron", &["anna", "", "", "@reboot true"], "").unwrap_err().kind, ErrorKind::Denied);
-        pi.tool(&pi.root, "cron", &["anna", "", "", "@reboot true"], "").unwrap();
+        assert_eq!(pi.tool(&pi.me, "cron", &["anna", "", "", "@reboot true", "", ""], "").unwrap_err().kind, ErrorKind::Denied);
+        pi.tool(&pi.root, "cron", &["anna", "", "", "@reboot true", "", ""], "").unwrap();
         assert_eq!(pi.sh("crontab -u anna -l"), "@reboot true");
-        assert!(pi.tool(&pi.me, "cron", &["", "", "", "99 * * * * true"], "").unwrap_err().message.contains("cron did not take it"));
+        assert!(pi.tool(&pi.me, "cron", &["", "", "", "99 * * * * true", "", ""], "").unwrap_err().message.contains("cron did not take it"));
 
         pi.sh("cd /home/pi; printf 'true\n' > 'my app.sh'; cp 'my app.sh' plain.sh; cp plain.sh secret.py; chmod 755 'my app.sh'; chmod 644 plain.sh; chmod 600 secret.py; mkdir -p box
                chown -R pi:pi /home/pi; chmod 755 /home/pi; printf 'true\n' > /home/anna/hers.sh; chmod 755 /home/anna/hers.sh; mkdir -p /opt/own; cp 'my app.sh' /opt/own/special; chmod 755 /opt/own/special");

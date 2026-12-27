@@ -17,7 +17,7 @@ interface Field {
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-const NICKNAMES: Record<string, string> = {
+export const NICKNAMES: Record<string, string> = {
   '@yearly': '0 0 1 1 *',
   '@annually': '0 0 1 1 *',
   '@monthly': '0 0 1 * *',
@@ -159,15 +159,22 @@ export interface CronLine {
   line: string
   /** Pi Remote put a mark in front of the line, so cron skips it. */
   paused: boolean
+  /** Stands in a comment of its own above the line. */
+  name: string | null
 }
 
 export const PAUSED = '#pi-remote-paused# '
+/** cron takes this for a comment. The script cron.sh keeps it with its line. */
+export const NAMED = '#pi-remote-name# '
 
 /** Reads a crontab. Files in /etc name a user before the command, a user's own crontab does not. */
 export function parseCrontab(text: string, namesUser: boolean): CronLine[] {
   const jobs: CronLine[] = []
+  let above: string | null = null
   for (const raw of text.split('\n')) {
     const whole = raw.trim()
+    const name: string | null = above
+    above = whole.startsWith(NAMED) ? whole.slice(NAMED.length).trim() || null : null
     const paused = whole.startsWith(PAUSED)
     const line = paused ? whole.slice(PAUSED.length) : whole
     if (!line || line.startsWith('#') || /^["']?\w+["']?\s*=/.test(line)) continue
@@ -181,7 +188,7 @@ export function parseCrontab(text: string, namesUser: boolean): CronLine[] {
       user = split[1]!
       command = split[2]!
     }
-    jobs.push({ schedule: match[1]!.replace(/\s+/g, ' '), user, command, line: whole, paused })
+    jobs.push({ schedule: match[1]!.replace(/\s+/g, ' '), user, command, line: whole, paused, name })
   }
   return jobs
 }

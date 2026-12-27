@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { parseCrontab } from './cron'
 import { heights, journalArgs, readJournal, readJournalFacts, ALL_LOGS } from './journal'
-import { fromCalendar, idFor, readBoot, readTasks, runsWithin, sayWhen, secondsOf, toCalendar, toCron, type When } from './tasks'
+import { fromCalendar, fromCron, idFor, readBoot, readTasks, runsWithin, sayWhen, secondsOf, toCalendar, toCron, type When } from './tasks'
 import { dangerOf, readUnits } from './units'
 
 const NOW = Date.parse('2026-12-27T09:00:00Z')
@@ -158,6 +158,25 @@ test('the system log', () => {
   expect(facts.boots).toEqual([{ number: '0', from: '2026-12-24 13:10:36', to: '2026-12-27 08:52:39' }, { number: '-1', from: '2026-12-24 13:10:36', to: '2026-12-26 08:52:39' }])
 })
 
+test('the name of a job stands above its line', () => {
+  const text = '#pi-remote-name# Night copy\n0 1 * * * a\n0 1 * * * a\n#pi-remote-name# Paused one\n#pi-remote-paused# 0 1 * * * b\n#pi-remote-name# Lost\n\n0 2 * * * c'
+  expect(parseCrontab(text, false).map((c) => [c.name, c.command])).toEqual([['Night copy', 'a'], [null, 'a'], ['Paused one', 'b'], [null, 'c']])
+})
+
 test('a paused line of cron', () => {
   expect(parseCrontab('#pi-remote-paused# 0 1 * * * a\n# 0 1 * * * b\n0 2 * * * c', false).map((c) => [c.command, c.paused, c.line])).toEqual([['a', true, '#pi-remote-paused# 0 1 * * * a'], ['c', false, '0 2 * * * c']])
 })
+
+test.each<[string, When]>([
+  ['* * * * *', { every: 'minutes', n: 1 }],
+  ['*/15 * * * *', { every: 'minutes', n: 15 }],
+  ['5 */2 * * *', { every: 'hours', n: 2, minute: 5 }],
+  ['30 2 * * *', { every: 'day', at: '02:30' }],
+  ['@daily', { every: 'day', at: '00:00' }],
+  ['0 8 * * 1-5', { every: 'week', days: [1, 2, 3, 4, 5], at: '08:00' }],
+  ['0 8 1 * *', { every: 'month', day: 1, at: '08:00' }],
+  ['*/15 9-17 * * 1-5', { every: 'own', text: '*/15 9-17 * * 1-5' }],
+  ['0 8 1 * 1', { every: 'own', text: '0 8 1 * 1' }],
+  ['0 0 1 1 *', { every: 'own', text: '0 0 1 1 *' }],
+  ['@reboot', { every: 'own', text: '@reboot' }],
+])('the picker shows %s', (cron, when) => expect(fromCron(cron)).toEqual(when))

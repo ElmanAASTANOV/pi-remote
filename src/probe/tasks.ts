@@ -1,6 +1,6 @@
 /** Jobs with a set time and scripts at startup that Pi Remote made, and the timers that came with the system. */
 import { blocksOf, partsOf, sinceStart, type Block } from './blocks'
-import { describeSchedule, nextRun } from './cron'
+import { describeSchedule, NICKNAMES, nextRun, parseSchedule } from './cron'
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
 
@@ -88,6 +88,27 @@ export function toCron(w: When): string | null {
   if (w.every === 'day') return `${m} ${h} * * *`
   if (w.every === 'week') return `${m} ${h} * * ${[...w.days].sort().join(',')}`
   return `${m} ${h} ${w.day} * *`
+}
+
+/** The other way round. What the picker can't show stays as text. */
+export function fromCron(text: string): When {
+  const plain = NICKNAMES[text] ?? text
+  const own: When = { every: 'own', text: plain }
+  const [m = '', h = '', day = '', month, weekdays = '', ...more] = plain.split(' ')
+  if (month !== '*' || more.length) return own
+  const every = day === '*' && weekdays === '*'
+  const minutes = /^\*(?:\/(\d+))?$/.exec(m)
+  const step = (found: RegExpExecArray, most: number) => { const n = Number(found[1] ?? 1); return every && n >= 1 && n <= most ? n : null }
+  if (minutes) { const n = h === '*' ? step(minutes, 59) : null; return n ? { every: 'minutes', n } : own }
+  if (!/^\d+$/.test(m) || Number(m) > 59) return own
+  const hours = /^\*(?:\/(\d+))?$/.exec(h)
+  if (hours) { const n = step(hours, 23); return n ? { every: 'hours', n, minute: Number(m) } : own }
+  if (!/^\d+$/.test(h) || Number(h) > 23) return own
+  const at = `${two(Number(h))}:${two(Number(m))}`
+  if (every) return { every: 'day', at }
+  if (weekdays === '*') return /^\d+$/.test(day) && Number(day) >= 1 && Number(day) <= 31 ? { every: 'month', day: Number(day), at } : own
+  const days = day === '*' ? parseSchedule(plain)?.weekdays.values : null
+  return days ? { every: 'week', days, at } : own
 }
 
 export function sayWhen(w: When): string {

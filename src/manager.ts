@@ -135,20 +135,20 @@ function placeOf(job: Job): { who: string; file: string; as: string | null } {
   return job.group === 'mine' ? { who: '', file: '', as: null } : { who: job.source.replace('crontab of ', ''), file: '', as: admin() }
 }
 
-/** Changes one line and no other. An empty one deletes it. */
-export async function changeCron(job: Job, line: string): Promise<boolean> {
+/** Changes one line and its name, and no other. An empty line deletes both. */
+export async function changeCron(job: Job, line: string, name = job.name ?? ''): Promise<boolean> {
   const { who, file, as } = placeOf(job)
   if ((file || !line) && !(await guard({
-    title: line ? 'Change a job of the system?' : 'Delete this job?',
+    title: line ? 'Change a job of the system?' : `Delete ${job.title}?`,
     button: line ? 'Change it' : 'Delete it',
     points: [line ? `The line is in ${file}. The system or a program on it put it there.` : 'The line is gone for good. To keep it for later, pause it instead.'],
   }))) return false
-  return change(job.id, () => onDevice(as, (on) => backend.tool(on, 'cron', [who, file, job.line ?? '', line])), refresh)
+  return change(job.id, () => onDevice(as, (on) => backend.tool(on, 'cron', [who, file, job.line ?? '', line, job.name ?? '', name])), refresh)
 }
 /** Adds a line at the end of the crontab of `user`. The lines that are there stay as they are. */
-export const addCron = (user: string, line: string) => {
+export const addCron = (user: string, line: string, name: string) => {
   const mine = user === useApp.getState().info?.user
-  return change('cron-new', () => onDevice(mine ? null : admin(), (on) => backend.tool(on, 'cron', [mine ? '' : user, '', '', line])), refresh, `Added to the crontab of ${user}.`)
+  return change('cron-new', () => onDevice(mine ? null : admin(), (on) => backend.tool(on, 'cron', [mine ? '' : user, '', '', line, '', name])), refresh, `${name} is set up.`)
 }
 /** Looks at the files of a command as the user who will run it, because the answer depends on who asks. */
 export async function checkFiles(user: string, needed: Needed[]): Promise<Checked[]> {

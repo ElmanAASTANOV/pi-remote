@@ -28,14 +28,13 @@ const CRON_KINDS: { value: When['every'] | 'start'; name: string; start: When }[
 const PARTS = ['Minute', 'Hour', 'Day', 'Month', 'Weekday']
 export const plain = { autoComplete: 'off', autoCorrect: 'off', autoCapitalize: 'off', spellCheck: false }
 
-/** Makes or changes a job, or a script that runs when the Pi starts. */
-export function TaskForm({ kind, task, close }: { kind: 'job' | 'startup'; task: Task | null; close: () => void }) {
+/** Makes or changes a script that runs when the Pi starts. */
+export function TaskForm({ task, close }: { task: Task | null; close: () => void }) {
   const me = useApp((s) => s.info!.user)
   const tasks = useManager((s) => s.tasks)
   const [title, setTitle] = useState(task?.title ?? '')
   const [script, setScript] = useState<string | null>(task ? null : '')
   const [user, setUser] = useState(task?.user ?? me)
-  const [when, setWhen] = useState<When>(task?.when ?? { every: 'day', at: '03:00' })
   const [net, setNet] = useState(task?.net ?? false)
   const [problem, setProblem] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -46,12 +45,12 @@ export function TaskForm({ kind, task, close }: { kind: 'job' | 'startup'; task:
     return () => void (current = false)
   }, [task])
 
-  const missing = !title.trim() ? 'Give it a name.' : !script?.trim() ? 'Write what it should do.' : when.every === 'week' && when.days.length === 0 && kind === 'job' ? 'Choose at least one day.' : null
+  const missing = !title.trim() ? 'Give it a name.' : !script?.trim() ? 'Write what it should do.' : null
   async function save() {
     if (missing) return setProblem(missing)
     setSaving(true)
-    const id = task?.id ?? idFor(kind, title, new Set(tasks?.map((t) => t.id)))
-    const worked = await saveTask({ id, title, user, script: script!, when: kind === 'job' ? when : null, net, fresh: !task })
+    const id = task?.id ?? idFor('startup', title, new Set(tasks?.map((t) => t.id)))
+    const worked = await saveTask({ id, title, user, script: script!, when: null, net, fresh: !task })
     setSaving(false)
     if (worked) close()
   }
@@ -59,25 +58,24 @@ export function TaskForm({ kind, task, close }: { kind: 'job' | 'startup'; task:
     <form className="sm-page mg-form" onSubmit={(e) => { e.preventDefault(); void save() }} onKeyDown={(e) => e.key === 'Escape' && close()}>
       <div className="sm-steps">
         <button type="button" className="sm-dots" aria-label="Back" onClick={close}><Icon name="back" size={16} /></button>
-        <h2>{task ? task.title : kind === 'job' ? 'New job' : 'New script at startup'}</h2>
+        <h2>{task ? task.title : 'New script at startup'}</h2>
       </div>
       <section className="sm-card">
         <h3>What</h3>
-        <input className="sm-field" aria-label="Name" placeholder={kind === 'job' ? 'Name, such as Copy the photos' : 'Name, such as Turn the lights on'} maxLength={80} value={title} autoFocus onChange={(e) => setTitle(e.target.value)} />
+        <input className="sm-field" aria-label="Name" placeholder="Name, such as Turn the lights on" maxLength={80} value={title} autoFocus onChange={(e) => setTitle(e.target.value)} />
         <textarea className="sm-field mg-script" aria-label="Commands" rows={7} placeholder={'Commands, as you would type them in the Terminal.\nrsync -a ~/photos/ /mnt/disk/photos/'} disabled={script === null} value={script ?? 'Reading the script…'} onChange={(e) => setScript(e.target.value)} {...plain}
           onKeyDown={(e) => e.key === 'Escape' && e.stopPropagation()} />
       </section>
-      {kind === 'job' && <WhenPicker when={when} change={setWhen} />}
       <section className="sm-card">
         <h3>Who</h3>
         <div className="mg-who">
           <Choice label="Runs as" value={user} options={[...new Set([me, task?.user ?? me, 'root'])].map((u) => ({ value: u, name: u }))} onChange={setUser} />
           <small>{user === 'root' ? 'root may change everything on the Pi. A mistake in the script can break the system.' : `It can do what ${user} can do, and starts in the home folder of ${user}.`}</small>
         </div>
-        {kind === 'startup' && <label className="mg-boot"><Switch on={net} label="Wait for the network" onChange={setNet} /><span>Wait until the Pi is in the network</span></label>}
+        <label className="mg-boot"><Switch on={net} label="Wait for the network" onChange={setNet} /><span>Wait until the Pi is in the network</span></label>
       </section>
       {problem && <p className="problem" role="alert">{problem}</p>}
-      <div className="buttons"><button type="button" onClick={close}>Cancel</button><button className="sm-go" disabled={saving || script === null}>{saving ? <><span className="spinner" /> Saving…</> : task ? 'Save' : kind === 'job' ? 'Schedule it' : 'Add it'}</button></div>
+      <div className="buttons"><button type="button" onClick={close}>Cancel</button><button className="sm-go" disabled={saving || script === null}>{saving ? <><span className="spinner" /> Saving…</> : task ? 'Save' : 'Add it'}</button></div>
     </form>
   )
 }
