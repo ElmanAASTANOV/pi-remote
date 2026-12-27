@@ -33,6 +33,7 @@ adapted! { pack, parcel, unpack, upload, }
 
 pub mod commands;
 mod find;
+pub mod glance;
 pub mod keychain;
 pub mod keys;
 mod link;
@@ -74,7 +75,7 @@ pub fn run() {
             commands::trust_host_key, commands::disconnect, commands::terminal_open, commands::terminal_write, commands::terminal_resize,
             commands::terminal_close, commands::list_folder, commands::new_file, commands::new_folder, commands::move_items, commands::rename,
             commands::set_mode, commands::read_text, commands::write_text, commands::trash, commands::delete_forever, commands::list_trash,
-            commands::put_back, commands::empty_trash, commands::watch, commands::stoker_state, commands::stoker_install, commands::stoker_uninstall,
+            commands::put_back, commands::empty_trash, commands::watch, commands::glance, commands::stoker_state, commands::stoker_install, commands::stoker_uninstall,
             commands::stoker_call, commands::folder_size, commands::stoker_watch, commands::stoker_logs, commands::look_at_files,
             commands::bluetooth, commands::search_bluetooth, commands::change_bluetooth, commands::pair_bluetooth, commands::show_bluetooth,
             commands::tell_watch, commands::tool, commands::stop_marks, commands::mac_keys, commands::watch_tool, commands::stop_watch, commands::process_details,

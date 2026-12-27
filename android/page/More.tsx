@@ -1,9 +1,9 @@
 /** All that has no place of its own at the bottom, in groups. */
 import { useMonitor } from '../../src/monitor'
-import { askToRestart, askToShutDown } from '../../src/power'
 import { leaveDevice, useApp } from '../../src/store'
 import type { IconName } from '../../src/ui/icons'
 import { BoardView } from '../../src/ui/BoardView'
+import { askToRestart, askToShutDown } from './careful'
 import { open } from './nav'
 import { Badge, Bar, Next, Row, Scroll, type Tint } from './parts'
 

@@ -1,10 +1,11 @@
 /** The Bluetooth of the device: its radio, what it is paired with, and what is near it. */
 import { useEffect, useState } from 'react'
-import { answerPairing, askToForget, askToTurnOff, cancelPairing, change, hide, loadBluetooth, show, startPairing, startSearch, stopSearch, useBluetooth, type Pairing } from '../../src/bluetooth'
+import { answerPairing, askToForget, cancelPairing, change, hide, loadBluetooth, show, startPairing, startSearch, stopSearch, useBluetooth, type Pairing } from '../../src/bluetooth'
 import { bars, isNamed, KINDS, nearness, type Bluetooth, type BtDevice, type Kind, type Lack } from '../../src/probe/bluetooth'
 import { useApp } from '../../src/store'
 import { BoardView } from '../../src/ui/BoardView'
 import { Bars, Icon, type IconName } from '../../src/ui/icons'
+import { askToTurnBluetoothOff } from './careful'
 import { Bar, buzz, Facts, Field, FormSheet, Group, Row, Scroll, Sheet, showActions, Spinner, SwitchRow, TextButton, useEvery } from './parts'
 
 const SIGNS: Record<Kind, IconName> = {
@@ -39,7 +40,7 @@ export function BluetoothPage() {
         {problem && <p className="problem" role="alert">{problem}</p>}
         {!b ? !problem && <Spinner text="Asking the device about its Bluetooth…" /> : <Hero b={b} mine={mine} found={found} />}
         {a && <div className="card list">
-          <SwitchRow title="Bluetooth" note={turning === 'off' ? 'Turning off…' : turning ? 'Turning on…' : on ? 'On' : b.hardBlocked ? 'A switch on the device keeps it off' : 'Off'} on={turning ? turning === 'on' : on} disabled={b.hardBlocked} busy={!!turning} onChange={(to) => (to ? void change('on', null) : askToTurnOff())} />
+          <SwitchRow title="Bluetooth" note={turning === 'off' ? 'Turning off…' : turning ? 'Turning on…' : on ? 'On' : b.hardBlocked ? 'A switch on the device keeps it off' : 'Off'} on={turning ? turning === 'on' : on} disabled={b.hardBlocked} busy={!!turning} onChange={(to) => (to ? void change('on', null) : askToTurnBluetoothOff())} />
           {on && <Visible name={a.name} />}
           {on && <Row title="Its name for others" note={a.name} end={<span className="next"><Icon name="edit" size={18} /></span>} onClick={() => setNaming(true)} />}
         </div>}

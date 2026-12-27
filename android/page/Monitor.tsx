@@ -3,29 +3,33 @@ import { useEffect, useMemo, useState } from 'react'
 import { bytes, percent, rate, span } from '../../src/format'
 import { askToEnd, cannotEnd, startWatching, stopWatching, useMonitor, type MonitorPage } from '../../src/monitor'
 import type { Observed, Process } from '../../src/probe/monitor'
+import { useApp } from '../../src/store'
 import { Chart, Legend, type Series } from '../../src/ui/Chart'
-import { Bar, Chips, Empty, IconButton, Row, Scroll, showActions, Spinner } from './parts'
+import { Bar, Chips, Empty, IconButton, Restarting, Row, Scroll, showActions, Spinner } from './parts'
+import { RefreshBar } from './Refresh'
 
 const PAGES: { value: MonitorPage; name: string }[] = [{ value: 'cpu', name: 'Processor' }, { value: 'memory', name: 'Memory' }, { value: 'storage', name: 'Storage' }, { value: 'network', name: 'Network' }, { value: 'processes', name: 'Processes' }]
 const RANGES = [30, 120, 600]
 
 export function MonitorPageView() {
-  const { now, page, live, problem, range } = useMonitor()
+  const { now, page, live, problem, range, paused } = useMonitor()
+  const away = useApp((s) => !!s.away)
   const shown = PAGES.some((p) => p.value === page) ? page : 'cpu'
   useEffect(() => {
-    const check = () => (document.hidden ? stopWatching() : startWatching())
+    const check = () => (document.hidden || paused || away ? stopWatching() : startWatching())
     check()
     document.addEventListener('visibilitychange', check)
     return () => { document.removeEventListener('visibilitychange', check); stopWatching() }
-  }, [])
+  }, [paused, away])
   const spans = () => showActions({ title: 'Show the last', items: RANGES.map((r) => ({ label: r < 60 ? `${r} seconds` : `${r / 60} minutes`, icon: r === range ? 'check' : 'clock', run: () => useMonitor.setState({ range: r }) })) })
   return (
     <>
-      <Bar title="System Monitor" note={live ? <><i className="dot is-running" />Live</> : 'Waiting for the device'}>{shown !== 'processes' && <IconButton icon="clock" label="How far the charts reach back" onClick={spans} />}</Bar>
+      <Bar title="System Monitor" note={paused ? 'Paused' : live ? <><i className="dot is-running" />Live</> : 'Waiting for the device'}>{shown !== 'processes' && <IconButton icon="clock" label="How far the charts reach back" onClick={spans} />}</Bar>
       <Chips label="Show" value={shown} options={PAGES} onChange={(p) => useMonitor.setState({ page: p })} />
       <Scroll>
+        <RefreshBar />
         {problem && <p className="problem" role="alert">{problem}</p>}
-        {!now ? !problem && <Spinner text="Reading…" /> : <div className="stack">{shown === 'cpu' ? <Cpu now={now} /> : shown === 'memory' ? <Memory now={now} /> : shown === 'storage' ? <Storage now={now} /> : shown === 'network' ? <Network now={now} /> : <Processes now={now} />}</div>}
+        {!now ? away ? <Restarting /> : paused ? <Empty icon="pause" title="Paused" text="Tap the button above to read the device." /> : !problem && <Spinner text="Reading…" /> : <div className="stack">{shown === 'cpu' ? <Cpu now={now} /> : shown === 'memory' ? <Memory now={now} /> : shown === 'storage' ? <Storage now={now} /> : shown === 'network' ? <Network now={now} /> : <Processes now={now} />}</div>}
       </Scroll>
     </>
   )

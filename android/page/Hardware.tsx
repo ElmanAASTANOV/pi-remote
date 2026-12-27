@@ -2,11 +2,11 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { Speed } from '../../src/backend'
 import { allowSwitching, followPins, loadHardware, setPin, setWay, useHardware, WAYS } from '../../src/hardware'
-import { askToRestart } from '../../src/power'
 import { HEADER, isFree, meaningOf, pinCount, type PinState, type WayName } from '../../src/probe/hardware'
 import { backToNormal, faster, loadSpeed, onTrial, TEST_SECONDS, test, trySpeed, useSpeed } from '../../src/speed'
 import { useApp } from '../../src/store'
 import { Icon, type IconName } from '../../src/ui/icons'
+import { askToRestart, sureOfSpeed } from './careful'
 import { Badge, Bar, Chips, Empty, Group, Scroll, Sheet, Spinner, SwitchRow, type Tint } from './parts'
 
 const SIGNS: Record<WayName, [IconName, Tint]> = { i2c: ['mesh', 'blue'], spi: ['gauge', 'violet'], onewire: ['heat', 'amber'], serial: ['cable', 'berry'], console: ['keyboard', 'slate'], camera: ['camera', 'teal'] }
@@ -162,7 +162,7 @@ function Choose({ speed: s }: { speed: Speed }) {
         </ul>
         {s.obstacle && percent > 0 && !same && <p className="problem">{s.obstacle}</p>}
         <div className="answers tall">
-          {percent === 0 ? <button className="strong" disabled={same} onClick={() => void backToNormal()}>Restart at normal speed</button> : <button className="strong" disabled={same || s.obstacle !== null} onClick={() => void trySpeed(percent)}>Restart and try it</button>}
+          {percent === 0 ? <button className="strong" disabled={same} onClick={() => void sureOfSpeed(s.normal).then((yes) => { if (yes) void backToNormal() })}>Restart at normal speed</button> : <button className="strong" disabled={same || s.obstacle !== null} onClick={() => void sureOfSpeed(faster(s, percent)).then((yes) => { if (yes) void trySpeed(percent) })}>Restart and try it</button>}
           <button className="soft" onClick={close}>Cancel</button>
         </div>
       </div>

@@ -1,4 +1,5 @@
 /** What only the phone can do and the shared files know nothing of. */
+import { backend, newWatch } from '../../src/backend'
 
 async function call<T>(what: string, more?: Record<string, unknown>): Promise<T> {
   const { invoke } = await import('@tauri-apps/api/core')
@@ -19,6 +20,33 @@ export const awake = (on: boolean) => { if (!DEMO) void call('awake', { on }).ca
 export const losesAnswers = (message: string) => message.startsWith('Your network loses the answers') || (DEMO && location.search.includes('lost'))
 /** Tells the device to send its answers without the mark that gets them lost. Needs root. */
 export const stopMarks = (on: { id: string; as: string | null }): Promise<void> => (DEMO ? new Promise((done) => setTimeout(done, 2500)) : call('stop_marks', { id: on.id, runAs: on.as }))
+
+/** Sends a line for readGlance() until it is stopped. Then `ended` fails with "stopped". */
+export function watchGlance(id: string, seconds: number, onLine: (line: string) => void): { stop: () => void; ended: Promise<void> } {
+  if (DEMO) return demoGlance(seconds, onLine)
+  const watch = newWatch()
+  const ended = (async () => {
+    const { Channel } = await import('@tauri-apps/api/core')
+    const lines = new Channel<string>()
+    lines.onmessage = onLine
+    await call('glance', { id, watch, seconds, lines })
+  })()
+  return { stop: () => backend.stopWatch(watch), ended }
+}
+
+function demoGlance(seconds: number, onLine: (line: string) => void) {
+  let [work, idle, turn] = [0, 0, 0]
+  let timer: ReturnType<typeof setTimeout>
+  const say = () => {
+    const busy = Math.round(18 + 14 * Math.sin(turn / 2) + 5 * Math.random())
+    work += busy
+    idle += 100 - busy
+    onLine(`cpu ${work} 0 0 ${idle} 0 0 0 0 0 0|426364|${Math.round(262000 + 9000 * Math.sin(turn / 3))}|${45100 + Math.round(900 * Math.sin(turn / 4))}|11300000 17900000`)
+    timer = setTimeout(say, turn++ ? seconds * 1000 : 1000)
+  }
+  timer = setTimeout(say, 300)
+  return { stop: () => clearTimeout(timer), ended: new Promise<void>(() => {}) }
+}
 
 const CHECK = 'owner-check'
 export const checksOwner = () => localStorage.getItem(CHECK) !== 'off'

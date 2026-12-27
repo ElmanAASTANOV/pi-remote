@@ -2,11 +2,12 @@
 import { useEffect, useState } from 'react'
 import { stopUpload } from '../../src/actions'
 import { backend, toSshError, type BackupItem, type BackupPlan, type BackupRun, type Backups, type Entry } from '../../src/backend'
-import { askToDelete, backUp, cleanPath, DAY, extras, flip, folderProblem, holds, loadBackups, PARTS, putBack, saveFromBackup, setPlan, useBackups } from '../../src/backup'
+import { backUp, cleanPath, DAY, extras, flip, folderProblem, holds, loadBackups, PARTS, putBack, saveFromBackup, setPlan, useBackups } from '../../src/backup'
 import { age, bytes } from '../../src/format'
 import { isActive, useApp } from '../../src/store'
 import { BoardView } from '../../src/ui/BoardView'
 import { EntryIcon, Icon } from '../../src/ui/icons'
+import { askToDeleteBackup } from './careful'
 import { open } from './nav'
 import { Badge, Bar, Empty, Field, FormSheet, Group, IconButton, Next, Row, Scroll, showActions, Spinner, SwitchRow, TextButton, type Tint } from './parts'
 
@@ -140,7 +141,7 @@ export function BackupFolder({ at, path }: { at: number; path: string }) {
   return (
     <>
       <Bar title={path === '/' ? day(at) : path.slice(path.lastIndexOf('/') + 1)} note={path === '/' ? run && `${time(at)}, ${count(run.files, 'file')}, ${bytes(run.bytes)}` : `Backup of ${when(at)}`}>
-        {path === '/' && <IconButton icon="trash" label="Delete this backup" onClick={() => askToDelete(at, when(at))} />}
+        {path === '/' && <IconButton icon="trash" label="Delete this backup" onClick={() => askToDeleteBackup(at, when(at))} />}
       </Bar>
       <Scroll>
         {items && items.length > 12 && <label className="search-box"><input type="search" placeholder="Search in this folder" value={words} autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(e) => setWords(e.target.value)} /></label>}

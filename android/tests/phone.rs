@@ -7,6 +7,7 @@ mod common;
 use common::{docker, Bench, Spare};
 use pi_remote::devices::{Device, RunAs};
 use pi_remote::ssh::{ErrorKind, Ssh};
+use pi_remote::upload::Job;
 use std::net::{TcpListener, TcpStream};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -146,4 +147,30 @@ fn gets_through_a_network_that_loses_marked_packets() {
         s.spawn(|| try_with("phone-lossy-new", "pi-remote-fake-pi", None));
         s.spawn(|| try_with("phone-lossy-old", "pi-remote-fake-pi-old", Some("raspberry")));
     });
+}
+
+/// The numbers of the first page come in line by line, and end when the page is left.
+#[test]
+fn reads_the_numbers_of_the_first_page() {
+    let b = Bench::new("phone-glance");
+    for name in ["fake-pi", "fake-pi-old"] {
+        let pi = b.trusted(name);
+        let job = Job::default();
+        let (say, said) = std::sync::mpsc::channel();
+        thread::scope(|s| {
+            let running = s.spawn(|| b.ssh.glance(&pi, &job, 1, move |line| drop(say.send(line))));
+            let lines: Vec<String> = (0..3).map(|_| said.recv_timeout(Duration::from_secs(10)).unwrap()).collect();
+            job.stop();
+            assert_eq!(running.join().unwrap().unwrap_err().kind, ErrorKind::Stopped);
+            let works = |line: &str| line.split('|').next().unwrap().split_whitespace().skip(1).map(|n| n.parse::<u64>().unwrap()).sum::<u64>();
+            assert!(works(&lines[0]) < works(&lines[1]) && works(&lines[1]) < works(&lines[2]), "{lines:?}");
+            for line in &lines {
+                let parts: Vec<&str> = line.split('|').collect();
+                assert!(parts.len() == 5 && line.starts_with("cpu "), "{line}");
+                let [total, available] = [1, 2].map(|i| parts[i].parse::<u64>().unwrap());
+                assert!(available > 0 && available < total, "{line}");
+                assert!(parts[4].split(' ').all(|n| n.parse::<u64>().unwrap() > 0), "{line}");
+            }
+        });
+    }
 }

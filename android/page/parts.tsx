@@ -100,6 +100,9 @@ export const Empty = ({ icon, title, text, children }: { icon: IconName; title: 
   <div className="nothing"><span><Icon name={icon} size={34} /></span><h2>{title}</h2>{text && <p>{text}</p>}{children}</div>
 )
 
+/** In place of readings, as long as the device is away. */
+export const Restarting = () => <div className="turns"><Empty icon="refresh" title="Restarting" text="The numbers start again once the device answers." /></div>
+
 export function copy(text: string, what = 'Copied') {
   buzz()
   void navigator.clipboard.writeText(text).then(() => tell({ text: `${what}.` }), () => tell({ bad: true, text: 'The phone did not let the app copy.' }))
@@ -289,13 +292,30 @@ export function Trial({ until, text }: { until: number | null; text: string }) {
   )
 }
 
+/** Seconds left to think, 0 at the end. */
+export function useCountdown(seconds: number) {
+  const [left, setLeft] = useState(seconds)
+  useEffect(() => {
+    if (!seconds) return
+    const end = Date.now() + seconds * 1000
+    const timer = setInterval(() => {
+      const now = Math.max(0, Math.ceil((end - Date.now()) / 1000))
+      setLeft(now)
+      if (now === 0) { clearInterval(timer); buzz(20) }
+    }, 200)
+    return () => clearInterval(timer)
+  }, [seconds])
+  return left
+}
+
 /** A form in a sheet. `run` gets the button that was pressed and gives back what is wrong, or null when all is done. */
-export function FormSheet({ title, text, sign, button, other, off, start = null, onClose, run, children }: {
-  title: string; text?: ReactNode; sign?: ReactNode; button: string; other?: string; off?: boolean; /** What was wrong before it opened. */ start?: string | null
+export function FormSheet({ title, text, sign, button, other, off, wait = 0, start = null, onClose, run, children }: {
+  title: string; text?: ReactNode; sign?: ReactNode; button: string; other?: string; off?: boolean; /** Seconds before the button works. */ wait?: number; /** What was wrong before it opened. */ start?: string | null
   onClose: () => void; run: (button: string) => string | null | undefined | void | Promise<string | null | undefined | void>; children?: ReactNode
 }) {
   const [problem, setProblem] = useState(start)
   const [busy, setBusy] = useState<string | null>(null)
+  const left = useCountdown(wait)
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const pressed = (e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') ?? 'main'
@@ -316,8 +336,8 @@ export function FormSheet({ title, text, sign, button, other, off, start = null,
         {problem && <p className="problem" role="alert">{problem}</p>}
         <div className={other ? 'answers tall' : 'answers'}>
           {!other && <button type="button" className="soft" onClick={onClose}>Cancel</button>}
-          <button className="strong" value="main" disabled={off || busy !== null}>{busy === 'main' && <i className="spinner" />}{button}</button>
-          {other && <button className="soft" value="other" disabled={off || busy !== null}>{busy === 'other' && <i className="spinner" />}{other}</button>}
+          <button className="strong" value="main" disabled={off || left > 0 || busy !== null}>{busy === 'main' && <i className="spinner" />}{left ? `${button} in ${left}` : button}</button>
+          {other && <button className="soft" value="other" disabled={off || left > 0 || busy !== null}>{busy === 'other' && <i className="spinner" />}{other}</button>}
           {other && <button type="button" className="text-button" onClick={onClose}>Cancel</button>}
         </div>
       </form>
