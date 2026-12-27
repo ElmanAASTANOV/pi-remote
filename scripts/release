@@ -1,6 +1,7 @@
 #!/bin/sh
 # Publishes a new version: raises its number, tests, builds, signs it and puts it on GitHub, where the app looks for it.
 #   pnpm release patch|minor|major [what is new, one line each]
+#   pnpm release this [what is new]     publishes the number that is in package.json already
 # Without a text, the titles of the commits since the last version say what is new.
 set -eu
 cd "$(dirname "$0")/.."
@@ -12,7 +13,7 @@ NUMBERS="package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml src-tauri/C
 stop() { echo "$*" >&2; exit 1; }
 
 KIND=${1:-}
-case "$KIND" in patch | minor | major) ;; *) stop 'Say how large the change is: pnpm release patch|minor|major' ;; esac
+case "$KIND" in patch | minor | major | this) ;; *) stop 'Say how large the change is: pnpm release patch|minor|major, or "this" if the number is raised already' ;; esac
 [ -f "$KEY" ] || stop "The key to sign with is missing: $KEY"
 [ "$(cat "$KEY.pub")" = "$(node -p 'require("./src-tauri/tauri.conf.json").plugins.updater.pubkey')" ] || stop 'This key is not the one the app trusts, so nobody could install the update.'
 [ "$(git branch --show-current)" = main ] || stop 'Switch to main first.'
@@ -27,7 +28,7 @@ git merge-base --is-ancestor origin/main HEAD || stop 'GitHub has commits you do
 
 OLD=$(node -p 'require("./package.json").version')
 NEW=$(node -e 'const [v, kind] = process.argv.slice(1); const [a, b, c] = v.split(".").map(Number)
-console.log(kind === "major" ? `${a + 1}.0.0` : kind === "minor" ? `${a}.${b + 1}.0` : `${a}.${b}.${c + 1}`)' "$OLD" "$KIND")
+console.log(kind === "this" ? v : kind === "major" ? `${a + 1}.0.0` : kind === "minor" ? `${a}.${b + 1}.0` : `${a}.${b}.${c + 1}`)' "$OLD" "$KIND")
 if git rev-parse -q --verify "refs/tags/v$NEW" >/dev/null; then stop "Version $NEW is already there."; fi
 LAST=$(git describe --tags --abbrev=0 2>/dev/null || git rev-list --max-parents=0 HEAD | tail -n 1)
 NOTES=${2:-$(git log --format=%s "$LAST..HEAD")}
@@ -69,14 +70,15 @@ writeFileSync(`${up}/latest.json`, JSON.stringify({
 }, null, 2) + '\n')
 JS
 
-printf '\nVersion %s, up from %s. What is new:\n%s\n\nPublish it for everyone? [y/N] ' "$NEW" "$OLD" "$NOTES"
+printf '\nVersion %s, after %s. What is new:\n%s\n\nPublish it for everyone? [y/N] ' "$NEW" "${LAST#v}" "$NOTES"
 read -r YES || YES=n
-[ "$YES" = y ] || stop 'Not published. The number is back at the old one.'
+[ "$YES" = y ] || stop 'Not published. The number is what it was before.'
 
-git commit -q -m "Release $NEW" -- $NUMBERS
+BEFORE=$(git rev-parse HEAD)
+[ "$OLD" = "$NEW" ] || git commit -q -m "Release $NEW" -- $NUMBERS
 trap - EXIT
 git tag -a "v$NEW" -m "Pi Remote $NEW"
-git push -q --atomic origin main "v$NEW" || stop "The push failed. Undo with: git tag -d v$NEW && git reset --hard HEAD~1"
+git push -q --atomic origin main "v$NEW" || stop "The push failed. Undo with: git tag -d v$NEW && git reset --hard $BEFORE"
 gh release create "v$NEW" -R "$REPO" --verify-tag --title "Pi Remote $NEW" --notes-file "$UP/notes.txt" "$UP/Pi-Remote.dmg" "$UP/Pi-Remote.app.tar.gz" "$UP/latest.json" ||
   stop "The files are not on GitHub yet. Try again with: gh release create v$NEW -R $REPO --verify-tag --title 'Pi Remote $NEW' --notes-file $UP/notes.txt $UP/Pi-Remote.dmg $UP/Pi-Remote.app.tar.gz $UP/latest.json"
 scripts/site

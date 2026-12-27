@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pi Remote</title>
-<meta name="description" content="A Mac app that opens a desktop for your Raspberry Pi over SSH. Files, processes, Wi-Fi, Bluetooth, storage, a terminal, and your own apps kept running.">
+<meta name="description" content="A Mac app that opens a desktop for your Raspberry Pi over SSH. Files, backups, processes, Wi-Fi, Bluetooth, storage, a terminal, and your own apps kept running.">
 <meta property="og:title" content="Pi Remote">
 <meta property="og:description" content="A desktop for your Raspberry Pi, on your Mac, over SSH.">
 <meta property="og:image" content="img/share.png">
@@ -33,7 +33,7 @@
         <a class="button" href="Pi-Remote.dmg" download>Download for Mac</a>
         <a class="button quiet needs-room" href="demo/index.html?open=Pi%20Zero%202" data-demo>Try it in the browser</a>
       </p>
-      <p class="fine">Version 0.2.0, 6 MB, for Macs with an Apple chip</p>
+      <p class="fine">Version 0.8.0, 6 MB, for Macs with an Apple chip</p>
       <p class="fine small-only">Open this page on a computer to try the app in the browser.</p>
     </div>
     <figure class="board">
@@ -60,7 +60,7 @@
     <div class="wide">
       <div><strong>0</strong><p>programs installed on the Pi, unless you turn on Stoker. The app sends short shell scripts over SSH and reads what they print.</p></div>
       <div><strong>1</strong><p>SSH key, the one you already use, or the password of your Pi. Devices come from your own SSH config, or you add them by hand.</p></div>
-      <div><strong>8 MB</strong><p>on your Mac. The app draws with the web view that macOS already has.</p></div>
+      <div><strong>9 MB</strong><p>on your Mac. The app draws with the web view that macOS already has.</p></div>
     </div>
     <p class="wide promise">Connecting only reads. Files, users, networks and processes change only when you say so.</p>
   </section>
@@ -90,7 +90,7 @@
         <article class="panel sea">
           <div class="words">
             <h3>Files, as in Finder</h3>
-            <p>Look at a folder as icons, a list, columns or a gallery. Copy, cut and paste between folders, the desktop and USB disks, with the keys you know from the Mac. Press space to look into a picture, and keep the folders you use most in the sidebar.</p>
+            <p>Look at a folder as icons, a list, columns or a gallery. Copy, cut and paste between folders, the desktop and USB disks, with the keys you know from the Mac. Drag files in from your Mac, and out again onto its desktop or into a mail. Press space to look into a picture.</p>
           </div>
           <picture><source media="(prefers-color-scheme: dark)" srcset="img/files-dark.webp"><img loading="lazy" src="img/files-light.webp" width="2000" height="1200" alt="A Files window with folders, disks in the sidebar and the details of a folder"></picture>
         </article>
@@ -100,7 +100,7 @@
             <h3>Find what fills the card</h3>
             <p>The memory card shows what is on it, and a map shows the largest folders, with the small ones in a list below. Click a folder to open it.</p>
           </div>
-          <picture><source media="(prefers-color-scheme: dark)" srcset="img/storage-dark.webp"><img loading="lazy" src="img/storage-light.webp" width="1800" height="1320" alt="The storage page with a picture of the memory card and a map of folders"></picture>
+          <picture><source media="(prefers-color-scheme: dark)" srcset="img/storage-dark.webp"><img loading="lazy" src="img/storage-light.webp" width="1800" height="1380" alt="The storage page with a picture of the memory card and a map of folders"></picture>
         </article>
 
         <article class="panel berry across flip">
@@ -114,7 +114,7 @@
               <li><b class="no">Not found</b> The Pi goes back to the old network</li>
             </ol>
           </div>
-          <picture><source media="(prefers-color-scheme: dark)" srcset="img/network-dark.webp"><img loading="lazy" src="img/network-light.webp" width="1800" height="1320" alt="The network page, from the Mac over the Pi and the router to the internet"></picture>
+          <picture><source media="(prefers-color-scheme: dark)" srcset="img/network-dark.webp"><img loading="lazy" src="img/network-light.webp" width="1800" height="1380" alt="The network page, from the Mac over the Pi and the router to the internet"></picture>
         </article>
 
         <article class="panel violet across">
@@ -125,10 +125,19 @@
           <picture><source media="(prefers-color-scheme: dark)" srcset="img/system-dark.webp"><img loading="lazy" src="img/system-light.webp" width="2120" height="1280" alt="The list of system services, one of which failed"></picture>
         </article>
 
+        <article class="panel sea across flip">
+          <div class="words">
+            <h3>Get yesterday's file back</h3>
+            <p>Back up the Pi to your Mac with one click, and then once a day by itself. Only files that changed travel, and each is kept once, so many backups take little room.</p>
+            <p>Open any of them like a folder. Put a single file back where it was, or save it to your Mac.</p>
+          </div>
+          <picture><source media="(prefers-color-scheme: dark)" srcset="img/backup-dark.webp"><img loading="lazy" src="img/backup-light.webp" width="1800" height="1380" alt="The Backup page, with a list of backups and what was new in each"></picture>
+        </article>
+
         <article class="panel dusk">
           <div class="words">
             <h3>Let the Pi work by the clock</h3>
-            <p>Write a script and choose when it runs: every few minutes, on some days, or at each start. A line shows the next 24 hours, and each card says if it worked.</p>
+            <p>Write a script and choose when it runs: every few minutes, on some days, or at each start. A line shows the next 24 hours, and each card says if it worked. Or add a line to cron, and check first that the script is there and may run.</p>
           </div>
           <picture><source media="(prefers-color-scheme: dark)" srcset="img/scheduled-dark.webp"><img loading="lazy" src="img/scheduled-light.webp" width="2120" height="1280" alt="Jobs of the next 24 hours on a line, with a card for each"></picture>
         </article>
@@ -138,7 +147,7 @@
             <h3>See all 40 pins, live</h3>
             <p>What each pin does and which ones carry a voltage. Turn on I²C, SPI or the serial port, and switch a free pin by hand.</p>
           </div>
-          <picture><source media="(prefers-color-scheme: dark)" srcset="img/hardware-dark.webp"><img loading="lazy" src="img/hardware-light.webp" width="1800" height="1320" alt="The 40 pins of the board, each in the colour of its job"></picture>
+          <picture><source media="(prefers-color-scheme: dark)" srcset="img/hardware-dark.webp"><img loading="lazy" src="img/hardware-light.webp" width="1800" height="1380" alt="The 40 pins of the board, each in the colour of its job"></picture>
         </article>
 
         <article class="panel berry across flip">
@@ -146,7 +155,7 @@
             <h3>Make SSH safer, without losing the way in</h3>
             <p>Set up a key for your Mac with one click, then turn passwords off. A list shows every user, their keys and when they last came in, and one switch keeps somebody out.</p><p>The Pi tries each change for 30 seconds. If your Mac does not get in again, it takes the change back.</p>
           </div>
-          <picture><source media="(prefers-color-scheme: dark)" srcset="img/ssh-dark.webp"><img loading="lazy" src="img/ssh-light.webp" width="1800" height="1320" alt="The SSH page, with a lock between the Mac and the Pi"></picture>
+          <picture><source media="(prefers-color-scheme: dark)" srcset="img/ssh-dark.webp"><img loading="lazy" src="img/ssh-light.webp" width="1800" height="1380" alt="The SSH page, with a lock between the Mac and the Pi"></picture>
         </article>
 
         <article class="panel sea">
@@ -154,7 +163,7 @@
             <h3>Divide and format disks</h3>
             <p>Plug in a disk, then open, format, divide or eject it. The disk that the system runs from is safe from all of this.</p>
           </div>
-          <picture><source media="(prefers-color-scheme: dark)" srcset="img/disk-dark.webp"><img loading="lazy" src="img/disk-light.webp" width="1800" height="1320" alt="A USB disk with its two parts and free space"></picture>
+          <picture><source media="(prefers-color-scheme: dark)" srcset="img/disk-dark.webp"><img loading="lazy" src="img/disk-light.webp" width="1800" height="1380" alt="A USB disk with its two parts and free space"></picture>
         </article>
 
         <article class="panel ember">
@@ -178,7 +187,7 @@
             <h3>Pair over Bluetooth</h3>
             <p>Search for a keyboard or headphones and connect them. Or let your phone find the Pi, for three minutes, and compare the code.</p>
           </div>
-          <picture><source media="(prefers-color-scheme: dark)" srcset="img/bluetooth-dark.webp"><img loading="lazy" src="img/bluetooth-light.webp" width="1800" height="1320" alt="The Bluetooth page while the Pi searches, with a keyboard and a mouse connected"></picture>
+          <picture><source media="(prefers-color-scheme: dark)" srcset="img/bluetooth-dark.webp"><img loading="lazy" src="img/bluetooth-light.webp" width="1800" height="1380" alt="The Bluetooth page while the Pi searches, with a keyboard and a mouse connected"></picture>
         </article>
 
         <article class="panel ember across flip">
@@ -187,7 +196,7 @@
             <p>Turn on the firewall, then open or close each port for your home network, Tailscale and the internet. Choose where each of your apps may go by itself.</p>
             <p>You can't lock yourself out: if your Mac no longer reaches the Pi after a change, the Pi takes it back within 30 seconds.</p>
           </div>
-          <picture><source media="(prefers-color-scheme: dark)" srcset="img/firewall-dark.webp"><img loading="lazy" src="img/firewall-light.webp" width="1800" height="1320" alt="The firewall page: visitors from home, Tailscale and the internet in front of a wall, and the apps with their ports"></picture>
+          <picture><source media="(prefers-color-scheme: dark)" srcset="img/firewall-dark.webp"><img loading="lazy" src="img/firewall-light.webp" width="1800" height="1380" alt="The firewall page: visitors from home, Tailscale and the internet in front of a wall, and the apps with their ports"></picture>
         </article>
 
         <article class="panel forest across side">
@@ -274,7 +283,9 @@
         <details><summary>Can I sign in with a password?</summary><p>Yes. The app tries your SSH key first. If the Pi does not take it, the app asks for your password. If <code>sudo</code> on the Pi wants one, the app asks for that too. It saves the first in the Mac's keychain if you like, where you can see, change or delete it. The one for <code>sudo</code> stays in memory until you disconnect.</p></details>
         <details><summary>What is Stoker?</summary><p>A small program that keeps your own apps running on the Pi. It starts them with the Pi, starts them again when they fail, and tells the app how much CPU, memory, network and disk each one uses. The Service Manager installs it only after you agree, and can remove it again.</p></details>
         <details><summary>Does it act as root?</summary><p>Only when you ask it to, one window at a time, through <code>sudo</code>. The System Monitor also reads as root if <code>sudo</code> needs no password, to see all processes.</p></details>
-        <details><summary>What does it keep on my Mac?</summary><p>The list of devices and the last values it read, in a folder only you can open. Your Pi's password goes into the Mac's keychain, if you let it. Wi-Fi and user passwords are never kept.</p></details>
+        <details><summary>What does it keep on my Mac?</summary><p>The list of devices and the last values it read, in a folder only you can open. Backups too, if you make any. They hold the passwords and keys of your Pi and are not encrypted. Your Pi's password goes into the Mac's keychain, if you let it. Wi-Fi and user passwords are never kept.</p></details>
+        <details><summary>What does a backup hold?</summary><p>The home folders, the system settings, your services and their data, the scheduled jobs, and a list of the programs you installed. You can add folders and leave others out. It is no copy of the whole memory card: to start with a new card, install the system first, then put your files back.</p></details>
+        <details><summary>Is there a version for Linux or Windows?</summary><p>Not to download yet. You can build one from the <a href="https://github.com/ElmanAASTANOV/pi-remote#linux-and-windows">source code</a>. The Linux one has been tried a little, the Windows one has never run on a real Windows.</p></details>
         <details><summary>How do I get new versions?</summary><p>The app looks for one on GitHub when it starts, tells you what is new and asks. If you like, it updates by itself from then on. It installs only files signed with its own key.</p></details>
         <details><summary>What do I need for the Wi-Fi settings?</summary><p>NetworkManager on the device. Raspberry Pi OS uses it since version 12.</p></details>
         <details><summary>What has it been tested on?</summary><p>Mostly on Debian 12 and 13 in containers that act like a Pi, and so far only a little on a real Pi Zero W. Treat it as an early build.</p></details>

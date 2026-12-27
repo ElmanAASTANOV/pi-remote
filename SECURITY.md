@@ -30,6 +30,7 @@ Repairs come with a new version of the app. A repair of Stoker also comes with t
 | The password for `sudo` | Only in memory, until you disconnect or quit |
 | Wi-Fi passwords and those of users on the device | Not kept by the app. They go to the device as input, not in a command line |
 | The device list and the last values read | `~/Library/Application Support/dev.piremote.desktop`, on Linux `~/.local/share/dev.piremote.desktop`, on Windows `%APPDATA%\dev.piremote.desktop`, readable only by you, not encrypted. The values include cron lines, also those of other users if `sudo` needs no password, with any password written in them |
+| Backups | In the folder `backups` next to the device list, or in the folder you choose, readable only by you, not encrypted. They hold what the backup read on the device, with its keys and passwords. A disk formatted for Windows can't keep others out |
 | The variables of a service | `/etc/stoker/services` on the device, readable only by root, not encrypted |
 
 The app itself contacts only GitHub, to look for new versions, and the devices you open. It sends no usage data.
@@ -40,6 +41,7 @@ The app signs in as your user. It uses `sudo` in these cases:
 
 - **You change something that takes root**, such as users, Wi-Fi, the date, the firewall, the processor speed, Stoker, services of the system, jobs, disks or the cron jobs of another user, or you click "Act as root" or "Open as…" in a window.
 - **By itself, only to read, if your `sudo` needs no password.** When it connects, it reads the cron jobs of all users. The System Monitor reads all processes, the Wi-Fi page starts a search for networks, and the firewall page reads how many visitors were sent away.
+- **For a backup**, if root is open to the app. It only reads. After you made the first one, a daily one starts by itself while the app is connected. You can turn that off. Putting files back takes a click.
 - **For Bluetooth**, if the device does not let your user do it.
 
 With a `sudo` that needs no password, anybody who gets into your account on the device is root there, with or without this app.
