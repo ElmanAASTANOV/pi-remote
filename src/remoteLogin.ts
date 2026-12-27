@@ -13,7 +13,7 @@ interface State {
   mac: MacKeys | null
   problem: string | null
   /** What changes right now. */
-  busy: 'passwords' | 'root' | 'port' | 'power' | 'key' | 'user' | null
+  busy: 'passwords' | 'root' | 'port' | 'power' | 'key' | 'user' | 'marks' | null
   /** While the device tries a change: when it goes back by itself. */
   until: number | null
 }
@@ -71,7 +71,7 @@ async function change(busy: NonNullable<State['busy']>, trial: boolean, run: () 
   set({ busy: null })
   return worked
 }
-const set1 = (name: 'ssh-set' | 'ssh-user' | 'ssh-port' | 'ssh-power', args: string[]) => onDevice(admin(), (on) => {
+const set1 = (name: 'ssh-set' | 'ssh-marks' | 'ssh-user' | 'ssh-port' | 'ssh-power', args: string[]) => onDevice(admin(), (on) => {
   if (name !== 'ssh-power') set({ until: Date.now() + 30_000 }) // anew after the question for a password
   return backend.tool(on, name, args)
 })
@@ -109,6 +109,14 @@ export async function setRoot(to: RootWay) {
   }[to]
   if (!(await guard(danger))) return
   await change('root', true, () => set1('ssh-set', ['root', to]), to === 'no' ? 'Root can no longer sign in.' : 'Root can sign in.')
+}
+
+/** `to`: whether sshd marks its packets. Without marks they get through on every network. */
+export async function setMarks(to: boolean) {
+  if (!(await guard(to
+    ? { title: 'Mark the packets of SSH again?', button: 'Mark them', points: ['On some Wi-Fi, phones and other programs then sign in and never hear back.', BACK] }
+    : { title: 'Make SSH work on every Wi-Fi?', button: 'Turn the marks off', points: ['The Pi marks what SSH sends as urgent or as background traffic, and some Wi-Fi loses the second kind. Without marks it all gets through.', 'On a busy network, what you type in a terminal no longer goes first.', BACK] }))) return
+  await change('marks', true, () => set1('ssh-marks', ['marks', to ? 'on' : 'off']), to ? 'SSH marks its packets again.' : 'SSH now gets through on every Wi-Fi.')
 }
 
 /** Lets one user in over SSH or keeps them out. The account itself stays as it is. */

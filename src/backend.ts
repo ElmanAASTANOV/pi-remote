@@ -165,7 +165,7 @@ export type ToolName =
   | 'https-facts' | 'https' | 'cert-renew'
   | 'disk-facts' | 'disk'
   | 'hw-facts' | 'hw-set' | 'pins' | 'pin-set'
-  | 'ssh-facts' | 'ssh-port' | 'ssh-set' | 'ssh-user' | 'ssh-power' | 'ssh-key' | 'ssh-key-remove'
+  | 'ssh-facts' | 'ssh-port' | 'ssh-set' | 'ssh-marks' | 'ssh-user' | 'ssh-power' | 'ssh-key' | 'ssh-key-remove'
 
 /** The SSH keys of this Mac, only their public halves. */
 export interface MacKeys {

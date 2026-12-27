@@ -3,7 +3,7 @@ import { age } from '../../format'
 import { deviceNow } from '../../manager'
 import { refused } from '../../guard'
 import { knocksOf, portProblem, strengthOf, type RootWay, type SshFacts } from '../../probe/ssh'
-import { loadMacKeys, loadSsh, setPasswords, setPort, setRoot, setUpMacKey, turnOff, turnOn, useSsh } from '../../remoteLogin'
+import { loadMacKeys, loadSsh, setMarks, setPasswords, setPort, setRoot, setUpMacKey, turnOff, turnOn, useSsh } from '../../remoteLogin'
 import { useApp } from '../../store'
 import { BoardView } from '../BoardView'
 import { Icon, type IconName } from '../icons'
@@ -115,6 +115,9 @@ function Ways({ f, works, busy }: { f: SshFacts; works: boolean; busy: string | 
       <Way icon="enter" tint="blue" title={`Port ${f.port}`} text={f.bySocket ? 'ssh.socket opens it, so it can’t change here' : f.port === 22 ? 'The usual one. Another one keeps simple programs away' : `In a terminal: ssh -p ${f.port}`}
         below={moving && <PortForm now={f.port} close={() => setMoving(false)} />}>
         {spin('port')}{!moving && <button className="pill" disabled={off || f.bySocket} onClick={() => setMoving(true)}>Change…</button>}
+      </Way>
+      <Way icon="wifi" tint="teal" title="Works on every Wi-Fi" text={f.marks ? 'For phones that sign in but get no answers. Some Wi-Fi loses them' : 'SSH sends plain packets, which get through everywhere'}>
+        {spin('marks')}<Switch on={!f.marks} label="Works on every Wi-Fi" disabled={off} onChange={(to) => void setMarks(!to)} />
       </Way>
     </ul>
   )

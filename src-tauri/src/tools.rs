@@ -112,6 +112,7 @@ const TOOLS: &[(&str, &str, &[Is])] = &[
     ("ssh-facts", include_str!("tools/ssh-facts.sh"), &[]),
     ("ssh-port", include_str!("tools/ssh-set.sh"), &[OneOf(&["port"]), Port]),
     ("ssh-set", include_str!("tools/ssh-set.sh"), &[OneOf(&["passwords", "root"]), OneOf(&["yes", "key", "no"])]),
+    ("ssh-marks", include_str!("tools/ssh-set.sh"), &[OneOf(&["marks"]), OneOf(&["on", "off"])]),
     ("ssh-user", include_str!("tools/ssh-set.sh"), &[OneOf(&["allow", "deny"]), User]),
     ("ssh-power", include_str!("tools/ssh-power.sh"), &[OneOf(&["pause", "off", "on"])]),
     ("ssh-key", include_str!("tools/ssh-key.sh"), &[OneOf(&["add"])]),
@@ -123,7 +124,7 @@ const WAY_IN: &[&str] = &["ssh", "sshd", "NetworkManager", "wpa_supplicant", "dh
 
 /// `stop` of the network cuts this Mac off. Turning it off only counts from the next start, so a trial would prove nothing.
 fn needs_trial(name: &str, args: &[String]) -> bool {
-    if matches!(name, "ssh-port" | "ssh-set" | "ssh-user") {
+    if matches!(name, "ssh-port" | "ssh-set" | "ssh-marks" | "ssh-user") {
         return true;
     }
     let [what, unit] = args else { return false };
@@ -289,6 +290,6 @@ mod tests {
         let trial = |what: &str, unit: &str| needs_trial("unit", &[what.into(), unit.into()]);
         assert!(trial("stop", "NetworkManager.service") && trial("restart", "ssh.service") && trial("kill", "wpa_supplicant@wlan0.service"));
         assert!(!trial("off", "ssh.service") && !trial("start", "ssh.service") && !trial("stop", "cups.service"));
-        assert!(needs_trial("ssh-port", &["port".into(), "2200".into()]) && needs_trial("ssh-set", &["root".into(), "no".into()]) && !needs_trial("ssh-power", &["off".into()]));
+        assert!(needs_trial("ssh-port", &["port".into(), "2200".into()]) && needs_trial("ssh-set", &["root".into(), "no".into()]) && needs_trial("ssh-marks", &["marks".into(), "off".into()]) && !needs_trial("ssh-power", &["off".into()]));
     }
 }

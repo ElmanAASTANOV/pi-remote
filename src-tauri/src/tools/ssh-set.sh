@@ -18,6 +18,10 @@ ChallengeResponseAuthentication no' ;;
   root:yes) drops=permitrootlogin line='PermitRootLogin yes' wants='permitrootlogin yes' ;;
   root:key) drops=permitrootlogin line='PermitRootLogin prohibit-password' wants='permitrootlogin without-password' ;;
   root:no) drops=permitrootlogin line='PermitRootLogin no' wants='permitrootlogin no' ;;
+  # sshd marks its packets as urgent or as something for the background. Some Wi-Fi loses the second kind, and then a
+  # program that signs in never hears back. Without marks they are packets like all others.
+  marks:off) drops=ipqos line='IPQoS cs0 cs0' wants='ipqos cs0 cs0' ;;
+  marks:on) drops=ipqos line= wants= ;;
   # Each name has a line of its own, and sshd adds them up.
   deny:* | allow:*)
     drops="denyusers $(printf %s "$value" | sed 's/[.]/\\./g')" wants= line=
@@ -44,6 +48,7 @@ first=${wants%% *}
 listed() { printf '%s\n' "$now" | grep "^$1 " | tr ' ' '\n' | grep -qxF -- "$value"; }
 case $what in
   deny) listed denyusers || no 'sshd did not take the name. Nothing has changed' ;;
+  marks) [ $value = off ] || ! printf '%s\n' "$now" | grep -qx 'ipqos cs0 cs0' || no 'Another file in /etc/ssh turns the marks off too. Nothing has changed' ;;
   allow)
     ! listed denyusers || no "Another file in /etc/ssh keeps $value out. Nothing has changed"
     ! printf '%s\n' "$now" | grep '^allowusers ' | grep -vq '[*?@]' || listed allowusers || no "Another file in /etc/ssh lets only some users in, and $value is not one of them. Nothing has changed" ;;
