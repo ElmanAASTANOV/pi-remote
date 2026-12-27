@@ -176,7 +176,13 @@ The `rustup` line lets your Mac build Stoker for 32-bit and 64-bit Pis.
 
 ### Linux and Windows
 
-There is no download for these yet. Build the app on the system it is for, with Node.js, pnpm and Rust as above:
+The [newest release](https://github.com/ElmanAASTANOV/pi-remote/releases/latest) has them from the first version that GitHub built, after 0.6.0. They are for PCs with a 64-bit Intel or AMD chip:
+
+- `Pi-Remote.AppImage` for any Linux at least as new as Ubuntu 22.04 or Debian 12. Make it executable with `chmod +x Pi-Remote.AppImage`, then start it.
+- `Pi-Remote.deb` for Debian and Ubuntu: `sudo apt install ./Pi-Remote.deb`.
+- `Pi-Remote-Setup.exe` for Windows 10 or 11. It is not signed with a certificate, so Windows may warn about it.
+
+Or build the app on the system it is for, with Node.js, pnpm and Rust as above:
 
 ```sh
 rustup target add arm-unknown-linux-musleabihf aarch64-unknown-linux-musl
@@ -184,7 +190,7 @@ pnpm install
 pnpm exec tauri build
 ```
 
-On Linux this makes an AppImage and a `.deb` in `src-tauri/target/release/bundle`. On Debian and Ubuntu it first needs `sudo apt install build-essential file libayatana-appindicator3-dev librsvg2-dev libssl-dev libwebkit2gtk-4.1-dev openssh-client patchelf pkg-config xdg-utils`. On Windows it makes an installer in the same folder. It is not signed, so Windows may warn about it.
+On Linux this makes an AppImage and a `.deb` in `src-tauri/target/release/bundle`. On Debian and Ubuntu it first needs `sudo apt install build-essential file libayatana-appindicator3-dev librsvg2-dev libssl-dev libwebkit2gtk-4.1-dev openssh-client patchelf pkg-config xdg-utils`. On Windows it makes an installer in the same folder.
 
 - Where this page says Cmd, press Ctrl. Delete does what Cmd-Backspace does.
 - Saved passwords go into your keyring on Linux, such as GNOME Keyring or KWallet, and into the Credential Manager on Windows. Without a keyring, the app works but can't save a password.
@@ -391,15 +397,18 @@ Settings, Firewall decides who gets in at each port of the Pi, and where its app
 | `pnpm app` | Run it for development, with live reload. The app from which you start it, such as Terminal or your editor, needs the Local Network permission |
 | `pnpm app:build` | Build `src-tauri/target/release/bundle/macos/Pi Remote.app` |
 | `pnpm app:dmg` | The same, and a DMG file in `src-tauri/target/release/bundle/dmg` to pass on. It is for Macs with an Apple chip and not signed with an Apple Developer account, so other Macs must allow it once under System Settings, Privacy & Security |
-| `pnpm release patch` | Publish a new version, see [below](#publish-a-new-version). `minor` and `major` for larger changes |
+| `pnpm release patch` | Let GitHub publish a new version, see [below](#publish-a-new-version). `minor` and `major` for larger changes |
 | `pnpm try` | Open the built app with the two mock Pis (needs Docker) |
 | `pnpm dev:demo` | Work on the screens in a browser with made-up data, at http://127.0.0.1:1421. `?open=Pi%20Zero%202` opens a device at once, `?ping=800` makes the line slow |
-| `pnpm site` | Build the landing page with the demo and the DMG, and show it at http://127.0.0.1:1422. Needs `pnpm app:dmg` first |
+| `pnpm site` | Build the landing page with the demo and the DMG of the newest release, and show it at http://127.0.0.1:1422 |
 | `pnpm site:build` | Only build it. `dist-site` then holds all a web server needs |
 
 ## Publish a new version
 
-A push changes nothing for people who use the app. They get a new version only from a release:
+A push changes nothing for people who use the app. They get a new version only from a release. There are two ways to start one, and GitHub does the rest:
+
+- On GitHub, open Releases, "Draft a new release", and choose a new tag with the next number, such as `v0.7.1`. Say what is new, one line each, and publish it.
+- Or let it count for you: Actions, Release, "Run workflow", and choose how large the change is. `pnpm release patch` does the same from the command line, with the [GitHub CLI](https://cli.github.com):
 
 ```sh
 pnpm release patch                       # 0.2.0 becomes 0.2.1, for repairs
@@ -408,9 +417,15 @@ One line for each change"                # 0.2.1 becomes 0.3.0, for new features
 pnpm release this                        # the number stays, if it was raised before
 ```
 
-It raises the version, runs the tests, builds and signs the app, and asks before it publishes. Then it makes a commit and a tag, puts the files on GitHub, and builds the landing page with the new DMG. Without a text, the titles of the commits since the last version say what is new. You need the [GitHub CLI](https://cli.github.com), signed in.
+Without a text, the titles of the commits since the last version say what is new. The workflow runs [all tests](#test-it), builds the app for the Mac, Linux and Windows, signs it, and puts the files on GitHub. That takes about 45 minutes. If a step fails, nobody gets the version. Run the failed jobs again, or repair it and publish a higher number.
 
-The key to sign with is `~/.tauri/pi-remote.key` on the Mac that publishes. It is not in this repository. Keep a copy in a safe place: the app installs only updates signed with this key, so without it nobody gets an update again. Whoever has it can send updates to every user.
+- The version is the number of the tag. The one in `package.json` and the files in `src-tauri` is only for what you build yourself.
+- A release made on GitHub is marked as a pre-release until its files are there. The app always looks at the newest full release, so a release without files would leave everybody without updates.
+- To try a version first, tick "Set as a pre-release" yourself. It gets its files too, but stays one, so nobody gets it as an update. Later, make it the latest release to give it to everybody.
+- Only what is on `main` can become a release.
+- `pnpm site:build` then puts the landing page together with the new DMG. Upload `dist-site` to your web server yourself.
+
+The key to sign with is `~/.tauri/pi-remote.key` on the Mac that made the first releases, and the secret `TAURI_SIGNING_PRIVATE_KEY` in the settings of the repository, under Secrets and variables, Actions. It is not in this repository. Keep a copy in a safe place: the app installs only updates signed with this key, so without it nobody gets an update again. Whoever has it can send updates to every user, and so can everybody who may push to the repository, because a workflow can use the secret. Pull requests from forks can't.
 
 ## Test it
 
@@ -465,7 +480,8 @@ Their Bluetooth is a stand-in for BlueZ, the Bluetooth service of Linux: it hear
 - `src/board/`: the 3D models of the boards. `boards.ts` says which part sits where, `render.ts` draws them
 - `src/folders.ts` and `changes.ts`: what the app shows before the device has answered
 - `src/update.ts` and `src-tauri/src/update.rs`: look for a new version of the app and install it
-- `scripts/release`: publishes one
+- `.github/workflows/release.yml`: publishes one, with the scripts next to `scripts/release`
+- `.github/workflows/checks.yml`: tests and builds every pull request on the Mac, Linux and Windows
 - `src/ui/Files.tsx` and `src/ui/files/`: the Files window, its views and its sidebar. `src/kinds.ts` tells what a file is from its name, `src/arrange.ts` sorts and groups
 - `src/clipboard.ts` and `src/carry.ts`: copy, cut and paste, and dragging inside the app
 - `src/pins.ts`: the favourites

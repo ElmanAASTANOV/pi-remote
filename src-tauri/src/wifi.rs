@@ -6,7 +6,6 @@
 use crate::devices::Device;
 use crate::ssh::{Ssh, SshError};
 use serde::{Deserialize, Serialize};
-use std::io::Read;
 use std::process::Stdio;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
@@ -274,7 +273,7 @@ fn is_uuid(text: &str) -> Result<(), SshError> {
 
 fn new_uuid() -> Result<String, SshError> {
     let mut b = [0u8; 16];
-    std::fs::File::open("/dev/urandom").and_then(|mut f| f.read_exact(&mut b)).map_err(|e| SshError::other(e.to_string()))?;
+    getrandom::fill(&mut b).map_err(|e| SshError::other(e.to_string()))?;
     b[6] = b[6] & 0x0f | 0x40;
     b[8] = b[8] & 0x3f | 0x80;
     let hex: String = b.iter().map(|b| format!("{b:02x}")).collect();

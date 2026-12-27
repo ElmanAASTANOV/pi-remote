@@ -2,12 +2,14 @@
 
 mod common;
 
-use common::{setup, Bench};
+use common::{on_pi, setup, Bench};
 use pi_remote::devices::Device;
 use pi_remote::ssh::ErrorKind;
 use pi_remote::terminal::{Event, Terminals};
 use std::fs;
-use std::sync::mpsc;
+use std::net::{Shutdown, TcpListener, TcpStream};
+use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+use std::sync::{mpsc, Arc};
 use std::time::{Duration, Instant};
 
 #[test]
@@ -123,6 +125,72 @@ fn eight_shells_run_at_once_and_files_stay_quick() {
     assert!(bench.ssh.list_folder(&device, &folder).unwrap().entries.iter().any(|e| e.name == "while busy.txt"));
     assert!(start.elapsed() < Duration::from_secs(2), "files took {:?}", start.elapsed());
     ids.iter().for_each(|&id| terminals.close(id));
+    assert_eq!(terminals.count(), 0);
+}
+
+/// A door in front of `fake-pi` that turns the next ones away, as sshd does by chance with some of those that come at once
+/// (MaxStartups). Returns its port.
+fn door(turns_away: Arc<AtomicUsize>) -> u16 {
+    let door = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = door.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        for guest in door.incoming().flatten() {
+            if turns_away.load(SeqCst) > 0 {
+                turns_away.fetch_sub(1, SeqCst);
+                continue;
+            }
+            let pi = TcpStream::connect("127.0.0.1:2222").unwrap();
+            for (mut from, mut to) in [(guest.try_clone().unwrap(), pi.try_clone().unwrap()), (pi, guest)] {
+                std::thread::spawn(move || {
+                    let _ = std::io::copy(&mut from, &mut to);
+                    let _ = to.shutdown(Shutdown::Write);
+                });
+            }
+        }
+    });
+    port
+}
+
+#[test]
+fn a_shell_that_is_turned_away_knocks_again() {
+    let mut bench = Bench::new("knock");
+    bench.ssh.shares = false; // only a new connection can be turned away
+    let mut device = bench.trusted("fake-pi");
+    let folder = on_pi(&bench, "\nmktemp -d /tmp/pi-remote-test-XXXXXX", &[]);
+    bench.litter.lock().unwrap().push(folder.clone());
+    let turns_away = Arc::new(AtomicUsize::new(0));
+    device.port = Some(door(Arc::clone(&turns_away)));
+    bench.ssh.scan_host_key(&device).unwrap().trust().unwrap();
+    let terminals = Terminals::default();
+    let run = |away: usize, typed: &str| {
+        turns_away.store(away, SeqCst);
+        let (send, receive) = mpsc::channel();
+        let id = terminals.open(bench.ssh.shell_args(&device, None, true), vec![], 80, 24, move |e| drop(send.send(e))).unwrap();
+        terminals.write(id, typed.as_bytes()).unwrap();
+        std::thread::sleep(Duration::from_millis(100));
+        terminals.resize(id, 91, 27); // before it gets in
+        let mut seen = String::new();
+        loop {
+            match receive.recv_timeout(Duration::from_secs(20)).expect("the shell did not end") {
+                Event::Data(bytes) => seen += &String::from_utf8_lossy(&bytes),
+                Event::Closed(code) => break (code, seen),
+            }
+        }
+    };
+    let typed = format!("cd {folder}; echo $((6*7))-ok >> knocked; cat knocked; stty size; exit 3\n");
+    let (code, seen) = run(2, &typed);
+    assert_eq!((code, turns_away.load(SeqCst)), (3, 0), "{seen}");
+    assert!(seen.contains("27 91") && seen.matches("42-ok").count() == 1 && !seen.contains("closed by"), "{seen}");
+
+    // What a shell that did get in says itself must not start another one.
+    let (code, seen) = run(0, &format!("cd {folder}; echo once >> runs; echo 'Connection closed by 10.0.0.9 port 22'; exit 255\n"));
+    assert!(code == 255 && !seen.contains("\x1b[2J"), "{seen}");
+    assert_eq!(on_pi(&bench, "\ncat \"$1/runs\"", &[&folder]), "once");
+
+    // After a few it gives up, and says why.
+    let (code, seen) = run(9, "true\n");
+    assert_eq!((code, turns_away.load(SeqCst)), (255, 5), "{seen}");
+    assert!(seen.contains("Connection closed by") || seen.contains("Connection reset by"), "{seen}");
     assert_eq!(terminals.count(), 0);
 }
 
