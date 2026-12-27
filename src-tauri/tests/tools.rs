@@ -208,6 +208,15 @@ fn changes_ssh_and_never_locks_us_out() {
             assert!(now(says), "{says}");
         }
         assert!(now("permitrootlogin without-password"), "one change must keep the other");
+        // The marks that some Wi-Fi loses. Another file of the user stays as it is.
+        let before = pi.sh("sshd -T | grep ^ipqos");
+        pi.tool(&pi.root, "ssh-marks", &["marks", "off"], "").unwrap();
+        assert!(now("ipqos cs0 cs0") && now("permitrootlogin without-password") && facts(&pi.me).contains("IPQoS cs0 cs0"));
+        pi.sh("echo 'IPQoS cs0 cs0' > /etc/ssh/sshd_config.d/10-own.conf");
+        assert!(pi.tool(&pi.root, "ssh-marks", &["marks", "on"], "").unwrap_err().message.contains("Another file"));
+        pi.sh("rm /etc/ssh/sshd_config.d/10-own.conf");
+        pi.tool(&pi.root, "ssh-marks", &["marks", "on"], "").unwrap();
+        assert_eq!(pi.sh("sshd -T | grep ^ipqos"), before);
         // Without a key that works, the app says no before anything changes.
         pi.tool(&pi.root, "ssh-set", &["passwords", "yes"], "").unwrap();
         pi.sh("mv /home/pi/.ssh/authorized_keys /home/pi/.ssh/aside");
