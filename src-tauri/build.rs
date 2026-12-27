@@ -33,22 +33,7 @@ fn build_stoker() {
     println!("cargo:rustc-env=STOKER_VERSION={version}");
 }
 
-/// Windows gives a program the buttons and questions of today only if its manifest asks for them. Without, it does not even
-/// start, because the old library lacks a function. Tauri puts the manifest into the app alone, so the tests would not run.
-fn ask_for_new_controls() -> tauri_build::WindowsAttributes {
-    let windows = tauri_build::WindowsAttributes::new();
-    if env::var("CARGO_CFG_TARGET_ENV").as_deref() != Ok("msvc") {
-        return windows;
-    }
-    let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).join("windows.manifest");
-    println!("cargo:rerun-if-changed={}", manifest.display());
-    println!("cargo:rustc-link-arg=/MANIFEST:EMBED");
-    println!("cargo:rustc-link-arg=/MANIFESTINPUT:{}", manifest.display());
-    tauri_build::WindowsAttributes::new_without_app_manifest() // two of them would clash in the app
-}
-
 fn main() {
     build_stoker();
-    let attributes = tauri_build::Attributes::new().windows_attributes(ask_for_new_controls());
-    tauri_build::try_build(attributes).expect("Tauri could not prepare the build");
+    tauri_build::build()
 }
