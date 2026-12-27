@@ -61,9 +61,10 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends dbus gnome-keyring libayatana-appindicator3-dev librsvg2-dev libwebkit2gtk-4.1-dev
       - if: runner.os == 'Linux'
         name: Test, with a keyring for the saved passwords
-        run: dbus-run-session -- sh -ec 'printf test | gnome-keyring-daemon --unlock --components=secrets >/dev/null; cargo test --manifest-path src-tauri/Cargo.toml --lib --bins'
+        run: dbus-run-session -- sh -ec 'printf test | gnome-keyring-daemon --unlock --components=secrets >/dev/null; scripts/tell-why cargo test --manifest-path src-tauri/Cargo.toml --lib --bins'
       - if: runner.os != 'Linux'
-        run: cargo test --manifest-path src-tauri/Cargo.toml --lib --bins
+        shell: bash
+        run: scripts/tell-why cargo test --manifest-path src-tauri/Cargo.toml --lib --bins
 
   pi:
     name: Test on a mock Pi
@@ -81,11 +82,11 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends libayatana-appindicator3-dev librsvg2-dev libwebkit2gtk-4.1-dev
       - run: test/fake-pi/up.sh
-      - run: cargo test --manifest-path src-tauri/Cargo.toml --test '*'
+      - run: scripts/tell-why cargo test --manifest-path src-tauri/Cargo.toml --test '*'
       - name: The same without a shared connection, as on Windows
         env:
           PI_REMOTE_TEST_APART: 1
-        run: cargo test --manifest-path src-tauri/Cargo.toml --test fake_pi --test files --test login --test monitor --test power --test run_as --test tools --test trash_and_upload --test wifi_and_users
+        run: scripts/tell-why cargo test --manifest-path src-tauri/Cargo.toml --test fake_pi --test files --test login --test monitor --test power --test run_as --test tools --test trash_and_upload --test wifi_and_users
       - run: scripts/test-stoker
 
   build:
