@@ -2,7 +2,7 @@
 import '@xterm/xterm/css/xterm.css'
 import { FitAddon } from '@xterm/addon-fit'
 import { Terminal as Xterm } from '@xterm/xterm'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react'
 import { create } from 'zustand'
 import { backend, toSshError, type Shell as Line } from '../../src/backend'
 import { tell, useApp } from '../../src/store'
@@ -36,6 +36,8 @@ function held(text: string): string {
   const out = ctrl && text.length === 1 && code >= 64 && code < 96 ? String.fromCharCode(code - 64) : text
   return alt ? `\x1b${out}` : out
 }
+/** For buttons that must not take the keyboard away. */
+const keepKeyboard = { onPointerDown: (e: SyntheticEvent) => e.preventDefault(), onMouseDown: (e: SyntheticEvent) => e.preventDefault() }
 /** Goes the same way as typed text. */
 const press = (text: string) => { buzz(6); const t = terms.get(get().shown!); t?.send(text) }
 
@@ -43,6 +45,13 @@ export function TerminalPage({ active }: { active: boolean }) {
   const { all, shown } = useShells()
   const user = useApp((s) => s.info?.user)
   useEffect(() => { if (active && !get().all.length) addShell() }, [active])
+  // The keyboard comes only with a tap on the shell. If it is there already, it goes along to another shell.
+  useLayoutEffect(() => {
+    const typing = document.activeElement as HTMLElement | null
+    if (!typing?.closest('.shell')) return
+    if (active) terms.get(shown!)?.xterm.focus()
+    else typing.blur()
+  }, [active, shown])
   const more = () => showActions({ title: 'Terminal', items: [
     { label: 'Copy what is marked', icon: 'copy', run: () => { const text = terms.get(shown!)?.xterm.getSelection(); text ? copy(text) : tell({ text: 'Nothing is marked. Double-tap a word first.' }) } },
     { label: 'Copy all of the screen', icon: 'log', run: () => { const x = terms.get(shown!)?.xterm; if (!x) return; x.selectAll(); copy(x.getSelection().trimEnd()); x.clearSelection() } },
@@ -55,7 +64,7 @@ export function TerminalPage({ active }: { active: boolean }) {
   return (
     <div className="terminal">
       <header className="shell-bar">
-        <div role="tablist" aria-label="Shells">
+        <div role="tablist" aria-label="Shells" {...keepKeyboard}>
           {all.map((t, i) => (
             <span key={t.id} className={t.id === shown ? 'shell-tab on' : 'shell-tab'}>
               <button role="tab" aria-selected={t.id === shown} onClick={() => set({ shown: t.id })}><i className={(t.as ?? user) === 'root' ? 'root' : ''} />{t.as ?? user} {i + 1}</button>
@@ -66,7 +75,7 @@ export function TerminalPage({ active }: { active: boolean }) {
         <IconButton icon="plus" label="New shell" onClick={() => addShell()} />
         <IconButton icon="dots" label="More" onClick={more} />
       </header>
-      {all.map((t) => <Shell key={t.id} tab={t} shown={t.id === shown} active={active && t.id === shown} />)}
+      {all.map((t) => <Shell key={t.id} tab={t} shown={t.id === shown} />)}
       {!all.length && <Empty icon="keyboard" title="No shell is open"><button className="strong" onClick={() => addShell()}>Open a shell</button></Empty>}
       {!!all.length && <Keys />}
     </div>
@@ -79,7 +88,7 @@ function Keys() {
   const { ctrl, alt } = useShells()
   const arrow = (letter: string) => press(terms.get(get().shown!)?.xterm.modes.applicationCursorKeysMode ? `\x1bO${letter}` : `\x1b[${letter}`)
   return (
-    <div className="keys-row" role="toolbar" aria-label="More keys" onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()}>
+    <div className="keys-row" role="toolbar" aria-label="More keys" {...keepKeyboard}>
       <button onClick={() => press('\x1b')}>Esc</button>
       <button onClick={() => press('\t')}>Tab</button>
       <button aria-pressed={ctrl} onClick={() => { buzz(6); set({ ctrl: !ctrl }) }}>Ctrl</button>
@@ -93,7 +102,7 @@ function Keys() {
   )
 }
 
-function Shell({ tab: { id, as }, shown, active }: { tab: Tab; shown: boolean; active: boolean }) {
+function Shell({ tab: { id, as }, shown }: { tab: Tab; shown: boolean }) {
   const place = useRef<HTMLDivElement>(null)
   const term = useRef<Xterm>(null)
   const [opening, setOpening] = useState(true)
@@ -168,7 +177,6 @@ function Shell({ tab: { id, as }, shown, active }: { tab: Tab; shown: boolean; a
     }
   }, [as, id])
 
-  useEffect(() => { if (active) term.current?.focus(); else term.current?.blur() }, [active])
   return (
     <div className="shell" hidden={!shown} role="tabpanel">
       {opening && <p className="shell-wait"><i className="spinner" /> Opening a shell…</p>}

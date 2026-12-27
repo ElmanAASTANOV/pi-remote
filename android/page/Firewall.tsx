@@ -1,11 +1,13 @@
 /** Who may reach which app of the device, and where the apps may go. */
 import { useEffect, useState, type ReactNode } from 'react'
-import { askToStart, askToStop, careful, dontStart, flipPort, loadFirewall, removeRule, saveRule, setFresh, setOut, setPorts, start, useFirewall } from '../../src/firewall'
+import { askToStart, askToStop, dontStart, loadFirewall, removeRule, saveRule, setOut, setPorts, start, useFirewall } from '../../src/firewall'
 import { doorsIn, holderIn, inOf, keyOf, PLACES, placesOf, portsText, readPorts, spareDoors, toggled, whereTo, whoIn, type Door, type Firewall, type Kind, type NetApp, type Place, type Rule } from '../../src/probe/firewall'
 import { isResting } from '../../src/rest'
 import { useApp } from '../../src/store'
 import { BoardView } from '../../src/ui/BoardView'
 import { Icon, type IconName } from '../../src/ui/icons'
+import { THINK } from '../../src/guard'
+import { flipPort, letIn, setFresh } from './careful'
 import { Badge, Bar, buzz, Chips, Field, FormSheet, Group, Row, Scroll, Sheet, Spinner, SwitchRow, TextButton, Trial, useEvery } from './parts'
 
 const SIGNS: Record<Place, IconName> = { home: 'home', tailscale: 'mesh', internet: 'network' }
@@ -171,7 +173,7 @@ function AppWays({ app: a, places }: { app: NetApp; places: Place[] }) {
 
 function flipIn(r: Rule, place: Place, to: boolean, set: (rule: Rule) => void) {
   const run = () => set({ ...r, in: toggled(r.in, place, to) })
-  if (place === 'internet' && to) careful(`port ${r.from ? portsText(r) : ''}`, r.title || 'it', run)
+  if (place === 'internet' && to) letIn(`port ${r.from ? portsText(r) : ''}`, r.title || 'it', run)
   else run()
 }
 
@@ -222,7 +224,7 @@ function Start({ f }: { f: Firewall }) {
   const [shut, setShut] = useState(() => spare.map((s) => s.spare.port))
   const stays = f.apps.flatMap((a) => a.doors.filter((d) => !shut.includes(d.port) && d.open.length > 0).map((d) => `${a.title} (${d.port})`))
   return (
-    <FormSheet title="Turn on the firewall" sign={<span className="sheet-sign"><Icon name="shield" size={32} /></span>} button="Turn on" onClose={dontStart} run={() => void start(shut)}>
+    <FormSheet title="Turn on the firewall" sign={<span className="sheet-sign"><Icon name="shield" size={32} /></span>} button="Turn on" wait={THINK} onClose={dontStart} run={() => void start(shut)}>
       <ul className="promises">
         <li><Icon name="check" size={20} /><p><b>Your apps keep working</b><small>Your home network{f.tailscale ? ' and Tailscale' : ''} can still use {stays.join(', ')}.</small></p></li>
         <li className="no"><Icon name="close" size={18} /><p><b>The internet stays out</b><small>Even if your router lets somebody through.</small></p></li>

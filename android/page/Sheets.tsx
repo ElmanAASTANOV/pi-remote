@@ -7,12 +7,13 @@ import { THINK, useGuard, type Danger } from '../../src/guard'
 import { leaveNow, signIn, tell, trustDevice, useApp, type Question } from '../../src/store'
 import { Icon } from '../../src/ui/icons'
 import { BluetoothSheets } from './Bluetooth'
+import { harmless } from './careful'
 import { FirewallSheets } from './Firewall'
 import { SpeedSheets } from './Hardware'
 import { useNav } from './nav'
 import { WifiSheets } from './Network'
 import { isOwner } from './phone'
-import { buzz, copy, IconButton, PasswordField, Sheet, Switch } from './parts'
+import { buzz, copy, IconButton, PasswordField, Sheet, Switch, useCountdown } from './parts'
 
 export function Sheets() {
   const { hostKey, login, device, password, question } = useApp()
@@ -26,7 +27,7 @@ export function Sheets() {
       <BluetoothSheets />
       <FirewallSheets />
       <SpeedSheets />
-      {question && <Ask question={question} />}
+      {question && <Ask key={question.title} question={question} />}
       {asked && <Guard key={asked.title} danger={asked} answer={asked.answer} />}
     </>
   )
@@ -96,49 +97,38 @@ function Admin({ as, answer }: { as: string; answer: (given: boolean) => void })
   )
 }
 
-const HARMLESS = ['Cancel', 'Go back', 'Keep', 'Not now', 'OK']
 const HARM = /^(delete|discard|force|shut|stop|remove|replace|don't save)/i
 
 /** Answers lie one above the other, the suggested one first and the one that does nothing at the end. */
 function Ask({ question: q }: { question: Question }) {
   const answer = (run?: () => void) => { useApp.setState({ question: null }); run?.() }
-  const quiet = q.answers.find((a) => HARMLESS.includes(a.label))
+  const quiet = q.answers.find((a) => harmless(a.label))
   const others = q.answers.filter((a) => a !== quiet).reverse()
+  const left = useCountdown(Math.max(0, ...q.answers.map((a) => a.wait ?? 0)))
+  const slow = q.answers.some((a) => a.wait)
   return (
     <Sheet label={q.title} role="alertdialog" solid={!quiet} onClose={() => quiet && answer(quiet.run)}>
-      <div className="sheet-form">
+      <div className={slow ? 'sheet-form guard' : 'sheet-form'}>
+        {slow && <Ring left={left} />}
         <h2>{q.title}</h2>
         <p>{q.text}</p>
         <div className="answers tall">
-          {others.map((a, i) => a.wait ? <Late key={a.label} label={a.label} wait={a.wait} onClick={() => answer(a.run)} />
-            : <button key={a.label} className={HARM.test(a.label) ? 'harm' : i === 0 ? 'strong' : 'soft'} onClick={() => answer(a.run)}>{a.label}</button>)}
-          {quiet && <button className={others.length ? 'soft' : 'strong'} onClick={() => answer(quiet.run)}>{quiet.label}</button>}
+          {others.map((a, i) => a.wait ? <button key={a.label} className="harm" disabled={left > 0} onClick={() => void isOwner(q.title).then((yes) => yes && answer(a.run))}>{left ? `${a.label} in ${left}` : a.label}</button>
+            : <button key={a.label} className={HARM.test(a.label) ? 'harm' : i === 0 && !slow ? 'strong' : 'soft'} onClick={() => answer(a.run)}>{a.label}</button>)}
+          {quiet && <button className={others.length && !slow ? 'soft' : 'strong'} onClick={() => answer(quiet.run)}>{quiet.label}</button>}
         </div>
       </div>
     </Sheet>
   )
 }
 
-function useCountdown(seconds: number) {
-  const [left, setLeft] = useState(seconds)
-  useEffect(() => {
-    const end = Date.now() + seconds * 1000
-    const timer = setInterval(() => {
-      const now = Math.max(0, Math.ceil((end - Date.now()) / 1000))
-      setLeft(now)
-      if (now === 0) { clearInterval(timer); buzz(20) }
-    }, 200)
-    return () => clearInterval(timer)
-  }, [seconds])
-  return left
-}
-
-function Late({ label, wait, onClick }: { label: string; wait: number; onClick: () => void }) {
-  const left = useCountdown(wait)
-  return <button className="harm late" disabled={left > 0} onClick={onClick}><i style={{ animationDuration: `${wait}s` }} /><span>{left ? `${label} in ${left}` : label}</span></button>
-}
-
 const ROUND = 2 * Math.PI * 44
+const Ring = ({ left }: { left: number }) => (
+  <div className={left ? 'guard-ring' : 'guard-ring over'} aria-hidden="true">
+    <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" /><circle className="run" cx="50" cy="50" r="44" style={{ strokeDasharray: ROUND, animationDuration: `${THINK}s`, ['--round' as string]: ROUND }} /></svg>
+    {left ? <b key={left}>{left}</b> : <Icon name="check" size={36} />}
+  </div>
+)
 /** Ten seconds to think, before a change that can do harm. */
 function Guard({ danger: { title, points, button, type }, answer }: { danger: Danger; answer: (yes: boolean) => void }) {
   const left = useCountdown(THINK)
@@ -147,10 +137,7 @@ function Guard({ danger: { title, points, button, type }, answer }: { danger: Da
   return (
     <Sheet label={title} role="alertdialog" solid onClose={() => answer(false)}>
       <form className="sheet-form guard" onSubmit={(e) => { e.preventDefault(); if (ready) void isOwner(title).then((yes) => yes && answer(true)) }}>
-        <div className={left ? 'guard-ring' : 'guard-ring over'} aria-hidden="true">
-          <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" /><circle className="run" cx="50" cy="50" r="44" style={{ strokeDasharray: ROUND, animationDuration: `${THINK}s`, ['--round' as string]: ROUND }} /></svg>
-          {left ? <b key={left}>{left}</b> : <Icon name="check" size={36} />}
-        </div>
+        <Ring left={left} />
         <h2>{title}</h2>
         <ul>{points.map((p, i) => <li key={p} style={{ animationDelay: `${120 + i * 90}ms` }}><Icon name="warning" size={20} /><span>{p}</span></li>)}</ul>
         {type && <label className="field"><span>Type “{type}” to go on</span><input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} /></label>}

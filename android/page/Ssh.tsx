@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { age } from '../../src/format'
 import { refused } from '../../src/guard'
 import { deviceNow } from '../../src/manager'
-import { addPerson, askForAdmin, askToDelete, changePassword, loadPeople, usePeople } from '../../src/people'
+import { addPerson, askToDelete, changePassword, loadPeople, usePeople } from '../../src/people'
 import { entryOf, faceOf, knocksOf, portProblem, strengthOf, type RootWay, type SshFacts } from '../../src/probe/ssh'
 import { nameProblem, suggestName, type Person } from '../../src/probe/users'
 import { addKey, loadMacKeys, loadSsh, removeKey, setEntry, setMarks, setPasswords, setPort, setRoot, setUpMacKey, turnOff, turnOn, useSsh } from '../../src/remoteLogin'
@@ -11,6 +11,7 @@ import { switchUser, useApp } from '../../src/store'
 import { Avatar } from '../../src/ui/Avatar'
 import { BoardView } from '../../src/ui/BoardView'
 import { Icon } from '../../src/ui/icons'
+import { changeAdmin } from './careful'
 import { back, open, showTab } from './nav'
 import { Badge, Bar, copy, Field, FormSheet, Group, LongField, Next, PasswordField, Row, Scroll, showActions, Spinner, SwitchRow, Trial } from './parts'
 import { pasted } from './phone'
@@ -245,7 +246,7 @@ export function PersonPage({ name }: { name: string }) {
         </Group>
         <Group title="Account">
           <div className="card list">
-            {!mine && !root && <SwitchRow lead={<Badge icon="shield" tint="amber" />} title="Administrator" note="May change everything on the device" on={p.admin} busy={sent} onChange={() => void askForAdmin(p)} />}
+            {!mine && !root && <SwitchRow lead={<Badge icon="shield" tint="amber" />} title="Administrator" note="May change everything on the device" on={p.admin} busy={sent} onChange={() => void changeAdmin(p)} />}
             <Row lead={<Badge icon="key" tint="slate" />} title="Change the password" end={<Next />} onClick={() => setSheet('password')} />
             {!mine && !root && <Row lead={<Badge icon="trash" tint="brick" />} title="Delete this user" bad onClick={sent ? undefined : () => askToDelete(p)} />}
           </div>

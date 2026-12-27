@@ -366,6 +366,12 @@ pub async fn watch(app: State<'_, App>, id: String, run_as: Option<String>, watc
     on_and_on(app, id, run_as, watch, move |ssh, d, job| ssh.watch(d, job, seconds, |text| drop(readings.send(text)))).await
 }
 
+/// The few readings of the first page.
+#[tauri::command]
+pub async fn glance(app: State<'_, App>, id: String, watch: u32, seconds: u32, lines: Channel<String>) -> Result<(), SshError> {
+    on_and_on(app, id, None, watch, move |ssh, d, job| ssh.glance(d, job, seconds, |line| drop(lines.send(line)))).await
+}
+
 #[tauri::command]
 pub async fn stoker_state(app: State<'_, App>, id: String) -> Result<stoker::State, SshError> {
     on_device(app, id, None, |ssh, d| ssh.stoker_state(d)).await

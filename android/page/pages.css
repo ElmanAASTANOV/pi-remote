@@ -40,11 +40,29 @@
 .home { padding-top: 0; } .home .scene { margin-top: 0; }
 .who { padding: 0 6px 16px; } .who h1 { font-size: 29px; letter-spacing: -.02em; line-height: 1.15; overflow-wrap: anywhere; } .who p { color: var(--dim); }
 .vitals { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+/* how often the numbers change */
+.refresh { display: flex; align-items: center; gap: 10px; margin: 14px 0; } .refresh > span { flex: none; width: 58px; font-size: 13.5px; line-height: 1.25; color: var(--dim); }
+.refresh > div { position: relative; flex: 1; display: flex; padding: 4px; border-radius: 24px; background: var(--soft); isolation: isolate; } .refresh > div button { flex: 1; min-width: 0; min-height: 44px; text-align: center; font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; } .refresh > div [aria-checked="true"] { font-weight: 700; color: var(--on-tint); }
+.refresh > div i { position: absolute; z-index: -1; inset: 4px auto 4px 4px; width: calc((100% - 8px) / var(--of)); border-radius: 20px; background: var(--tint); transform: translateX(calc(var(--at) * 100%)); transition: transform .3s var(--ease), opacity .2s; } .refresh.is-paused > div i { opacity: .45; }
+.refresh-hold { flex: none; width: 52px; height: 52px; border-radius: 26px; display: grid; place-items: center; background: var(--soft); transition: border-radius .25s var(--ease), background .2s; } .refresh.is-paused .refresh-hold { border-radius: 17px; background: var(--accent); color: var(--on-accent, var(--card)); }
 .vital { position: relative; overflow: hidden; min-height: 132px; padding: 14px 16px; border-radius: 26px; display: grid; align-content: space-between; background: var(--card); isolation: isolate; transition: transform .2s var(--ease); } .vital:active { transform: scale(.97); }
 .vital .level { position: absolute; z-index: -1; inset: 0; background: linear-gradient(var(--tint), color-mix(in srgb, var(--tint) 70%, var(--card))); transform: translateY(calc((1 - var(--part)) * 100%)); transition: transform .8s var(--ease); animation: fill 1s var(--ease); } @keyframes fill { from { transform: translateY(100%); } }
 .vital-name { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 500; } .vital-name em { margin-left: auto; font-size: 13px; font-weight: 650; color: var(--bad); }
 .vital > b { margin-top: 12px; font-size: 36px; line-height: 1; font-weight: 600; letter-spacing: -.035em; font-variant-numeric: tabular-nums; } .vital small { color: color-mix(in srgb, var(--text) 74%, transparent); margin-top: 5px; }
 .vital.high .level { background: var(--bad-back); }
+/* The number rolls to its new value. */
+@property --n { syntax: '<integer>'; inherits: false; initial-value: 0; }
+.rolls { counter-reset: n var(--n); transition: --n .7s var(--ease), opacity .6s; } .rolls::before { content: counter(n); }
+/* A restart: night falls over the Pi and the tiles run out, one after the other. Once it answers, all of it comes back the same way. */
+.vital { --turn: 0s; } .vital:nth-child(2) { --turn: .16s; } .vital:nth-child(3) { --turn: .32s; } .vital:nth-child(4) { --turn: .48s; }
+.vital .level::before { content: ''; position: absolute; left: 0; bottom: calc(100% - 1px); width: 200%; height: 12px; background: var(--tint); opacity: 0; transition: opacity .9s; --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 12' preserveAspectRatio='none'%3E%3Cpath d='M0 6C17 -2 33 -2 50 6S83 14 100 6V12H0z'/%3E%3C/svg%3E") 0 0 / 25% 100% repeat-x; -webkit-mask: var(--wave); mask: var(--wave); }
+.is-off .level { transition: transform 1.9s cubic-bezier(.5, 0, .3, 1) var(--turn); } .is-off .level::before { opacity: 1; transition-duration: .2s; animation: wave 1.6s linear infinite; } @keyframes wave { to { transform: translateX(-50%); } }
+.is-off .rolls { opacity: .4; transition: --n 1.9s cubic-bezier(.5, 0, .3, 1) var(--turn), opacity .5s calc(var(--turn) + 1.6s); }
+.vital::after { content: ''; position: absolute; z-index: -1; inset: 0; opacity: 0; transition: opacity .4s; background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--accent) 20%, transparent) 50%, transparent 70%) 150% 0 / 220% 100% no-repeat; } .is-off .vital::after { opacity: 1; transition-delay: 2.4s; animation: seeks 2.6s ease-in-out calc(var(--turn) + 2.4s) infinite; } @keyframes seeks { to { background-position: -80% 0; } }
+.scene :is(.wallpaper, .scene-board) { transition: filter 1.8s ease-in-out; } .is-off .scene .wallpaper { filter: brightness(.38) saturate(.6); } .is-off .scene-board { filter: brightness(.5) saturate(.4); }
+.scene .board-view { transition: transform 1.2s var(--spring); } .is-off .board-view { transform: translateY(12px) scale(.93); transition: transform 1.8s var(--ease); }
+.restart-strip { animation: page-side .45s var(--ease); } .card .dot { transition: background .5s, box-shadow .5s; }
+.turns .nothing > span svg { animation: spin 2.4s cubic-bezier(.5, 0, .3, 1) infinite; }
 .home .card { margin-top: 14px; padding-bottom: 8px; }
 .about { display: flex; align-items: center; gap: 8px; padding: 10px 18px 10px 8px; } .about > span { flex: none; width: 120px; } .about img { width: 100%; animation: none; filter: none; }
 

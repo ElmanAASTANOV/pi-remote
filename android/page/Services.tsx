@@ -1,31 +1,37 @@
 /** Your apps on the device, kept running by Stoker. */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { bytes, percent, rate } from '../../src/format'
+import { useMonitor } from '../../src/monitor'
 import { doorsOf, phaseText, shortSpan, titleOf, type Sample, type Service } from '../../src/probe/services'
-import { askToDelete, askToRemoveStoker, change, followLog, installStoker, leaveServices, openServices, openWeb, useServices, webAddress } from '../../src/services'
+import { askToRemoveStoker, change, followLog, installStoker, leaveServices, openServices, openWeb, useServices, webAddress } from '../../src/services'
 import { useApp } from '../../src/store'
 import { Chart, Legend, Spark, type Series } from '../../src/ui/Chart'
 import { Icon, type IconName } from '../../src/ui/icons'
 import { CODES, kindOf } from '../../src/ui/LogView'
+import { askToDeleteService } from './careful'
 import { back, open } from './nav'
-import { Badge, Bar, buzz, Chips, copy, Empty, IconButton, Scroll, showActions, Spinner } from './parts'
+import { Badge, Bar, buzz, Chips, copy, Empty, IconButton, Restarting, Scroll, showActions, Spinner } from './parts'
+import { RefreshBar } from './Refresh'
 
 const isOn = (s: Service) => s.pid !== null || s.phase === 'waiting'
 const NONE: Sample[] = []
 
-/** The list comes in as long as a page of this kind is in sight. */
-export function useList() {
-  const live = useApp((s) => s.live)
+/** The list comes in as long as a page of this kind is in sight. A page with a button to pause stops once it has one. */
+export function useList(mayPause = false) {
+  const live = useApp((s) => s.live && !s.away)
+  const { every, paused } = useMonitor()
+  const rests = useServices((s) => mayPause && paused && !!s.list)
   useEffect(() => {
-    if (!live) return
+    if (!live || rests) return
     void openServices()
     return leaveServices
-  }, [live])
+  }, [live, every, rests])
 }
 
 export function ServicesHome() {
   useList()
   const { stoker, list, problem, doing } = useServices()
+  const away = useApp((s) => !!s.away)
   const more = () => showActions({ title: 'Service Manager', note: stoker?.version ? `Stoker ${stoker.version}` : undefined, items: [
     ...(stoker?.old ? [{ label: `Update Stoker to ${stoker.newest}`, icon: 'upload' as const, run: () => void installStoker() }] : []),
     { label: 'Remove Stoker', icon: 'trash', bad: true, run: askToRemoveStoker },
@@ -35,12 +41,12 @@ export function ServicesHome() {
     <>
       <Bar root title="Services">{ready && <IconButton icon="dots" label="More" onClick={more} />}</Bar>
       <Scroll onRefresh={openServicesOnce}>
-        {!stoker ? problem ? <Empty icon="warning" title="No answer yet" text={`${problem} The app keeps trying.`} /> : <Spinner text="Asking the device…" />
+        {away ? <Restarting /> : !stoker ? problem ? <Empty icon="warning" title="No answer yet" text={`${problem} The app keeps trying.`} /> : <Spinner text="Asking the device…" />
           : stoker.problem ? <Empty icon="warning" title="Not on this device" text={stoker.problem} />
             : !ready ? <Setup stopped={!!stoker.version} busy={doing === 'install'} problem={problem} />
               : !list ? <Spinner text="Reading the services…" /> : <List />}
       </Scroll>
-      {ready && list && <button className="fab wide" onClick={() => open({ is: 'new-service' })}><Icon name="plus" size={26} /> New</button>}
+      {ready && list && !away && <button className="fab wide" onClick={() => open({ is: 'new-service' })}><Icon name="plus" size={26} /> New</button>}
     </>
   )
 }
@@ -70,6 +76,7 @@ function List() {
         <b>{bad.length ? `${bad.length} ${bad.length === 1 ? 'needs' : 'need'} a look` : on.length === services.length ? 'All run' : `${on.length} of ${services.length} run`}</b>
         <span>{percent(sum((s) => s.cpu))} CPU, {bytes(sum((s) => s.memory), 1024)} memory</span>
       </p>
+      <RefreshBar />
       <ul className="services">
         {services.toSorted((a, b) => Number(bad.includes(b)) - Number(bad.includes(a)) || titleOf(a).localeCompare(titleOf(b))).map((s) => <Card key={s.name} service={s} samples={history[s.name] ?? NONE} />)}
       </ul>
@@ -102,10 +109,10 @@ function Card({ service: s, samples }: { service: Service; samples: Sample[] }) 
 
 type Look = 'log' | 'use' | 'facts'
 export function ServicePage({ name }: { name: string }) {
-  useList()
+  const [look, setLook] = useState<Look>('log')
+  useList(look === 'use')
   const { list, history, busy, problem } = useServices()
   const s = list?.services.find((x) => x.name === name)
-  const [look, setLook] = useState<Look>('log')
   // Deleted, here or elsewhere: there is nothing to show any more.
   useEffect(() => { if (list && !s) back() }, [list, s])
   if (!s) return <><Bar title={name} />{problem ? <p className="problem">{problem}</p> : <Spinner text="Reading the service…" />}</>
@@ -122,7 +129,7 @@ export function ServicePage({ name }: { name: string }) {
           { label: 'New version', icon: 'upload', note: 'Send new files from this phone', run: () => open({ is: 'new-version', name: s.name }) },
           { label: 'Open its folder', icon: 'folder', run: () => open({ is: 'folder', path: s.dir, as: s.user === useApp.getState().info!.user ? null : s.user }, 'files') },
           null,
-          { label: 'Delete the service', icon: 'trash', bad: true, run: () => askToDelete(s) },
+          { label: 'Delete the service', icon: 'trash', bad: true, run: () => askToDeleteService(s) },
         ] })} />
       </Bar>
       <div className="service-head">
@@ -138,7 +145,7 @@ export function ServicePage({ name }: { name: string }) {
         })}
         <Chips label="Show" value={look} onChange={setLook} options={[{ value: 'log', name: 'Log', icon: 'log' }, { value: 'use', name: 'Usage', icon: 'gauge' }, { value: 'facts', name: 'Details', icon: 'list' }]} />
       </div>
-      {look === 'log' ? <Log service={s} /> : <Scroll>{look === 'use' ? <Usage samples={history[s.name] ?? NONE} on={s.pid !== null} /> : <Facts service={s} />}</Scroll>}
+      {look === 'log' ? <Log service={s} /> : <Scroll>{look === 'use' ? <><RefreshBar /><Usage samples={history[s.name] ?? NONE} on={s.pid !== null} /></> : <Facts service={s} />}</Scroll>}
       <footer className="thumb two">{on ? <>{act('stop', 'stop', 'Stop')}{act('restart', 'refresh', 'Restart', true)}</> : act('start', 'play', 'Start', true)}</footer>
     </>
   )

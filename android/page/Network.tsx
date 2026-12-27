@@ -8,7 +8,8 @@ import type { Lock, Network, SavedNetwork, WifiDetails } from '../../src/probe/w
 import { useApp } from '../../src/store'
 import { Icon, WifiIcon, type IconName } from '../../src/ui/icons'
 import { usualTime, useWaiting } from '../../src/waiting'
-import { askToForget, changeNetwork, changeSaved, chooseNetwork, joinSaved, loadWifi, needsTry, otherNetwork, readPassword, saveNetwork, saveOnlyPassword, showNetwork, turnOn, useWifi, type Asking } from '../../src/wifi'
+import { changeNetwork, changeSaved, loadWifi, needsTry, otherNetwork, readPassword, saveNetwork, saveOnlyPassword, showNetwork, turnOn, useWifi, type Asking } from '../../src/wifi'
+import { askToForgetWifi, chooseNetwork, joinSaved } from './careful'
 import { open } from './nav'
 import { Badge, Bar, Chips, copy, Facts, Field, FormSheet, Group, IconButton, PasswordField, Row, Scroll, Sheet, showActions, Spinner, SwitchRow, TextButton, type Tint } from './parts'
 
@@ -137,7 +138,7 @@ function Saved({ network: n, active, off }: { network: SavedNetwork; active: boo
     { label: 'Change', icon: 'edit', disabled: off, run: () => showNetwork('change', n) },
     { label: n.auto ? 'Stop joining it by itself' : 'Join it by itself', icon: 'refresh', run: () => void changeSaved(n, n.auto ? 'manual' : 'auto') },
     null,
-    { label: 'Forget', icon: 'trash', bad: true, disabled: off, run: () => askToForget(n) },
+    { label: 'Forget', icon: 'trash', bad: true, disabled: off, run: () => askToForgetWifi(n) },
   ] })
   return (
     <button className="row" onClick={more}>
@@ -265,7 +266,7 @@ function Details({ id, details: d }: { id: string; details: WifiDetails }) {
           ['Address', byHand ? 'Set by hand' : 'From the router'], ['IP address', live?.address ?? byHand?.address.split('/')[0], true], ['Subnet mask', live?.mask ?? (byHand && maskOf(Number(byHand.address.split('/')[1]))), true],
           ['Router', live?.router ?? byHand?.router, true], ...(live?.dns ?? byHand?.dns ?? []).map((a, i) => [i ? 'Other DNS server' : 'DNS server', a, true] as [string, string, boolean]), ['Hardware', live?.hardware, true],
         ]} />
-        <div className="answers"><button className="harm" onClick={() => { close(); askToForget(saved) }}>Forget</button><button className="strong" onClick={() => showNetwork('change', saved)}>Change</button></div>
+        <div className="answers"><button className="harm" onClick={() => { close(); askToForgetWifi(saved) }}>Forget</button><button className="strong" onClick={() => showNetwork('change', saved)}>Change</button></div>
       </div>
     </Sheet>
   )
