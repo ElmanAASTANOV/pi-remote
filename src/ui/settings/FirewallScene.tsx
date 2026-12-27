@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { askToStart } from '../../firewall'
+import { isResting } from '../../rest'
 import { inOf, PLACES, placesOf, type Firewall, type NetApp, type Place } from '../../probe/firewall'
 import { BoardView } from '../BoardView'
 import { Icon } from '../icons'
@@ -61,7 +62,7 @@ function Lane({ place, f, walkers, alone, at, wait }: { place: Place; f: Firewal
     let timer: ReturnType<typeof setInterval>
     const begin = setTimeout(() => {
       setTurn(0)
-      timer = setInterval(() => { if (!document.hidden) setTurn((t) => t + 1) }, WALK)
+      timer = setInterval(() => { if (!document.hidden && !isResting()) setTurn((t) => t + 1) }, WALK)
     }, at * (alone ? 220 : WALK / 3))
     return () => { clearTimeout(begin); clearInterval(timer); setTurn(-1) }
   }, [key, at, wait, alone])

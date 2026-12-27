@@ -31,48 +31,59 @@
 .fw-lane:nth-last-child(2) .fw-wall { --n: 5; } .fw-lane:nth-last-child(3) .fw-wall { --n: 10; }
 @keyframes fw-lay { from { transform: translateY(-90px) rotate(-14deg); opacity: 0; } }
 /* The upper and the lower half of the gate slide into the wall. */
-.fw-wall[data-gate=opens] span { animation: fw-glow 3s linear; }
+.fw-wall > span { isolation: isolate; }
+.fw-wall > span::before { content: ''; position: absolute; z-index: -1; inset: 0; background: #55d89038; box-shadow: 0 0 22px 3px #55d8908c; opacity: 0; }
+.fw-wall[data-gate=opens] > span::before { animation: fw-glow 3s linear; }
 .fw-wall[data-gate=opens] span i { animation: fw-up 3s cubic-bezier(.5, 0, .3, 1); }
 .fw-wall[data-gate=opens] span i:nth-child(2) { animation-name: fw-mid; } .fw-wall[data-gate=opens] span i:nth-child(3) { animation-name: fw-down; }
 @keyframes fw-up { 0%, 26% { transform: none; } 40%, 62% { transform: translateY(-78%) scaleY(.35); } 74%, 100% { transform: none; } }
 @keyframes fw-down { 0%, 26% { transform: none; } 40%, 62% { transform: translateY(78%) scaleY(.35); } 74%, 100% { transform: none; } }
 @keyframes fw-mid { 0%, 26% { transform: none; opacity: 1; } 38%, 64% { transform: scaleX(0); opacity: 0; } 74%, 100% { transform: none; opacity: 1; } }
-@keyframes fw-glow { 0%, 28%, 74%, 100% { background: transparent; box-shadow: none; } 42%, 60% { background: #55d89038; box-shadow: 0 0 22px 3px #55d8908c; } }
+@keyframes fw-glow { 0%, 28%, 74%, 100% { opacity: 0; } 42%, 60% { opacity: 1; } }
 .fw-wall[data-gate=holds] { animation: fw-hit 3s linear; }
-.fw-wall[data-gate=holds] i { animation: fw-flash 3s linear; }
+.fw-wall::after { content: ''; position: absolute; inset: 0; border-radius: 3px; background: #ff9a6e; opacity: 0; }
+.fw-wall[data-gate=holds]::after { animation: fw-flash 3s linear; }
 @keyframes fw-hit { 0%, 41% { transform: none; } 43% { transform: translateX(4px); } 46% { transform: translateX(-2px); } 49%, 100% { transform: none; } }
-@keyframes fw-flash { 0%, 41% { filter: none; } 44% { filter: brightness(1.7); } 58%, 100% { filter: none; } }
+@keyframes fw-flash { 0%, 41% { opacity: 0; } 44% { opacity: .6; } 58%, 100% { opacity: 0; } }
 
 .fw-visitor { --size: calc(46 * var(--px)); position: absolute; z-index: 2; left: 0; top: calc(50% - 11.5 * var(--px)); width: var(--size); height: calc(23 * var(--px)); display: grid; place-items: center; border-radius: 12px; font-size: calc(12 * var(--px)); font-weight: 680; font-variant-numeric: tabular-nums; color: #20252c; background: #fff; box-shadow: 0 4px 12px -3px #000c; }
+/* The new colour is a layer that fades in. So macOS can play the walk by itself, and the page draws nothing anew. */
+.fw-visitor::after { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--go); opacity: 0; }
+.fw-visitor.goes::after { animation: fw-let-in 3s linear both; } .fw-visitor.out.goes::after { background: #7fb0ff; }
+.fw-visitor.stays::after { background: var(--no); animation: fw-refused 3s linear both; }
+.is-off .fw-visitor.goes::after { background: #ffd48a; animation-name: fw-warms; } .is-off .fw-visitor.out.goes::after { animation: none; }
+@keyframes fw-let-in { 0%, 34% { opacity: 0; } 40%, 100% { opacity: 1; } }
+@keyframes fw-refused { 0%, 41% { opacity: 0; } 42.5%, 100% { opacity: 1; } }
+@keyframes fw-warms { from { opacity: 0; } 88%, 100% { opacity: 1; } }
 .fw-visitor.goes { animation: fw-goes 3s linear both; } .fw-visitor.stays { animation: fw-stays 3s linear both; }
 .is-off .fw-visitor.goes { animation-name: fw-walks; }
 @keyframes fw-goes {
   0% { transform: translateX(-6px) scale(.5); opacity: 0; } 8% { transform: none; opacity: 1; }
-  34% { transform: translateX(calc(52cqw - 17 * var(--px) - var(--size) - 5px)); background: #fff; } 40% { transform: translateX(calc(52cqw - 17 * var(--px) - var(--size) - 3px)); background: var(--go); }
-  88% { transform: translateX(calc(100cqw - var(--size))); background: var(--go); opacity: 1; } 97%, 100% { transform: translateX(calc(100cqw - var(--size) * .5)) scale(.4); background: var(--go); opacity: 0; }
+  34% { transform: translateX(calc(52cqw - 17 * var(--px) - var(--size) - 5px)); } 40% { transform: translateX(calc(52cqw - 17 * var(--px) - var(--size) - 3px)); }
+  88% { transform: translateX(calc(100cqw - var(--size))); opacity: 1; } 97%, 100% { transform: translateX(calc(100cqw - var(--size) * .5)) scale(.4); opacity: 0; }
 }
 @keyframes fw-stays {
   0% { transform: translateX(-6px) scale(.5); opacity: 0; } 8% { transform: none; opacity: 1; }
-  41% { transform: translateX(calc(52cqw - 17 * var(--px) - var(--size))); background: #fff; } 42.5% { transform: translateX(calc(52cqw - 17 * var(--px) - var(--size))) scaleX(.86); background: var(--no); }
-  50% { transform: translateX(calc(52cqw - 17 * var(--px) - var(--size) - 24px)) rotate(-9deg); background: var(--no); } 64% { transform: translateX(calc(52cqw - 17 * var(--px) - var(--size) - 20px)); background: var(--no); opacity: 1; }
-  84%, 100% { transform: translateX(calc(52cqw - 17 * var(--px) - var(--size) - 44px)) translateY(13px) rotate(-16deg) scale(.7); background: var(--no); opacity: 0; }
+  41% { transform: translateX(calc(52cqw - 17 * var(--px) - var(--size))); } 42.5% { transform: translateX(calc(52cqw - 17 * var(--px) - var(--size))) scaleX(.86); }
+  50% { transform: translateX(calc(52cqw - 17 * var(--px) - var(--size) - 24px)) rotate(-9deg); } 64% { transform: translateX(calc(52cqw - 17 * var(--px) - var(--size) - 20px)); opacity: 1; }
+  84%, 100% { transform: translateX(calc(52cqw - 17 * var(--px) - var(--size) - 44px)) translateY(13px) rotate(-16deg) scale(.7); opacity: 0; }
 }
 @keyframes fw-walks {
   0% { transform: translateX(-6px) scale(.5); opacity: 0; } 8% { transform: none; opacity: 1; }
-  88% { transform: translateX(calc(100cqw - var(--size))); background: #ffd48a; opacity: 1; } 97%, 100% { transform: translateX(calc(100cqw - var(--size) * .5)) scale(.4); background: #ffd48a; opacity: 0; }
+  88% { transform: translateX(calc(100cqw - var(--size))); opacity: 1; } 97%, 100% { transform: translateX(calc(100cqw - var(--size) * .5)) scale(.4); opacity: 0; }
 }
 .fw-visitor.out { left: auto; right: 0; width: calc(34 * var(--px)); --size: calc(34 * var(--px)); color: #16305f; background: #cfe0ff; }
 .fw-visitor.out.goes { animation-name: fw-leaves; } .fw-visitor.out.stays { animation-name: fw-turns; } .is-off .fw-visitor.out.goes { animation-name: fw-strolls; }
 @keyframes fw-leaves {
   0% { transform: translateX(6px) scale(.5); opacity: 0; } 8% { transform: none; opacity: 1; }
-  34% { transform: translateX(calc(-48cqw + 17 * var(--px) + var(--size) + 5px)); background: #cfe0ff; } 40% { transform: translateX(calc(-48cqw + 17 * var(--px) + var(--size) + 3px)); background: #7fb0ff; }
-  88% { transform: translateX(calc(-100cqw + var(--size))); background: #7fb0ff; opacity: 1; } 97%, 100% { transform: translateX(calc(-100cqw + var(--size) * .5)) scale(.4); background: #7fb0ff; opacity: 0; }
+  34% { transform: translateX(calc(-48cqw + 17 * var(--px) + var(--size) + 5px)); } 40% { transform: translateX(calc(-48cqw + 17 * var(--px) + var(--size) + 3px)); }
+  88% { transform: translateX(calc(-100cqw + var(--size))); opacity: 1; } 97%, 100% { transform: translateX(calc(-100cqw + var(--size) * .5)) scale(.4); opacity: 0; }
 }
 @keyframes fw-turns {
   0% { transform: translateX(6px) scale(.5); opacity: 0; } 8% { transform: none; opacity: 1; }
-  41% { transform: translateX(calc(-48cqw + 17 * var(--px) + var(--size))); background: #cfe0ff; } 42.5% { transform: translateX(calc(-48cqw + 17 * var(--px) + var(--size))) scaleX(.86); background: var(--no); }
-  50% { transform: translateX(calc(-48cqw + 17 * var(--px) + var(--size) + 24px)) rotate(9deg); background: var(--no); } 64% { transform: translateX(calc(-48cqw + 17 * var(--px) + var(--size) + 20px)); background: var(--no); opacity: 1; }
-  84%, 100% { transform: translateX(calc(-48cqw + 17 * var(--px) + var(--size) + 40px)) translateY(13px) rotate(16deg) scale(.7); background: var(--no); opacity: 0; }
+  41% { transform: translateX(calc(-48cqw + 17 * var(--px) + var(--size))); } 42.5% { transform: translateX(calc(-48cqw + 17 * var(--px) + var(--size))) scaleX(.86); }
+  50% { transform: translateX(calc(-48cqw + 17 * var(--px) + var(--size) + 24px)) rotate(9deg); } 64% { transform: translateX(calc(-48cqw + 17 * var(--px) + var(--size) + 20px)); opacity: 1; }
+  84%, 100% { transform: translateX(calc(-48cqw + 17 * var(--px) + var(--size) + 40px)) translateY(13px) rotate(16deg) scale(.7); opacity: 0; }
 }
 @keyframes fw-strolls {
   0% { transform: translateX(6px) scale(.5); opacity: 0; } 8% { transform: none; opacity: 1; }

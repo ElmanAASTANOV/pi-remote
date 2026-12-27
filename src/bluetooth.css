@@ -4,9 +4,10 @@
 .bt-visible > div { flex: 1; min-width: 0; display: grid; line-height: 1.35; }
 .bt-visible small { font-variant-numeric: tabular-nums; }
 .bt-eye { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; color: var(--dim); background: var(--hover); }
-.bt-visible.on .bt-eye { color: #fff; background: linear-gradient(#8f8af0, #5148c6); animation: bt-seen 2s ease-out infinite; }
-@keyframes bt-seen { from { box-shadow: 0 0 0 0 #6a63dd80; } to { box-shadow: 0 0 0 11px #6a63dd00; } }
-@media (prefers-reduced-motion: reduce) { .bt-visible.on .bt-eye { animation: none; } }
+.bt-visible.on .bt-eye { color: #fff; background: linear-gradient(#8f8af0, #5148c6); position: relative; }
+.bt-visible.on .bt-eye::before { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 2px #6a63dd80; animation: bt-seen 2s ease-out infinite; }
+@keyframes bt-seen { from { transform: none; opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .bt-visible.on .bt-eye::before { animation: none; } }
 .bt-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 form.bt-name { flex-wrap: nowrap; }
 .signal-card .bt-name .pill { flex: none; margin: 0; }

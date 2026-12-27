@@ -240,5 +240,7 @@ export function takePicture(model: Model, wide: number, high: number): string | 
 
   const picture = canvas.toDataURL()
   gl.getExtension('WEBGL_lose_context')?.loseContext() // so it holds nothing on the graphics chip
+  // WebKit keeps the memory of a canvas until it cleans up, which may take long. One without dots needs none.
+  for (const done of [canvas, ink]) if (done) done.width = done.height = 0
   return picture
 }

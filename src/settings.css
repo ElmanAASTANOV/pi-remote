@@ -141,8 +141,10 @@ button.about-card:hover { transform: translateY(-2px); }
 .node small { max-width: 100%; font-size: calc(11 * var(--px)); line-height: 1.25; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .wire { position: relative; height: 52px; margin: 0 -14px; display: grid; align-items: center; }
 .wire i { height: 3px; border-radius: 2px; background: repeating-linear-gradient(90deg, var(--oth) 0 5px, transparent 5px 12px); opacity: .5; }
-.wire.on i { background: repeating-linear-gradient(90deg, #3fb878 0 6px, #3fb87838 6px 12px); opacity: 1; animation: flow 1.1s linear infinite; }
-@keyframes flow { from { background-position-x: 0; } to { background-position-x: 12px; } }
+.wire.on i, .sm-way > i.on { position: relative; overflow: hidden; background: none; opacity: 1; }
+/* The dashes are one step longer than the line and move by one step. */
+.wire.on i::before, .sm-way > i.on::before { content: ''; position: absolute; inset: 0 0 0 -12px; background: repeating-linear-gradient(90deg, #3fb878 0 6px, #3fb87838 6px 12px); animation: flow 1.1s linear infinite; }
+@keyframes flow { to { transform: translateX(12px); } }
 .wire small { position: absolute; inset: 3px 0 auto; text-align: center; font-size: calc(11 * var(--px)); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .signal-card { display: flex; align-items: center; gap: 22px; padding: 16px 22px; border-radius: 18px; color: #fff; background: radial-gradient(50% 130% at 12% 20%, #a9ccff66, transparent 70%), linear-gradient(140deg, #3f7fdc, #1c4796 75%); box-shadow: inset 0 0 0 .5px #ffffff40, inset 0 1px 0 #ffffff59, 0 14px 30px -14px #143a80cc; }
 .signal-card.none { background: radial-gradient(50% 130% at 12% 20%, #ffffff2e, transparent 70%), linear-gradient(140deg, #71828e, #3f4c56 75%); box-shadow: inset 0 0 0 .5px #ffffff40, inset 0 1px 0 #ffffff59, 0 14px 30px -14px #0008; }
@@ -343,7 +345,7 @@ button.tile-place:hover > span { filter: brightness(1.16); }
 .more-settings[aria-expanded=true] svg { transform: rotate(90deg); }
 .try { padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, #efb04a 16%, transparent); }
 
-@media (prefers-reduced-motion: reduce) { .wire.on i, .waves.busy > *, .cell[style] { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .wire.on i::before, .waves.busy > *, .cell[style] { animation: none; } }
 
 /* the Dock's three small desktops */
 .dock-play { --sky: #a9cbd0; --hill: #3f6670; --pane: #f6f4ef; } .dock-play .sky { fill: var(--sky); } .dock-play .hill { fill: var(--hill); }

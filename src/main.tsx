@@ -10,6 +10,7 @@ import './update.css'
 import { createRoot } from 'react-dom/client'
 import { backend } from './backend'
 import { watchDrags } from './drag'
+import { restInBackground } from './rest'
 import { frontWindow, lastSession, loadDevices, openApp, openDevice, quit, refresh, requestClose, savers, switchUser, useApp } from './store'
 import { closeTab, newTab } from './tabs'
 import { loadTextSize } from './textSize'
@@ -46,6 +47,7 @@ window.addEventListener('contextmenu', (e) => {
 })
 
 watchDrags()
+restInBackground()
 void loadWallpaper()
 void startUpdates()
 

@@ -484,6 +484,9 @@ input[type=checkbox] { accent-color: var(--accent); margin: 0; }
 .area { fill: var(--c); opacity: .12; }
 .end { fill: var(--c); stroke: var(--card); stroke-width: 2; }
 .spark .line { stroke-width: 1.5; }
+/* The lines lie in a picture of their own that slides as a whole. macOS moves it then, and nothing is drawn anew. */
+.reel { position: absolute; left: 0; top: -5px; overflow: hidden; pointer-events: none; }
+.plot > .over { position: absolute; left: 0; top: 0; pointer-events: none; }
 .slide { animation: slide .55s ease-out; }
 @keyframes slide { from { transform: translateX(8px); } }
 @media (prefers-reduced-motion: reduce) { .slide { animation: none; } }
@@ -521,7 +524,8 @@ input[type=checkbox] { accent-color: var(--accent); margin: 0; }
 .dial svg { position: absolute; inset: 0; transform: rotate(-90deg); }
 .dial circle { fill: none; stroke-width: 8; }
 .dial .track { stroke: var(--rule); }
-.dial .fill { stroke: var(--chart1); stroke-linecap: round; transition: stroke-dashoffset .55s ease-out; }
+/* in a few steps, since each one draws the ring anew */
+.dial .fill { stroke: var(--chart1); stroke-linecap: round; transition: stroke-dashoffset .4s steps(8); }
 .high .fill { stroke: var(--bad); }
 .dial b { font-size: calc(16 * var(--px)); font-weight: 650; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .ring-text { min-width: 0; display: grid; gap: 1px; }
@@ -533,7 +537,7 @@ input[type=checkbox] { accent-color: var(--accent); margin: 0; }
 .core-bars > div { display: grid; grid-template-columns: calc(42 * var(--px)) 1fr calc(38 * var(--px)); align-items: center; gap: 8px; }
 .core-bars small:last-child { text-align: right; font-variant-numeric: tabular-nums; color: var(--text); }
 .monitor .meter { min-width: 0; margin: 0; }
-.monitor .meter i { background: var(--chart1); transition: width .5s ease-out; }
+.monitor .meter i { background: var(--chart1); }
 .monitor .meter.full i { background: var(--bad); }
 .facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-radius: 14px; overflow: hidden; background: var(--lift); box-shadow: var(--raised); }
 @container (max-width: 47.7em) { .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -547,7 +551,7 @@ input[type=checkbox] { accent-color: var(--accent); margin: 0; }
 .busiest button:hover { background: var(--hover); }
 .busiest span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .busiest small { font-variant-numeric: tabular-nums; white-space: pre; color: var(--text); }
-.busiest i { grid-column: 1 / -1; height: 4px; min-width: 2px; border-radius: 0 2px 2px 0; background: var(--chart1); transition: width .5s ease-out; }
+.busiest i { grid-column: 1 / -1; height: 4px; min-width: 2px; border-radius: 0 2px 2px 0; background: var(--chart1); }
 
 /* the GPU as a chip seen from above, dark in both modes like the stick of RAM */
 .gpu-hero { flex-direction: row; align-items: center; gap: 22px; padding: 18px 22px; }
@@ -571,7 +575,7 @@ input[type=checkbox] { accent-color: var(--accent); margin: 0; }
 .stick { --lit: #22b8ca; position: relative; flex: none; display: block; box-sizing: border-box; width: 118px; height: 300px; padding: 12px 12px 12px 19px; border-radius: 10px; background: linear-gradient(100deg, #24363f, #17242b); box-shadow: inset 0 0 0 1px #ffffff14, 0 6px 16px #0000002e; }
 .stick::before { content: ""; position: absolute; left: 0; top: 16px; bottom: 16px; width: 8px; border-radius: 0 2px 2px 0; background: repeating-linear-gradient(#d9b265 0 4px, #0000 4px 7px); mask: linear-gradient(#000 0 58%, #0000 58% 64%, #000 64%); }
 .cells { display: flex; flex-direction: column-reverse; height: 100%; overflow: hidden; border-radius: 3px; mask: repeating-linear-gradient(to top, #000 0 6px, #0000 6px 8px); }
-.cells i { flex: var(--n) 0 0; min-height: 0; transition: flex-grow .7s cubic-bezier(.3, .8, .3, 1); }
+.cells i { flex: var(--n) 0 0; min-height: 0; transition: flex-grow .5s steps(8); }
 @starting-style { .cells :is(.used, .swap, .cache) { flex-grow: 0; } }
 .cells .used { background: linear-gradient(#6fe3ee, var(--lit) 34px); }
 .cells .cache { background: #22b8ca57; }
@@ -605,7 +609,7 @@ input[type=checkbox] { accent-color: var(--accent); margin: 0; }
 .towers button:hover { background: var(--hover); }
 .tower { height: 150px; width: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 5px; }
 .tower b { flex: none; font-size: calc(12.5 * var(--px)); font-weight: 650; font-variant-numeric: tabular-nums; }
-.tower i { flex: 0 1 auto; width: 34px; min-height: 3px; border-radius: 4px 4px 0 0; background: linear-gradient(to top, var(--chart1), color-mix(in srgb, var(--chart1) 72%, #8ff3ff)); transition: height .6s ease-out; }
+.tower i { flex: 0 1 auto; width: 34px; min-height: 3px; border-radius: 4px 4px 0 0; background: linear-gradient(to top, var(--chart1), color-mix(in srgb, var(--chart1) 72%, #8ff3ff)); transition: height .4s steps(8); }
 .who { max-width: 100%; margin-top: 6px; font-size: calc(12 * var(--px)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .towers small { font-variant-numeric: tabular-nums; }
 @container (max-width: 47.7em) { .towers { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
@@ -642,13 +646,14 @@ input[type=checkbox] { accent-color: var(--accent); margin: 0; }
 .beat { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; color: var(--dim); font-variant-numeric: tabular-nums; }
 .beat i { width: 8px; height: 8px; border-radius: 4px; background: var(--dim); opacity: .6; }
 .beat .spinner { width: 12px; height: 12px; }
-.beat.live i { background: #3fb878; opacity: 1; animation: beat .9s ease-out; }
+.beat.live i { position: relative; background: #3fb878; opacity: 1; }
+.beat.live i::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: #3fb878; opacity: 0; animation: beat .9s ease-out; }
 .beat.late { color: var(--bad); } .beat.late i { background: var(--bad); opacity: 1; }
-@keyframes beat { from { box-shadow: 0 0 0 0 #3fb878b3; } to { box-shadow: 0 0 0 8px #3fb87800; } }
+@keyframes beat { from { transform: none; opacity: .7; } to { transform: scale(3); opacity: 0; } }
 .entry .spinner, .process .tag .spinner, .person > .spinner, .nets .spinner { flex: none; display: inline-block; width: 11px; height: 11px; border-width: 1.6px; }
 .entry .name .spinner { margin-left: 7px; vertical-align: -1px; }
 .process .tag { display: inline-flex; align-items: center; gap: 5px; }
-@media (prefers-reduced-motion: reduce) { .beat i { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .beat i, .beat i::after { animation: none !important; } }
 
 /* the list of processes */
 .processes, .log { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -674,7 +679,7 @@ input[type=checkbox] { accent-color: var(--accent); margin: 0; }
 .called b { max-width: 100%; font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
 .process .name .count { margin-right: 5px; }
 .process :is(.cpu, .memory) { padding: 2px 5px; border-radius: 4px; color: var(--text); }
-.process :is(.cpu, .memory) i { position: absolute; z-index: -1; inset: 0 0 0 auto; border-radius: 3px; background: color-mix(in srgb, var(--chart1) 24%, transparent); transition: width .5s ease-out; }
+.process :is(.cpu, .memory) i { position: absolute; z-index: -1; inset: 0 0 0 auto; border-radius: 3px; background: color-mix(in srgb, var(--chart1) 24%, transparent); }
 .process > span { isolation: isolate; }
 .zero { opacity: .45; }
 .twist { flex: none; width: 14px; height: calc(18 * var(--px)); display: grid; place-items: center; color: var(--dim); }
@@ -733,5 +738,9 @@ input[type=checkbox] { accent-color: var(--accent); margin: 0; }
 
 /* sent, but the device has not said yet that it has it */
 .meter.busy i { width: 35% !important; animation: search-along 1.2s ease-in-out infinite alternate; }
-@keyframes search-along { from { margin-left: 0; } to { margin-left: 65%; } }
+@keyframes search-along { from { transform: none; } to { transform: translateX(186%); } }
 @media (prefers-reduced-motion: reduce) { .meter.busy i { animation: none; } }
+
+/* While another app is in front, see rest.ts. Only what never ends by itself: a pause in the middle of something else would look broken. */
+.resting .sm-phase i::after, .resting :is(.sm-ember, .sm-way > i, .wire i, .bt-eye, .fw-pi, .fw-end)::before,
+.resting :is(.fw-two i, .fw-badge i, .fw-mini *, .dock-play *) { animation-play-state: paused !important; }

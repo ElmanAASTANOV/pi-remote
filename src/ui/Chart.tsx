@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { span } from '../format'
 
 export interface Series { name: string; tone: 1 | 2; values: number[] }
@@ -59,7 +59,6 @@ export function linePath(points: [number, number][]): string {
 export function Chart({ label, series, times, range, height, format, max, atLeast = 1, limit }: Props) {
   const [box, width] = useWidth()
   const [at, setAt] = useState<number | null>(null)
-  const clip = useId()
   const last = times.at(-1) ?? 0
   // One point more than fits, so the line runs in from the edge.
   const first = Math.max(0, times.findIndex((t) => last - t <= range) - 1)
@@ -69,7 +68,6 @@ export function Chart({ label, series, times, range, height, format, max, atLeas
   const right = width - 6 // room for the end marker
   const x = (t: number) => right - ((last - t) / range) * right
   const y = (v: number) => height - 1 - (Math.min(v, top) / top) * (height - 8)
-  const step = shown.length > 1 ? x(last) - x(shown.at(-2)!) : 0
   const index = at === null ? null : Math.min(at, shown.length - 1)
 
   function onMove(e: PointerEvent) {
@@ -93,27 +91,29 @@ export function Chart({ label, series, times, range, height, format, max, atLeas
       <div className="plot" ref={box} style={{ height }} role="img" tabIndex={0} aria-label={`${label}. Now ${now}`}
         onPointerMove={onMove} onPointerLeave={() => setAt(null)} onKeyDown={onKey} onBlur={() => setAt(null)}>
         {width > 0 && (
+          <>
           <svg width={width} height={height} aria-hidden="true">
-            <clipPath id={clip}><rect y="-5" width={width + 14} height={height + 10} /></clipPath>
             {[0, 0.5, 1].map((k) => <line key={k} className="grid" x1="0" x2={width} y1={y(top * k)} y2={y(top * k)} />)}
-            <g clipPath={`url(#${clip})`}>
-              {/* A new value slides in from the right. The key starts that movement again. */}
-              <g key={last} className="slide" style={{ '--step': `${step}px` } as React.CSSProperties}>
-                {lines.map((l) => {
-                  const points = l.values.map((v, i): [number, number] => [x(shown[i]!), y(v)])
-                  if (!points.length) return null
-                  const path = linePath(points)
-                  const [ex, ey] = points.at(-1)!
-                  return (
-                    <g key={l.name} className={`tone${l.tone}`}>
-                      <path className="area" d={`${path}L${ex} ${height}L${points[0]![0]} ${height}Z`} />
-                      <path className="line" d={path} />
-                      <circle className="end" cx={ex} cy={ey} r="4" />
-                    </g>
-                  )
-                })}
-              </g>
-            </g>
+          </svg>
+          <div className="reel" aria-hidden="true">
+            {/* A new value slides in from the right. The key starts that movement again. */}
+            <svg key={last} className="slide" width={width + 14} height={height + 10} viewBox={`0 -5 ${width + 14} ${height + 10}`}>
+              {lines.map((l) => {
+                const points = l.values.map((v, i): [number, number] => [x(shown[i]!), y(v)])
+                if (!points.length) return null
+                const path = linePath(points)
+                const [ex, ey] = points.at(-1)!
+                return (
+                  <g key={l.name} className={`tone${l.tone}`}>
+                    <path className="area" d={`${path}L${ex} ${height}L${points[0]![0]} ${height}Z`} />
+                    <path className="line" d={path} />
+                    <circle className="end" cx={ex} cy={ey} r="4" />
+                  </g>
+                )
+              })}
+            </svg>
+          </div>
+          {(limit || index !== null) && <svg className="over" width={width} height={height} aria-hidden="true">
             {limit && <><line className="limit" x1="0" x2={width} y1={y(limit.value)} y2={y(limit.value)} /><text className="limit-name" x="2" y={y(limit.value) + 13}>{limit.name}</text></>}
             {index !== null && (
               <g>
@@ -121,7 +121,8 @@ export function Chart({ label, series, times, range, height, format, max, atLeas
                 {lines.map((l) => <circle key={l.name} className={`end tone${l.tone}`} cx={x(shown[index]!)} cy={y(l.values[index]!)} r="4" />)}
               </g>
             )}
-          </svg>
+          </svg>}
+          </>
         )}
         <span className="scale top">{format(top)}</span>
         {!shown.length && <span className="waiting">Collecting…</span>}
