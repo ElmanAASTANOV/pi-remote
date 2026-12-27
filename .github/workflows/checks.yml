@@ -27,6 +27,8 @@ jobs:
       screen: ${{ steps.parts.outputs.screen }}
       rust: ${{ steps.parts.outputs.rust }}
       app: ${{ steps.parts.outputs.app }}
+      phone: ${{ steps.parts.outputs.phone }}
+      apk: ${{ steps.parts.outputs.apk }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,7 +40,7 @@ jobs:
   audit:
     name: Dependency audit
     needs: changes
-    if: needs.changes.outputs.app == 'true'
+    if: needs.changes.outputs.apk == 'true' # and so also for each change of the desktop app
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -61,6 +63,10 @@ jobs:
         run: scripts/tell-why "$RUNNER_TEMP/cargo-audit" audit --file src-tauri/Cargo.lock
       - if: ${{ !cancelled() }}
         run: scripts/tell-why "$RUNNER_TEMP/cargo-audit" audit --file stoker/Cargo.lock
+      - if: ${{ !cancelled() }}
+        run: scripts/tell-why pnpm --dir android audit
+      - if: ${{ !cancelled() }}
+        run: scripts/tell-why "$RUNNER_TEMP/cargo-audit" audit --file android/Cargo.lock
 
   screen:
     name: Screen
@@ -132,10 +138,34 @@ jobs:
         run: scripts/tell-why cargo test --manifest-path src-tauri/Cargo.toml --test backup --test download --test fake_pi --test files --test login --test monitor --test power --test run_as --test tools --test trash_and_upload --test wifi_and_users
       - run: scripts/test-stoker
 
+  phone:
+    name: Test the Android app
+    needs: [changes, audit]
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.phone == 'true' }}
+    runs-on: ubuntu-24.04-arm # for the mock Pi, as above
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            android
+            stoker
+      - run: pnpm --dir android install --frozen-lockfile
+      - run: pnpm --dir android check
+      - run: pnpm --dir android test
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libayatana-appindicator3-dev librsvg2-dev libwebkit2gtk-4.1-dev
+      - run: test/fake-pi/up.sh
+      - run: scripts/tell-why android/scripts/test
+
   build:
     name: Build
-    needs: [changes, audit, screen, linux, windows, macos, pi]
+    needs: [changes, audit, screen, linux, windows, macos, pi, phone]
     if: ${{ !cancelled() && !failure() }}
     uses: ./.github/workflows/build.yml
     with:
       wanted: ${{ needs.changes.outputs.app == 'true' }}
+      apk: ${{ needs.changes.outputs.apk == 'true' }}

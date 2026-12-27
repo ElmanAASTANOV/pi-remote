@@ -11,7 +11,7 @@ case "$(gh release view "$TAG" --json isDraft,body --jq 'if .isDraft then "draft
   draft) gh release edit "$TAG" --target "$COMMIT" --notes-file notes.txt ;; # left by a try that failed
   empty) gh release edit "$TAG" --notes-file notes.txt ;;
 esac
-gh release upload "$TAG" --clobber Pi-Remote.dmg Pi-Remote.app.tar.gz Pi-Remote.AppImage Pi-Remote.deb Pi-Remote-Setup.exe latest.json
+gh release upload "$TAG" --clobber Pi-Remote.dmg Pi-Remote.app.tar.gz Pi-Remote.AppImage Pi-Remote.deb Pi-Remote-Setup.exe Pi-Remote.apk latest.json
 if [ "$TRIAL" = true ]; then
   echo "$TAG has its files now, and stays a pre-release. To give it to everybody, make it the latest release on GitHub."
 else
