@@ -1,0 +1,42 @@
+# Pi Remote for Android
+
+The phone app. It offers what the desktop app does, on pages made for a phone. Everything that belongs only to the phone is in this folder. What both apps need stays where it was: this one reads those files from [`src`](../src) and [`src-tauri/src`](../src-tauri/src).
+
+## Build it
+
+You need Node.js, pnpm and Rust as for the desktop app, plus Java 21 and the Android SDK. On a Mac with Homebrew:
+
+```sh
+brew install openjdk@21
+brew install --cask android-commandlinetools
+sdkmanager 'platform-tools' 'platforms;android-37' 'build-tools;37.0.0' 'ndk;29.0.14206865'
+rustup target add aarch64-linux-android arm-unknown-linux-musleabihf aarch64-unknown-linux-musl
+pnpm install && cd android && pnpm install
+```
+
+| Command, in this folder | What it does |
+|---|---|
+| `pnpm dev:demo` | The app in a browser with made-up data, at http://127.0.0.1:1431. `?stoker` puts services there, `?firewall=on` turns the firewall on, `?fail=unreachable&lost` shows a network that loses answers |
+| `pnpm phone` | Run it on a phone or virtual phone for development, with live reload |
+| `pnpm phone:build` | Build the APK: `gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk`. It has a signature for trying it out |
+| `pnpm check` and `pnpm test` | Types, and if the app knows every command that the shared code asks for |
+| `pnpm test:ssh` | The tests of the desktop app against the SSH of the phone, and some of its own. Needs the mock Pis: `pnpm fake-pi` in the folder above |
+
+`scripts/android` finds Java and the SDK by itself if Homebrew put them there. Otherwise set `JAVA_HOME` and `ANDROID_HOME`.
+
+## How it works
+
+- An Android phone has no `ssh`, so the app brings a client: [russh](https://github.com/Eugeny/russh). `src/link.rs` makes one connection, and `src/ssh.rs` offers what the file of the same name in the desktop app does. `src/process.rs` lets a command on the device look like a program of the phone, so most files of the desktop app compile unchanged. `build.rs` changes a few lines in four of them.
+- `page/` has the pages. They use the stores and the parsers of the desktop app. `page/system.ts` takes the place of `src/system.ts`.
+- `gen/android` is the Android project that Tauri made, with our changes in it. `PhonePlugin.kt` does what only Android can: keep secrets, ask for a fingerprint, pick files and save to Downloads.
+- Passwords and the key of the phone are encrypted with a key from the Android Keystore.
+
+## A network that loses answers
+
+The SSH server of newer systems marks what it sends as background traffic, as soon as a connection runs commands without a terminal. Some Wi-Fi drops packets with that mark. Then you can sign in, but no answer arrives.
+
+The app notices this: if the first answer is missing for 5 seconds, it runs the same command once without and once in a terminal. If only the second one answers, it offers "Fix it". That writes `IPQoS cs0 cs0` into the SSH settings of the device, so it stops marking. The device tries this for 30 seconds and takes it back if the app can't get in again. The switch is also in both apps, on the SSH page: "Works on every Wi-Fi".
+
+## The key of the releases
+
+Android installs an update only if the same key signed it. `scripts/new-key` makes that key once and gives it to GitHub, see [Publish a new version](../README.md#publish-a-new-version). An app you built yourself has another signature, so remove it before you install one from a release. That also removes its devices, passwords and backups.
