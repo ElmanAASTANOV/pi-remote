@@ -20,7 +20,7 @@ pnpm install && cd android && pnpm install
 | `pnpm phone` | Run it on a phone or virtual phone for development, with live reload |
 | `pnpm phone:build` | Build the APK: `gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk`. It has a signature for trying it out |
 | `pnpm check` and `pnpm test` | Types, and if the app knows every command that the shared code asks for |
-| `pnpm test:ssh` | The tests of the desktop app against the SSH of the phone, and some of its own. Needs the mock Pis: `pnpm fake-pi` in the folder above |
+| `pnpm test:ssh` | The tests of the desktop app against the SSH of the phone, and some of its own. Needs the mock Pis: `pnpm fake-pi` in the folder above. With fewer than 8 cores the parts run one after the other |
 
 `scripts/android` finds Java and the SDK by itself if Homebrew put them there. Otherwise set `JAVA_HOME` and `ANDROID_HOME`.
 
@@ -29,6 +29,8 @@ pnpm install && cd android && pnpm install
 - An Android phone has no `ssh`, so the app brings a client: [russh](https://github.com/Eugeny/russh). `src/link.rs` makes one connection, and `src/ssh.rs` offers what the file of the same name in the desktop app does. `src/process.rs` lets a command on the device look like a program of the phone, so most files of the desktop app compile unchanged. `build.rs` changes a few lines in four of them.
 - `page/` has the pages. They use the stores and the parsers of the desktop app. `page/system.ts` takes the place of `src/system.ts`.
 - `gen/android` is the Android project that Tauri made, with our changes in it. `PhonePlugin.kt` does what only Android can: keep secrets, ask for a fingerprint, pick files and save to Downloads.
+- `src/glance.rs` reads the four numbers of the first page with one small script that keeps running, so a reading takes no new connection. It stops as soon as the page is out of sight.
+- `page/careful.ts` puts a pause of ten seconds before questions that the desktop app asks without one.
 - Passwords and the key of the phone are encrypted with a key from the Android Keystore.
 
 ## A network that loses answers
