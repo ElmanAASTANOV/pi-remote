@@ -1,0 +1,2 @@
+# The app sends its scripts to the Pi as they are here. With the line ends of Windows they would not run there.
+* text=auto eol=lf

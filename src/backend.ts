@@ -3,6 +3,7 @@ import type { ByHand } from './probe/address'
 import type { Firewall, FirewallRules } from './probe/firewall'
 import type { Parcel, ServiceList } from './probe/services'
 import { track } from './waiting'
+import { SYSTEM, isMac } from './system'
 
 export interface Device {
   id: string
@@ -375,8 +376,8 @@ export interface Backend {
   folderSize(on: Target, folder: string): Promise<number>
   /** Shows a page of the device in the Mac's browser. */
   openWeb(address: string): Promise<void>
-  /** Shows the Mac's window to pick files and folders. Empty if none were picked. */
-  chooseFiles(): Promise<string[]>
+  /** Shows the system's window to pick files, or folders. The Mac's takes both at once. Empty if none were picked. */
+  chooseFiles(folders: boolean): Promise<string[]>
   /** What of these files could start a service, and what will not run on this kind of processor. */
   lookAtFiles(paths: string[], machine: string): Promise<Parcel>
   onDrag(handler: (event: DragEvent) => void): void
@@ -393,7 +394,8 @@ export interface Backend {
   lookForUpdate(): Promise<{ version: string; notes: string } | null>
   /** Downloads the version found last and puts it in place. It runs after a restart of the app. */
   installUpdate(onPart: (part: number) => void): Promise<void>
-  restartApp(): void
+  /** On Windows this installs the new version first, which can fail. */
+  restartApp(): Promise<void>
   onMenu(handler: (item: string) => void): void
   /** Says if the Mac's own window buttons lie over the top left corner of the page, now and after each change. */
   onMacButtons(handler: (shown: boolean) => void): void
@@ -544,13 +546,14 @@ async function tauri(): Promise<Backend> {
     },
     folderSize: (on, folder) => invoke('folder_size', { ...at(on), folder }),
     openWeb: (address) => invoke('open_web', { address }),
-    chooseFiles: () => invoke('choose_files'),
+    chooseFiles: (folders) => invoke('choose_files', { folders }),
     lookAtFiles: (paths, machine) => invoke('look_at_files', { paths, machine }),
     onDrag: (handler) =>
       void getCurrentWebview().onDragDropEvent(({ payload: e }) => {
         if (e.type === 'leave') return handler({ type: 'leave' })
-        // Named "physical", but on macOS these are normal page points. Do not divide by the screen scale.
-        const { x, y } = e.position
+        // Named "physical", but only on Windows they are. On macOS and Linux these are normal page points.
+        const scale = SYSTEM === 'windows' ? window.devicePixelRatio : 1
+        const [x, y] = [e.position.x / scale, e.position.y / scale]
         handler(e.type === 'drop' ? { type: 'drop', x, y, paths: e.paths } : { type: 'over', x, y })
       }),
     saveWallpaper: (jpeg) => invoke('save_wallpaper', jpeg),
@@ -570,9 +573,10 @@ async function tauri(): Promise<Backend> {
       part.onmessage = onPart
       return invoke('install_update', { part })
     },
-    restartApp: () => void invoke('restart_app'),
+    restartApp: () => invoke('restart_app'),
     onMenu: (handler) => void listen<string>('menu', (e) => handler(e.payload)),
     onMacButtons(handler) {
+      if (!isMac) return handler(false)
       const look = () => void getCurrentWindow().isFullscreen().then((full) => handler(!full), () => handler(true))
       let later: ReturnType<typeof setTimeout>[] = []
       look()

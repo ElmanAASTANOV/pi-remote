@@ -5,6 +5,7 @@ import { useWifi } from '../../wifi'
 import { Icon, type IconName } from '../icons'
 import { Copy, MoreAddresses, Page, State, Tile } from './parts'
 import { Wifi } from './Wifi'
+import { COMPUTER } from '../../system'
 
 const KINDS: Record<NetworkCard['kind'], { name: string; icon: IconName; tint: 'blue' | 'green' | 'slate' }> = {
   wifi: { name: 'Wi-Fi', icon: 'wifi', tint: 'blue' },
@@ -26,8 +27,8 @@ export function NetworkPage({ network, host }: { network: NonNullable<DeviceInfo
   return (
     <Page icon="network" tint="blue" title="Network" about={main ? `Connected through ${main.kind === 'wifi' ? (wifiName ?? 'Wi-Fi') : KINDS[main.kind].name.toLowerCase()}` : 'Not connected'}
       actions={<button className="pill" onClick={() => openMonitor('network')}>Show traffic</button>}>
-      <section className="route" aria-label="The way from this Mac to the internet">
-        <Node icon="mac" name="This Mac" note="over SSH" />
+      <section className="route" aria-label={`The way from this ${COMPUTER} to the internet`}>
+        <Node icon="mac" name={`This ${COMPUTER}`} note="over SSH" />
         <Wire on label={usual === null ? undefined : usual < 1000 ? `${Math.max(1, Math.round(usual))} ms` : `${(usual / 1000).toFixed(1)} s`} title="The usual time for one answer" />
         <Node icon="board" name={host} note={main?.ipv4[0]?.replace(/\/.*/, '') ?? 'no address'} main />
         <Wire on={!!network.router} label={main ? KINDS[main.kind].name : undefined} />

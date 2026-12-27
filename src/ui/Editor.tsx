@@ -3,6 +3,7 @@ import { backend, toSshError } from '../backend'
 import { settledAt } from '../folders'
 import { fromBox, lineEndsOf, toBox, type LineEnds } from '../files'
 import { ask, changeWindow, fileName, filesChanged, onDevice, savers, tell, useApp, type Win } from '../store'
+import { shortcut } from '../system'
 
 interface Loaded {
   /** The text as last read or saved, the way the text box holds it. */
@@ -136,7 +137,7 @@ export function Editor({ win, active }: { win: Win; active: boolean }) {
         <span className="path">{path}</span>
         {as && <span className={as === 'root' ? 'as-root' : ''}>as {as}</span>}
         {file && <span>{lines} {lines === 1 ? 'line' : 'lines'}{file.ends === '\r\n' ? ', Windows line ends' : ''}</span>}
-        <button disabled={!unsaved || saving || !!file?.locked} onClick={() => void save()} title="Save (⌘S)">{saving && <span className="spinner" />}{saving ? 'Saving…' : unsaved ? 'Save' : 'Saved'}</button>
+        <button disabled={!unsaved || saving || !!file?.locked} onClick={() => void save()} title={`Save (${shortcut('S')})`}>{saving && <span className="spinner" />}{saving ? 'Saving…' : unsaved ? 'Save' : 'Saved'}</button>
       </footer>
     </div>
   )

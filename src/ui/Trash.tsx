@@ -5,6 +5,7 @@ import { howFrom, NOTHING, parentOf, pick, type Picked } from '../files'
 import { readTrash, useTrash } from '../folders'
 import { fileName, showMenu, useApp } from '../store'
 import { Icon } from './icons'
+import { plainKey } from '../system'
 
 /** Says the device's own time as it is, without turning it into this Mac's. */
 const when = (text: string) => {
@@ -42,8 +43,8 @@ export function Trash({ as, active }: { as: string | null; active: boolean }) {
     }
     if (e.key === 'ArrowDown') move(1)
     else if (e.key === 'ArrowUp') move(-1)
-    else if (e.metaKey && e.key === 'a') setPicked({ names: new Set(order), from: null, at: null })
-    else if (e.metaKey && e.key === 'Backspace') chosen.length && void putBack(chosen, as) // as in Finder
+    else if (plainKey(e) === 'cmd+a') setPicked({ names: new Set(order), from: null, at: null })
+    else if (plainKey(e) === 'cmd+Backspace') chosen.length && void putBack(chosen, as) // as in Finder
     else return
     e.preventDefault()
     e.stopPropagation()

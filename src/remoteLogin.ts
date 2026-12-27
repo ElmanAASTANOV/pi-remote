@@ -6,6 +6,7 @@ import { guard, refused } from './guard'
 import { admin } from './manager'
 import { readSsh, type RootWay, type SshFacts, type SshKey } from './probe/ssh'
 import { loadDevices, onDevice, tell, useApp } from './store'
+import { COMPUTER, SYSTEM } from './system'
 
 interface State {
   facts: SshFacts | null
@@ -86,10 +87,10 @@ async function remember(port: number | null, forget: boolean) {
   await loadDevices()
 }
 
-const BACK = 'If this Mac can no longer get in, the Pi takes the change back after 30 seconds.'
+const BACK = `If this ${COMPUTER} can no longer get in, the Pi takes the change back after 30 seconds.`
 
 export async function setPasswords(to: boolean) {
-  if (!to && !get().mac?.works) return tell({ bad: true, text: 'Set up a key for this Mac first. Without one, nobody could sign in any more.' })
+  if (!to && !get().mac?.works) return tell({ bad: true, text: `Set up a key for this ${COMPUTER} first. Without one, nobody could sign in any more.` })
   const keyless = [...(get().facts?.people ?? [])].filter(([name, p]) => name !== 'root' && p.known && !p.keys.length).map(([name]) => name)
   if (!(await guard(to
     ? { title: 'Let people sign in with a password?', button: 'Allow passwords', points: ['Programs all over the internet try passwords on SSH day and night. A short one does not last long.', 'Everybody with an account on the Pi can then sign in with theirs.'] }
@@ -155,10 +156,11 @@ export async function turnOff(forGood: boolean) {
     points: [
       'Pi Remote and the Terminal go through SSH. When this connection ends, they can’t come back.',
       forGood ? 'Even a restart does not bring it back. You need a screen and a keyboard on the Pi, or its memory card in another computer.' : 'To get back in, pull the plug of the Pi and put it in again.',
-      'As long as you stay connected, you can turn it on again on this page.',
+      // On Windows each action opens a connection of its own, so none is left to go back over.
+      SYSTEM === 'windows' ? 'From Windows, this page can’t turn it on again. A Terminal that is open now still can: sudo systemctl start ssh' : 'As long as you stay connected, you can turn it on again on this page.',
     ],
   }))) return
-  await change('power', false, () => set1('ssh-power', [forGood ? 'off' : 'pause']), 'SSH is off. Stay connected until you are sure.')
+  await change('power', false, () => set1('ssh-power', [forGood ? 'off' : 'pause']), SYSTEM === 'windows' ? 'SSH is off. Keep an open Terminal until you are sure.' : 'SSH is off. Stay connected until you are sure.')
 }
 export const turnOn = () => change('power', false, () => set1('ssh-power', ['on']), 'SSH is on again.')
 
@@ -173,20 +175,20 @@ export const addKey = (line: string, who: string | null) => change('key', false,
 export const setUpMacKey = () => change('key', false, async () => {
   if (!get().mac?.keys.length) await loadMacKeys(true)
   const key = get().mac?.keys[0]
-  if (!key) throw { kind: 'other', message: 'This Mac has no key' }
+  if (!key) throw { kind: 'other', message: `This ${COMPUTER} has no key` }
   if (!get().facts?.keys.some((k) => k.print === key.print)) await own('ssh-key', ['add'], `${key.line}\n`)
   await loadMacKeys()
   if (!get().mac?.works) throw { kind: 'other', message: 'The key is on the Pi, but the Pi still does not take it. Its log under Service Manager, Logs says why.' }
-}, 'This Mac now signs in with its key.')
+}, `This ${COMPUTER} now signs in with its key.`)
 
 export async function removeKey(key: SshKey, who: string | null) {
   const { mac, facts } = get()
   const mine = !who && mac?.keys.some((k) => k.print === key.print)
   const last = !facts!.keys.some((k) => k.print !== key.print && mac?.keys.some((m) => m.print === k.print))
-  if (mine && last && !facts!.passwords) return tell({ bad: true, text: 'This Mac gets in with this key only. Turn on sign-in with a password first.' })
+  if (mine && last && !facts!.passwords) return tell({ bad: true, text: `This ${COMPUTER} gets in with this key only. Turn on sign-in with a password first.` })
   if (!(await guard({
     title: `Remove the key ${key.name || key.kind}?`, button: 'Remove the key',
-    points: [mine ? 'It is the key of this Mac. After that, Pi Remote needs your password.' : `Whoever uses this key can no longer sign in ${who ? `as ${who}` : 'with it'}.`, 'What is connected right now stays connected.'],
+    points: [mine ? `It is the key of this ${COMPUTER}. After that, Pi Remote needs your password.` : `Whoever uses this key can no longer sign in ${who ? `as ${who}` : 'with it'}.`, 'What is connected right now stays connected.'],
   }))) return
   await change('key', false, async () => {
     await own('ssh-key-remove', ['remove', key.print], undefined, who)

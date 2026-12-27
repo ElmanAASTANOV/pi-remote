@@ -146,7 +146,7 @@ function Dashboard() {
         )}
       </header>
       {services.length === 0 ? (
-        <button className="sm-drop" disabled={looking} onClick={() => void chooseFiles()}>
+        <button className="sm-drop" disabled={looking} onClick={chooseFiles}>
           <span className="sm-stack" aria-hidden="true"><i><Icon name="node" size={26} /></i><i><Icon name="folder" size={26} /></i><i><Icon name="program" size={26} /></i></span>
           <b>{looking ? 'Looking through the files…' : 'Drop an app here'}</b>
           <span>A Node project or a finished program. Or <u>choose files</u>.</span>

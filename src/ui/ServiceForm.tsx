@@ -270,7 +270,7 @@ export function NewService() {
 
       {step === 0 && (
         <>
-          <button className="sm-drop" disabled={looking} onClick={() => void chooseFiles()}>
+          <button className="sm-drop" disabled={looking} onClick={chooseFiles}>
             <span className="sm-stack" aria-hidden="true"><i><Icon name="node" size={26} /></i><i><Icon name="folder" size={26} /></i><i><Icon name="program" size={26} /></i></span>
             <b>{looking ? 'Looking through the files…' : 'Drop your app here'}</b>
             <span>A folder or single files. Or <u>choose them</u>.</span>
@@ -282,7 +282,7 @@ export function NewService() {
 
       {step === 1 && (
         <form className="sm-form" onSubmit={(e) => { e.preventDefault(); void go() }}>
-          {parcel && <section className="sm-card"><ParcelView parcel={parcel} runner={draft.runner}><button type="button" className="pill" disabled={looking} onClick={() => void chooseFiles()}>{looking ? 'Looking…' : 'Choose others'}</button></ParcelView></section>}
+          {parcel && <section className="sm-card"><ParcelView parcel={parcel} runner={draft.runner}><button type="button" className="pill" disabled={looking} onClick={chooseFiles}>{looking ? 'Looking…' : 'Choose others'}</button></ParcelView></section>}
           <Cards draft={draft} set={change} entries={parcel?.entries ?? []} needsFolder={onPi}>
             <AskReach port={outside < 65536 ? outside : 0} inner={own && own !== outside ? own : null} open={open} set={setOpen} out={out} setOut={setOut} />
           </Cards>

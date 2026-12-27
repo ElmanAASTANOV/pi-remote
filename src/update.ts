@@ -1,7 +1,7 @@
 /** New versions of this app: looks for them on GitHub when the app starts, and installs them if the user says so. */
 import { create } from 'zustand'
 import { backend, toSshError } from './backend'
-import { useApp } from './store'
+import { restartApp, useApp } from './store'
 
 interface State {
   /** The version that runs now. */
@@ -86,7 +86,7 @@ export async function install() {
 export async function installAndStart() {
   await install()
   const { device, question } = useApp.getState()
-  if (get().step === 'ready' && !device && !question) backend.restartApp()
+  if (get().step === 'ready' && !device && !question) restartApp()
 }
 
 export const setLook = (look: boolean) => save(look ? { look } : { look, auto: false })

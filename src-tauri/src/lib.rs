@@ -9,11 +9,13 @@ pub mod keys;
 pub mod login;
 pub mod monitor;
 pub mod moving;
+pub mod pack;
 pub mod parcel;
 pub mod power;
 pub mod speed;
 pub mod ssh;
 pub mod stoker;
+pub mod system;
 pub mod terminal;
 pub mod tools;
 pub mod trash;
@@ -31,13 +33,13 @@ use ssh::{ErrorKind, HostKey, Settings, Snapshot, Ssh, SshError};
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::Write;
-use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use tauri::ipc::{Channel, InvokeResponseBody};
+#[cfg(target_os = "macos")]
 use tauri::menu::{AboutMetadata, MenuBuilder, MenuItem, SubmenuBuilder};
-use tauri::{AppHandle, Emitter, Manager, RunEvent, State, Theme, Wry};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, State, Theme};
 use terminal::{Event, Terminals};
 use trash::{Failure, TrashItem, TrashResult, Trashed};
 use upload::Job;
@@ -46,11 +48,11 @@ use wifi::{JoinEnd, NewNetwork, WifiEdit};
 /// Writes a file only this user can read, and never leaves a half-written one.
 pub fn private_write(file: &Path, bytes: &[u8]) -> std::io::Result<()> {
     if let Some(dir) = file.parent() {
-        fs::DirBuilder::new().recursive(true).mode(0o700).create(dir)?;
+        system::private_folder(dir)?;
     }
     let part = file.with_extension("part");
     let _ = fs::remove_file(&part);
-    fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&part)?.write_all(bytes)?;
+    system::private_file().write(true).create_new(true).open(&part)?.write_all(bytes)?;
     fs::rename(part, file)
 }
 
@@ -457,13 +459,12 @@ async fn look_at_files(paths: Vec<PathBuf>, machine: String) -> Result<Parcel, S
     blocking(move || parcel::look_at(&paths, &machine)).await?
 }
 
-/// Shows a page of a device in the Mac's browser. Takes nothing but a plain http address.
-/// A text file for Downloads on this Mac. An older one with the same name stays, and Finder shows the new one.
+/// A text file for Downloads on this computer. An older one with the same name stays, and Finder or the like shows the new one.
 #[tauri::command]
 async fn save_text(app: tauri::AppHandle, name: String, text: String) -> Result<PathBuf, SshError> {
     let folder = app.path().download_dir().map_err(|e| SshError::other(e.to_string()))?;
     blocking(move || save_new(&folder, &name, &text)).await?.inspect(|file| {
-        let _ = std::process::Command::new("/usr/bin/open").arg("-R").arg(file).spawn();
+        let _ = system::show_file(file);
     })
 }
 
@@ -490,19 +491,27 @@ fn may_open(address: &str) -> bool {
     }
 }
 
+/// Shows a page of a device in the user's browser. Takes nothing but what `may_open` allows.
 #[tauri::command]
 fn open_web(address: String) -> Result<(), String> {
     if !may_open(&address) {
         return Err("The app can't open this address".into());
     }
-    std::process::Command::new("/usr/bin/open").arg(&address).spawn().map(drop).map_err(|e| e.to_string())
+    system::open_page(&address).map_err(|e| e.to_string())
 }
 
+/// `folders` says what to choose from. The Mac's window takes both at once.
 #[tauri::command]
-async fn choose_files(handle: AppHandle) -> Result<Vec<PathBuf>, SshError> {
-    let (tell, chosen) = std::sync::mpsc::channel();
-    handle.run_on_main_thread(move || drop(tell.send(parcel::choose()))).map_err(|e| SshError::other(e.to_string()))?;
-    blocking(move || chosen.recv().unwrap_or_default()).await
+#[cfg_attr(target_os = "macos", allow(unused_variables))]
+async fn choose_files(handle: AppHandle, folders: bool) -> Result<Vec<PathBuf>, SshError> {
+    #[cfg(target_os = "macos")]
+    {
+        let (tell, chosen) = std::sync::mpsc::channel();
+        handle.run_on_main_thread(move || drop(tell.send(parcel::choose()))).map_err(|e| SshError::other(e.to_string()))?;
+        blocking(move || chosen.recv().unwrap_or_default()).await
+    }
+    #[cfg(not(target_os = "macos"))]
+    blocking(move || parcel::choose(&handle, folders)).await
 }
 
 #[tauri::command]
@@ -868,7 +877,10 @@ fn report(line: String) {
 }
 
 /// The Mac's own menu bar. The default one gives Cmd-W to the whole app, here it closes a desktop window.
-fn menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<Wry>> {
+/// Linux and Windows get none: its shortcuts would take keys such as Ctrl-R and Ctrl-W from the terminal. src/shortcuts.ts
+/// looks after them there.
+#[cfg(target_os = "macos")]
+fn menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
     let item = |id: &str, text: &str, keys: &str| MenuItem::with_id(app, id, text, true, Some(keys));
     MenuBuilder::new(app)
         .items(&[
@@ -897,10 +909,16 @@ fn menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<Wry>> {
 }
 
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // macOS may end the process that draws the page, for example to free memory. Without this, the window stays empty.
+    // The page opens the device and windows again that were open before.
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(menu).on_web_content_process_terminate(|page| drop(page.reload()));
+    #[cfg(not(target_os = "macos"))]
+    let builder = builder.plugin(tauri_plugin_dialog::init());
+    builder
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(update::Found::default())
-        .menu(menu)
         .on_menu_event(|app, event| {
             match event.id().as_ref() {
                 "quit" => quit_or_ask(app),
@@ -913,9 +931,6 @@ pub fn run() {
                 quit_or_ask(window.app_handle());
             }
         })
-        // macOS may end the process that draws the page, for example to free memory. Without this, the window stays empty.
-        // The page opens the device and windows again that were open before.
-        .on_web_content_process_terminate(|page| drop(page.reload()))
         .setup(|tauri_app| {
             let paths = tauri_app.path();
             let ssh_dir = paths.home_dir()?.join(".ssh");
@@ -924,7 +939,7 @@ pub fn run() {
                 Some(dir) => (dir.clone(), format!("Pi Remote ({})", dir.display())),
                 None => (paths.app_data_dir()?, "Pi Remote".into()),
             };
-            let sockets = paths.home_dir()?.join("Library/Caches/pi-remote/s");
+            let sockets = paths.cache_dir()?.join("pi-remote/s");
             tauri_app.set_theme(theme(&saved_look(&data)));
             tauri_app.manage(App {
                 ssh_config: test_config.clone().unwrap_or_else(|| ssh_dir.join("config")),
@@ -958,14 +973,19 @@ pub fn run() {
         .expect("the app could not start")
         .run(|handle, event| {
             if let RunEvent::Exit = event {
-                let app = handle.state::<App>();
-                app.uploads.lock().unwrap().values().for_each(|job| job.stop());
-                app.watches.lock().unwrap().values().for_each(|job| job.stop());
-                let open: Vec<Device> = app.connected.lock().unwrap().drain().map(|(_, d)| d).collect();
-                open.iter().for_each(|d| app.ssh.disconnect(d));
-                app.ssh.logins.close();
+                leave(handle);
             }
         });
+}
+
+/// Ends what still runs on the devices, before the app itself ends.
+fn leave(handle: &AppHandle) {
+    let app = handle.state::<App>();
+    app.uploads.lock().unwrap().values().for_each(|job| job.stop());
+    app.watches.lock().unwrap().values().for_each(|job| job.stop());
+    let open: Vec<Device> = app.connected.lock().unwrap().drain().map(|(_, d)| d).collect();
+    open.iter().for_each(|d| app.ssh.disconnect(d));
+    app.ssh.logins.close();
 }
 
 #[cfg(test)]

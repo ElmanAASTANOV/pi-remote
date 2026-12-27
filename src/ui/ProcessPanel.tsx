@@ -8,6 +8,7 @@ import { branch } from '../probe/processes'
 import { openApp } from '../store'
 import { Spark } from './Chart'
 import { Icon } from './icons'
+import { keysHere } from '../system'
 
 const STATES: Record<string, string> = { R: 'Working', S: 'Waiting for something to do', D: 'Waiting for a disk', T: 'Stopped', t: 'Held by a debugger', Z: 'Ended, not cleared away', I: 'Idle' }
 
@@ -36,7 +37,7 @@ export function ProcessPanel({ process: p, ended, now, select }: { process: Proc
       <p>{ended ? <b className="gone">This process has ended.</b> : (STATES[p.state] ?? p.state)}</p>
       {!ended && (
         <div className="buttons left">
-          <button className="danger" disabled={!!locked} title={locked ?? 'Quit or force quit (⌘⌫)'} onClick={() => askToEnd(p)}>Quit…</button>
+          <button className="danger" disabled={!!locked} title={locked ?? `Quit or force quit (${keysHere('⌘⌫')})`} onClick={() => askToEnd(p)}>Quit…</button>
           <button disabled={p.kind === 'kernel'} onClick={() => useMonitor.setState({ log: p })}>Show log</button>
         </div>
       )}

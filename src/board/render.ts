@@ -89,7 +89,7 @@ function drawInk({ board, width, depth }: Model): HTMLCanvasElement | null {
     g.translate(x, y)
     if (up) g.rotate(Math.PI / 2)
     g.scale(1, -1)
-    g.font = `600 ${size}px -apple-system, "Helvetica Neue", Arial, sans-serif`
+    g.font = `600 ${size}px -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif`
     g.fillText(text, 0, 0)
     g.restore()
   }

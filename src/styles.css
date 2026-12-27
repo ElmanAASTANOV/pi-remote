@@ -3,7 +3,7 @@
   /* How large text is, and all that must grow with it. textSize.ts sets both. */
   --px: 1px;
   --menu-bar: 32px;
-  font: calc(13 * var(--px))/1.4 -apple-system, BlinkMacSystemFont, sans-serif;
+  font: calc(13 * var(--px))/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --text: #1d2329;
   --dim: #5d6872;
   --window: #f6f4ef;
@@ -54,7 +54,7 @@ h1, h2, p, ul, dl, dd, pre { margin: 0; padding: 0; }
 ul { list-style: none; }
 small { font-size: calc(11.5 * var(--px)); color: var(--dim); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-code, pre, .command { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: calc(12 * var(--px)); }
+code, pre, .command { font-family: ui-monospace, "SF Mono", Menlo, "Cascadia Mono", Consolas, monospace; font-size: calc(12 * var(--px)); }
 
 /* wallpaper */
 .wallpaper { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -307,7 +307,7 @@ input[type=checkbox] { accent-color: var(--accent); margin: 0; }
 .editor { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .editor .note { margin: 8px 10px; }
 .editor .empty { flex: 1; }
-.editor textarea { flex: 1; min-height: 0; resize: none; border: 0; outline: 0; padding: 10px 14px; background: var(--card); color: var(--text); font: calc(12.5 * var(--px))/1.55 ui-monospace, "SF Mono", Menlo, monospace; tab-size: 4; user-select: text; -webkit-user-select: text; }
+.editor textarea { flex: 1; min-height: 0; resize: none; border: 0; outline: 0; padding: 10px 14px; background: var(--card); color: var(--text); font: calc(12.5 * var(--px))/1.55 ui-monospace, "SF Mono", Menlo, "Cascadia Mono", Consolas, monospace; tab-size: 4; user-select: text; -webkit-user-select: text; }
 .editor footer { flex: none; display: flex; align-items: center; gap: 14px; padding: 6px 12px; font-size: calc(11.5 * var(--px)); color: var(--dim); border-top: .5px solid var(--rule); }
 .editor .path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .editor footer button { padding: 3px 12px; border-radius: 6px; background: var(--accent); color: var(--on-accent); }
@@ -742,11 +742,11 @@ input[type=checkbox] { accent-color: var(--accent); margin: 0; }
 .log h3 { margin: 0; font-size: calc(13 * var(--px)); white-space: nowrap; max-width: 30%; overflow: hidden; text-overflow: ellipsis; }
 .log .back { flex: none; display: flex; align-items: center; gap: 4px; padding: 4px 11px 4px 7px; border-radius: 7px; background: var(--card); box-shadow: 0 0 0 .5px var(--edge); }
 .log select { min-width: 0; max-width: 270px; padding: 4px 6px; border: 0; border-radius: 7px; font: inherit; color: inherit; background: var(--card); box-shadow: 0 0 0 .5px var(--edge); }
-.log-lines { flex: 1; min-height: 0; overflow: auto; padding: 8px 0 12px; outline: 0; background: var(--card); font: calc(12 * var(--px))/1.55 ui-monospace, "SF Mono", Menlo, monospace; user-select: text; -webkit-user-select: text; }
+.log-lines { flex: 1; min-height: 0; overflow: auto; padding: 8px 0 12px; outline: 0; background: var(--card); font: calc(12 * var(--px))/1.55 ui-monospace, "SF Mono", Menlo, "Cascadia Mono", Consolas, monospace; user-select: text; -webkit-user-select: text; }
 .log-lines > div { padding: 0 14px; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 1.55em; border-left: 3px solid transparent; }
 .log-lines .bad { border-color: var(--bad); color: var(--bad); }
 .log-lines .warn { border-color: var(--chart2); }
-.log-lines .empty { font-family: -apple-system, sans-serif; }
+.log-lines .empty { font-family: -apple-system, "Segoe UI", system-ui, sans-serif; }
 
 /* sent, but the device has not said yet that it has it */
 .meter.busy i { width: 35% !important; animation: search-along 1.2s ease-in-out infinite alternate; }

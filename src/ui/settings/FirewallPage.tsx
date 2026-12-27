@@ -8,6 +8,7 @@ import { Choices, Panel, PLACE_SIGNS, PortLabel } from './FirewallParts'
 import { Scene } from './FirewallScene'
 import { newRule, RuleForm } from './RuleForm'
 import { Page, Switch, Tile } from './parts'
+import { COMPUTER } from '../../system'
 
 const several = (n: number) => (n === 1 ? '1 port' : `${n} ports`)
 const NEW = '+'
@@ -70,7 +71,7 @@ function Trial({ until }: { until: number | null }) {
       {until && (
         <p>
           <span className="fw-clock"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" /><circle key={until} className="run" cx="18" cy="18" r="15" /></svg><b>{left}</b></span>
-          <span><b>Checking that this Mac can still reach the Pi…</b><small>If not, the Pi takes the old rules back by itself.</small></span>
+          <span><b>Checking that this {COMPUTER} can still reach the Pi…</b><small>If not, the Pi takes the old rules back by itself.</small></span>
         </p>
       )}
     </div>

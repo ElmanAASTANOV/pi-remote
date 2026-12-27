@@ -1,6 +1,7 @@
 /** Small helpers for paths and permissions. */
 import type { Entry } from './backend'
 import { kindOf } from './kinds'
+import { isCommand } from './system'
 
 /** Stands for the Trash where a window has a folder. Not a path, so it can't clash with a real one. */
 export const TRASH = 'trash:'
@@ -112,4 +113,4 @@ export function pick(order: string[], old: Picked, name: string, how: 'one' | 't
   return { names: new Set(order.slice(Math.min(start, end), Math.max(start, end) + 1)), from: old.from, at: name }
 }
 
-export const howFrom = (e: { metaKey: boolean; shiftKey: boolean }) => (e.metaKey ? 'toggle' : e.shiftKey ? 'range' : 'one')
+export const howFrom = (e: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean }) => (isCommand(e) ? 'toggle' : e.shiftKey ? 'range' : 'one')

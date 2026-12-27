@@ -1,6 +1,7 @@
 /** The desktop background: one of ours, or the user's own picture. The same for all devices. */
 import { create } from 'zustand'
 import { backend } from './backend'
+import { COMPUTER } from './system'
 
 export const BUILT_IN = [
   { id: 'dusk', name: 'Dusk' },
@@ -41,7 +42,7 @@ export async function useOwnPicture(file: File) {
   try {
     const picture = new Image()
     picture.src = url
-    await picture.decode().catch(() => Promise.reject(new Error("This Mac can't read that picture. Try a JPEG or PNG.")))
+    await picture.decode().catch(() => Promise.reject(new Error(`This ${COMPUTER} can't read that picture. Try a JPEG or PNG.`)))
     const scale = Math.min(1, MAX_SIDE / Math.max(picture.naturalWidth, picture.naturalHeight))
     const canvas = document.createElement('canvas')
     canvas.width = Math.max(1, Math.round(picture.naturalWidth * scale))

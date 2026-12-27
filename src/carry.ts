@@ -10,6 +10,7 @@ import { mark } from './drag'
 import { isWithin, joinPath, opensAs } from './files'
 import { addPins } from './ui/files/Favourites'
 import { fileName, useApp } from './store'
+import { isMac } from './system'
 
 export interface Load { folder: string; entries: Entry[]; as: string | null }
 interface Carried {
@@ -37,12 +38,16 @@ let waitsOn: Element | null = null
 let opening = 0
 
 /** Where the pointer is, and the keys that are held. */
-export interface At { clientX: number; clientY: number; altKey: boolean; metaKey: boolean }
+export interface At { clientX: number; clientY: number; altKey: boolean; metaKey: boolean; ctrlKey: boolean; shiftKey: boolean }
 
-/** As on a Mac: to another disk is a copy. ⌥ always copies and ⌘ always moves. */
-const howTo = (load: Load, to: string, at: At): How => (at.altKey ? 'copy' : at.metaKey || sameDisk(load.folder, to) ? 'move' : 'copy')
+/** The keys that make it a copy or a move in any case, as the system's own file manager has them. */
+const copies = (at: Pick<At, 'altKey' | 'ctrlKey'>) => (isMac ? at.altKey : at.ctrlKey)
+const moves = (at: At) => (isMac ? at.metaKey : at.shiftKey)
 
-function target({ clientX: x, clientY: y, altKey }: At, load: Load): HTMLElement | null {
+/** As on a Mac: to another disk is a copy. ⌥ always copies and ⌘ always moves. Elsewhere those are Ctrl and Shift. */
+const howTo = (load: Load, to: string, at: At): How => (copies(at) ? 'copy' : moves(at) || sameDisk(load.folder, to) ? 'move' : 'copy')
+
+function target({ clientX: x, clientY: y, ...keys }: At, load: Load): HTMLElement | null {
   const top = document.elementsFromPoint(x, y).find((el) => !el.closest('.dragged'))
   const place = top?.closest<HTMLElement>('[data-drop], [data-trash], [data-pin]')
   if (!place) return null
@@ -51,7 +56,7 @@ function target({ clientX: x, clientY: y, altKey }: At, load: Load): HTMLElement
   const to = place.dataset.drop
   if (to === undefined) return place
   // A row of the sidebar that can't take a folder still lets it join the row.
-  return (to === load.folder && !altKey) || load.entries.some((e) => isWithin(to, joinPath(load.folder, e.name))) ? sidebar : place
+  return (to === load.folder && !copies(keys)) || load.entries.some((e) => isWithin(to, joinPath(load.folder, e.name))) ? sidebar : place
 }
 
 /** Also opens the folder under the pointer after a while, so you can go deeper without letting go. */
@@ -106,9 +111,9 @@ export function drop(load: Load, at: At): boolean {
 
 /** For a press on an item in a list. `grab` says what goes along, once it is clear that this is no click. */
 export function press(e: { button: number; ctrlKey: boolean; clientX: number; clientY: number }, grab: () => Load | null) {
-  if (e.button !== 0 || e.ctrlKey) return
+  if (e.button !== 0 || (isMac && e.ctrlKey)) return // that is a right click on a Mac
   const [x0, y0] = [e.clientX, e.clientY]
-  let at: At = { clientX: x0, clientY: y0, altKey: false, metaKey: false }
+  let at: At = { clientX: x0, clientY: y0, altKey: false, metaKey: false, ctrlKey: false, shiftKey: false }
   let load: Load | null = null
   let scroll = 0
   const over = new AbortController()
@@ -152,10 +157,10 @@ export function press(e: { button: number; ctrlKey: boolean; clientX: number; cl
   })
   on('pointercancel', giveUp)
   on('blur', (b) => b.target === window && giveUp()) // not when the focus only moves inside the app
-  // ⌥ and ⌘ change what letting go does, also while the pointer rests.
+  // These keys change what letting go does, also while the pointer rests.
   const keys = (k: KeyboardEvent) => {
-    if (!load || (k.key !== 'Alt' && k.key !== 'Meta')) return
-    at = { clientX: at.clientX, clientY: at.clientY, altKey: k.altKey, metaKey: k.metaKey }
+    if (!load || !['Alt', 'Meta', 'Control', 'Shift'].includes(k.key)) return
+    at = { clientX: at.clientX, clientY: at.clientY, altKey: k.altKey, metaKey: k.metaKey, ctrlKey: k.ctrlKey, shiftKey: k.shiftKey }
     hover(load, at, true)
   }
   on('keyup', keys)

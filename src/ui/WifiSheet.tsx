@@ -6,6 +6,7 @@ import { askToForget, changeNetwork, joinSaved, saveNetwork, saveOnlyPassword, s
 import { Icon } from './icons'
 import { Switch } from './settings/parts'
 import { ORDERS, orderName, WifiFacts } from './settings/WifiFacts'
+import { COMPUTER } from '../system'
 
 type Of<W extends Asking['what']> = Extract<Asking, { what: W }>
 const close = () => useWifi.setState({ asking: null })
@@ -139,7 +140,7 @@ function New({ asking }: { asking: Of<'new'> }) {
   return (
     <form className="sheet small fields" {...form}>
       <h2 id="wifi-title">{known ? `${join ? 'Join' : 'Set up'} ${asking.name}` : 'New network'}</h2>
-      <p>{open ? 'Without a password, others in reach can read what the device sends.' : join ? 'The device keeps the password in its own settings. This Mac does not.' : 'The device keeps these settings and stays on the network it is on now.'}</p>
+      <p>{open ? 'Without a password, others in reach can read what the device sends.' : join ? `The device keeps the password in its own settings. This ${COMPUTER} does not.` : 'The device keeps these settings and stays on the network it is on now.'}</p>
       {!known && (
         <>
           <label><span>Name</span><input className="field" name="name" autoFocus {...plain} /></label>
@@ -153,7 +154,7 @@ function New({ asking }: { asking: Of<'new'> }) {
       {/* Hidden, not gone, so that nothing typed gets lost. */}
       <div className="fields more" hidden={!more}><MoreSettings value={v} set={(part) => setV({ ...v, ...part })} start={{ byHand: null, live: null }} /></div>
       {problem && <p className="problem" role="alert">{problem}</p>}
-      {join && <p className="hint"><Icon name="warning" size={13} /> If this Mac can't reach the device on the new network within a minute, the device goes back by itself.</p>}
+      {join && <p className="hint"><Icon name="warning" size={13} /> If this {COMPUTER} can't reach the device on the new network within a minute, the device goes back by itself.</p>}
       <div className="buttons">
         <button type="button" disabled={busy !== null} onClick={close}>Cancel</button>
         {join ? [save, joinIt] : [joinIt, save]}
@@ -183,7 +184,7 @@ function Change({ id, details }: { id: string; details: WifiDetails }) {
       {locked && <PasswordField hint="As it is" />}
       <MoreSettings value={v} set={(part) => setV({ ...v, ...part })} start={details} />
       {risky && (
-        <div className="with-switch try"><span>Go back if this Mac can't reach the device<small>The device is on this network now. It joins again with a new password or address, and has a minute to be found.</small></span><Switch on={back} label="Go back if this Mac can't reach the device" onChange={setBack} /></div>
+        <div className="with-switch try"><span>Go back if this {COMPUTER} can't reach the device<small>The device is on this network now. It joins again with a new password or address, and has a minute to be found.</small></span><Switch on={back} label={`Go back if this ${COMPUTER} can't reach the device`} onChange={setBack} /></div>
       )}
       {problem && <p className="problem" role="alert">{problem}</p>}
       <div className="buttons">

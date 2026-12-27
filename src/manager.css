@@ -114,7 +114,7 @@
 /* the form of a job */
 .mg-form { max-width: calc(740 * var(--px)); width: 100%; margin: 0 auto; }
 .mg-form .buttons .sm-go { color: #fff; background: linear-gradient(#7a7fdc, #4d52a8); box-shadow: inset 0 1px 0 #ffffff66, 0 6px 16px -6px #4d52a8; }
-.mg-script { min-height: 0; padding: 9px 11px; resize: vertical; line-height: 1.55; font: calc(12 * var(--px))/1.55 ui-monospace, "SF Mono", Menlo, monospace !important; user-select: text; -webkit-user-select: text; }
+.mg-script { min-height: 0; padding: 9px 11px; resize: vertical; line-height: 1.55; font: calc(12 * var(--px))/1.55 ui-monospace, "SF Mono", Menlo, "Cascadia Mono", Consolas, monospace !important; user-select: text; -webkit-user-select: text; }
 .mg-when { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; min-height: 40px; animation: mg-page .22s ease; }
 .mg-when .mg-number { width: 68px; text-align: center; } .mg-when .mg-time { width: 108px; }
 .mg-days { display: flex; gap: 5px; }

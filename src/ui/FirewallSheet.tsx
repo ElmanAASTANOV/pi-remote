@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { dontStart, start, useFirewall } from '../firewall'
 import { spareDoors } from '../probe/firewall'
 import { Icon } from './icons'
+import { COMPUTER } from '../system'
 
 /** Says what changes before the firewall is turned on. */
 export function FirewallSheet() {
@@ -21,7 +22,7 @@ function Start() {
       <ul>
         <li className="yes"><Icon name="check" size={15} /><p><b>Your apps keep working</b><small>Your home network{f.tailscale ? ' and Tailscale' : ''} can still use</small><span className="chips">{stays.map((d) => <span key={d.port}>{d.title} <b>{d.port}</b></span>)}</span></p></li>
         <li className="no"><Icon name="close" size={13} /><p><b>The internet stays out</b><small>Even if your router lets somebody through</small></p></li>
-        <li className="yes"><Icon name="lock" size={14} /><p><b>You can't lock yourself out</b><small>SSH stays open. If this Mac can't reach the Pi for 30 seconds, the Pi goes back to how it was.</small></p></li>
+        <li className="yes"><Icon name="lock" size={14} /><p><b>You can't lock yourself out</b><small>SSH stays open. If this {COMPUTER} can't reach the Pi for 30 seconds, the Pi goes back to how it was.</small></p></li>
       </ul>
       {spare.map(({ app, spare: s, front }) => (
         <label key={s.port} className="fw-check"><input type="checkbox" checked={shut.includes(s.port)} onChange={(e) => setShut(e.target.checked ? [...shut, s.port] : shut.filter((p) => p !== s.port))} />

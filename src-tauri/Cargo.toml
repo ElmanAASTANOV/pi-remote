@@ -16,12 +16,25 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 portable-pty = "0.9"
 anyhow = "1" # the error type portable-pty returns
+tauri-plugin-updater = { version = "2.14.1", default-features = false, features = ["native-tls"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
 security-framework = { version = "3", default-features = false } # the keychain, for saved passwords
 # The window to pick files. Tauri brings these two along anyway.
 objc2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSString", "NSURL"] }
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSOpenPanel", "NSPanel", "NSResponder", "NSSavePanel", "NSWindow"] }
-tauri-plugin-updater = { version = "2.14.1", default-features = false, features = ["native-tls"] }
+
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+tar = { version = "0.4", default-features = false } # packs uploads. The Mac's own tar knows better what only a Mac has
+tauri-plugin-dialog = "2" # the window to pick files
+
+[target.'cfg(target_os = "linux")'.dependencies]
+secret-service = { version = "6", features = ["crypto-rust"] } # GNOME Keyring, KWallet and others, for saved passwords
+
+[target.'cfg(windows)'.dependencies]
+keyring = { version = "3", default-features = false, features = ["windows-native"] } # the Credential Manager, for saved passwords
+uds_windows = "1" # sockets with a path, which Windows has and Rust's own library leaves out there
 
 [profile.release]
 lto = true

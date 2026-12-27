@@ -10,6 +10,7 @@ import { Icon, type IconName } from '../icons'
 import { Choice } from '../Monitor'
 import { Page, Switch, Tile, type Tint } from './parts'
 import { SshPeople } from './SshPeople'
+import { COMPUTER, SYSTEM } from '../../system'
 
 export function SshPage() {
   const { facts: f, mac, problem, busy, until } = useSsh()
@@ -46,18 +47,18 @@ function Scene({ f, keyWorks }: { f: SshFacts; keyWorks: boolean | null }) {
   const model = useApp((s) => s.info!.model)
   const strength = strengthOf(f, keyWorks ?? false)
   const checks: [boolean | null, string, string][] = [
-    [keyWorks, 'This Mac has a key', 'This Mac has no key yet'],
+    [keyWorks, `This ${COMPUTER} has a key`, `This ${COMPUTER} has no key yet`],
     [!f.passwords, 'Nobody can guess a password', 'Anybody can try passwords'],
     [f.root !== 'yes', 'Root has no password to guess', 'Root can sign in with a password'],
   ]
   return (
     <section className={`sh-scene ${f.on ? `is-${strength}` : 'is-off'}`}>
       <header>
-        <div><small>{f.on ? 'The way in' : 'Nobody can sign in'}</small><h3>{!f.on ? 'SSH is off' : keyWorks === null ? 'Trying the key of this Mac…' : WORDS[strength]}</h3></div>
+        <div><small>{f.on ? 'The way in' : 'Nobody can sign in'}</small><h3>{!f.on ? 'SSH is off' : keyWorks === null ? `Trying the key of this ${COMPUTER}…` : WORDS[strength]}</h3></div>
         {f.on && <span className="sh-bars" role="img" aria-label={`${strength} of 3`}>{[1, 2, 3].map((n) => <i key={n} className={n <= strength ? 'lit' : ''} style={{ transitionDelay: `${n * 90}ms` }} />)}</span>}
       </header>
       <div className="sh-way">
-        <span className="sh-mac"><Icon name="mac" size={38} /><b>This Mac</b><small>{f.from || 'here'}</small></span>
+        <span className="sh-mac"><Icon name="mac" size={38} /><b>This {COMPUTER}</b><small>{f.from || 'here'}</small></span>
         <span className="sh-tube" aria-hidden="true">
           {f.on && [0, 1, 2, 3].map((n) => <i key={n} className={n % 2 ? 'to' : 'from'} style={{ animationDelay: `${n * -.8}s` }}><b /></i>)}
           <em key={String(f.on)}><Icon name={!f.on ? 'power' : keyWorks ? 'key' : 'lock'} size={21} /></em>
@@ -84,7 +85,7 @@ function Trying({ until }: { until: number | null }) {
       {until && (
         <p>
           <span className="fw-clock"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" /><circle key={until} className="run" cx="18" cy="18" r="15" /></svg><b>{Math.max(0, Math.ceil((until - now) / 1000))}</b></span>
-          <span><b>Checking that this Mac still gets in…</b><small>If not, the Pi takes the change back by itself.</small></span>
+          <span><b>Checking that this {COMPUTER} still gets in…</b><small>If not, the Pi takes the change back by itself.</small></span>
         </p>
       )}
     </div>
@@ -102,8 +103,8 @@ function Ways({ f, works, busy }: { f: SshFacts; works: boolean; busy: string | 
   const spin = (name: string) => busy === name && <span className="spinner" />
   return (
     <ul className="sh-ways">
-      <Way icon="key" tint="green" title="With a key" text={works ? 'This Mac shows its key, and nobody has to type anything' : 'Safer than a password, and nobody has to type anything'}>
-        {works ? <span className="state good"><i />Ready</span> : <button className="pill go" disabled={off} onClick={() => void setUpMacKey()}>{spin('key')}Set up for this Mac</button>}
+      <Way icon="key" tint="green" title="With a key" text={works ? `This ${COMPUTER} shows its key, and nobody has to type anything` : 'Safer than a password, and nobody has to type anything'}>
+        {works ? <span className="state good"><i />Ready</span> : <button className="pill go" disabled={off} onClick={() => void setUpMacKey()}>{spin('key')}Set up for this {COMPUTER}</button>}
       </Way>
       <Way icon="edit" tint="amber" title="With a password" text={f.passwords ? (works ? 'You have a key, so you can turn this off' : 'The only way in for now') : 'Off. Only keys open the Pi'}>
         {spin('passwords')}<Switch on={f.passwords} label="Sign in with a password" disabled={off} onChange={(to) => void setPasswords(to)} />
@@ -148,7 +149,7 @@ function Knocks({ f }: { f: SshFacts }) {
       <div className="sh-came">
         <section>
           <h4><Icon name="check" size={14} /> Got in</h4>
-          {good.length ? <ul>{good.map((s) => <li key={`${s.user} ${s.from}`}><b>{s.from === f.from ? 'This Mac' : s.from}</b><small>as {s.user}, {s.how === 'publickey' ? 'with a key' : 'with a password'}</small><time>{age(now - s.at)}</time></li>)}</ul> : <p>The log says nothing about it.</p>}
+          {good.length ? <ul>{good.map((s) => <li key={`${s.user} ${s.from}`}><b>{s.from === f.from ? `This ${COMPUTER}` : s.from}</b><small>as {s.user}, {s.how === 'publickey' ? 'with a key' : 'with a password'}</small><time>{age(now - s.at)}</time></li>)}</ul> : <p>The log says nothing about it.</p>}
         </section>
         <section className={tries ? 'bad' : ''}>
           <h4><Icon name="close" size={12} /> Turned away {tries > 0 && <span>{tries >= 400 ? 'more than 400' : tries}</span>}</h4>
@@ -163,8 +164,8 @@ function Knocks({ f }: { f: SshFacts }) {
 const Back = ({ busy, boots }: { busy: boolean; boots: boolean }) => (
   <section className="sh-back">
     <Icon name="warning" size={20} />
-    <p><b>You are still inside. New connections are not possible.</b><small>{boots ? 'SSH comes back with the next restart of the Pi.' : 'It stays off after a restart too.'} If this connection ends first, Pi Remote can’t turn it on again.</small></p>
-    <button className="pill go" disabled={busy} onClick={() => void turnOn()}>{busy && <span className="spinner" />}Turn SSH on</button>
+    <p><b>You are still inside. New connections are not possible.</b><small>{boots ? 'SSH comes back with the next restart of the Pi.' : 'It stays off after a restart too.'} {SYSTEM === 'windows' ? 'A Terminal that is open now can turn it on before that: sudo systemctl start ssh' : 'If this connection ends first, Pi Remote can’t turn it on again.'}</small></p>
+    {SYSTEM !== 'windows' && <button className="pill go" disabled={busy} onClick={() => void turnOn()}>{busy && <span className="spinner" />}Turn SSH on</button>}
   </section>
 )
 

@@ -6,6 +6,7 @@
 
 use crate::devices::Device;
 use crate::ssh::{now_ms, ErrorKind, Ssh, SshError};
+use crate::system::COMPUTER;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -707,8 +708,8 @@ impl Ssh {
         match undone.map(|o| o.status.code()) {
             // Nobody waits for a word on this trial any more: "keep" came through, only its answer got lost.
             Ok(Some(44)) if self.firewall_facts(&Device { run_as: None, ..device.clone() }, false).is_ok_and(|t| t.lines().any(|l| l == "is:on")) && since.elapsed() < Duration::from_secs(28) => Ok(()),
-            Ok(Some(0 | 44)) => Err(SshError::new(ErrorKind::Unreachable, format!("This Mac could not reach the Pi under the new rules, so the Pi took the old ones back. Nothing has changed. {says}").trim())),
-            _ => Err(SshError::new(ErrorKind::Unreachable, "This Mac could not reach the Pi under the new rules. The Pi takes the old ones back by itself within 30 seconds.")),
+            Ok(Some(0 | 44)) => Err(SshError::new(ErrorKind::Unreachable, format!("This {COMPUTER} could not reach the Pi under the new rules, so the Pi took the old ones back. Nothing has changed. {says}").trim())),
+            _ => Err(SshError::new(ErrorKind::Unreachable, format!("This {COMPUTER} could not reach the Pi under the new rules. The Pi takes the old ones back by itself within 30 seconds."))),
         }
     }
 }

@@ -252,7 +252,9 @@ fn switches_pins_and_interfaces() {
         docker(&["cp", "-q", concat!(env!("CARGO_MANIFEST_DIR"), "/../test/fake-pi/pins.sh"), &format!("{}:/usr/local/bin/pins.sh", pi.spare.0)]);
         pi.sh("sh /usr/local/bin/pins.sh");
         let facts = || pi.tool(&pi.me, "hw-facts", &[], "").unwrap();
-        assert!(facts().contains("tool=yes") && facts().contains("i2c off off") && facts().contains("console on off") && facts().contains("camera on on"), "{}", facts());
+        // A container shares the start line of the kernel it runs on, and some of those have a serial console.
+        let console = pi.sh("grep -Eq 'console=(serial0|ttyAMA0|ttyS0)' /proc/cmdline && echo on || echo off");
+        assert!(facts().contains("tool=yes") && facts().contains("i2c off off") && facts().contains(&format!("console on {console}")) && facts().contains("camera on on"), "{}", facts());
         assert_eq!(pi.tool(&pi.me, "hw-set", &["i2c", "on"], "").unwrap_err().kind, ErrorKind::Denied);
         for (name, to) in [("i2c", "on"), ("spi", "on"), ("onewire", "on"), ("camera", "off"), ("console", "off"), ("serial", "off"), ("i2c", "off"), ("onewire", "off"), ("console", "on")] {
             pi.tool(&pi.root, "hw-set", &[name, to], "").unwrap();

@@ -62,10 +62,10 @@ fn signs_in_with_a_password_for_every_connection() {
     assert!(seen.contains("42-ok"), "{seen}");
 
     // Other programs can read command lines and environments. Don't print them here, they hold other people's secrets.
-    let all = Command::new("/bin/ps").args(["-axEww", "-o", "command="]).output().unwrap();
+    let all = Command::new("/bin/ps").args(if cfg!(target_os = "macos") { ["-axEww", "-o", "command="] } else { ["axeww", "-o", "args="] }).output().unwrap();
     let all = String::from_utf8_lossy(&all.stdout).into_owned();
     let place = b.dir.display().to_string();
-    let ours: Vec<&str> = all.lines().filter(|l| l.contains("/usr/bin/ssh") && l.contains(&place)).collect();
+    let ours: Vec<&str> = all.lines().filter(|l| l.contains("ssh") && l.contains(&place)).collect();
     assert!(!ours.is_empty() && !ours.iter().any(|l| l.contains(PASSWORD)), "the password shows in the process list");
 
     b.ssh.disconnect(&pi);
@@ -101,7 +101,7 @@ fn a_host_on_the_way_never_gets_the_password() {
     without_key(&b);
     add_target(&key);
     // On the shared connection, ssh keeps to itself why the first host refused.
-    assert_eq!(b.ssh.probe(&behind).unwrap_err().kind, ErrorKind::Dropped);
+    assert_eq!(b.ssh.probe(&behind).unwrap_err().kind, if b.ssh.shares { ErrorKind::Dropped } else { ErrorKind::Auth });
 }
 
 /// Somebody typed other settings over those of the SSH config. The key and known hosts of the config still count.
@@ -153,6 +153,7 @@ impl Drop for Announced {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "macos"), ignore = "only the Mac has dns-sd to announce a name")]
 fn finds_a_device_by_its_short_name() {
     let b = Bench::new("short");
     let name = format!("pi-remote-test-{}", std::process::id());

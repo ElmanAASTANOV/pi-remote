@@ -2,6 +2,7 @@ import { restartApp } from '../store'
 import { hideCard, installAndStart, look, lookByHand, setAuto, useUpdate } from '../update'
 import { Icon, Logo } from './icons'
 import { Switch } from './settings/parts'
+import { SYSTEM } from '../system'
 
 /** What is new, one line for each change. */
 export const News = ({ notes }: { notes: string }) => {
@@ -20,12 +21,12 @@ export const Loading = ({ part }: { part: number }) => (
 export function UpdateCard() {
   const { open, version, newer, step, part, problem, auto } = useUpdate()
   if (!open) return null
-  const title = step === 'ready' ? `Pi Remote ${newer?.version} is installed` : newer ? `Pi Remote ${newer.version} is out` : step === 'looking' ? 'Looking for a new version…' : problem ? 'No answer about updates' : 'You have the newest version'
+  const title = step === 'ready' ? `Pi Remote ${newer?.version} is ${SYSTEM === 'windows' ? 'ready' : 'installed'}` : newer ? `Pi Remote ${newer.version} is out` : step === 'looking' ? 'Looking for a new version…' : problem ? 'No answer about updates' : 'You have the newest version'
   return (
     <section className="update-card" role="status" aria-label="App update">
       <header>
         <span className="update-sign"><Logo size={26} /></span>
-        <div><b>{title}</b><small>{step === 'ready' ? 'It runs after a restart of the app.' : `You have ${version}.`}</small></div>
+        <div><b>{title}</b><small>{step === 'ready' ? SYSTEM === 'windows' ? 'It gets installed when the app restarts.' : 'It runs after a restart of the app.' : `You have ${version}.`}</small></div>
         <button className="x" aria-label="Hide" onClick={hideCard}><Icon name="close" size={13} /></button>
       </header>
       {newer && step === 'idle' && <News notes={newer.notes} />}

@@ -255,7 +255,7 @@ export function leaveNow() {
 }
 
 export const quit = () => whenSafe('quit', () => backend.quit())
-export const restartApp = () => whenSafe('restart', () => backend.restartApp())
+export const restartApp = () => whenSafe('restart', () => void backend.restartApp().catch((e) => tell({ bad: true, text: toSshError(e).message })))
 
 // ---- the desktop folder ----
 

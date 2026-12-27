@@ -3,6 +3,7 @@ import { createItem, openEntry, renameItem, sendItems, startUpload, trashItems }
 import { arrange, type GroupKey } from '../arrange'
 import { backend, toSshError, type Entry, type SshError } from '../backend'
 import { press, useCarried } from '../carry'
+import { chooseHere } from '../choose'
 import { dropCut, keepForPaste, paste, pasteLabel, useClip } from '../clipboard'
 import { crumbs, howFrom, joinPath, mountOf, NOTHING, opensAs, parentOf, pick, TRASH, type Picked } from '../files'
 import { flipHidden, showHidden, useFilesView, useOwnView, type View } from '../filesView'
@@ -20,6 +21,7 @@ import { Columns, COLUMNS, Gallery, Icons, List, ListHead, type Shelf } from './
 import { Icon, ItemIcon, type IconName } from './icons'
 import { NameBox } from './NameBox'
 import { Trash } from './Trash'
+import { COMPUTER, isCommand, keysHere } from '../system'
 
 const VIEWS: { id: View; name: string; icon: IconName }[] = [
   { id: 'icons', name: 'Icons', icon: 'icons' },
@@ -255,14 +257,7 @@ export function Files({ win, active }: { win: Win; active: boolean }) {
   const pasteHere = (move = false) => paste(here, as, move, mark)
   const duplicate = (all: Entry[]) => void sendItems('copy', here, usable(all), here, as, mark)
   const cut = clip?.cut && clip.folder === here ? clip.names : null
-  const upload = async () => {
-    try {
-      const paths = await backend.chooseFiles()
-      if (paths.length) await startUpload(paths, here, as)
-    } catch (e) {
-      tell({ bad: true, text: toSshError(e).message })
-    }
-  }
+  const upload = () => chooseHere('Folders go up with all that is in them.', async (paths) => { if (paths.length) await startUpload(paths, here, as) })
   const search = useRef<HTMLInputElement>(null)
   /** Letters typed one after the other go to the first name that starts with them. */
   const typed = useRef({ text: '', at: 0 })
@@ -281,7 +276,7 @@ export function Files({ win, active }: { win: Win; active: boolean }) {
       return order[at < 0 ? (by > 0 ? 0 : order.length - 1) : Math.max(0, Math.min(at + by, order.length - 1))]
     }
     const to = (name: string | null | undefined) => name && setPicked(pick(order, picked, name, e.shiftKey ? 'range' : 'one'))
-    const arrow = !e.metaKey && !e.altKey && e.key.startsWith('Arrow') ? e.key : null
+    const arrow = !isCommand(e) && !e.altKey && e.key.startsWith('Arrow') ? e.key : null
     if (arrow) {
       const sideways = arrow === 'ArrowLeft' || arrow === 'ArrowRight'
       const by = arrow === 'ArrowDown' || arrow === 'ArrowRight' ? 1 : -1
@@ -358,7 +353,7 @@ export function Files({ win, active }: { win: Win; active: boolean }) {
   const newItems = (): MenuItem[] => [
     { label: 'New folder', icon: 'newFolder', keys: '⇧⌘N', disabled: !canWrite, run: () => startNew('folder') },
     { label: 'New file', icon: 'newFile', disabled: !canWrite, run: () => startNew('file') },
-    { label: 'Add files or folders from this Mac…', icon: 'upload', disabled: !canWrite, run: () => void upload() },
+    { label: `Add files or folders from this ${COMPUTER}…`, icon: 'upload', disabled: !canWrite, run: upload },
   ]
   const helperItems = (): MenuItem[] => (!canWrite && helper ? [null, { label: `Act as ${helper} here`, icon: 'key', run: () => actAs(helper) }] : [])
 
@@ -428,19 +423,19 @@ export function Files({ win, active }: { win: Win; active: boolean }) {
       <Sidebar here={inTrash ? TRASH : here} home={home} as={as} go={go} />
       <div className="files-main">
         <div className="toolbar fs-bar">
-          <button aria-label="Back" title="Back (⌘[)" disabled={trail.at === 0} onClick={() => step(-1)}><Icon name="back" /></button>
-          <button aria-label="Forward" title="Forward (⌘])" disabled={trail.at === trail.paths.length - 1} onClick={() => step(1)}><Icon name="chevron" /></button>
+          <button aria-label="Back" title={`Back (${keysHere('⌘[')})`} disabled={trail.at === 0} onClick={() => step(-1)}><Icon name="back" /></button>
+          <button aria-label="Forward" title={`Forward (${keysHere('⌘]')})`} disabled={trail.at === trail.paths.length - 1} onClick={() => step(1)}><Icon name="chevron" /></button>
           {!inTrash && (
             <>
-              <button aria-label="Folder above" title="Folder above (⌘↑)" disabled={here === '/'} onClick={() => go(parentOf(here), fileName(here))}><Icon name="up" /></button>
+              <button aria-label="Folder above" title={`Folder above (${keysHere('⌘↑')})`} disabled={here === '/'} onClick={() => go(parentOf(here), fileName(here))}><Icon name="up" /></button>
               <span className="fs-busy">{loading && <span className="spinner" />}</span>
               <div className="fs-views" role="radiogroup" aria-label="View" style={{ '--at': VIEWS.findIndex((v) => v.id === view) } as React.CSSProperties}>
-                {VIEWS.map((v, i) => <button key={v.id} role="radio" aria-checked={view === v.id} aria-label={v.name} title={`${v.name} (⌘${i + 1})`} onClick={() => setView({ view: v.id })}><Icon name={v.icon} /></button>)}
+                {VIEWS.map((v, i) => <button key={v.id} role="radio" aria-checked={view === v.id} aria-label={v.name} title={`${v.name} (${keysHere(`⌘${i + 1}`)})`} onClick={() => setView({ view: v.id })}><Icon name={v.icon} /></button>)}
               </div>
               <button className="fs-drop" aria-label="Group and sort" title="Group and sort" onClick={orderMenu}><Icon name="group" /><Icon name="chevron" size={9} /></button>
-              <button aria-label="New folder" title="New folder (⇧⌘N)" disabled={!canWrite} onClick={() => startNew('folder')}><Icon name="newFolder" /></button>
-              <button aria-label="Move to Trash" title="Move to Trash (⌘⌫)" disabled={!canWrite || !chosen.length} onClick={() => toTrash(chosen)}><Icon name="trash" /></button>
-              <button aria-label="Details" title="Details (⌘I)" aria-pressed={details} onClick={() => useFilesView.setState({ details: !details })}><Icon name="panel" /></button>
+              <button aria-label="New folder" title={`New folder (${keysHere('⇧⌘N')})`} disabled={!canWrite} onClick={() => startNew('folder')}><Icon name="newFolder" /></button>
+              <button aria-label="Move to Trash" title={`Move to Trash (${keysHere('⌘⌫')})`} disabled={!canWrite || !chosen.length} onClick={() => toTrash(chosen)}><Icon name="trash" /></button>
+              <button aria-label="Details" title={`Details (${keysHere('⌘I')})`} aria-pressed={details} onClick={() => useFilesView.setState({ details: !details })}><Icon name="panel" /></button>
               <button aria-label="More" title="More" onClick={moreMenu}><Icon name="dots" /></button>
               <label className={needle ? 'fs-search on' : 'fs-search'}>
                 <Icon name="search" size={15} />
@@ -494,7 +489,7 @@ export function Files({ win, active }: { win: Win; active: boolean }) {
                     : <>
                         <ItemIcon drawing="folder" />
                         <h3>{folder.entries.length ? 'Only hidden files' : 'This folder is empty'}</h3>
-                        {folder.entries.length ? <button className="pill" onClick={flipHidden}>Show them</button> : canWrite && <p>Drop files here, paste them, or add some from this Mac.</p>}
+                        {folder.entries.length ? <button className="pill" onClick={flipHidden}>Show them</button> : canWrite && <p>Drop files here, paste them, or add some from this {COMPUTER}.</p>}
                       </>}
                 </div>
               )}

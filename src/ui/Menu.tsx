@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useApp } from '../store'
+import { keysHere } from '../system'
 import { Icon } from './icons'
 
 const close = () => useApp.setState({ menu: null })
@@ -54,7 +55,7 @@ export function Menu() {
             {item.on && <i className="tick"><Icon name="check" size={13} /></i>}
             {item.icon ? <Icon name={item.icon} size={15} /> : signs && item.on === undefined && <i className="no-sign" />}
             <span>{item.label}</span>
-            {item.keys && <kbd>{item.keys}</kbd>}
+            {item.keys && <kbd>{keysHere(item.keys)}</kbd>}
           </button>
         ) : (
           <hr key={i} />

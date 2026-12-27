@@ -6,6 +6,7 @@
 use crate::devices::{Device, RunAs};
 use crate::keys::ONLY_KEYS;
 use crate::ssh::{now_ms, ErrorKind, Ssh, SshError};
+use crate::system::COMPUTER;
 use crate::upload::Job;
 use std::io::Write;
 use std::process::Stdio;
@@ -158,7 +159,7 @@ impl Ssh {
             }
             ("ssh-set", [what, value]) if what == "passwords" && value == "no" => {
                 if !self.key_works(device) {
-                    return Err(SshError::other("This Mac has no key that opens the device, so it would lock you out. Set up a key first"));
+                    return Err(SshError::other(format!("This {COMPUTER} has no key that opens the device, so it would lock you out. Set up a key first")));
                 }
                 options = ONLY_KEYS.map(String::from).into();
             }
@@ -214,8 +215,8 @@ impl Ssh {
         let Err(says) = self.keep_if_reached(reach, options, SETTLE, trial) else { return Ok(()) };
         // The old connection may still stand. Then there is no need to wait for the device to do it by itself.
         Err(SshError::new(ErrorKind::Unreachable, match self.script(device, SETTLE, &["undo", trial], b"").map(|o| o.status.code()) {
-            Ok(Some(0 | 45)) => format!("This Mac could no longer reach the Pi, so the Pi took the change back. {says}").trim().to_string(),
-            _ => "This Mac could no longer reach the Pi. The Pi takes the change back by itself within 30 seconds.".into(),
+            Ok(Some(0 | 45)) => format!("This {COMPUTER} could no longer reach the Pi, so the Pi took the change back. {says}").trim().to_string(),
+            _ => format!("This {COMPUTER} could no longer reach the Pi. The Pi takes the change back by itself within 30 seconds."),
         }))
     }
 

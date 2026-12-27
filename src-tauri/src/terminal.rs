@@ -1,5 +1,6 @@
-//! Shells on the device, each in its own pseudo terminal on the Mac.
+//! Shells on the device, each in its own pseudo terminal on this computer.
 
+use crate::system;
 use portable_pty::{native_pty_system, ChildKiller, CommandBuilder, MasterPty, PtySize};
 use std::collections::HashMap;
 use std::ffi::OsString;
@@ -40,9 +41,15 @@ impl Terminals {
     ) -> Result<u32, String> {
         let text = |e: anyhow::Error| format!("Can't open a terminal: {e}");
         let pair = native_pty_system().openpty(size(cols, rows)).map_err(text)?;
-        let mut command = CommandBuilder::new("/usr/bin/ssh");
+        let mut command = CommandBuilder::new(system::path_of("ssh"));
         command.args(args);
         command.env("TERM", "xterm-256color");
+        for (name, value) in system::own_environment() {
+            match value {
+                Some(value) => command.env(name, value),
+                None => command.env_remove(name),
+            }
+        }
         env.into_iter().for_each(|(name, value)| command.env(name, value));
         let mut child = pair.slave.spawn_command(command).map_err(text)?;
         drop(pair.slave); // otherwise reads never end when ssh stops
@@ -59,6 +66,17 @@ impl Terminals {
         self.shells.lock().unwrap().insert(id, shell);
 
         let shells = Arc::clone(&self.shells);
+        // On Windows a read ends only when the terminal closes, and not already when ssh stops. So wait for ssh meanwhile.
+        #[cfg(windows)]
+        let ended = {
+            let shells = Arc::clone(&shells);
+            std::thread::spawn(move || {
+                let code = child.wait().map_or(1, |s| s.exit_code());
+                let shell = shells.lock().unwrap().remove(&id);
+                drop(shell);
+                code
+            })
+        };
         std::thread::spawn(move || {
             let mut buffer = [0u8; 16 * 1024];
             while let Ok(n) = reader.read(&mut buffer) {
@@ -67,6 +85,9 @@ impl Terminals {
                 }
                 on_event(Event::Data(buffer[..n].to_vec()));
             }
+            #[cfg(windows)]
+            let code = ended.join().unwrap_or(1);
+            #[cfg(unix)]
             let code = child.wait().map_or(1, |s| s.exit_code());
             shells.lock().unwrap().remove(&id);
             on_event(Event::Closed(code));

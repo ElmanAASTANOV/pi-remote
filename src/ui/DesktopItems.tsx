@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
 import { createItem, openEntry, renameItem, sendItems, startUpload, trashItems } from '../actions'
-import { backend, toSshError, type Entry } from '../backend'
+import type { Entry } from '../backend'
 import { desktopSpot, drop, hover, letGo, useCarried } from '../carry'
+import { chooseHere } from '../choose'
 import { dropCut, keepForPaste, paste, pasteLabel, useClip } from '../clipboard'
 import { howFrom, NOTHING, opensAs, joinPath, pick, sortEntries, type Picked } from '../files'
 import { flipHidden, useFilesView } from '../filesView'
@@ -16,6 +17,7 @@ import { addPins } from './files/Favourites'
 import { QuickLook } from './files/Preview'
 import { EntryIcon, ItemIcon } from './icons'
 import { NameBox } from './NameBox'
+import { COMPUTER, isMac } from '../system'
 
 /** The gap between two items, and the strip at the bottom that new items leave to the Dock. */
 const GAP = 6
@@ -78,14 +80,7 @@ export function DesktopItems() {
   const pasteHere = (move = false, at?: { x: number; y: number }) => folder && ready && paste(folder, as, move, (names) => { mark(names); if (at) desktopSpot.put?.(names, at.x, at.y) })
   const duplicate = (all: Entry[]) => folder && void sendItems('copy', folder, usable(all), folder, as, mark)
   const cut = clip?.cut && clip.folder === folder ? clip.names : null
-  const upload = async () => {
-    try {
-      const paths = await backend.chooseFiles()
-      if (paths.length && folder) await startUpload(paths, folder, as)
-    } catch (e) {
-      tell({ bad: true, text: toSshError(e).message })
-    }
-  }
+  const upload = () => chooseHere('Folders go up with all that is in them.', async (paths) => { if (paths.length && folder) await startUpload(paths, folder, as) })
   const rename = (e: Entry) => (e.usable ? setNaming({ type: 'rename', from: e.name }) : tell({ bad: true, text: "This name is not valid text, so the app can't change it." }))
   const toTrash = (all: Entry[]) => folder && void trashItems(folder, all.filter((e) => e.usable).map((e) => e.name), as)
 
@@ -114,7 +109,7 @@ export function DesktopItems() {
 
   function onPress(e: PointerEvent, name: string) {
     dragged.current = false
-    if (e.button !== 0 || e.ctrlKey || naming) return
+    if (e.button !== 0 || (isMac && e.ctrlKey) || naming) return
     press.current = { name, x: e.clientX, y: e.clientY, names: null }
     // From the start, or a quick flick would leave the icon before it notices.
     e.currentTarget.setPointerCapture(e.pointerId)
@@ -212,7 +207,7 @@ export function DesktopItems() {
     showMenu(e, [
       { label: 'New folder', icon: 'newFolder', keys: '⇧⌘N', disabled: !ready, run: () => setNaming({ type: 'folder' }) },
       { label: 'New file', icon: 'newFile', disabled: !ready, run: () => setNaming({ type: 'file' }) },
-      { label: 'Add files or folders from this Mac…', icon: 'upload', disabled: !ready, run: () => void upload() },
+      { label: `Add files or folders from this ${COMPUTER}…`, icon: 'upload', disabled: !ready, run: upload },
       null,
       { label: pasteLabel(clip), icon: 'paste', keys: '⌘V', disabled: !ready || !clip, run: () => pasteHere(false, at) },
       ...(clip && !clip.cut ? [{ label: 'Move here instead', keys: '⌥⌘V', disabled: !ready, run: () => pasteHere(true, at) }] : []),

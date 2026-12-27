@@ -424,7 +424,7 @@ const answers: Backend = {
   async installUpdate(onPart) {
     for (let i = 1; i <= 20; i++) { await wait(90); onPart(i / 20); if (update === 'fails' && i === 12) throw 'The download is not signed with the key of this app, so it was not installed.' }
   },
-  restartApp: () => location.reload(),
+  restartApp: async () => location.reload(),
   autoOpen: async () => query.get('open'),
   report: () => {},
 }

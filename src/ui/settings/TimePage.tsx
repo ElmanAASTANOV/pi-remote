@@ -6,6 +6,7 @@ import { useApp } from '../../store'
 import { Calendar, Differences, Now, useDeviceNow } from '../Clock'
 import { Icon } from '../icons'
 import { Page, Switch } from './parts'
+import { COMPUTER } from '../../system'
 
 const TRIES = 8
 
@@ -29,7 +30,7 @@ export function TimePage() {
       : !facts.auto ? 'Off. The time stays as you set it.'
         : facts.synced ? 'On, and a time server has confirmed the time. Turn it off to set the time by hand.' : 'On. No time server has answered yet.'
   return (
-    <Page icon="clock" tint="green" title="Date & Time" about="The clock of the device, not of your Mac">
+    <Page icon="clock" tint="green" title="Date & Time" about={`The clock of the device, not of your ${COMPUTER}`}>
       <section className="time-card">
         <Now at={at} clock={clock} />
         <Differences at={at} clock={clock} />
@@ -83,7 +84,7 @@ function ByHand({ at, clock, ownClock }: { at: number; clock: Clock; ownClock: b
           {problem && <p className="problem" role="alert">{problem}</p>}
           <button className="primary" disabled={!touched || problem !== null || waiting !== null}>{waiting?.what === 'clock' ? <><span className="spinner" /> Setting…</> : 'Set date and time'}</button>
           {touched && !waiting && <button type="button" className="link" onClick={forget}>Back to the clock's own time</button>}
-          <button type="button" className="pill" disabled={waiting !== null} onClick={() => void setClock(null).then((done) => done && forget())}><Icon name="mac" size={15} /> Use the time of this Mac</button>
+          <button type="button" className="pill" disabled={waiting !== null} onClick={() => void setClock(null).then((done) => done && forget())}><Icon name="mac" size={15} /> Use the time of this {COMPUTER}</button>
         </div>
       </form>
       <p className="hint">{ownClock ? '' : 'The device has no clock that goes on without power. After a power cut it starts with an old time, until you or the internet set it. '}With a wrong date, secure connections fail, such as https and updates.</p>
@@ -112,7 +113,7 @@ function Zones({ at, clock }: { at: number; clock: Clock }) {
             const known = current || isKnown(zone)
             return (
               <button key={zone} type="button" role="option" aria-selected={current} disabled={waiting !== null} onClick={() => !current && void setZone(zone).then((done) => done && setSearch(''))}>
-                <span><b>{place}</b><small>{[region, zone === mac && 'as your Mac'].filter(Boolean).join(', ')}</small></span>
+                <span><b>{place}</b><small>{[region, zone === mac && `as your ${COMPUTER}`].filter(Boolean).join(', ')}</small></span>
                 {known && <small>{deviceTime(at, there, { hour: '2-digit', minute: '2-digit' })}, {utc(onTheWall(at, there).offset)}</small>}
                 <i>{waiting?.zone === zone ? <span className="spinner" /> : current && <Icon name="check" size={15} />}</i>
               </button>

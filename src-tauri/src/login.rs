@@ -8,10 +8,13 @@ use std::collections::HashMap;
 use std::ffi::OsString;
 use std::io::{self, Read, Write};
 use std::net::Shutdown;
-use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+#[cfg(unix)]
+use std::os::unix::net::{UnixListener, UnixStream};
+#[cfg(windows)]
+use uds_windows::{UnixListener, UnixStream};
 
 const SOCKET: &str = "PI_REMOTE_LOGIN_SOCKET";
 const DEVICE: &str = "PI_REMOTE_LOGIN_DEVICE";
@@ -78,6 +81,8 @@ impl Logins {
         vec![
             ("SSH_ASKPASS", self.helper.clone().into()),
             ("SSH_ASKPASS_REQUIRE", "force".into()),
+            #[cfg(windows)]
+            ("DISPLAY", "-".into()), // the ssh of older versions of Windows knows only this one
             (SOCKET, self.socket.clone().into()),
             (DEVICE, device.into()),
         ]
@@ -112,7 +117,7 @@ fn is_for(prompt: &str, user: &str, host: &str) -> bool {
 pub fn asked_by_ssh() -> Option<bool> {
     let socket = std::env::var_os(SOCKET)?;
     let device = std::env::var(DEVICE).ok()?;
-    let prompt = std::env::args().nth(1).unwrap_or_default();
+    let prompt = std::env::args().skip(1).last().unwrap_or_default();
     // ssh takes what this prints as the password, and its own errors come from the same place as ours. So stay silent.
     Some(ask(Path::new(&socket), &device, &prompt).is_ok_and(|p| !p.is_empty() && writeln!(io::stdout(), "{p}").is_ok()))
 }
@@ -132,7 +137,7 @@ mod tests {
 
     #[test]
     fn answers_only_for_the_device_itself() {
-        let socket = PathBuf::from(format!("/tmp/pr-login-{}", std::process::id()));
+        let socket = std::env::temp_dir().join(format!("pr-login-{}", std::process::id()));
         let logins = Logins::new(socket.clone()).unwrap();
         logins.keep("saved:1", "pi", "10.0.0.5", "it's a \\ \"secret\" ü");
         let get = |device: &str, prompt: &str| ask(&socket, device, prompt).unwrap();

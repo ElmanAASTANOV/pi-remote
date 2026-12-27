@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { KEYCHAIN } from '../system'
 
 const plain = { autoComplete: 'off', autoCapitalize: 'off', autoCorrect: 'off', spellCheck: false } as const
 
@@ -18,5 +19,5 @@ export function PasswordBox({ label, value, hint, focus, required, onChange, fet
 }
 
 export const Remember = ({ on, set }: { on: boolean; set: (on: boolean) => void }) => (
-  <label className="remember"><input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} /> Save it in the Mac's keychain</label>
+  <label className="remember"><input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} /> Save it in {KEYCHAIN}</label>
 )

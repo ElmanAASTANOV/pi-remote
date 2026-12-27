@@ -5,6 +5,7 @@ import { explain } from './errors'
 import { Icon } from './icons'
 import { PasswordBox, Remember } from './PasswordBox'
 import { VersionLine } from './UpdateCard'
+import { KEYCHAIN } from '../system'
 
 export function DevicePicker() {
   const { devices, listError, device: opening, reading, error, hostKey, login } = useApp()
@@ -136,9 +137,9 @@ function EditForm({ device, onDone }: { device: Device; onDone: () => void }) {
           <div className="wide field-group">
             <PasswordBox label="Password" value={password} hint={kept ? '••••••••' : 'None saved'} onChange={(text) => { setPassword(text); setTyped(true) }}
               fetch={kept && !password ? () => backend.savedPassword(device.id).then((p) => setPassword(p ?? ''), failed) : undefined} />
-            <small>{kept ? <>Saved in the Mac's keychain. <button type="button" className="link" onClick={() => { setPassword(''); setTyped(true) }}>Delete it</button></>
+            <small>{kept ? <>Saved in {KEYCHAIN}. <button type="button" className="link" onClick={() => { setPassword(''); setTyped(true) }}>Delete it</button></>
               : settings.password && !password ? 'It gets deleted when you save.'
-              : 'Goes into the Mac\'s keychain. Without one, the app uses your SSH key or asks.'}</small>
+              : `Goes into ${KEYCHAIN}. Without one, the app uses your SSH key or asks.`}</small>
           </div>
           {problem && <p className="problem wide" role="alert">{problem}</p>}
           <div className="buttons wide">

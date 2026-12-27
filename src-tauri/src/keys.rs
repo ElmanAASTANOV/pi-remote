@@ -2,9 +2,9 @@
 
 use crate::devices::Device;
 use crate::ssh::{expand_home, run, Ssh, SshError};
+use crate::system::{computer_name, private_folder, program, COMPUTER};
 use serde::Serialize;
 use std::path::PathBuf;
-use std::process::Command;
 
 /// ssh takes the first value it sees, so these win over a saved password.
 pub(crate) const ONLY_KEYS: [&str; 10] =
@@ -34,7 +34,7 @@ impl Ssh {
             lines.extend(std::fs::read_to_string(public).ok().and_then(|t| t.lines().next().map(String::from)));
         }
         // Keys that only the agent holds, such as those of a password manager.
-        if let Ok(agent) = run({ let mut c = Command::new("/usr/bin/ssh-add"); c.arg("-L"); c }, b"") {
+        if let Ok(agent) = run({ let mut c = program("ssh-add"); c.arg("-L"); c }, b"") {
             lines.extend(String::from_utf8_lossy(&agent.stdout).lines().filter(|l| agent.status.success() && !l.is_empty()).map(String::from));
         }
         let mut keys: Vec<MacKey> = Vec::new();
@@ -60,12 +60,11 @@ impl Ssh {
             return Err(SshError::other(format!("{} is there already", file.display())));
         }
         if let Some(folder) = file.parent().filter(|f| !f.exists()) {
-            use std::os::unix::fs::DirBuilderExt;
-            std::fs::DirBuilder::new().recursive(true).mode(0o700).create(folder).map_err(|e| SshError::other(format!("Could not make {}: {e}", folder.display())))?;
+            private_folder(folder).map_err(|e| SshError::other(format!("Could not make {}: {e}", folder.display())))?;
         }
-        let name = run(Command::new("/bin/hostname"), b"").map(|o| String::from_utf8_lossy(&o.stdout).trim().trim_end_matches(".local").to_string()).unwrap_or_default();
-        let mut make = Command::new("/usr/bin/ssh-keygen");
-        make.args(["-q", "-t", "ed25519", "-N", "", "-C", if name.is_empty() { "Mac" } else { &name }, "-f"]).arg(file);
+        let name = computer_name();
+        let mut make = program("ssh-keygen");
+        make.args(["-q", "-t", "ed25519", "-N", "", "-C", if name.is_empty() { COMPUTER } else { &name }, "-f"]).arg(file);
         let made = run(make, b"")?;
         if made.status.success() { Ok(()) } else { Err(SshError::other(String::from_utf8_lossy(&made.stderr).trim())) }
     }
@@ -79,7 +78,7 @@ impl Ssh {
         let Some((old, file)) = self.known_as(device)? else { return Ok(()) };
         let new = self.known_as(&Device { port: Some(port), ..device.clone() })?.map(|(name, _)| name).unwrap_or_default();
         let known = |name: &str| {
-            let mut find = Command::new("/usr/bin/ssh-keygen");
+            let mut find = program("ssh-keygen");
             find.args(["-F", name, "-f"]).arg(&file);
             run(find, b"").map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
         };
@@ -92,7 +91,7 @@ impl Ssh {
 }
 
 fn print_of(line: &str) -> Option<String> {
-    let mut print = Command::new("/usr/bin/ssh-keygen");
+    let mut print = program("ssh-keygen");
     print.args(["-l", "-f", "-"]);
     let says = run(print, format!("{line}\n").as_bytes()).ok()?;
     String::from_utf8_lossy(&says.stdout).split_whitespace().nth(1).map(String::from)

@@ -1,5 +1,6 @@
 /** The services of the system, in words anybody can read. */
 import { blocksOf, partsOf, sinceStart } from './blocks'
+import { COMPUTER } from '../system'
 
 export type UnitState = 'running' | 'done' | 'starting' | 'failed' | 'stopped'
 export type Boot = 'on' | 'off' | 'fixed' | 'blocked'
@@ -83,7 +84,7 @@ export function readUnits(text: string, now: number): Unit[] {
 
 interface Known { is: string; /** What no longer works without it. */ loss?: string; /** Without it, this Mac may lose the Pi. */ wayIn?: true }
 const KNOWN: [RegExp, Known][] = [
-  [/^sshd?$/, { is: 'Lets this Mac in', loss: 'Pi Remote and every other SSH program can no longer reach the Pi.', wayIn: true }],
+  [/^sshd?$/, { is: `Lets this ${COMPUTER} in`, loss: 'Pi Remote and every other SSH program can no longer reach the Pi.', wayIn: true }],
   [/^NetworkManager$/, { is: 'Runs Wi-Fi and cable', loss: 'The Pi loses its network.', wayIn: true }],
   [/^(wpa_supplicant|wpa_supplicant@.*)$/, { is: 'Signs in to Wi-Fi', loss: 'The Pi loses Wi-Fi.', wayIn: true }],
   [/^(dhcpcd|systemd-networkd|networking)$/, { is: 'Gives the Pi its address', loss: 'The Pi may lose its network.', wayIn: true }],
@@ -96,7 +97,7 @@ const KNOWN: [RegExp, Known][] = [
   [/^systemd-resolved$/, { is: 'Looks up names of websites', loss: 'The Pi may no longer find websites.' }],
   [/^stoker$/, { is: 'Runs your apps', loss: 'All your apps in Service Manager stop.' }],
   [/^cron$/, { is: 'Runs scheduled jobs', loss: 'Jobs in cron no longer run.' }],
-  [/^avahi-daemon$/, { is: 'Makes the name ending in .local work', loss: 'This Mac may no longer find the Pi by its .local name.' }],
+  [/^avahi-daemon$/, { is: 'Makes the name ending in .local work', loss: `This ${COMPUTER} may no longer find the Pi by its .local name.` }],
   [/^bluetooth$/, { is: 'Runs Bluetooth', loss: 'Bluetooth devices disconnect.' }],
   [/^docker$/, { is: 'Runs containers', loss: 'All containers stop.' }],
   [/^(nginx|apache2|caddy|lighttpd)$/, { is: 'Serves websites', loss: 'Websites on this Pi stop.' }],
@@ -114,7 +115,7 @@ export const knownFor = (name: string): Known | null => KNOWN.find(([is]) => is.
 export function dangerOf(unit: Unit, what: UnitAction): { title: string; points: string[]; button: string } | null {
   const known = knownFor(unit.name)
   const loss = known?.loss ? [known.loss] : ['Whatever needs it no longer works.']
-  const back = known?.wayIn ? ['If this Mac can no longer reach the Pi, the Pi takes the change back after 30 seconds.'] : []
+  const back = known?.wayIn ? [`If this ${COMPUTER} can no longer reach the Pi, the Pi takes the change back after 30 seconds.`] : []
   if (what === 'stop') return { title: `Stop ${unit.name}?`, button: 'Stop it', points: [...loss, ...(unit.boot === 'on' ? ['It starts again with the next restart of the Pi.'] : []), ...back] }
   if (what === 'kill') return { title: `Force ${unit.name} to quit?`, button: 'Force quit', points: ['It gets no time to save its work, so files may break.', ...loss, ...back] }
   if (what === 'off') {

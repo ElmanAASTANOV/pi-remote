@@ -1,4 +1,4 @@
-//! Sends files and folders from the Mac. The Mac's tar packs them into one stream and the device's tar unpacks it
+//! Sends files and folders from this computer. pack.rs makes one stream of them and the device's tar unpacks it
 //! into a hidden folder next to the goal. Only a complete upload is then moved into place, so a lost connection
 //! or a stopped upload never leaves half a file behind.
 //!
@@ -6,12 +6,14 @@
 
 use crate::devices::Device;
 use crate::files::{check_path, error_for, DENY};
+use crate::pack::Packing;
 use crate::ssh::{fnv1a, now_ms, sudo_error, ErrorKind, Ssh, SshError};
+use crate::system::COMPUTER;
 use crate::trash::{encode, full_path, trash_name, TO_TRASH};
 use std::collections::HashSet;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, Command, ExitStatus, Stdio};
+use std::process::{Child, ChildStdin, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -111,7 +113,7 @@ impl Job {
 /// Counts what will be sent. Links are sent as links, except for the dropped items themselves.
 fn total_size(path: &Path, top: bool, job: &Job) -> Result<u64, SshError> {
     job.check()?;
-    let cannot = |e: std::io::Error| SshError::other(format!("Can't read {} on this Mac: {e}", path.display()));
+    let cannot = |e: std::io::Error| SshError::other(format!("Can't read {} on this {COMPUTER}: {e}", path.display()));
     let about = if top { std::fs::metadata(path) } else { std::fs::symlink_metadata(path) }.map_err(cannot)?;
     if !about.is_dir() {
         return Ok(about.len() + 1024); // tar puts a header before each file and rounds up
@@ -175,15 +177,6 @@ impl Ssh {
         &self, device: &Device, job: &Job, sources: &[PathBuf], names: &[String], folder: &str, number: &str,
         create: bool, total: u64, progress: &impl Fn(u64, u64),
     ) -> Result<(), SshError> {
-        let mut pack = Command::new("/usr/bin/tar");
-        // Leave out what only a Mac understands.
-        pack.args(["-c", "-H", "--no-mac-metadata", "--no-xattrs", "--no-acls", "--no-fflags", "--exclude", ".DS_Store", "-f", "-"]);
-        for (source, name) in sources.iter().zip(names) {
-            // "./" keeps names such as "-x" or "@x" from being read as options.
-            pack.arg("-C").arg(source.parent().unwrap_or(Path::new("/"))).arg(format!("./{name}"));
-        }
-        pack.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
-
         let args = [folder, number, &total.to_string(), if create { "create" } else { "existing" }];
         let line = Self::script_line(device, &format!("{DENY}{RECEIVE}"), &args);
         let failed = |e: std::io::Error| SshError::other(format!("Can't start the upload: {e}"));
@@ -196,27 +189,20 @@ impl Ssh {
             (command.spawn().map_err(failed)?, Vec::new())
         };
         let receiver = job.add(receive);
-        let packer = job.add(pack.spawn().map_err(failed)?);
-        let (mut from, mut to, mut pack_says, mut receive_says) = {
-            let mut children = job.children.lock().unwrap();
-            let from = children[packer].stdout.take().unwrap();
-            let pack_says = children[packer].stderr.take().unwrap();
-            let receive_says = children[receiver].stderr.take().unwrap();
-            (from, children[receiver].stdin.take().unwrap(), pack_says, receive_says)
-        };
+        let mut packing = Packing::start(job, sources, names).map_err(failed)?;
+        let (mut to, mut receive_says) = job.with(receiver, |c| (c.stdin.take().unwrap(), c.stderr.take().unwrap()));
         // stop() may have come before both were in the list.
         if job.check().is_err() {
             job.stop();
         }
 
         std::thread::scope(|scope| {
-            let pack_says = scope.spawn(move || read_all(&mut pack_says));
             let receive_says = scope.spawn(move || read_all(&mut receive_says));
             let mut buffer = vec![0u8; 128 * 1024];
             let (mut sent, mut told) = (0u64, Instant::now());
             progress(0, total);
             let _ = to.write_all(&[start, Self::input_start(device)].concat());
-            while let Ok(n) = from.read(&mut buffer) {
+            while let Ok(n) = packing.from.read(&mut buffer) {
                 if n == 0 || to.write_all(&buffer[..n]).is_err() {
                     break; // the exit codes below say why
                 }
@@ -226,11 +212,10 @@ impl Ssh {
                     told = Instant::now();
                 }
             }
-            drop(from); // lets tar stop if the device gave up
             drop(to);
+            let packed = packing.end(job); // also stops it if the device gave up
             let received = job.wait(receiver)?;
-            let packed = job.wait(packer)?;
-            let (pack_says, receive_says) = (pack_says.join().unwrap_or_default(), receive_says.join().unwrap_or_default());
+            let receive_says = receive_says.join().unwrap_or_default();
             job.check()?;
             match received.code() {
                 Some(0) => {}
@@ -241,9 +226,7 @@ impl Ssh {
                 Some(26) => return Err(SshError::other("There is not enough space on the device")),
                 Some(code) => return Err(error_for(code, &receive_says).unwrap_or_else(|| SshError::other(receive_says))),
             }
-            if !packed.success() {
-                return Err(SshError::other(format!("Not everything could be read on this Mac. {pack_says}")));
-            }
+            packed?;
             progress(total, total);
             Ok(())
         })

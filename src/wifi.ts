@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import { backend, toSshError, type JoinEnd, type NewNetwork, type WifiEdit } from './backend'
 import { readDetails, readWifi, type SavedNetwork, type Wifi, type WifiDetails } from './probe/wifi'
 import { ask, onDevice, refresh, tell, useApp } from './store'
+import { COMPUTER } from './system'
 
 /** What the sheet is open for. */
 export type Asking =
@@ -91,8 +92,8 @@ function askToJoin({ id, name }: Pick<SavedNetwork, 'id' | 'name'>) {
   ask({
     title: `Join ${name}?`,
     text: from
-      ? `The device leaves ${from}. If this Mac can't reach it on ${name} within a minute, it goes back by itself.`
-      : `If this Mac can't reach the device on ${name} within a minute, it leaves that network again.`,
+      ? `The device leaves ${from}. If this ${COMPUTER} can't reach it on ${name} within a minute, it goes back by itself.`
+      : `If this ${COMPUTER} can't reach the device on ${name} within a minute, it leaves that network again.`,
     answers: [{ label: 'Cancel' }, { label: 'Join and stay in any case', run: () => void join(id, name, true) }, { label: 'Join', run: () => void join(id, name, false) }],
   })
 }
@@ -176,7 +177,7 @@ async function join(id: string, name: string, stay: boolean, changed = false): P
   if (end?.end === 'wrongPassword' && changed) tell({ bad: true, text: `${name} did not take the new password. The device keeps the old one.` })
   else if (end?.end === 'wrongPassword') set({ asking: { what: 'password', id, name, problem: `${name} did not take this password.` } })
   else if (end?.end === 'joined') tell({ text: changed ? `The device uses the new settings for ${name}.` : `The device is on ${name} now.` })
-  else if (end?.end === 'returned') tell({ bad: true, text: `This Mac could not reach the device ${changed ? 'with the new settings' : `on ${name}`}. ${back}` })
+  else if (end?.end === 'returned') tell({ bad: true, text: `This ${COMPUTER} could not reach the device ${changed ? 'with the new settings' : `on ${name}`}. ${back}` })
   else if (end?.end === 'outOfReach') tell({ bad: true, text: `${name} is out of reach.${changed ? ` ${back}` : from ? ` The device stays on ${from}.` : ''}` })
   else if (end?.end === 'failed') tell({ bad: true, text: `Not joined. ${end.why}` })
   else if (end?.end === 'gone') tell({ bad: true, text: `The device no longer answers. If it is on ${name} now, connect to it under its address there.` })
@@ -205,7 +206,7 @@ export function askToForget(network: SavedNetwork) {
   const inUse = get().wifi?.active?.name === network.name
   ask({
     title: `Forget ${network.name}?`,
-    text: inUse ? 'Careful: the device is on this network now. It leaves it at once, and this Mac may no longer reach the device.' : 'The device deletes its password and no longer joins it by itself.',
+    text: inUse ? `Careful: the device is on this network now. It leaves it at once, and this ${COMPUTER} may no longer reach the device.` : 'The device deletes its password and no longer joins it by itself.',
     answers: inUse ? [{ label: 'Forget it', run: () => void changeSaved(network, 'forget') }, { label: 'Cancel' }] : [{ label: 'Cancel' }, { label: 'Forget', run: () => void changeSaved(network, 'forget') }],
   })
 }

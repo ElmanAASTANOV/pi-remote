@@ -6,6 +6,7 @@ import { showMenu, useApp, type Win } from '../store'
 import { useTextSize } from '../textSize'
 import { addTab, closeTab, nameTab, showTab, stepTab, useTabs, type Tab } from '../tabs'
 import { Icon } from './icons'
+import { isMac, shortcut } from '../system'
 
 const FONT = 13
 
@@ -20,7 +21,8 @@ export function Terminal({ win, active }: { win: Win; active: boolean }) {
 
   function onKey(e: KeyboardEvent) {
     const by = (e.ctrlKey && e.key === 'Tab') ? (e.shiftKey ? -1 : 1) : e.metaKey && e.shiftKey && (e.key === ']' || e.key === '}') ? 1 : e.metaKey && e.shiftKey && (e.key === '[' || e.key === '{') ? -1 : 0
-    const number = e.metaKey && !e.shiftKey && /^[1-9]$/.test(e.key) ? tabs!.all[Number(e.key) - 1] : undefined
+    // Ctrl and a number mean something to the shell, so elsewhere it is Alt, as in other terminals.
+    const number = (isMac ? e.metaKey : e.altKey && !e.ctrlKey) && !e.shiftKey && /^[1-9]$/.test(e.key) ? tabs!.all[Number(e.key) - 1] : undefined
     if (by) stepTab(win.id, by)
     else if (number) showTab(win.id, number.id)
     else return
@@ -37,10 +39,10 @@ export function Terminal({ win, active }: { win: Win; active: boolean }) {
               <span className={t.as === 'root' || (!t.as && user === 'root') ? 'badge root' : 'badge'}>{t.as ?? user}</span>
               <span>{t.title.replace(/^[^:]*: ?/, '') || `Shell ${i + 1}`}</span>
             </button>
-            {tabs.all.length > 1 && <button className="x" aria-label="Close tab" title="Close tab (⌘W)" onClick={() => closeTab(win.id, t.id)}><Icon name="close" size={11} /></button>}
+            {tabs.all.length > 1 && <button className="x" aria-label="Close tab" title={`Close tab (${shortcut(isMac ? 'W' : 'Shift+W')})`} onClick={() => closeTab(win.id, t.id)}><Icon name="close" size={11} /></button>}
           </div>
         ))}
-        <button className="new" aria-label="New tab" title="New tab (⌘T)" onClick={() => addTab(win.id, win.as)}><Icon name="plus" size={14} /></button>
+        <button className="new" aria-label="New tab" title={`New tab (${shortcut(isMac ? 'T' : 'Shift+T')})`} onClick={() => addTab(win.id, win.as)}><Icon name="plus" size={14} /></button>
       </div>
       {tabs.all.map((t) => <Shell key={t.id} win={win.id} tab={t} shown={t.id === tabs.shown} active={active && t.id === tabs.shown} />)}
     </div>
@@ -56,7 +58,7 @@ function Shell({ win, tab, shown, active }: { win: number; tab: Tab; shown: bool
 
   useEffect(() => {
     const xterm = new Xterm({
-      fontFamily: 'ui-monospace, "SF Mono", Menlo, monospace',
+      fontFamily: 'ui-monospace, "SF Mono", Menlo, "Cascadia Mono", Consolas, monospace',
       fontSize: FONT * useTextSize.getState().scale,
       lineHeight: 1.15,
       cursorBlink: true,
@@ -66,6 +68,15 @@ function Shell({ win, tab, shown, active }: { win: number; tab: Tab; shown: bool
     })
     const fit = new FitAddon()
     xterm.loadAddon(fit)
+    // The Mac's menu bar copies and pastes. Elsewhere Ctrl-C belongs to the shell. The web view pastes with Ctrl-Shift-V by itself.
+    xterm.attachCustomKeyEventHandler((e) => {
+      if (isMac || !e.ctrlKey || !e.shiftKey || !/^[cv]$/i.test(e.key)) return true
+      if (e.type === 'keydown' && e.key.toLowerCase() === 'c') {
+        e.preventDefault()
+        if (xterm.hasSelection()) void navigator.clipboard.writeText(xterm.getSelection())
+      }
+      return false
+    })
     xterm.open(place.current!)
     fit.fit()
     xterm.onTitleChange((title) => nameTab(win, id, title))

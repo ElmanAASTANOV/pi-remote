@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import { backend, toSshError, type Target } from './backend'
 import { placeOf, readTime, readZones, type TimeFacts } from './probe/time'
 import { onDevice, refresh, tell, useApp } from './store'
+import { COMPUTER } from './system'
 
 type What = 'auto' | 'clock' | 'zone'
 
@@ -87,7 +88,7 @@ export const setAuto = (on: boolean) =>
 
 /** `to` is a date and time in the device's zone. Null for the time of this Mac. */
 export const setClock = (to: string | null) =>
-  change({ what: 'clock' }, (on) => backend.setClock(on, to), { text: to ? 'The device has a new date and time.' : 'The device now has the time of this Mac.' })
+  change({ what: 'clock' }, (on) => backend.setClock(on, to), { text: to ? 'The device has a new date and time.' : `The device now has the time of this ${COMPUTER}.` })
 
 export function setZone(zone: string, undo = true): Promise<boolean> {
   const before = useApp.getState().info?.clock.zone

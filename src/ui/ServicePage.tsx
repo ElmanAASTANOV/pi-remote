@@ -43,7 +43,7 @@ export function ServicePage({ service: s }: { service: Service }) {
             <i />
             <Size service={s} />
             <button className="pill" onClick={() => openFolder(s)}><Icon name="folder" size={15} /> Open folder</button>
-            <button className="pill" disabled={looking} onClick={() => void chooseFiles()}><Icon name="upload" size={15} /> {looking ? 'Looking…' : 'Upload new version'}</button>
+            <button className="pill" disabled={looking} onClick={chooseFiles}><Icon name="upload" size={15} /> {looking ? 'Looking…' : 'Upload new version'}</button>
           </div>
           {tab === 'now' ? <><Charts samples={samples} on={s.pid !== null} /><LiveLog service={s} /></> : <Settings service={s} />}
         </>

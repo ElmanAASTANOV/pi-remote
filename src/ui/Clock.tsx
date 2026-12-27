@@ -6,6 +6,7 @@ import { openSettings } from '../store'
 import { useNow } from './Desktop'
 import { Icon } from './icons'
 import { Popup } from './WifiMenu'
+import { COMPUTER } from '../system'
 
 /** A clock with hands. */
 export function Face({ hour, minute, second }: { hour: number; minute: number; second: number }) {
@@ -97,8 +98,8 @@ export function Differences({ at, clock }: { at: number; clock: Clock }) {
   const off = at - mac
   return (
     <>
-      {Math.abs(off) > 30_000 && <p className="clock-off"><Icon name="warning" size={15} /><span>This clock is {Math.abs(off) < 60_000 ? 'half a minute' : span(Math.abs(off))} {off < 0 ? 'behind' : 'ahead of'} your Mac's.</span></p>}
-      {gap !== 0 && <p className="clock-zone">{placeOf(clock.zone ?? 'The device').place} is {zoneGap(gap)} your Mac in {placeOf(macZone()).place}.</p>}
+      {Math.abs(off) > 30_000 && <p className="clock-off"><Icon name="warning" size={15} /><span>This clock is {Math.abs(off) < 60_000 ? 'half a minute' : span(Math.abs(off))} {off < 0 ? 'behind' : 'ahead of'} your {COMPUTER}'s.</span></p>}
+      {gap !== 0 && <p className="clock-zone">{placeOf(clock.zone ?? 'The device').place} is {zoneGap(gap)} your {COMPUTER} in {placeOf(macZone()).place}.</p>}
     </>
   )
 }

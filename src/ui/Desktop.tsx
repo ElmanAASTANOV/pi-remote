@@ -25,6 +25,7 @@ import { UserMenu } from './UserMenu'
 import { Waiting } from './Waiting'
 import { WifiMenu } from './WifiMenu'
 import { HalfOffer, Window } from './Window'
+import { shortcut } from '../system'
 
 export function useNow(every: number) {
   const [now, setNow] = useState(Date.now)
@@ -83,7 +84,7 @@ function MenuBar({ title }: { title: string }) {
       <span data-tauri-drag-region>{title}</span>
       <i data-tauri-drag-region />
       <Waiting />
-      <button className={live ? '' : 'old'} onClick={() => void refresh()} disabled={reading} title="Read all values again (⌘R)">
+      <button className={live ? '' : 'old'} onClick={() => void refresh()} disabled={reading} title={`Read all values again (${shortcut('R')})`}>
         {state} <Icon name="refresh" size={13} />
       </button>
       {heat !== null && <button title="Open the System Monitor" onClick={() => openMonitor('cpu')}>{Math.round(heat)} °C</button>}

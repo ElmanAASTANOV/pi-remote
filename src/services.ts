@@ -2,6 +2,7 @@
 import { create } from 'zustand'
 import { newUpload } from './actions'
 import { backend, newWatch, toSshError, type SshError, type StokerState } from './backend'
+import { chooseHere } from './choose'
 import { joinPath } from './files'
 import { guard } from './guard'
 import { addReading, APPS_FOLDER, folderOf, titleOf, type History, type Parcel, type PortUse, type Service, type ServiceConfig, type ServiceList } from './probe/services'
@@ -331,13 +332,7 @@ export async function takeFiles(paths: string[]) {
   set({ looking: false })
 }
 
-export async function chooseFiles() {
-  try {
-    await takeFiles(await backend.chooseFiles())
-  } catch (e) {
-    refused(e)
-  }
-}
+export const chooseFiles = () => chooseHere('A Node app is a whole folder. A finished program can be a single file.', takeFiles, refused)
 
 export type Progress = (step: string, part: number | null) => void
 

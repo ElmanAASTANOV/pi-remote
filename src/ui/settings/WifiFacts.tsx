@@ -4,6 +4,7 @@ import type { Lock, Network, WifiDetails } from '../../probe/wifi'
 import { maskOf } from '../../probe/address'
 import { readPassword } from '../../wifi'
 import { Copy, Tile } from './parts'
+import { COMPUTER } from '../../system'
 
 const LOCKS: Record<Lock, string> = { open: 'None, open to all', password: 'Password, WPA2 or WPA3', wpa3: 'Password, only WPA3', company: 'User name and password', wep: 'WEP, not safe' }
 /** What people read instead of the number the device sorts its networks by. */
@@ -99,7 +100,7 @@ function Password({ id }: { id: string }) {
     // The Mac only lets a page copy right after a click, so it gets the promise of the text.
     const text = read()
     const blob = text.then((t) => (t ? new Blob([t], { type: 'text/plain' }) : Promise.reject(new Error('nothing to copy'))))
-    await navigator.clipboard.write([new ClipboardItem({ 'text/plain': blob })]).then(() => setNote('Copied.'), async () => { if (await text) setNote("The Mac did not let the app copy it. Use Show instead.") })
+    await navigator.clipboard.write([new ClipboardItem({ 'text/plain': blob })]).then(() => setNote('Copied.'), async () => { if (await text) setNote(`The ${COMPUTER} did not let the app copy it. Use Show instead.`) })
   }
   return (
     <div className="secret">

@@ -1,5 +1,7 @@
 //! Trash and uploads against the stand-in Pis.
 
+#![cfg(unix)] // it makes links to upload
+
 mod common;
 
 use common::{on_pi, setup, Bench};
@@ -239,7 +241,7 @@ fn a_stopped_or_failed_upload_leaves_nothing() {
     let small = mac.file("small", b"x");
     assert_eq!(up(small.clone(), "/etc").kind, ErrorKind::Denied);
     assert_eq!(up(small.clone(), &format!("{dir}/gone")).kind, ErrorKind::Missing);
-    assert!(up(mac.0.join("not here"), &dir).message.contains("on this Mac"));
+    assert!(up(mac.0.join("not here"), &dir).message.contains("on this "));
 
     on_pi(&b, "\nmkdir \"$1/disk\" && sudo -n mount -t tmpfs -o size=1m none \"$1/disk\" && sudo -n chown pi \"$1/disk\"", &[&dir]);
     let full = up(big, &format!("{dir}/disk"));

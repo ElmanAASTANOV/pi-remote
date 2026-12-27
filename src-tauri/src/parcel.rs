@@ -1,7 +1,8 @@
-//! Looks at files on this Mac that shall become a service, before anything is sent: what can start it, and what of it
+//! Looks at files on this computer that shall become a service, before anything is sent: what can start it, and what of it
 //! will not run on the device.
 
 use crate::ssh::SshError;
+use crate::system::COMPUTER;
 use serde::Serialize;
 use serde_json::Value;
 use std::fs::{self, File};
@@ -155,7 +156,7 @@ struct Walk<'a> {
 impl Walk<'_> {
     /// `name` is the path inside the service's folder.
     fn look(&mut self, path: &Path, name: &str, top: bool) -> Result<(), SshError> {
-        let cannot = |e: std::io::Error| SshError::other(format!("Can't read {} on this Mac: {e}", path.display()));
+        let cannot = |e: std::io::Error| SshError::other(format!("Can't read {} on this {COMPUTER}: {e}", path.display()));
         let about = if top { fs::metadata(path) } else { fs::symlink_metadata(path) }.map_err(cannot)?;
         if about.is_dir() {
             for entry in fs::read_dir(path).map_err(cannot)? {
@@ -233,7 +234,7 @@ pub fn look_at(paths: &[PathBuf], device: &str) -> Result<Parcel, SshError> {
     };
     walk.parcel.paths = match folder {
         Some(folder) => {
-            let read = fs::read_dir(folder).map_err(|e| SshError::other(format!("Can't read {} on this Mac: {e}", folder.display())))?;
+            let read = fs::read_dir(folder).map_err(|e| SshError::other(format!("Can't read {} on this {COMPUTER}: {e}", folder.display())))?;
             let mut inside: Vec<PathBuf> = read.flatten().map(|e| e.path()).collect();
             // The history of the source is of no use there, and often larger than the rest.
             inside.retain(|p| !matches!(p.file_name().and_then(|n| n.to_str()), Some(".git" | ".DS_Store")));
@@ -259,7 +260,7 @@ pub fn look_at(paths: &[PathBuf], device: &str) -> Result<Parcel, SshError> {
         let needs = package["dependencies"].as_object().map_or(0, |d| d.len());
         if needs > 0 && has("node_modules").is_none() {
             parcel.warnings.push(format!(
-                "package.json asks for {needs} {}, but there is no node_modules folder. Run npm install on this Mac first, unless your entry file has them built in.",
+                "package.json asks for {needs} {}, but there is no node_modules folder. Run npm install on this {COMPUTER} first, unless your entry file has them built in.",
                 if needs == 1 { "package" } else { "packages" }
             ));
         }
@@ -279,7 +280,17 @@ pub fn look_at(paths: &[PathBuf], device: &str) -> Result<Parcel, SshError> {
     Ok(parcel)
 }
 
+/// Shows the system's window to pick files or folders. Only the Mac has one for both. Empty if the user picked none.
+#[cfg(not(target_os = "macos"))]
+pub fn choose(app: &tauri::AppHandle, folders: bool) -> Vec<PathBuf> {
+    use tauri_plugin_dialog::DialogExt;
+    let window = app.dialog().file();
+    let chosen = if folders { window.blocking_pick_folders() } else { window.blocking_pick_files() };
+    chosen.unwrap_or_default().into_iter().filter_map(|f| f.into_path().ok()).collect()
+}
+
 /// Shows the Mac's own window to pick files and folders. Must run on the main thread. Empty if the user picked none.
+#[cfg(target_os = "macos")]
 pub fn choose() -> Vec<PathBuf> {
     use objc2::MainThreadMarker;
     use objc2_app_kit::{NSModalResponseOK, NSOpenPanel};

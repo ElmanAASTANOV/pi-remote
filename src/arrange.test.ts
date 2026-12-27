@@ -50,7 +50,7 @@ test('finds the disk a path lies on', () => {
 })
 
 test('names of keys', () => {
-  const press = (key: string, code: string, more = {}) => keyName({ key, code, metaKey: false, altKey: false, shiftKey: false, ...more })
+  const press = (key: string, code: string, more = {}) => keyName({ key, code, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...more })
   expect(press('N', 'KeyN', { metaKey: true, shiftKey: true })).toBe('cmd+shift+n')
   expect(press('√', 'KeyV', { metaKey: true, altKey: true })).toBe('cmd+alt+v')
   expect(press(':', 'Period', { metaKey: true, shiftKey: true })).toBe('cmd+shift+.')

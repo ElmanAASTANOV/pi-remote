@@ -10,6 +10,7 @@ import { Avatar } from '../Avatar'
 import { Icon } from '../icons'
 import { Copy, OverAll, Switch } from './parts'
 import { NewPassword, NewUser } from './UsersPage'
+import { COMPUTER } from '../../system'
 
 /** Everybody with an account: who may sign in, with what, and all that can change about them. */
 export function SshPeople({ f }: { f: SshFacts }) {
@@ -64,7 +65,7 @@ function One({ f, p, mine, at, open, flip, ask }: { f: SshFacts; p: Person; mine
           <span className="sh-pic"><Avatar name={p.name} about={isRoot ? '' : p.about} size={40} /><em key={`${way.open}${stuck}`} className={!way.open ? 'no' : stuck ? 'hm' : 'yes'}><Icon name={!way.open ? 'lock' : stuck ? 'warning' : 'check'} size={11} /></em></span>
           <span className="sh-text">
             <b>{p.name}{p.about && !isRoot && <small> {p.about}</small>}{mine && <i className="here">You</i>}{p.admin && !isRoot && <i>Administrator</i>}</b>
-            <small>{text}{last && `. Last ${age(deviceNow() - last.at)}, from ${last.from === f.from ? 'this Mac' : last.from}`}</small>
+            <small>{text}{last && `. Last ${age(deviceNow() - last.at)}, from ${last.from === f.from ? `this ${COMPUTER}` : last.from}`}</small>
           </span>
           {!!account?.keys.length && <span className="sh-count" title={`${account.keys.length} ${account.keys.length === 1 ? 'key' : 'keys'}`}><Icon name="key" size={13} />{account.keys.length}</span>}
           <Icon name="chevron" size={14} />
@@ -104,7 +105,7 @@ function Keys({ f, keys, who }: { f: SshFacts; keys: SshKey[]; who: string | nul
   const busy = useSsh((s) => s.busy)
   const now = deviceNow()
   const used = (k: SshKey) => f.signIns.findLast((s) => s.print === k.print)
-  if (!keys.length) return <p className="sh-none"><Icon name="key" size={22} /><span>{who ? `No keys yet. Add the public key of a computer or phone of ${who}.` : 'No keys yet. Set one up for this Mac, or add the public key of another computer or phone.'}</span></p>
+  if (!keys.length) return <p className="sh-none"><Icon name="key" size={22} /><span>{who ? `No keys yet. Add the public key of a computer or phone of ${who}.` : `No keys yet. Set one up for this ${COMPUTER}, or add the public key of another computer or phone.`}</span></p>
   return (
     <ul className="sh-keys">
       {keys.map((k, i) => {
@@ -116,7 +117,7 @@ function Keys({ f, keys, who }: { f: SshFacts; keys: SshKey[]; who: string | nul
             <div>
               <b>{k.name || 'No name'}</b>
               <small>{last ? `Used ${age(now - last.at)} from ${last.from}` : 'Not used in the last days'}</small>
-              <span className="chips">{mine && <span className="here">This Mac</span>}<span>{k.kind}{k.kind === 'RSA' ? ` ${k.bits}` : ''}</span></span>
+              <span className="chips">{mine && <span className="here">This {COMPUTER}</span>}<span>{k.kind}{k.kind === 'RSA' ? ` ${k.bits}` : ''}</span></span>
               <small className="sh-print" title={k.print}><span>{k.print.slice(7)}</span><Copy text={k.print} /></small>
             </div>
             <button className="round" aria-label={`Remove ${k.name || 'this key'}`} title="Remove" disabled={busy !== null} onClick={() => void removeKey(k, who)}><Icon name="trash" size={14} /></button>

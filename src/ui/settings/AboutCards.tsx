@@ -8,6 +8,7 @@ import { openSettings, useApp } from '../../store'
 import { Avatar } from '../Avatar'
 import { Face, useDeviceNow } from '../Clock'
 import { Copy, Tile } from './parts'
+import { COMPUTER } from '../../system'
 
 const LENGTH = 2 * Math.PI * 38
 const PINS = [30, 40, 50, 60, 70]
@@ -42,7 +43,7 @@ function SignedIn({ info }: { info: DeviceInfo }) {
       </div>
       {command && (
         <div>
-          <small>From the Terminal on your Mac</small>
+          <small>From the Terminal on your {COMPUTER}</small>
           <p className="sign-line"><i aria-hidden="true">$</i><code>{command}</code><Copy text={command} /></p>
         </div>
       )}

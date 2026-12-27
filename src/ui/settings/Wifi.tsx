@@ -7,6 +7,7 @@ import { Icon, WifiIcon } from '../icons'
 import { signalWord } from '../WifiMenu'
 import { Copy, MoreAddresses, State, Switch } from './parts'
 import { WifiFacts } from './WifiFacts'
+import { COMPUTER } from '../../system'
 
 const day = (at: number) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(at)
 
@@ -30,7 +31,7 @@ export function Wifi({ network, card }: { network: NonNullable<DeviceInfo['netwo
         <div>
           <small>Wi-Fi{card && <> <span className="card-name">{card.name}</span></>}</small>
           <h3>{joining ? `Joining ${joining}…` : (now?.name ?? (wifi && !wifi.on ? 'Turned off' : 'Not connected'))}</h3>
-          {joining ? <p>The device may be out of reach for a moment. If this Mac can't find it again, it goes back.</p>
+          {joining ? <p>The device may be out of reach for a moment. If this {COMPUTER} can't find it again, it goes back.</p>
             : now ? <p>{signalWord(now.signal)[0]!.toUpperCase() + signalWord(now.signal).slice(1)} signal, {now.signal}%</p>
               : wifi && !wifi.on ? <button className="pill" onClick={() => void turnOn()}>Turn Wi-Fi on</button> : <p>Choose a network below.</p>}
           {active && !joining && (

@@ -1,14 +1,15 @@
 /** Drawing a frame with the pointer over empty space marks all that it touches, as on a Mac. */
 import type { PointerEvent } from 'react'
+import { isCommand, isMac } from './system'
 
 /** `box` scrolls and holds elements with data-name. `on` hears the names inside the frame each time they change. */
 export function lasso(e: PointerEvent, box: HTMLElement, on: (names: string[], add: boolean) => void) {
-  if (e.button !== 0 || e.ctrlKey || (e.target as Element).closest('[data-name], button, input')) return
+  if (e.button !== 0 || (isMac && e.ctrlKey) || (e.target as Element).closest('[data-name], button, input')) return
   const edge = box.getBoundingClientRect()
   if (e.clientX > edge.left + box.clientWidth || e.clientY > edge.top + box.clientHeight) return // the scroll bar
   const at = (m: { clientX: number; clientY: number }) => ({ x: m.clientX - edge.left + box.scrollLeft, y: m.clientY - edge.top + box.scrollTop })
   const start = at(e)
-  const add = e.metaKey || e.shiftKey
+  const add = isCommand(e) || e.shiftKey
   let frame: HTMLElement | null = null
   let items: { name: string; x: number; y: number; right: number; bottom: number }[] = []
   let last = ''

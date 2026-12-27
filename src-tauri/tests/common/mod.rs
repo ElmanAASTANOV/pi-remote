@@ -39,6 +39,8 @@ impl Bench {
         fs::write(dir.join("config"), config.replace(&shared, &own)).unwrap();
         let mut ssh = Ssh::new(Some(dir.join("config")), dir.join("s")).unwrap();
         ssh.logins.helper = env!("CARGO_BIN_EXE_pi-remote").into();
+        // Tries the way of Windows, where sessions can't share a connection.
+        ssh.shares &= std::env::var_os("PI_REMOTE_TEST_APART").is_none();
         Bench { dir, ssh, litter: Mutex::default() }
     }
 

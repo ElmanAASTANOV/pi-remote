@@ -171,7 +171,7 @@
 .sm-live { display: inline-flex; align-items: center; gap: 6px; font-size: calc(11.5 * var(--px)); color: #8fd6ae; }
 .sm-live i { width: 7px; height: 7px; border-radius: 50%; background: #3fb878; }
 .sm-live.off { color: #93a3ad; } .sm-live.off i { background: #6b7a84; }
-.sm-lines { flex: 1; min-height: 0; overflow: auto; padding: 9px 0 12px; outline: 0; font: calc(12 * var(--px))/1.62 ui-monospace, "SF Mono", Menlo, monospace; user-select: text; -webkit-user-select: text; color-scheme: dark; }
+.sm-lines { flex: 1; min-height: 0; overflow: auto; padding: 9px 0 12px; outline: 0; font: calc(12 * var(--px))/1.62 ui-monospace, "SF Mono", Menlo, "Cascadia Mono", Consolas, monospace; user-select: text; -webkit-user-select: text; color-scheme: dark; }
 .sm-lines p { display: flex; gap: 14px; padding: 0 15px; white-space: pre-wrap; overflow-wrap: anywhere; content-visibility: auto; contain-intrinsic-height: auto 1.62em; }
 .sm-lines p:hover { background: #ffffff0a; }
 .sm-lines time { flex: none; min-width: 8ch; color: #6f808b; }
@@ -213,7 +213,7 @@ select.sm-field { appearance: none; -webkit-appearance: none; padding-right: 30p
 .sm-address svg { color: var(--dim); }
 .sm-address code { user-select: text; -webkit-user-select: text; }
 .sm-var { display: grid; grid-template-columns: 1fr 1.5fr auto; gap: 8px; }
-.sm-var .sm-field { font: calc(12 * var(--px)) ui-monospace, "SF Mono", Menlo, monospace; }
+.sm-var .sm-field { font: calc(12 * var(--px)) ui-monospace, "SF Mono", Menlo, "Cascadia Mono", Consolas, monospace; }
 .sm-var button { width: calc(27 * var(--px)); display: grid; place-items: center; border-radius: 9px; color: var(--dim); }
 .sm-var button:hover { color: var(--bad); background: var(--hover); }
 .sm-add { display: flex; align-items: center; gap: 11px; }

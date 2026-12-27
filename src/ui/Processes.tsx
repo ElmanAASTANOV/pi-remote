@@ -7,6 +7,7 @@ import { openApp, showMenu, useApp } from '../store'
 import { Icon } from './icons'
 import { Choice } from './Monitor'
 import { ProcessPanel } from './ProcessPanel'
+import { plainKey } from '../system'
 
 const COLUMNS: { id: Column; name: string; title?: string; down: boolean }[] = [
   { id: 'name', name: 'Name', down: false },
@@ -69,11 +70,12 @@ export function Processes({ now, active }: { now: Observed; active: boolean }) {
       ArrowRight: () => row && row.below > 0 && !row.open && toggle(row.process.pid),
       ArrowLeft: () => row && (row.open ? toggle(row.process.pid) : rows.some((r) => r.process.pid === row.process.parent) && select(row.process.parent)),
       Escape: () => select(null),
-      Backspace: () => e.metaKey && row && askToEnd(row.process),
+      'cmd+Backspace': () => row && askToEnd(row.process),
     }
-    if (!actions[e.key]) return
+    const key = plainKey(e)
+    if (!actions[key]) return
     e.preventDefault()
-    actions[e.key]!()
+    actions[key]()
   }
 
   function onMenu(e: MouseEvent, p: Process) {

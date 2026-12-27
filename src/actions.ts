@@ -5,6 +5,7 @@ import { edit, folderNow, knowNew, leaveTrash, moveKnown, newEntry, settledAt } 
 import { placeRenamed } from './places'
 import { explain } from './ui/errors'
 import { ask, BAD_NEWS_STAYS, desktopFolder, fileName, filesChanged, onDevice, openApp, pathRenamed, tell, trustAgain, useApp, type Upload } from './store'
+import { localName } from './system'
 
 const { getState: get, setState: set } = useApp
 type As = string | null
@@ -345,7 +346,7 @@ function addCopy(folder: string, to: string, items: [string, string][], as: As, 
 }
 
 export async function startUpload(paths: string[], folder: string, as: As) {
-  const names = paths.map(fileName)
+  const names = paths.map(localName)
   // What the screen shows is good enough to ask. If it is old, the device gives the new files a number and loses none.
   const known = folderNow(as, folder) ?? (await onDevice(as, (on) => backend.listFolder(on, folder)).catch(() => null))
   const there = new Set(known?.entries.map((e) => e.name))
@@ -366,7 +367,7 @@ function addToLine(paths: string[], folder: string, replace: boolean, as: As) {
   const id = newUpload()
   const device = get().device
   if (!device) return
-  set((s) => ({ uploads: [...s.uploads, { id, kind: 'upload', title: some(paths.map(fileName)), folder, as, sent: 0, total: 0, state: 'waiting', slow: false, message: null, retry: null }] }))
+  set((s) => ({ uploads: [...s.uploads, { id, kind: 'upload', title: some(paths.map(localName)), folder, as, sent: 0, total: 0, state: 'waiting', slow: false, message: null, retry: null }] }))
   setTimeout(() => change(id, { slow: true }), 700)
   const listed = () => get().device === device && get().uploads.some((u) => u.id === id)
   line = line.then(async () => {

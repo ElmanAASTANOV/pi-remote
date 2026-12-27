@@ -225,7 +225,7 @@ fn works_with_a_password_and_an_older_system() {
     let f = pi.b.ssh.firewall(&pi.d, true).unwrap();
     assert!(f.on && f.sent_away.is_none(), "the count would take the password: {f:?}");
     // Its sudo may stop asking at any time
-    pi.on("echo 'pi ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/010_pi");
+    pi.on("echo 'pi ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/010_pi; chmod 440 /etc/sudoers.d/010_pi");
     set(Some("raspberry"), rules(&[(3000, &[Home])])).unwrap();
     assert_eq!(pi.all(3000), ["hello", "refused", "silence"]);
     set(None, Rules { on: false, ..rules(&[]) }).unwrap();

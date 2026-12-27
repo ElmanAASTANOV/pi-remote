@@ -20,6 +20,7 @@ import { APPS } from './ui/icons'
 import { Safe } from './ui/Safe'
 import { restInBackground } from './rest'
 import { frontWindow, lastSession, loadDevices, openApp, openDevice, quit, refresh, requestClose, savers, switchUser, useApp } from './store'
+import { watchShortcuts } from './shortcuts'
 import { closeTab, newTab } from './tabs'
 import { loadTextSize } from './textSize'
 import { lookByHand, startUpdates } from './update'
@@ -30,7 +31,7 @@ loadTextSize()
 backend.onMacButtons((shown) => document.documentElement.classList.toggle('mac-buttons', shown))
 createRoot(document.getElementById('root')!).render(<Safe><App /></Safe>)
 
-backend.onMenu((item) => {
+function onMenu(item: string) {
   const { windows, info } = useApp.getState()
   const front = frontWindow(windows)
   if (useApp.getState().question) return // answer that first
@@ -41,7 +42,9 @@ backend.onMenu((item) => {
   if (item === 'refresh') void refresh()
   if (item === 'terminal' && info) openApp('terminal', true)
   if (item === 'tab' && info) newTab()
-})
+}
+backend.onMenu(onMenu)
+watchShortcuts(onMenu)
 
 // Come back to fresh values, without asking the device anything while the app is in the background.
 window.addEventListener('focus', () => {

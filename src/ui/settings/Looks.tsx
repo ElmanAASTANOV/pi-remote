@@ -6,6 +6,7 @@ import { BUILT_IN, chooseWallpaper, useOwnPicture, useWallpaper } from '../../wa
 import { Icon } from '../icons'
 import { Picture } from '../Wallpaper'
 import { Page } from './parts'
+import { COMPUTER } from '../../system'
 
 const LOOKS: { id: Look; name: string }[] = [
   { id: 'auto', name: 'Automatic' },
@@ -35,7 +36,7 @@ function LookPicture({ look }: { look: Look }) {
 /** How the app itself looks: light or dark, and the picture behind the windows. */
 export function LookPage() {
   return (
-    <Page icon="picture" tint="orange" title="Appearance" about="How this app looks on your Mac, for all devices">
+    <Page icon="picture" tint="orange" title="Appearance" about={`How this app looks on your ${COMPUTER}, for all devices`}>
       <LightOrDark />
       <TextSize />
       <DockChoice />
@@ -55,7 +56,7 @@ function LightOrDark() {
   }
   return (
     <>
-      <h3 className="over">Light or dark <small>Automatic uses the same setting as your Mac</small></h3>
+      <h3 className="over">Light or dark <small>Automatic uses the same setting as your {COMPUTER}</small></h3>
       <div className="tiles looks" role="radiogroup" aria-label="Light or dark">
         {LOOKS.map((l) => <button key={l.id} role="radio" aria-checked={look === l.id} onClick={() => choose(l.id)}><LookPicture look={l.id} />{l.name}</button>)}
       </div>
@@ -122,7 +123,7 @@ function Wallpapers() {
   const input = useRef<HTMLInputElement>(null)
   return (
     <>
-      <h3 className="over">Wallpaper <small>One of these, or any picture from your Mac</small></h3>
+      <h3 className="over">Wallpaper <small>One of these, or any picture from your {COMPUTER}</small></h3>
       <div className="tiles" role="radiogroup" aria-label="Wallpaper">
         {BUILT_IN.map((w) => (
           <button key={w.id} role="radio" aria-checked={id === w.id} onClick={() => chooseWallpaper(w.id)}><Picture id={w.id} small />{w.name}</button>
@@ -138,7 +139,7 @@ function Wallpapers() {
           if (file) useOwnPicture(file).catch((err) => setProblem(err instanceof Error ? err.message : toSshError(err).message))
         }} />
       {problem && <p className="problem" role="alert">{problem}</p>}
-      <p className="hint">The app keeps its own copy of a picture you choose on this Mac.</p>
+      <p className="hint">The app keeps its own copy of a picture you choose on this {COMPUTER}.</p>
     </>
   )
 }

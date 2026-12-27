@@ -1,4 +1,5 @@
 import type { Device, SshError } from '../backend'
+import { COMPUTER, SYSTEM, isMac } from '../system'
 
 /** What went wrong and what to do about it. The raw ssh text stays available below it. */
 export function explain(error: SshError, device: Device): { title: string; advice: string; known: boolean } {
@@ -25,7 +26,7 @@ function words(error: SshError, device: Device): { title: string; advice: string
     case 'needsLogin':
       return {
         title: 'The device wants a password',
-        advice: `Try again to type it. To go without one, copy your SSH key to the device once with "ssh-copy-id ${login}" in Terminal.`,
+        advice: `Try again to type it. To go without one, ${SYSTEM === 'windows' ? 'set up a key in Settings, SSH, once you are in.' : `copy your SSH key to the device once with "ssh-copy-id ${login}" in Terminal.`}`,
       }
     case 'wrongPassword':
       return { title: 'The device did not take this password', advice: 'Check it and the user name, then try again.' }
@@ -35,12 +36,12 @@ function words(error: SshError, device: Device): { title: string; advice: string
       return {
         title: `${target} doesn't answer`,
         // macOS says the same when it keeps an app out of the local network.
-        advice: error.message.includes('No route to host')
+        advice: isMac && error.message.includes('No route to host')
           ? 'Check that it is on and in the same network. Your Mac may also be keeping this app out of your network: allow Pi Remote under System Settings, Privacy & Security, Local Network. If you started it from another app, such as Terminal or an editor, allow that one.'
           : 'Check that it is on, on the same network, and has SSH turned on.',
       }
     case 'dropped':
-      return { title: 'The device closed the connection', advice: 'It may be starting up, or blocking this Mac after many tries. Wait a minute and try again.' }
+      return { title: 'The device closed the connection', advice: `It may be starting up, or blocking this ${COMPUTER} after many tries. Wait a minute and try again.` }
     default:
       return null
   }
