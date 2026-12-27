@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import type { NetworkCard } from '../../probe/read'
 import { Icon, square, type IconName } from '../icons'
 
-export type Tint = 'teal' | 'blue' | 'indigo' | 'green' | 'amber' | 'berry' | 'slate' | 'orange' | 'brick' | 'lime'
+export type Tint = 'teal' | 'blue' | 'indigo' | 'green' | 'amber' | 'berry' | 'slate' | 'orange' | 'brick' | 'lime' | 'mint'
 
 /** A sign on a small coloured plate. */
 export const Tile = ({ icon, tint, size = 26 }: { icon: IconName; tint: Tint; size?: number }) => (

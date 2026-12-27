@@ -305,6 +305,30 @@ pub fn choose() -> Vec<PathBuf> {
     panel.URLs().iter().filter_map(|url| url.path()).map(|p| PathBuf::from(p.to_string())).collect()
 }
 
+/// Shows the system's window to pick one folder.
+#[cfg(not(target_os = "macos"))]
+pub fn choose_folder(app: &tauri::AppHandle) -> Option<PathBuf> {
+    use tauri_plugin_dialog::DialogExt;
+    app.dialog().file().blocking_pick_folder()?.into_path().ok()
+}
+
+/// Shows the Mac's own window to pick one folder, or to make a new one. It opens where the user saved last.
+#[cfg(target_os = "macos")]
+pub fn choose_folder() -> Option<PathBuf> {
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::{NSModalResponseOK, NSOpenPanel};
+    use objc2_foundation::NSString;
+    let panel = NSOpenPanel::openPanel(MainThreadMarker::new()?);
+    panel.setCanChooseFiles(false);
+    panel.setCanChooseDirectories(true);
+    panel.setCanCreateDirectories(true);
+    panel.setPrompt(Some(&NSString::from_str("Save here")));
+    if panel.runModal() != NSModalResponseOK {
+        return None;
+    }
+    panel.URLs().iter().next().and_then(|url| url.path()).map(|p| PathBuf::from(p.to_string()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

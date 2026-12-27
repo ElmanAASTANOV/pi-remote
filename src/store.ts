@@ -9,7 +9,7 @@ import { menuBar, useTextSize } from './textSize'
 import { forgetAnswers } from './waiting'
 
 export type AppName = 'files' | 'monitor' | 'settings' | 'services' | 'terminal' | 'editor'
-export type SettingsPage = 'about' | 'network' | 'bluetooth' | 'firewall' | 'ssh' | 'hardware' | 'storage' | 'users' | 'time' | 'look' | 'updates'
+export type SettingsPage = 'about' | 'network' | 'bluetooth' | 'firewall' | 'ssh' | 'hardware' | 'storage' | 'backup' | 'users' | 'time' | 'look' | 'updates'
 
 export interface Win {
   id: number
@@ -33,19 +33,21 @@ export type Side = 'left' | 'right'
 
 export interface Upload {
   id: number
-  /** A copy or a move goes from one place on the device to another. */
-  kind: 'upload' | 'copy' | 'move'
+  /** A copy or a move goes from one place on the device to another, a download to the Mac. */
+  kind: 'upload' | 'download' | 'copy' | 'move' | 'backup' | 'restore'
   title: string
   folder: string
   as: string | null
   sent: number
   total: number
-  state: 'waiting' | 'running' | 'failed'
-  /** True once it takes long enough to be worth showing. */
-  slow: boolean
+  state: 'waiting' | 'running' | 'done' | 'failed'
+  /** False for a copy that may well be over in a moment, and for what another window shows. */
+  shown: boolean
   message: string | null
   /** Set once it failed. */
   retry: (() => void) | null
+  /** Once a download is here: its files on this Mac. */
+  paths?: string[]
 }
 
 export interface Question {

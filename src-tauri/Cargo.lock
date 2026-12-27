@@ -2483,6 +2483,8 @@ name = "pi-remote"
 version = "0.6.0"
 dependencies = [
  "anyhow",
+ "block2",
+ "flate2",
  "keyring",
  "objc2",
  "objc2-app-kit",
@@ -2492,6 +2494,7 @@ dependencies = [
  "security-framework",
  "serde",
  "serde_json",
+ "sha2",
  "tar",
  "tauri",
  "tauri-build",

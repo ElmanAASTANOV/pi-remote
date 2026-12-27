@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
-import { createItem, openEntry, renameItem, sendItems, startUpload, trashItems } from '../actions'
+import { createItem, openEntry, renameItem, saveToMac, sendItems, startUpload, trashItems } from '../actions'
 import { arrange, type GroupKey } from '../arrange'
 import { backend, toSshError, type Entry, type SshError } from '../backend'
 import { press, useCarried } from '../carry'
@@ -344,6 +344,7 @@ export function Files({ win, active }: { win: Win; active: boolean }) {
       { label: 'Cut', icon: 'cut', keys: '⌘X', disabled: !canWrite, run: () => keep(all, true) },
       ...(into && clip ? [{ label: `Paste into “${one!.name}”`, icon: 'paste' as const, run: () => paste(into, as) }] : []),
       { label: 'Duplicate', keys: '⌘D', disabled: !canWrite, run: () => duplicate(all) },
+      { label: `Save to this ${COMPUTER}…`, icon: 'download', run: () => void saveToMac(here, all, as) },
       ...(all.every((e) => opensAs(e) === 'folder' && e.usable) ? [{ label: 'Add to sidebar', icon: 'plus' as const, run: () => addPins(all.map((e) => joinPath(here, e.name))) }] : []),
       null,
       ...(one ? [{ label: 'Rename', keys: '↩', disabled: !canWrite, run: () => startRename(one) }] : []),

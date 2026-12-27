@@ -16,6 +16,7 @@ import { demoBluetooth } from './demoBluetooth'
 import { demoFirewall } from './demoFirewall'
 import { demoMonitor } from './demoMonitor'
 import { demoPeople } from './demoPeople'
+import { demoBackups } from './demoBackup'
 import { demoServices } from './demoServices'
 import { demoSpeed } from './demoSpeed'
 import { demoTools } from './demoTools'
@@ -150,6 +151,17 @@ const services = demoServices(() => passwordGiven, (path, owner) => {
   if (!disk.has(path)) disk.set(path, node('folder', '', '750', owner))
 })
 
+/** What the made-up backups hold: all as it was at the start. */
+const before = new Map(disk)
+const backups = demoBackups(
+  () => [...before].map(([path, n]) => [path, { kind: n.kind, size: n.size ?? n.text.length, owner: n.owner }]),
+  (path) => {
+    under(path).forEach(([p]) => disk.delete(p))
+    for (const [p, n] of before) if (p === path || p.startsWith(`${path}/`)) disk.set(p, n)
+  },
+  (on) => check(on, '/', 'open'), (id) => stopped.has(id), query.has('slow'), query.has('nobackup'),
+)
+
 const { stop: stopTool, ...tools } = demoTools(() => passwordGiven)
 
 /** Changes a crontab in the made-up device, as cron.sh does on a real one. */
@@ -191,6 +203,7 @@ const PROGRAMS = new Set(['/usr/bin/python3', '/bin/sh', '/bin/bash', '/usr/bin/
 
 const answers: Backend = {
   ...tools,
+  ...backups,
   tool: (on, name, args, input) => (name === 'cron-check' ? wait(450).then(() => checkFiles(on, input)) : name === 'cron' ? wait(400).then(() => editCron(args)) : tools.tool(on, name, args, input)),
   async trash(on, folder, names) {
     await check(on, folder, 'change')
@@ -237,7 +250,7 @@ const answers: Backend = {
     if (paths[0]!.includes('no key') && !trusted) return failWith('hostKeyUnknown', 'No ED25519 host key is known')
     for (let i = 0; i <= 10; i++) {
       if (stopped.has(upload)) return failWith('stopped', 'You stopped the upload')
-      onProgress(i, 10)
+      onProgress(i * 6_400_000, 64_000_000)
       await wait(query.has('slow') ? 300 : 40)
     }
     if (create && !disk.has(folder)) disk.set(folder, node('folder'))
@@ -248,7 +261,23 @@ const answers: Backend = {
       return name
     })
   },
+  async download(on, { download, folder, names, to, exact, size }, onProgress) {
+    await check(on, folder, 'open')
+    const total = size || 4_200_000
+    for (let i = 0; i <= 10; i++) {
+      if (stopped.has(download)) return failWith('stopped', 'You stopped the download')
+      onProgress((total * i) / 10, total)
+      await wait(query.has('slow') ? 300 : 40)
+    }
+    return { paths: exact ? [to] : names.map((n) => join(to, n)), left_out: [] }
+  },
   stopUpload: (upload) => void stopped.add(upload),
+  chooseFolder: async () => '/Users/me/Downloads',
+  showInFinder: async () => {},
+  // A browser can't hand files to the Mac. With ?dragout it says it did, and the screen tests act as macOS.
+  dragOut: async () => query.has('dragout'),
+  onDragOut: (wanted, over) => void Object.assign(window, { demoWanted: wanted, demoOver: over, demoAnswers: [] }),
+  draggedOut: async (key, error) => void (window as unknown as { demoAnswers: unknown[] }).demoAnswers.push([key, error]),
   // Screen tests drag with: demoDrag({ type: 'drop', x, y, paths: ['/Users/me/Downloads/a.txt'] })
   onDrag: (handler) => void Object.assign(window, { demoDrag: (e: DragEvent) => handler(e) }),
   saveWallpaper: async (jpeg) => void (wallpaper = jpeg.slice().buffer),
@@ -468,7 +497,7 @@ const answers: Backend = {
 }
 
 /** What the device itself answers. All else the Mac does without asking it. */
-const FAR = ['readDevice', 'listFolder', 'newFile', 'newFolder', 'rename', 'moveItems', 'copyItems', 'peek', 'tool', 'macKeys', 'setMode', 'readText', 'writeText', 'trash', 'deleteForever', 'listTrash', 'putBack', 'emptyTrash', 'givePassword', 'openShell', 'upload', 'processDetails', 'processLog', 'endProcesses', 'wifi', 'wifiDetails', 'wifiPassword', 'editWifi', 'saveWifi', 'setWifiPassword', 'changeWifi', 'joinWifi', 'users', 'addUser', 'setUserPassword', 'setAdmin', 'deleteUser', 'bluetooth', 'changeBluetooth', 'speed', 'testSpeed', 'settleSpeed', 'timeFacts', 'setTimeZone', 'setAutoTime', 'setClock', 'power', 'space', 'stokerState', 'stokerInstall', 'stokerUninstall', 'stokerCall', 'folderSize'] as const
+const FAR = ['readDevice', 'listFolder', 'newFile', 'newFolder', 'rename', 'moveItems', 'copyItems', 'peek', 'tool', 'macKeys', 'setMode', 'readText', 'writeText', 'trash', 'deleteForever', 'listTrash', 'putBack', 'emptyTrash', 'givePassword', 'openShell', 'upload', 'processDetails', 'processLog', 'endProcesses', 'download', 'backUp', 'putBackFromBackup', 'wifi', 'wifiDetails', 'wifiPassword', 'editWifi', 'saveWifi', 'setWifiPassword', 'changeWifi', 'joinWifi', 'users', 'addUser', 'setUserPassword', 'setAdmin', 'deleteUser', 'bluetooth', 'changeBluetooth', 'speed', 'testSpeed', 'settleSpeed', 'timeFacts', 'setTimeZone', 'setAutoTime', 'setClock', 'power', 'space', 'stokerState', 'stokerInstall', 'stokerUninstall', 'stokerCall', 'folderSize'] as const
 
 export const demo: Backend = ping
   ? { ...answers, ...Object.fromEntries(FAR.map((name) => [name, async (...all: unknown[]) => { await wait(ping); return (answers[name] as (...all: unknown[]) => unknown)(...all) }])) }

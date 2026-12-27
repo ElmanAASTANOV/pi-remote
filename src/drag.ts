@@ -4,11 +4,14 @@
  * carry data-take with a name from `takers`.
  */
 import { startUpload } from './actions'
-import { backend } from './backend'
+import { backend, type DragEvent } from './backend'
 import { tell, useApp } from './store'
 
 /** What to do with files dropped on a place with data-take. */
 export const takers = new Map<string, (paths: string[]) => void>()
+
+/** Set while a drag that began in the app goes on outside the window. It may come back. */
+export const ours: { take: ((e: DragEvent) => void) | null } = { take: null }
 
 let over: HTMLElement | null = null
 
@@ -22,6 +25,7 @@ export function mark(next: HTMLElement | null) {
 
 export function watchDrags() {
   backend.onDrag((e) => {
+    if (ours.take) return ours.take(e)
     const { device, info, question, hostKey, login, password } = useApp.getState()
     if (e.type === 'leave' || !device || !info || question || hostKey || login || password) return mark(null)
     const place = document.elementFromPoint(e.x, e.y)?.closest<HTMLElement>('[data-drop], [data-take]') ?? null

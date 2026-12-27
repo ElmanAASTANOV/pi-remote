@@ -1,7 +1,11 @@
+pub mod backup;
 pub mod bluetooth;
 pub mod clock;
 pub mod copying;
 pub mod devices;
+pub mod download;
+#[cfg(target_os = "macos")]
+pub mod dragging;
 pub mod files;
 pub mod firewall;
 pub mod keychain;
@@ -19,6 +23,7 @@ pub mod system;
 pub mod terminal;
 pub mod tools;
 pub mod trash;
+pub mod unpack;
 pub mod update;
 pub mod upload;
 pub mod users;
@@ -66,6 +71,8 @@ struct App {
     connected: Mutex<HashMap<String, Device>>,
     terminals: Terminals,
     uploads: Mutex<HashMap<u32, Arc<Job>>>,
+    /// Files dragged out that macOS still waits for.
+    wanted: Mutex<HashMap<u32, std::sync::mpsc::Sender<Option<String>>>>,
     /// Running streams of readings for the System Monitor.
     watches: Mutex<HashMap<u32, Arc<Job>>>,
     /// For sudo, per device. Never written to disk.
@@ -514,6 +521,19 @@ async fn choose_files(handle: AppHandle, folders: bool) -> Result<Vec<PathBuf>, 
     blocking(move || parcel::choose(&handle, folders)).await
 }
 
+/// A folder on this computer to save something in.
+#[tauri::command]
+async fn choose_folder(handle: AppHandle) -> Result<Option<PathBuf>, SshError> {
+    #[cfg(target_os = "macos")]
+    {
+        let (tell, chosen) = std::sync::mpsc::channel();
+        handle.run_on_main_thread(move || drop(tell.send(parcel::choose_folder()))).map_err(|e| SshError::other(e.to_string()))?;
+        blocking(move || chosen.recv().unwrap_or_default()).await
+    }
+    #[cfg(not(target_os = "macos"))]
+    blocking(move || parcel::choose_folder(&handle)).await
+}
+
 #[tauri::command]
 async fn bluetooth(app: State<'_, App>, id: String, run_as: Option<String>) -> Result<String, SshError> {
     on_device(app, id, run_as, |ssh, d| ssh.bluetooth(d)).await
@@ -787,6 +807,158 @@ async fn peek(app: State<'_, App>, id: String, run_as: Option<String>, path: Str
     on_device(app, id, run_as, move |ssh, d| ssh.peek(d, &path, most, whole)).await.map(tauri::ipc::Response::new)
 }
 
+/// So does a download.
+#[tauri::command]
+async fn download(app: State<'_, App>, id: String, run_as: Option<String>, request: download::DownloadRequest, progress: Channel<(u64, u64)>) -> Result<download::Downloaded, SshError> {
+    let job = Arc::new(Job::default());
+    let number = request.download;
+    app.uploads.lock().unwrap().insert(number, Arc::clone(&job));
+    let result = on_device(app.clone(), id, run_as, move |ssh, d| ssh.download(d, &job, &request, |done, total| drop(progress.send((done, total))))).await;
+    app.uploads.lock().unwrap().remove(&number);
+    result
+}
+
+/// What the page about backups shows.
+#[derive(serde::Serialize)]
+struct Backups {
+    plan: backup::Plan,
+    /// The folder on this computer that holds them.
+    place: PathBuf,
+    runs: Vec<backup::Run>,
+    size: u64,
+    /// The folder you chose is not there, maybe because its disk is not plugged in.
+    gone: bool,
+}
+
+fn read_plans(app: &App) -> Result<HashMap<String, backup::Plan>, SshError> {
+    match fs::read(app.data.join("backups.json")) {
+        Ok(text) => serde_json::from_slice(&text).map_err(|e| SshError::other(format!("Can't read the settings of the backups: {e}"))),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(HashMap::new()),
+        Err(e) => Err(SshError::other(format!("Can't read the settings of the backups: {e}"))),
+    }
+}
+
+fn vault(app: &App, id: &str) -> Result<(backup::Plan, backup::Vault), SshError> {
+    let plan = read_plans(app)?.remove(id).unwrap_or_default();
+    let vault = backup::Vault::new(&plan, &app.data, id);
+    Ok((plan, vault))
+}
+
+#[tauri::command]
+async fn backups(app: State<'_, App>, id: String) -> Result<Backups, SshError> {
+    let (plan, vault) = vault(&app, &id)?;
+    let gone = plan.to.as_ref().is_some_and(|to| !to.is_dir());
+    blocking(move || Ok(Backups { runs: vault.runs()?, size: vault.size(), place: vault.0, plan, gone })).await?
+}
+
+#[tauri::command]
+fn set_backup_plan(app: State<App>, id: String, plan: backup::Plan) -> Result<(), SshError> {
+    let mut all = read_plans(&app)?;
+    all.insert(id, plan);
+    let text = serde_json::to_vec_pretty(&all).map_err(|e| SshError::other(e.to_string()))?;
+    private_write(&app.data.join("backups.json"), &text).map_err(|e| SshError::other(format!("Can't save the settings of the backups: {e}")))
+}
+
+/// `upload` is the number under which stop_upload ends it.
+#[tauri::command]
+async fn back_up(app: State<'_, App>, id: String, run_as: Option<String>, upload: u32, progress: Channel<(u64, u64)>) -> Result<backup::Run, SshError> {
+    let (plan, vault) = vault(&app, &id)?;
+    if plan.to.as_ref().is_some_and(|to| !to.is_dir()) {
+        return Err(SshError::new(ErrorKind::Missing, "The folder for the backups is not there right now. If it is on a disk, plug the disk in."));
+    }
+    let job = Arc::new(Job::default());
+    app.uploads.lock().unwrap().insert(upload, Arc::clone(&job));
+    let result = on_device(app.clone(), id, run_as, move |ssh, d| ssh.back_up(d, &job, &vault, &plan, |done, total| drop(progress.send((done, total))))).await;
+    app.uploads.lock().unwrap().remove(&upload);
+    result
+}
+
+#[tauri::command]
+async fn backup_folder(app: State<'_, App>, id: String, at: u64, path: String) -> Result<Vec<backup::Shown>, SshError> {
+    let (_, vault) = vault(&app, &id)?;
+    blocking(move || vault.folder(at, &path)).await?
+}
+
+#[tauri::command]
+async fn save_from_backup(app: State<'_, App>, id: String, at: u64, paths: Vec<String>, to: PathBuf) -> Result<download::Downloaded, SshError> {
+    let (_, vault) = vault(&app, &id)?;
+    blocking(move || vault.save_here(at, &paths, &to)).await?
+}
+
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+async fn put_back_from_backup(app: State<'_, App>, id: String, run_as: Option<String>, at: u64, path: String, upload: u32, progress: Channel<(u64, u64)>) -> Result<Option<String>, SshError> {
+    let (_, vault) = vault(&app, &id)?;
+    let job = Arc::new(Job::default());
+    app.uploads.lock().unwrap().insert(upload, Arc::clone(&job));
+    let result = on_device(app.clone(), id, run_as, move |ssh, d| ssh.put_back_from(d, &job, &vault, at, &path, |done, total| drop(progress.send((done, total))))).await;
+    app.uploads.lock().unwrap().remove(&upload);
+    result
+}
+
+#[tauri::command]
+async fn delete_backup(app: State<'_, App>, id: String, at: u64) -> Result<(), SshError> {
+    let (_, vault) = vault(&app, &id)?;
+    blocking(move || vault.delete(at)).await?
+}
+
+/// Shows files on this computer in the Finder or the like.
+#[tauri::command]
+fn show_in_finder(paths: Vec<PathBuf>) {
+    let paths: Vec<PathBuf> = paths.into_iter().filter(|p| p.is_absolute()).collect();
+    let _ = system::show_files(&paths);
+}
+
+/// macOS wants a file that was dragged out. The page puts it in its line, fetches it and then calls `dragged_out`.
+#[cfg(target_os = "macos")]
+#[derive(Clone, serde::Serialize)]
+struct Wanted {
+    key: u32,
+    drag: u32,
+    number: usize,
+    path: PathBuf,
+}
+
+/// Only the Mac can be promised a file that is not here yet.
+#[cfg(not(target_os = "macos"))]
+#[tauri::command]
+fn drag_out() -> bool {
+    false
+}
+
+/// Goes on with a drag of the page outside the window. False if there is nothing to go on with.
+#[cfg(target_os = "macos")]
+#[tauri::command]
+async fn drag_out(webview: tauri::WebviewWindow, drag: u32, items: Vec<dragging::Item>) -> bool {
+    let handle = webview.app_handle().clone();
+    let (tell, began) = std::sync::mpsc::channel();
+    let asked = webview.with_webview(move |view| {
+        let ended = handle.clone();
+        let fetch: dragging::Fetch = Arc::new(move |number, path| {
+            use std::sync::atomic::AtomicU32;
+            static KEYS: AtomicU32 = AtomicU32::new(1);
+            let key = KEYS.fetch_add(1, Ordering::Relaxed);
+            let (tell, done) = std::sync::mpsc::channel();
+            let app = handle.state::<App>();
+            app.wanted.lock().unwrap().insert(key, tell);
+            handle.emit("wanted", Wanted { key, drag, number, path }).map_err(|e| e.to_string())?;
+            done.recv().map_err(|_| "Pi Remote started again".to_string())?.map_or(Ok(()), Err)
+        });
+        // SAFETY: this is the web view of the window, and it is a view of macOS.
+        let view = unsafe { objc2::rc::Retained::retain(view.inner().cast::<objc2_app_kit::NSView>()) };
+        let _ = tell.send(view.is_some_and(|v| dragging::start(v, &items, fetch, Box::new(move || drop(ended.emit("drag-over", ()))))));
+    });
+    asked.is_ok() && blocking(move || began.recv().unwrap_or(false)).await.unwrap_or(false)
+}
+
+/// The file with this key is where macOS wanted it, or the error says why not.
+#[tauri::command]
+fn dragged_out(app: State<App>, key: u32, error: Option<String>) {
+    if let Some(waiting) = app.wanted.lock().unwrap().remove(&key) {
+        let _ = waiting.send(error);
+    }
+}
+
 #[tauri::command]
 fn stop_upload(app: State<App>, upload: u32) {
     let job = app.uploads.lock().unwrap().get(&upload).cloned();
@@ -799,6 +971,7 @@ fn stop_upload(app: State<App>, upload: u32) {
 #[tauri::command]
 fn screen_started(app: State<App>) {
     app.terminals.close_all();
+    app.wanted.lock().unwrap().clear();
     app.uploads.lock().unwrap().values().for_each(|job| job.stop());
     app.watches.lock().unwrap().values().for_each(|job| job.stop());
     app.unsaved.store(false, Ordering::Relaxed);
@@ -950,6 +1123,7 @@ pub fn run() {
                 connected: Mutex::default(),
                 terminals: Terminals::default(),
                 uploads: Mutex::default(),
+                wanted: Mutex::default(),
                 watches: Mutex::default(),
                 passwords: Mutex::default(),
                 keychain: Keychain::new(service),
@@ -966,7 +1140,7 @@ pub fn run() {
             set_unsaved, quit, trash, delete_forever, list_trash, put_back, empty_trash, upload, stop_upload,
             bluetooth, search_bluetooth, change_bluetooth, pair_bluetooth, show_bluetooth, tell_watch, watch, stop_watch, process_details, process_log, end_processes, wifi, wifi_details, wifi_password, edit_wifi, save_wifi, set_wifi_password, change_wifi, join_wifi,
             users, add_user, set_user_password, set_admin, delete_user, time_facts, set_time_zone, set_auto_time, set_clock, power, came_back, firewall, set_firewall, tool, watch_tool, mac_keys, save_text, speed, try_speed, test_speed, settle_speed, space, give_password, screen_started, save_wallpaper, load_wallpaper,
-            look, set_look, stoker_state, stoker_install, stoker_uninstall, stoker_call, stoker_watch, stoker_logs, folder_size, open_web, look_at_files, choose_files,
+            look, set_look, stoker_state, stoker_install, stoker_uninstall, stoker_call, stoker_watch, stoker_logs, folder_size, open_web, look_at_files, choose_files, choose_folder, download, show_in_finder, drag_out, dragged_out, backups, set_backup_plan, back_up, backup_folder, save_from_backup, put_back_from_backup, delete_backup,
             update::app_version, update::look_for_update, update::install_update, update::restart_app
         ])
         .build(tauri::generate_context!())

@@ -10,6 +10,10 @@ export const isMac = SYSTEM === 'mac'
 
 /** What the app calls the computer it runs on: "this Mac" or "this computer". */
 export const COMPUTER = isMac ? 'Mac' : 'computer'
+/** What shows a file in its folder. */
+export const SHOW_FILE = { mac: 'Show in Finder', linux: 'Open its folder', windows: 'Show in Explorer' }[SYSTEM]
+/** Why some of the files of a device can't be saved here. */
+export const CANT_KEEP = { mac: "A Mac can't keep two names that differ only in capital letters.", linux: "This disk can't keep these names.", windows: "Windows can't keep links, some special characters, or two names that differ only in capital letters." }[SYSTEM]
 /** Where the system keeps passwords, as in "Save it in …". */
 export const KEYCHAIN = { mac: "the Mac's keychain", linux: 'your keyring', windows: 'the Credential Manager of Windows' }[SYSTEM]
 
