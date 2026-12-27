@@ -1,0 +1,21 @@
+#!/bin/sh
+# Runs the tests of the desktop app against the SSH of the phone, in parts side by side. Needs the stand-in Pis: `pnpm fake-pi`.
+#
+# Left out are three that look at the system's `ssh`, which the phone does not have: its command line and process, the way it
+# takes a command as input, and hosts on the way to a device. tests/phone.rs covers signing in instead.
+cd "$(dirname "$0")/.."
+LOGS="$(mktemp -d)"
+trap 'rm -rf "$LOGS"' EXIT
+../scripts/with-rust cargo test --no-run || exit
+part() { ../scripts/with-rust cargo test --no-fail-fast "$@" -- --skip half_a_command_never_runs --skip a_host_on_the_way --skip signs_in_with_a_password_for_every_connection; }
+n=0; pids=
+for tests in "lib phone fake_pi login far_away backup" "files run_as trash_and_upload monitor clock download bluetooth power" "stoker speed wifi_and_users" "tools" "firewall"; do
+  n=$((n + 1)); names=
+  for t in $tests; do if [ "$t" = lib ]; then names="$names --lib"; else names="$names --test $t"; fi; done
+  # shellcheck disable=SC2086
+  part $names > "$LOGS/$n" 2>&1 & pids="$pids $!"
+done
+bad=0
+for p in $pids; do wait "$p" || bad=1; done
+grep -hE '^test result|FAILED|panicked' "$LOGS"/*
+[ "$bad" = 0 ] || { cat "$LOGS"/*; exit 1; }

@@ -1,0 +1,972 @@
+//! What the page can ask for. Each command has the name and the arguments it has in the desktop app, because both use
+//! src/backend.ts to call them. A test on the page side looks if one is missing.
+
+use crate::devices::{self, Device, RunAs};
+use crate::files::{Folder, Saved, TextFile};
+use crate::keychain::Keychain;
+use crate::phone::{self, Phone};
+use crate::monitor::Ended;
+use crate::parcel::{self, Parcel};
+use crate::ssh::{self, ErrorKind, HostKey, Settings, Snapshot, Ssh, SshError};
+use crate::terminal::{Event, Terminals};
+use crate::trash::{self, Failure, TrashItem, TrashResult, Trashed};
+use crate::upload::Job;
+use crate::wifi::{JoinEnd, NewNetwork, WifiEdit};
+use crate::{backup, bluetooth, copying, download, firewall, keys, private_write, speed, stoker};
+use std::collections::{HashMap, HashSet};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use tauri::ipc::{Channel, InvokeResponseBody};
+use tauri::State;
+
+/// Copies of files of the phone that wait for an upload, and files from the device on their way to Downloads.
+const PICKED: &str = "picked";
+const LEAVING: &str = "leaving";
+
+pub struct App {
+    ssh: Arc<Ssh>,
+    data: PathBuf,
+    cache: PathBuf,
+    phone: Phone,
+    /// Keys shown to the user and waiting for a yes.
+    offered_keys: Mutex<HashMap<String, HostKey>>,
+    connected: Mutex<HashMap<String, Device>>,
+    terminals: Terminals,
+    uploads: Mutex<HashMap<u32, Arc<Job>>>,
+    /// Running streams of readings for the System Monitor.
+    watches: Mutex<HashMap<u32, Arc<Job>>>,
+    /// For sudo, per device. Never written to disk.
+    passwords: Mutex<HashMap<String, String>>,
+    keychain: Keychain,
+    /// Whether to save the password a device is about to try, once it took it.
+    remember: Mutex<HashMap<String, bool>>,
+    /// Devices whose saved password did not work or could not be read. The app asks instead of trying it again.
+    stale: Mutex<HashSet<String>>,
+}
+
+impl App {
+    fn saved_file(&self) -> PathBuf {
+        self.data.join("devices.json")
+    }
+
+    fn snapshot_file(&self, id: &str) -> PathBuf {
+        self.data.join("snapshots").join(format!("{:016x}.txt", ssh::fnv1a(id)))
+    }
+
+    fn devices(&self) -> Result<Vec<Device>, String> {
+        devices::load_saved(&self.saved_file())
+    }
+
+    fn device(&self, id: &str) -> Result<Device, SshError> {
+        let all = self.devices().map_err(SshError::other)?;
+        all.into_iter().find(|d| d.id == id).ok_or_else(|| SshError::other("This device is no longer in the list"))
+    }
+}
+
+/// Runs blocking work off the main thread, so the screen never freezes.
+async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Result<T, SshError> {
+    tauri::async_runtime::spawn_blocking(work).await.map_err(|e| SshError::other(e.to_string()))
+}
+
+#[tauri::command]
+pub fn list_devices(app: State<App>) -> Result<Vec<Device>, String> {
+    app.devices()
+}
+
+#[tauri::command]
+pub fn add_device(app: State<App>, name: String, target: String, user: Option<String>, port: Option<u16>) -> Result<Device, String> {
+    let device = Device::saved(&name, &target, user.as_deref(), port)?;
+    let mut saved = devices::load_saved(&app.saved_file())?;
+    let device = devices::add(&mut saved, device);
+    devices::store_saved(&app.saved_file(), &saved)?;
+    Ok(device)
+}
+
+/// Where a connection goes and as whom, .
+#[tauri::command]
+pub async fn device_settings(app: State<'_, App>, id: String) -> Result<Settings, SshError> {
+    let device = app.device(&id)?;
+    let (ssh, keychain) = (Arc::clone(&app.ssh), app.keychain.clone());
+    blocking(move || {
+        let password = keychain.has(&id).map_err(SshError::other)?;
+        Ok(Settings { password, ..ssh.settings(&device)? })
+    })
+    .await?
+}
+
+#[tauri::command]
+pub async fn saved_password(app: State<'_, App>, id: String) -> Result<Option<String>, SshError> {
+    let keychain = app.keychain.clone();
+    blocking(move || keychain.get(&id)).await?.map_err(SshError::other)
+}
+
+/// Changes how to reach a device. Without a `password` the saved one stays, an empty one deletes it.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn edit_device(
+    app: State<'_, App>, id: String, name: String, target: String, user: Option<String>, port: Option<u16>, password: Option<String>,
+) -> Result<(), SshError> {
+    if password.as_ref().is_some_and(|p| p.contains(['\n', '\r', '\0'])) {
+        return Err(SshError::other("A password can't contain a line break"));
+    }
+    let old = app.device(&id)?;
+    let (ssh, keychain, before) = (Arc::clone(&app.ssh), app.keychain.clone(), old.clone());
+    let new = blocking(move || {
+        let new = before.changed(&name, &target, user.as_deref(), port).map_err(SshError::other)?;
+        match password.as_deref() {
+            Some("") => keychain.delete(&before.id),
+            Some(password) => keychain.save(&before.id, password),
+            None => Ok(()),
+        }
+        .map_err(SshError::other)?;
+        // The id stays the same, so a connection that is still open would lead to the old place.
+        ssh.forget(&before.id);
+        ssh.disconnect(&before);
+        Ok::<_, SshError>(new)
+    })
+    .await??;
+    app.stale.lock().unwrap().remove(&id);
+    app.remember.lock().unwrap().remove(&id);
+    if !new.same_place(&old) {
+        let _ = fs::remove_file(app.snapshot_file(&id)); // the values of another device, maybe
+    }
+    let mut saved = devices::load_saved(&app.saved_file()).map_err(SshError::other)?;
+    let place = saved.iter().position(|d| d.id == id);
+    let place = place.ok_or_else(|| SshError::other("This device is no longer in the list"))?;
+    saved[place] = new;
+    devices::store_saved(&app.saved_file(), &saved).map_err(SshError::other)
+}
+
+/// Takes a device off the list and drops its saved copy and password. The device itself is not touched.
+#[tauri::command]
+pub fn remove_device(app: State<App>, id: String) -> Result<(), String> {
+    let mut saved = devices::load_saved(&app.saved_file())?;
+    saved.retain(|d| d.id != id);
+    devices::store_saved(&app.saved_file(), &saved)?;
+    app.ssh.forget(&id);
+    let _ = fs::remove_file(app.snapshot_file(&id));
+    app.keychain.delete(&id)
+}
+
+/// The last known values, so the desktop can fill before the device answers.
+#[tauri::command]
+pub fn saved_snapshot(app: State<App>, id: String) -> Option<Snapshot> {
+    let file = app.snapshot_file(&id);
+    let text = fs::read_to_string(&file).ok()?;
+    let taken = fs::metadata(&file).ok()?.modified().ok()?;
+    let taken_at = taken.duration_since(std::time::UNIX_EPOCH).ok()?.as_millis() as u64;
+    Some(Snapshot { text, taken_at, elapsed_ms: 0, trouble: None })
+}
+
+#[tauri::command]
+pub async fn read_device(app: State<'_, App>, id: String) -> Result<Snapshot, SshError> {
+    let device = app.device(&id)?;
+    let (ssh, keychain, target) = (Arc::clone(&app.ssh), app.keychain.clone(), device.clone());
+    let look_up = !app.ssh.logins.has(&id) && !app.stale.lock().unwrap().contains(&id);
+    let (result, unreadable) = blocking(move || {
+        let saved = if look_up { keychain.get(&target.id) } else { Ok(None) };
+        let unreadable = saved.is_err();
+        if let Ok(Some(password)) = saved {
+            if let Err(e) = ssh.sign_in_with(&target, &password) {
+                return (Err(e), true);
+            }
+        }
+        (ssh.probe(&target), unreadable)
+    })
+    .await?;
+    if unreadable {
+        app.stale.lock().unwrap().insert(id.clone());
+    }
+    let mut snapshot = result.map_err(|mut e| {
+        // Forget a wrong password at once, so nothing tries it again.
+        if e.kind == ErrorKind::NeedsLogin && app.ssh.logins.forget(&id) {
+            e.kind = ErrorKind::WrongPassword;
+            app.stale.lock().unwrap().insert(id.clone());
+            app.remember.lock().unwrap().remove(&id);
+        }
+        e
+    })?;
+    let remember = app.remember.lock().unwrap().remove(&id);
+    if let Some(remember) = remember {
+        let (keychain, id, password) = (app.keychain.clone(), id.clone(), app.ssh.logins.password(&id));
+        let done = blocking(move || match password.filter(|_| remember) {
+            Some(password) => keychain.save(&id, &password),
+            None => keychain.delete(&id),
+        });
+        snapshot.trouble = done.await?.err().map(|e| format!("Could not save the password. {e}."));
+    }
+    app.connected.lock().unwrap().insert(id.clone(), device);
+    if let Err(e) = private_write(&app.snapshot_file(&id), snapshot.text.as_bytes()) {
+        eprintln!("could not keep a copy of the settings: {e}");
+    }
+    Ok(snapshot)
+}
+
+/// Takes the password to sign in with. `read_device` then uses it, and saves it in the keychain if it worked and the
+/// user wants that. If not, it stays in memory until you disconnect or quit.
+#[tauri::command]
+pub async fn sign_in_with(app: State<'_, App>, id: String, password: String, remember: bool) -> Result<(), SshError> {
+    let device = app.device(&id)?;
+    let ssh = Arc::clone(&app.ssh);
+    blocking(move || ssh.sign_in_with(&device, &password)).await??;
+    app.stale.lock().unwrap().remove(&id);
+    app.remember.lock().unwrap().insert(id, remember);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn scan_host_key(app: State<'_, App>, id: String) -> Result<HostKey, SshError> {
+    let device = app.device(&id)?;
+    let ssh = Arc::clone(&app.ssh);
+    let key = blocking(move || ssh.scan_host_key(&device)).await??;
+    app.offered_keys.lock().unwrap().insert(id, key.clone());
+    Ok(key)
+}
+
+#[tauri::command]
+pub fn trust_host_key(app: State<App>, id: String) -> Result<(), String> {
+    let key = app.offered_keys.lock().unwrap().remove(&id).ok_or("There is no key waiting for this device")?;
+    key.trust().map_err(|e| format!("Can't save the host key: {e}"))
+}
+
+#[tauri::command]
+pub async fn disconnect(app: State<'_, App>, id: String) -> Result<(), SshError> {
+    app.passwords.lock().unwrap().remove(&id);
+    app.remember.lock().unwrap().remove(&id);
+    app.ssh.forget(&id);
+    let device = app.connected.lock().unwrap().remove(&id);
+    if let Some(device) = device {
+        let ssh = Arc::clone(&app.ssh);
+        blocking(move || ssh.disconnect(&device)).await?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn terminal_open(app: State<App>, id: String, run_as: Option<String>, cols: u16, rows: u16, events: Channel<InvokeResponseBody>) -> Result<u32, String> {
+    let device = app.device(&id).map_err(|e| e.message)?;
+    // A connection takes 10 sessions. The first terminals share it, more of them get their own, so files stay quick.
+    let shared = app.terminals.count() < 3;
+    let args = app.ssh.shell_args(&device, run_as.as_deref(), shared);
+    app.terminals.open(args, app.ssh.logins.env(&id), cols, rows, move |event| {
+        let _ = events.send(match event {
+            Event::Data(bytes) => InvokeResponseBody::Raw(bytes),
+            Event::Closed(code) => InvokeResponseBody::Json(format!("{{\"closed\":{code}}}")),
+        });
+    })
+}
+
+#[tauri::command]
+pub fn terminal_write(app: State<App>, terminal: u32, data: String) -> Result<(), String> {
+    app.terminals.write(terminal, data.as_bytes())
+}
+
+#[tauri::command]
+pub fn terminal_resize(app: State<App>, terminal: u32, cols: u16, rows: u16) {
+    app.terminals.resize(terminal, cols, rows)
+}
+
+#[tauri::command]
+pub fn terminal_close(app: State<App>, terminal: u32) {
+    app.terminals.close(terminal)
+}
+
+/// Runs one file action on a device, off the main thread.
+async fn on_device<T: Send + 'static>(
+    app: State<'_, App>,
+    id: String,
+    run_as: Option<String>,
+    work: impl FnOnce(&Ssh, &Device) -> Result<T, SshError> + Send + 'static,
+) -> Result<T, SshError> {
+    let mut device = app.device(&id)?;
+    let ssh = Arc::clone(&app.ssh);
+    // Any action may open the shared connection again after sleep, so make sure we close it on quit.
+    app.connected.lock().unwrap().insert(id.clone(), device.clone());
+    device.run_as = run_as.map(|user| RunAs { user, password: app.passwords.lock().unwrap().get(&id).cloned() });
+    blocking(move || work(&ssh, &device)).await?
+}
+
+#[tauri::command]
+pub async fn list_folder(app: State<'_, App>, id: String, run_as: Option<String>, path: String) -> Result<Folder, SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.list_folder(d, &path)).await
+}
+
+#[tauri::command]
+pub async fn new_file(app: State<'_, App>, id: String, run_as: Option<String>, folder: String, name: String) -> Result<(), SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.new_file(d, &folder, &name)).await
+}
+
+#[tauri::command]
+pub async fn new_folder(app: State<'_, App>, id: String, run_as: Option<String>, folder: String, name: String) -> Result<(), SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.new_folder(d, &folder, &name)).await
+}
+
+#[tauri::command]
+pub async fn move_items(app: State<'_, App>, id: String, run_as: Option<String>, folder: String, to: String, items: Vec<(String, String)>) -> Result<Vec<trash::Failure>, SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.move_items(d, &folder, &to, &items)).await
+}
+
+#[tauri::command]
+pub async fn rename(app: State<'_, App>, id: String, run_as: Option<String>, folder: String, from: String, to: String) -> Result<(), SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.rename(d, &folder, &from, &to)).await
+}
+
+#[tauri::command]
+pub async fn set_mode(app: State<'_, App>, id: String, run_as: Option<String>, path: String, mode: String) -> Result<(), SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.set_mode(d, &path, &mode)).await
+}
+
+#[tauri::command]
+pub async fn read_text(app: State<'_, App>, id: String, run_as: Option<String>, path: String) -> Result<TextFile, SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.read_text(d, &path)).await
+}
+
+#[tauri::command]
+pub async fn write_text(app: State<'_, App>, id: String, run_as: Option<String>, path: String, text: String, version: String, force: bool) -> Result<Saved, SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.write_text(d, &path, &text, &version, force)).await
+}
+
+#[tauri::command]
+pub async fn trash(app: State<'_, App>, id: String, run_as: Option<String>, folder: String, names: Vec<String>) -> Result<TrashResult, SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.trash(d, &folder, &names)).await
+}
+
+#[tauri::command]
+pub async fn delete_forever(app: State<'_, App>, id: String, run_as: Option<String>, folder: String, names: Vec<String>) -> Result<Vec<Failure>, SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.delete_forever(d, &folder, &names)).await
+}
+
+#[tauri::command]
+pub async fn list_trash(app: State<'_, App>, id: String, run_as: Option<String>) -> Result<Vec<TrashItem>, SshError> {
+    on_device(app, id, run_as, |ssh, d| ssh.list_trash(d)).await
+}
+
+#[tauri::command]
+pub async fn put_back(app: State<'_, App>, id: String, run_as: Option<String>, items: Vec<Trashed>) -> Result<Vec<Failure>, SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.put_back(d, &items)).await
+}
+
+#[tauri::command]
+pub async fn empty_trash(app: State<'_, App>, id: String, run_as: Option<String>, names: Option<Vec<String>>) -> Result<(), SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.empty_trash(d, names.as_deref())).await
+}
+
+/// Runs something that ends only when it is stopped or the connection breaks.
+async fn on_and_on(app: State<'_, App>, id: String, run_as: Option<String>, watch: u32, work: impl FnOnce(&Ssh, &Device, &Job) -> Result<(), SshError> + Send + 'static) -> Result<(), SshError> {
+    let job = Arc::new(Job::default());
+    app.watches.lock().unwrap().insert(watch, Arc::clone(&job));
+    let result = on_device(app.clone(), id, run_as, move |ssh, d| work(ssh, d, &job)).await;
+    app.watches.lock().unwrap().remove(&watch);
+    result
+}
+
+#[tauri::command]
+pub async fn watch(app: State<'_, App>, id: String, run_as: Option<String>, watch: u32, seconds: u32, readings: Channel<String>) -> Result<(), SshError> {
+    on_and_on(app, id, run_as, watch, move |ssh, d, job| ssh.watch(d, job, seconds, |text| drop(readings.send(text)))).await
+}
+
+#[tauri::command]
+pub async fn stoker_state(app: State<'_, App>, id: String) -> Result<stoker::State, SshError> {
+    on_device(app, id, None, |ssh, d| ssh.stoker_state(d)).await
+}
+
+#[tauri::command]
+pub async fn stoker_install(app: State<'_, App>, id: String, run_as: Option<String>) -> Result<stoker::State, SshError> {
+    on_device(app, id, run_as, |ssh, d| ssh.stoker_install(d)).await
+}
+
+#[tauri::command]
+pub async fn stoker_uninstall(app: State<'_, App>, id: String, run_as: Option<String>, everything: bool) -> Result<(), SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.stoker_uninstall(d, everything)).await
+}
+
+#[tauri::command]
+pub async fn stoker_call(app: State<'_, App>, id: String, run_as: Option<String>, request: serde_json::Value) -> Result<serde_json::Value, SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.stoker_call(d, &request)).await
+}
+
+#[tauri::command]
+pub async fn folder_size(app: State<'_, App>, id: String, run_as: Option<String>, folder: String) -> Result<u64, SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.folder_size(d, &folder)).await
+}
+
+#[tauri::command]
+pub async fn stoker_watch(app: State<'_, App>, id: String, watch: u32, seconds: u32, lists: Channel<serde_json::Value>) -> Result<(), SshError> {
+    on_and_on(app, id, None, watch, move |ssh, d, job| ssh.stoker_watch(d, job, seconds, |list| drop(lists.send(list)))).await
+}
+
+#[tauri::command]
+pub async fn stoker_logs(app: State<'_, App>, id: String, run_as: Option<String>, watch: u32, name: String, text: Channel<String>) -> Result<(), SshError> {
+    on_and_on(app, id, run_as, watch, move |ssh, d, job| ssh.stoker_logs(d, job, &name, |more| drop(text.send(more)))).await
+}
+
+/// `machine` is what `uname -m` says on the device.
+#[tauri::command]
+pub async fn look_at_files(paths: Vec<PathBuf>, machine: String) -> Result<Parcel, SshError> {
+    blocking(move || parcel::look_at(&paths, &machine)).await?
+}
+
+/// Goes into Downloads.
+#[tauri::command]
+pub async fn save_text(app: State<'_, App>, name: String, text: String) -> Result<PathBuf, SshError> {
+    let (phone, leaving) = (app.phone.clone(), app.cache.join(LEAVING));
+    blocking(move || {
+        let place = phone::fresh(&leaving).map_err(|e| SshError::other(e.to_string()))?;
+        let file = save_new(&place, &name, &text)?;
+        phone.keep(std::slice::from_ref(&file)).map_err(SshError::other)?;
+        let _ = fs::remove_dir_all(place);
+        Ok(file)
+    })
+    .await?
+}
+
+fn save_new(folder: &std::path::Path, name: &str, text: &str) -> Result<PathBuf, SshError> {
+    let plain: String = name.chars().map(|c| if c.is_ascii_alphanumeric() || " .-_".contains(c) { c } else { '-' }).collect();
+    let (stem, end) = plain.trim_start_matches('.').rsplit_once('.').map(|(s, e)| (s.to_string(), e.to_string())).unwrap_or((plain.clone(), "txt".into()));
+    for n in 1..1000 {
+        let file = folder.join(if n == 1 { format!("{stem}.{end}") } else { format!("{stem} {n}.{end}") });
+        match fs::File::create_new(&file) {
+            Ok(mut f) => return std::io::Write::write_all(&mut f, text.as_bytes()).map(|()| file).map_err(|e| SshError::other(format!("Could not save it: {e}"))),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(SshError::other(format!("Could not save it: {e}"))),
+        }
+    }
+    Err(SshError::other("Downloads holds too many files with this name"))
+}
+
+/// The front page of a device, or the page where Tailscale asks its owner to allow https. A device could make up any other link.
+fn may_open(address: &str) -> bool {
+    let plain = |s: &str, more: &[u8]| !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || more.contains(&b));
+    match address.strip_prefix("https://login.tailscale.com/") {
+        Some(page) => plain(page, b"/?=&-_."),
+        None => address.strip_prefix("http://").or(address.strip_prefix("https://")).is_some_and(|host| plain(host, b".-:[]")),
+    }
+}
+
+#[tauri::command]
+pub async fn bluetooth(app: State<'_, App>, id: String, run_as: Option<String>) -> Result<String, SshError> {
+    on_device(app, id, run_as, |ssh, d| ssh.bluetooth(d)).await
+}
+
+#[tauri::command]
+pub async fn search_bluetooth(app: State<'_, App>, id: String, run_as: Option<String>, watch: u32, readings: Channel<String>) -> Result<(), SshError> {
+    on_and_on(app, id, run_as, watch, move |ssh, d, job| ssh.search_bluetooth(d, job, |text| drop(readings.send(text)))).await
+}
+
+#[tauri::command]
+pub async fn change_bluetooth(app: State<'_, App>, id: String, run_as: Option<String>, what: String, address: String, name: String) -> Result<(), SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.change_bluetooth(d, &what, &address, &name)).await
+}
+
+#[tauri::command]
+pub async fn pair_bluetooth(app: State<'_, App>, id: String, run_as: Option<String>, watch: u32, address: String, steps: Channel<bluetooth::Step>) -> Result<(), SshError> {
+    on_and_on(app, id, run_as, watch, move |ssh, d, job| ssh.pair_bluetooth(d, job, &address, |step| drop(steps.send(step)))).await
+}
+
+/// Lets other devices see this one, and pair with it.
+#[tauri::command]
+pub async fn show_bluetooth(app: State<'_, App>, id: String, run_as: Option<String>, watch: u32, steps: Channel<bluetooth::Step>) -> Result<(), SshError> {
+    on_and_on(app, id, run_as, watch, move |ssh, d, job| ssh.show_bluetooth(d, job, |step| drop(steps.send(step)))).await
+}
+
+/// Answers a question of a pairing. Only one line, so that nobody can slip in a command of bluetoothctl behind it.
+#[tauri::command]
+pub fn tell_watch(app: State<App>, watch: u32, text: String) {
+    if let Some(job) = app.watches.lock().unwrap().get(&watch).filter(|_| !text.contains(char::is_control)) {
+        job.say(&text);
+    }
+}
+
+/// Runs one of the small scripts in tools.rs and returns what it prints. `input` is the text for those that take one.
+#[tauri::command]
+pub async fn tool(app: State<'_, App>, id: String, run_as: Option<String>, name: String, args: Vec<String>, input: Option<String>) -> Result<String, SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.tool(d, &name, &args, input.as_deref().unwrap_or_default())).await
+}
+
+/// For a device whose answers get lost on the way. See `loses_answers` in ssh.rs.
+#[tauri::command]
+pub async fn stop_marks(app: State<'_, App>, id: String, run_as: Option<String>) -> Result<(), SshError> {
+    on_device(app, id, run_as, |ssh, d| ssh.stop_marks(d)).await
+}
+
+/// The key of this phone. With `make` it first gets one.
+#[tauri::command]
+pub async fn mac_keys(app: State<'_, App>, id: String, make: bool) -> Result<keys::MacKeys, SshError> {
+    on_device(app, id, None, move |ssh, d| {
+        if make {
+            ssh.make_key(d)?;
+        }
+        ssh.mac_keys(d)
+    })
+    .await
+}
+
+/// The same for one that goes on until `stop_watch`.
+#[tauri::command]
+pub async fn watch_tool(app: State<'_, App>, id: String, run_as: Option<String>, watch: u32, name: String, args: Vec<String>, text: Channel<String>) -> Result<(), SshError> {
+    on_and_on(app, id, run_as, watch, move |ssh, d, job| ssh.watch_tool(d, job, &name, &args, |more| drop(text.send(more)))).await
+}
+
+#[tauri::command]
+pub fn stop_watch(app: State<App>, watch: u32) {
+    if let Some(job) = app.watches.lock().unwrap().get(&watch) {
+        job.stop();
+    }
+}
+
+#[tauri::command]
+pub async fn process_details(app: State<'_, App>, id: String, run_as: Option<String>, process: String) -> Result<String, SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.process_details(d, &process)).await
+}
+
+#[tauri::command]
+pub async fn process_log(app: State<'_, App>, id: String, run_as: Option<String>, kind: String, name: String) -> Result<String, SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.process_log(d, &kind, &name)).await
+}
+
+#[tauri::command]
+pub async fn end_processes(app: State<'_, App>, id: String, run_as: Option<String>, processes: Vec<String>, force: bool) -> Result<Ended, SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.end_processes(d, &processes, force)).await
+}
+
+#[tauri::command]
+pub async fn wifi(app: State<'_, App>, id: String, scan: bool) -> Result<String, SshError> {
+    on_device(app, id, None, move |ssh, d| ssh.wifi(d, scan)).await
+}
+
+#[tauri::command]
+pub async fn save_wifi(app: State<'_, App>, id: String, run_as: Option<String>, network: NewNetwork) -> Result<String, SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.save_wifi(d, &network)).await
+}
+
+#[tauri::command]
+pub async fn wifi_details(app: State<'_, App>, id: String, uuid: String) -> Result<String, SshError> {
+    on_device(app, id, None, move |ssh, d| ssh.wifi_details(d, &uuid)).await
+}
+
+#[tauri::command]
+pub async fn wifi_password(app: State<'_, App>, id: String, run_as: Option<String>, uuid: String) -> Result<String, SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.wifi_password(d, &uuid)).await
+}
+
+#[tauri::command]
+pub async fn edit_wifi(app: State<'_, App>, id: String, run_as: Option<String>, uuid: String, edit: WifiEdit, copy: bool) -> Result<String, SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.edit_wifi(d, &uuid, &edit, copy)).await
+}
+
+#[tauri::command]
+pub async fn set_wifi_password(app: State<'_, App>, id: String, run_as: Option<String>, uuid: String, password: String) -> Result<(), SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.set_wifi_password(d, &uuid, &password)).await
+}
+
+#[tauri::command]
+pub async fn change_wifi(app: State<'_, App>, id: String, run_as: Option<String>, what: String, uuid: String) -> Result<(), SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.change_wifi(d, &what, &uuid)).await
+}
+
+#[tauri::command]
+pub async fn join_wifi(app: State<'_, App>, id: String, run_as: Option<String>, uuid: String, stay: bool) -> Result<JoinEnd, SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.join_wifi(d, &uuid, stay)).await
+}
+
+#[tauri::command]
+pub async fn users(app: State<'_, App>, id: String) -> Result<String, SshError> {
+    on_device(app, id, None, |ssh, d| ssh.users(d)).await
+}
+
+#[tauri::command]
+pub async fn add_user(app: State<'_, App>, id: String, run_as: Option<String>, name: String, about: String, password: String, admin: bool) -> Result<(), SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.add_user(d, &name, &about, &password, admin)).await
+}
+
+#[tauri::command]
+pub async fn set_user_password(app: State<'_, App>, id: String, run_as: Option<String>, name: String, password: String) -> Result<(), SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.set_user_password(d, &name, &password)).await
+}
+
+#[tauri::command]
+pub async fn set_admin(app: State<'_, App>, id: String, run_as: Option<String>, name: String, admin: bool) -> Result<(), SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.set_admin(d, &name, admin)).await
+}
+
+#[tauri::command]
+pub async fn delete_user(app: State<'_, App>, id: String, run_as: Option<String>, name: String, with_files: bool, end_programs: bool) -> Result<(), SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.delete_user(d, &name, with_files, end_programs)).await
+}
+
+#[tauri::command]
+pub async fn time_facts(app: State<'_, App>, id: String, all: bool) -> Result<String, SshError> {
+    on_device(app, id, None, move |ssh, d| ssh.time_facts(d, all)).await
+}
+
+#[tauri::command]
+pub async fn set_time_zone(app: State<'_, App>, id: String, run_as: Option<String>, zone: String) -> Result<(), SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.set_time_zone(d, &zone)).await
+}
+
+#[tauri::command]
+pub async fn set_auto_time(app: State<'_, App>, id: String, run_as: Option<String>, on: bool) -> Result<(), SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.set_auto_time(d, on)).await
+}
+
+#[tauri::command]
+pub async fn set_clock(app: State<'_, App>, id: String, run_as: Option<String>, to: Option<String>) -> Result<(), SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.set_clock(d, to.as_deref())).await
+}
+
+/// Restarts the device or turns it off. Returns the number of its present start.
+#[tauri::command]
+pub async fn power(app: State<'_, App>, id: String, run_as: Option<String>, off: bool) -> Result<String, SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.power(d, off)).await
+}
+
+/// `count` also asks how many visitors the firewall sent away.
+#[tauri::command]
+pub async fn firewall(app: State<'_, App>, id: String, count: bool) -> Result<firewall::Firewall, SshError> {
+    on_device(app, id, None, move |ssh, d| ssh.firewall(d, count)).await
+}
+
+/// Ends once this phone has reached the device under the new rules, or once the old ones are back.
+#[tauri::command]
+pub async fn set_firewall(app: State<'_, App>, id: String, run_as: Option<String>, rules: firewall::Rules) -> Result<(), SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.set_firewall(d, rules)).await
+}
+
+#[tauri::command]
+pub async fn speed(app: State<'_, App>, id: String) -> Result<Option<speed::Speed>, SshError> {
+    on_device(app, id, None, |ssh, d| ssh.speed(d)).await
+}
+
+#[tauri::command]
+pub async fn try_speed(app: State<'_, App>, id: String, run_as: Option<String>, percent: u32) -> Result<String, SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.try_speed(d, percent)).await
+}
+
+#[tauri::command]
+pub async fn test_speed(app: State<'_, App>, id: String, run_as: Option<String>) -> Result<speed::Tested, SshError> {
+    on_device(app, id, run_as, |ssh, d| ssh.test_speed(d)).await
+}
+
+/// Ends a trial: "keep" for every start from now on, "drop" to forget it. "normal" also undoes what was kept.
+#[tauri::command]
+pub async fn settle_speed(app: State<'_, App>, id: String, run_as: Option<String>, how: String) -> Result<(), SshError> {
+    on_device(app, id, run_as, move |ssh, d| match how.as_str() {
+        "keep" => ssh.keep_speed(d),
+        "drop" => ssh.drop_trial(d),
+        "normal" => ssh.normal_speed(d),
+        _ => Err(SshError::other("The app does not know this")),
+    }).await
+}
+
+#[tauri::command]
+pub async fn came_back(app: State<'_, App>, id: String, before: String) -> Result<bool, SshError> {
+    on_device(app, id, None, move |ssh, d| ssh.came_back(d, &before)).await
+}
+
+/// What fills the disk that is mounted at `path`.
+#[tauri::command]
+pub async fn space(app: State<'_, App>, id: String, run_as: Option<String>, path: String) -> Result<String, SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.space(d, &path)).await
+}
+
+/// Checks the password with the device's sudo and, if it is right, keeps it in memory until you disconnect or quit.
+#[tauri::command]
+pub async fn give_password(app: State<'_, App>, id: String, run_as: String, password: String) -> Result<(), SshError> {
+    if password.contains(['\n', '\0']) {
+        return Err(SshError::other("A password can't contain a line break"));
+    }
+    let mut device = app.device(&id)?;
+    device.run_as = Some(RunAs { user: run_as, password: Some(password.clone()) });
+    let ssh = Arc::clone(&app.ssh);
+    blocking(move || ssh.script(&device, "\ntrue", &[], b"")).await??;
+    app.passwords.lock().unwrap().insert(id, password);
+    Ok(())
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UploadRequest {
+    upload: u32,
+    paths: Vec<PathBuf>,
+    folder: String,
+    create: bool,
+    replace: bool,
+}
+
+#[tauri::command]
+pub async fn upload(app: State<'_, App>, id: String, run_as: Option<String>, request: UploadRequest, progress: Channel<(u64, u64)>) -> Result<Vec<String>, SshError> {
+    let job = Arc::new(Job::default());
+    let UploadRequest { upload, paths, folder, create, replace } = request;
+    app.uploads.lock().unwrap().insert(upload, Arc::clone(&job));
+    let result = on_device(app.clone(), id, run_as, move |ssh, d| {
+        ssh.upload(d, &job, &paths, &folder, create, replace, |sent, total| drop(progress.send((sent, total))))
+    })
+    .await;
+    app.uploads.lock().unwrap().remove(&upload);
+    result
+}
+
+/// A copy counts as an upload, so that stop_upload ends it too.
+#[tauri::command]
+pub async fn copy_items(app: State<'_, App>, id: String, run_as: Option<String>, request: copying::CopyRequest, progress: Channel<(u64, u64)>) -> Result<Vec<trash::Failure>, SshError> {
+    let job = Arc::new(Job::default());
+    let copy = request.copy;
+    app.uploads.lock().unwrap().insert(copy, Arc::clone(&job));
+    let result = on_device(app.clone(), id, run_as, move |ssh, d| ssh.copy_items(d, &job, &request, |done, total| drop(progress.send((done, total))))).await;
+    app.uploads.lock().unwrap().remove(&copy);
+    result
+}
+
+#[tauri::command]
+pub async fn peek(app: State<'_, App>, id: String, run_as: Option<String>, path: String, most: u32, whole: bool) -> Result<tauri::ipc::Response, SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.peek(d, &path, most, whole)).await.map(tauri::ipc::Response::new)
+}
+
+/// So does a download.
+#[tauri::command]
+pub async fn download(app: State<'_, App>, id: String, run_as: Option<String>, request: download::DownloadRequest, progress: Channel<(u64, u64)>) -> Result<download::Downloaded, SshError> {
+    let job = Arc::new(Job::default());
+    let number = request.download;
+    let to = request.to.clone();
+    app.uploads.lock().unwrap().insert(number, Arc::clone(&job));
+    let result = on_device(app.clone(), id, run_as, move |ssh, d| ssh.download(d, &job, &request, |done, total| drop(progress.send((done, total))))).await;
+    app.uploads.lock().unwrap().remove(&number);
+    let (phone, done) = (app.phone.clone(), result?);
+    blocking(move || {
+        phone.keep(&done.paths).map_err(SshError::other)?;
+        let _ = fs::remove_dir_all(to);
+        Ok(done)
+    })
+    .await?
+}
+
+#[tauri::command]
+pub async fn choose_files(app: State<'_, App>, folders: bool) -> Result<Vec<PathBuf>, SshError> {
+    let (phone, picked) = (app.phone.clone(), app.cache.join(PICKED));
+    blocking(move || phone::fresh(&picked).map_err(|e| e.to_string()).and_then(|to| phone.pick(folders, to))).await?.map_err(SshError::other)
+}
+
+/// A phone has one place for this, Downloads. The files wait here until all of them arrived.
+#[tauri::command]
+pub fn choose_folder(app: State<App>) -> Result<Option<PathBuf>, SshError> {
+    phone::fresh(&app.cache.join(LEAVING)).map(Some).map_err(|e| SshError::other(e.to_string()))
+}
+
+#[tauri::command]
+pub async fn open_web(app: State<'_, App>, address: String) -> Result<(), SshError> {
+    if !may_open(&address) {
+        return Err(SshError::other("The app can't open this address"));
+    }
+    let phone = app.phone.clone();
+    blocking(move || phone.open_page(&address)).await?.map_err(SshError::other)
+}
+
+/// The web view keeps what was copied from the page.
+#[tauri::command]
+pub async fn pasted(app: State<'_, App>) -> Result<String, SshError> {
+    let phone = app.phone.clone();
+    blocking(move || phone.pasted()).await?.map_err(SshError::other)
+}
+
+#[tauri::command]
+pub async fn bars(app: State<'_, App>) -> Result<phone::Bars, SshError> {
+    let phone = app.phone.clone();
+    blocking(move || phone.bars()).await?.map_err(SshError::other)
+}
+
+#[tauri::command]
+pub async fn ground(app: State<'_, App>, dark: bool) -> Result<(), SshError> {
+    let phone = app.phone.clone();
+    blocking(move || phone.ground(dark)).await?.map_err(SshError::other)
+}
+
+#[tauri::command]
+pub async fn awake(app: State<'_, App>, on: bool) -> Result<(), SshError> {
+    let phone = app.phone.clone();
+    blocking(move || phone.awake(on)).await?.map_err(SshError::other)
+}
+
+#[tauri::command]
+pub async fn owner(app: State<'_, App>, why: String) -> Result<String, SshError> {
+    let phone = app.phone.clone();
+    blocking(move || phone.owner(&why)).await?.map_err(SshError::other)
+}
+
+#[tauri::command]
+pub fn report(line: String) {
+    if cfg!(debug_assertions) {
+        println!("{line}");
+    }
+}
+
+/// Android stops an app without asking it, so there is nothing to hold up.
+#[tauri::command]
+pub fn set_unsaved(unsaved: bool) {
+    let _ = unsaved;
+}
+
+/// What the page about backups shows.
+#[derive(serde::Serialize)]
+pub struct Backups {
+    plan: backup::Plan,
+    /// The folder on this computer that holds them.
+    place: PathBuf,
+    runs: Vec<backup::Run>,
+    size: u64,
+    /// The folder you chose is not there, maybe because its disk is not plugged in.
+    gone: bool,
+}
+
+fn read_plans(app: &App) -> Result<HashMap<String, backup::Plan>, SshError> {
+    match fs::read(app.data.join("backups.json")) {
+        Ok(text) => serde_json::from_slice(&text).map_err(|e| SshError::other(format!("Can't read the settings of the backups: {e}"))),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(HashMap::new()),
+        Err(e) => Err(SshError::other(format!("Can't read the settings of the backups: {e}"))),
+    }
+}
+
+fn vault(app: &App, id: &str) -> Result<(backup::Plan, backup::Vault), SshError> {
+    let plan = read_plans(app)?.remove(id).unwrap_or_default();
+    let vault = backup::Vault::new(&plan, &app.data, id);
+    Ok((plan, vault))
+}
+
+#[tauri::command]
+pub async fn backups(app: State<'_, App>, id: String) -> Result<Backups, SshError> {
+    let (plan, vault) = vault(&app, &id)?;
+    let gone = plan.to.as_ref().is_some_and(|to| !to.is_dir());
+    blocking(move || Ok(Backups { runs: vault.runs()?, size: vault.size(), place: vault.0, plan, gone })).await?
+}
+
+#[tauri::command]
+pub fn set_backup_plan(app: State<App>, id: String, plan: backup::Plan) -> Result<(), SshError> {
+    let mut all = read_plans(&app)?;
+    all.insert(id, plan);
+    let text = serde_json::to_vec_pretty(&all).map_err(|e| SshError::other(e.to_string()))?;
+    private_write(&app.data.join("backups.json"), &text).map_err(|e| SshError::other(format!("Can't save the settings of the backups: {e}")))
+}
+
+/// `upload` is the number under which stop_upload ends it.
+#[tauri::command]
+pub async fn back_up(app: State<'_, App>, id: String, run_as: Option<String>, upload: u32, progress: Channel<(u64, u64)>) -> Result<backup::Run, SshError> {
+    let (plan, vault) = vault(&app, &id)?;
+    if plan.to.as_ref().is_some_and(|to| !to.is_dir()) {
+        return Err(SshError::new(ErrorKind::Missing, "The folder for the backups is not there right now. If it is on a disk, plug the disk in."));
+    }
+    let job = Arc::new(Job::default());
+    app.uploads.lock().unwrap().insert(upload, Arc::clone(&job));
+    let result = on_device(app.clone(), id, run_as, move |ssh, d| ssh.back_up(d, &job, &vault, &plan, |done, total| drop(progress.send((done, total))))).await;
+    app.uploads.lock().unwrap().remove(&upload);
+    result
+}
+
+#[tauri::command]
+pub async fn backup_folder(app: State<'_, App>, id: String, at: u64, path: String) -> Result<Vec<backup::Shown>, SshError> {
+    let (_, vault) = vault(&app, &id)?;
+    blocking(move || vault.folder(at, &path)).await?
+}
+
+#[tauri::command]
+pub async fn save_from_backup(app: State<'_, App>, id: String, at: u64, paths: Vec<String>, to: PathBuf) -> Result<download::Downloaded, SshError> {
+    let (_, vault) = vault(&app, &id)?;
+    let phone = app.phone.clone();
+    blocking(move || {
+        let done = vault.save_here(at, &paths, &to)?;
+        phone.keep(&done.paths).map_err(SshError::other)?;
+        let _ = fs::remove_dir_all(to);
+        Ok(done)
+    })
+    .await?
+}
+
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn put_back_from_backup(app: State<'_, App>, id: String, run_as: Option<String>, at: u64, path: String, upload: u32, progress: Channel<(u64, u64)>) -> Result<Option<String>, SshError> {
+    let (_, vault) = vault(&app, &id)?;
+    let job = Arc::new(Job::default());
+    app.uploads.lock().unwrap().insert(upload, Arc::clone(&job));
+    let result = on_device(app.clone(), id, run_as, move |ssh, d| ssh.put_back_from(d, &job, &vault, at, &path, |done, total| drop(progress.send((done, total))))).await;
+    app.uploads.lock().unwrap().remove(&upload);
+    result
+}
+
+#[tauri::command]
+pub async fn delete_backup(app: State<'_, App>, id: String, at: u64) -> Result<(), SshError> {
+    let (_, vault) = vault(&app, &id)?;
+    blocking(move || vault.delete(at)).await?
+}
+
+#[tauri::command]
+pub fn stop_upload(app: State<App>, upload: u32) {
+    let job = app.uploads.lock().unwrap().get(&upload).cloned();
+    if let Some(job) = job {
+        job.stop();
+    }
+}
+
+/// Called when the screen side starts. After a reload its old shells and uploads have nobody watching them.
+#[tauri::command]
+pub fn screen_started(app: State<App>) {
+    app.terminals.close_all();
+    app.uploads.lock().unwrap().values().for_each(|job| job.stop());
+    app.watches.lock().unwrap().values().for_each(|job| job.stop());
+}
+
+fn saved_look(data: &Path) -> String {
+    fs::read_to_string(data.join("look")).unwrap_or_default()
+}
+
+#[tauri::command]
+pub fn look(app: State<App>) -> String {
+    saved_look(&app.data)
+}
+
+#[tauri::command]
+pub fn set_look(app: State<App>, look: String) -> Result<(), String> {
+    private_write(&app.data.join("look"), look.as_bytes()).map_err(|e| format!("Can't keep this choice: {e}"))
+}
+
+/// Keeps the user's own background picture. The screen side has already made it a JPEG of a sensible size.
+#[tauri::command]
+pub fn save_wallpaper(app: State<App>, request: tauri::ipc::Request) -> Result<(), String> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else { return Err("That is not a picture".into()) };
+    if !bytes.starts_with(&[0xff, 0xd8, 0xff]) || bytes.len() > 30_000_000 {
+        return Err("That is not a picture this app can use".into());
+    }
+    private_write(&app.data.join("wallpaper.jpg"), bytes).map_err(|e| format!("Can't keep the picture: {e}"))
+}
+
+#[tauri::command]
+pub fn load_wallpaper(app: State<App>) -> Result<tauri::ipc::Response, String> {
+    fs::read(app.data.join("wallpaper.jpg")).map(tauri::ipc::Response::new).map_err(|e| e.to_string())
+}
+
+impl App {
+    pub fn new(data: PathBuf, cache: PathBuf, phone: Phone) -> std::io::Result<Self> {
+        // Copies for an upload or a download that an earlier start left behind.
+        let _ = fs::remove_dir_all(cache.join(PICKED));
+        let _ = fs::remove_dir_all(cache.join(LEAVING));
+        Ok(App {
+            ssh: Arc::new(Ssh::new(None, data.join("ssh"))?),
+            keychain: Keychain::new(phone.clone(), data.join("passwords.json")),
+            phone,
+            cache,
+            data,
+            offered_keys: Mutex::default(),
+            connected: Mutex::default(),
+            terminals: Terminals::default(),
+            uploads: Mutex::default(),
+            watches: Mutex::default(),
+            passwords: Mutex::default(),
+            remember: Mutex::default(),
+            stale: Mutex::default(),
+        })
+    }
+}
+
+/// Which version this is.
+#[tauri::command]
+pub fn app_version() -> &'static str {
+    env!("CARGO_PKG_VERSION")
+}
