@@ -1,9 +1,11 @@
-# Runs for each pull request, and only there: finds out what it changes, looks for known security problems in what the app
-# is made of, tests, and builds the app as a trial. A release does none of this: see release.yml.
+# Runs for each pull request, and only there, one stage after the other: finds out what it changes, looks for known
+# security problems in what the app is made of, tests, and builds the app as a trial. After a failure the later stages do
+# not start. A release does none of this: see release.yml.
 #
 # Only what a pull request can break runs. The rest is skipped, which GitHub counts as passed. The ruleset of main waits for
 # these jobs by name. So each one is written out and has its own condition: a matrix, or a call to build.yml, that is
-# skipped as a whole would not report the names of its jobs, and the pull request would wait forever.
+# skipped as a whole would not report the names of its jobs, and the pull request would wait forever. The conditions with
+# `!failure()` let a stage run although one before it was skipped.
 name: Checks
 
 on:
@@ -62,8 +64,8 @@ jobs:
 
   screen:
     name: Screen
-    needs: changes
-    if: needs.changes.outputs.screen == 'true'
+    needs: [changes, audit]
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.screen == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -77,8 +79,8 @@ jobs:
 
   linux:
     name: Test on Linux
-    needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    needs: [changes, audit]
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.rust == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -87,8 +89,8 @@ jobs:
 
   windows:
     name: Test on Windows
-    needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    needs: [changes, audit]
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.rust == 'true' }}
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -97,8 +99,8 @@ jobs:
 
   macos:
     name: Test on macOS
-    needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    needs: [changes, audit]
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.rust == 'true' }}
     runs-on: macos-26-intel # Intel for the shorter queue, see build.yml
     timeout-minutes: 30
     steps:
@@ -107,8 +109,8 @@ jobs:
 
   pi:
     name: Test on a mock Pi
-    needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    needs: [changes, audit]
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.rust == 'true' }}
     runs-on: ubuntu-24.04-arm # Stoker is a program for ARM
     timeout-minutes: 45
     steps:
@@ -132,7 +134,8 @@ jobs:
 
   build:
     name: Build
-    needs: changes
+    needs: [changes, audit, screen, linux, windows, macos, pi]
+    if: ${{ !cancelled() && !failure() }}
     uses: ./.github/workflows/build.yml
     with:
       wanted: ${{ needs.changes.outputs.app == 'true' }}

@@ -20,7 +20,7 @@ permissions:
 jobs:
   mac:
     name: macOS
-    if: inputs.wanted
+    if: ${{ !cancelled() && !failure() && inputs.wanted }}
     # A Mac with an Intel chip, not macos-26: GitHub is short of those with an Apple chip, and cancels a job that gets none
     # in 15 minutes (actions/runner-images#15291). The app is still built for Apple chips. Temporary: once the shortage is
     # over, or GitHub retires its Intel Macs, set macos-26 or newer here and in checks.yml. Nothing else has to change.
@@ -56,7 +56,7 @@ jobs:
 
   linux:
     name: Linux
-    if: inputs.wanted
+    if: ${{ !cancelled() && !failure() && inputs.wanted }}
     runs-on: ubuntu-24.04
     # An app built here runs on every Linux with a C library at least this old: Ubuntu 22.04, Debian 12, Fedora 36.
     container: ubuntu:22.04
@@ -94,7 +94,7 @@ jobs:
 
   windows:
     name: Windows
-    if: inputs.wanted
+    if: ${{ !cancelled() && !failure() && inputs.wanted }}
     runs-on: windows-latest
     timeout-minutes: 45
     steps:

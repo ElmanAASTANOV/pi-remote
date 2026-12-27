@@ -482,7 +482,7 @@ Their Bluetooth is a stand-in for BlueZ, the Bluetooth service of Linux: it hear
 - `src/folders.ts` and `changes.ts`: what the app shows before the device has answered
 - `src/update.ts` and `src-tauri/src/update.rs`: look for a new version of the app and install it
 - `.github/workflows/release.yml`: publishes one, with the scripts next to `scripts/release`
-- `.github/workflows/checks.yml`: for every pull request, looks for known security problems in the packages, tests, and builds on the Mac, Linux and Windows. `scripts/changed-parts` says which of that a change needs
+- `.github/workflows/checks.yml`: for every pull request, looks for known security problems in the packages, then tests, then builds on the Mac, Linux and Windows. `scripts/changed-parts` says which of that a change needs
 - `src/ui/Files.tsx` and `src/ui/files/`: the Files window, its views and its sidebar. `src/kinds.ts` tells what a file is from its name, `src/arrange.ts` sorts and groups
 - `src/clipboard.ts` and `src/carry.ts`: copy, cut and paste, and dragging inside the app
 - `src/pins.ts`: the favourites
