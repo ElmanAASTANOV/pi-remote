@@ -1,0 +1,23 @@
+name: Test
+description: The tests of the app itself, on the system of this machine. Those with a mock Pi are in checks.yml
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/setup
+    - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      with:
+        workspaces: |
+          src-tauri
+          stoker
+    - if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        sudo apt-get update -qq
+        sudo apt-get install -y -qq --no-install-recommends dbus gnome-keyring libayatana-appindicator3-dev librsvg2-dev libwebkit2gtk-4.1-dev
+    - if: runner.os == 'Linux'
+      name: Test, with a keyring for the saved passwords
+      shell: bash
+      run: dbus-run-session -- sh -ec 'printf test | gnome-keyring-daemon --unlock --components=secrets >/dev/null; scripts/tell-why cargo test --manifest-path src-tauri/Cargo.toml --lib --bins'
+    - if: runner.os != 'Linux'
+      shell: bash
+      run: scripts/tell-why cargo test --manifest-path src-tauri/Cargo.toml --lib --bins

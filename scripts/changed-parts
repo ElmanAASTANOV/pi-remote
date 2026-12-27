@@ -1,0 +1,12 @@
+#!/bin/sh
+# Says which parts of the app differ between two commits, for .github/workflows/checks.yml: changed-parts <old> <new>
+# A file that no line here knows counts for all parts, so that nothing goes untested by mistake.
+set -eu
+files=$(git -c core.quotePath=false diff --name-only --no-renames "$1" "$2")
+printf 'Changed files:\n%s\n' "$files" >&2
+# True if there is a file that the pattern does not name.
+beyond() { if printf '%s\n' "$files" | grep -qvE "^($1|)$"; then echo true; else echo false; fi; }
+TEXTS='[^/]*\.md|LICENSE|\.gitignore|\.github/CODEOWNERS|site/.*'
+echo "screen=$(beyond "$TEXTS|src-tauri/.*|stoker/.*|test/.*")"
+echo "rust=$(beyond "$TEXTS|src/.*|index\.html|vite\.config\.ts|tsconfig\.json")"
+echo "app=$(beyond "$TEXTS|test/.*|src-tauri/tests/.*")"
