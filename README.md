@@ -202,7 +202,7 @@ On Linux this makes an AppImage and a `.deb` in `src-tauri/target/release/bundle
 ### Android
 
 <p>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/phone-home-dark.webp"><img src="site/img/phone-home-light.webp" width="250" alt="The first page of the phone app: the board, processor, memory, storage and heat"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/phone-home-dark.webp"><img src="site/img/phone-home-light.webp" width="250" alt="The first page of the phone app: the board, processor, memory, storage and heat, and how often it reads them"></picture>
   <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/phone-services-dark.webp"><img src="site/img/phone-services-light.webp" width="250" alt="Three services on the phone, one of which starts again"></picture>
   <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/phone-firewall-dark.webp"><img src="site/img/phone-firewall-light.webp" width="250" alt="The firewall on the phone"></picture>
 </p>
@@ -218,7 +218,8 @@ The first release after 0.8.0 brings `Pi-Remote.apk` for phones with Android 10 
 - Passwords and the key are encrypted with a key from the Android Keystore. They go into no backup of the phone.
 - What you save from the Pi goes to Downloads, in the folder "Pi Remote".
 - Backups lie in the app's own part of the phone. If you remove the app, they go too.
-- Before a change that can do harm, the app also asks for your fingerprint or the code of the phone. You can turn this off under More, Look.
+- Home, System Monitor and Services read the Pi every 1, 2, 5, 10 or 30 seconds, or pause. One choice counts for all of them. The app reads only what you look at, and nothing while it is out of sight.
+- What can do harm waits 10 seconds before you can confirm it, such as restarting, shutting down, or turning SSH off. Then the app asks for your fingerprint or the code of the phone. You can turn the fingerprint off under More, Look.
 - The app does not look for new versions. To update it, install the newer APK over it. Devices, passwords and backups stay.
 - Some Wi-Fi loses the answers of newer systems, and then the app says "Your network loses its answers". Tap "Fix it". This adds one line to the SSH settings of the Pi, and the Pi takes it back if it does not help. The same switch is on the SSH page of both apps: "Works on every Wi-Fi".
 
