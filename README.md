@@ -417,8 +417,9 @@ One line for each change"                # 0.2.1 becomes 0.3.0, for new features
 pnpm release this                        # the number stays, if it was raised before
 ```
 
-Without a text, the titles of the commits since the last version say what is new. The workflow runs [all tests](#test-it), builds the app for the Mac, Linux and Windows, signs it, and puts the files on GitHub. That takes about 45 minutes. If a step fails, nobody gets the version. Run the failed jobs again, or repair it and publish a higher number.
+Without a text, the titles of the commits since the last version say what is new. The workflow builds the app for the Mac, Linux and Windows, signs it, and puts the files on GitHub. That takes about 20 minutes. If a step fails, nobody gets the version. Run the failed jobs again, or repair it and publish a higher number.
 
+- A release runs no tests. They run for each pull request and each push to `main`, so first see under Actions, Checks that those of the last commit passed.
 - The version is the number of the tag. The one in `package.json` and the files in `src-tauri` is only for what you build yourself.
 - A release made on GitHub is marked as a pre-release until its files are there. The app always looks at the newest full release, so a release without files would leave everybody without updates.
 - To try a version first, tick "Set as a pre-release" yourself. It gets its files too, but stays one, so nobody gets it as an update. Later, make it the latest release to give it to everybody.

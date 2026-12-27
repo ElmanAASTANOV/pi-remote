@@ -6,14 +6,8 @@ on:
   pull_request:
   merge_group:
   push:
-    branches: [main] # also fills the caches that pull requests start from
+    branches: [main] # the only test of what was pushed there directly. Also fills the caches that pull requests start from
   workflow_dispatch:
-  workflow_call: # by the release, which publishes what the builds leave
-    inputs:
-      version:
-        description: The version the builds get
-        type: string
-        required: true
 
 permissions:
   contents: read
@@ -92,5 +86,3 @@ jobs:
   build:
     name: Build
     uses: ./.github/workflows/build.yml
-    with:
-      version: ${{ inputs.version }}
