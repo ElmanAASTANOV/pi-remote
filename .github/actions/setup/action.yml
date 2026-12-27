@@ -1,0 +1,25 @@
+name: Set up
+description: Node, pnpm with the packages of the app, and what Rust needs to build Stoker for the Pi
+inputs:
+  rust:
+    description: Also get Rust ready
+    default: 'true'
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 24
+    - shell: bash
+      run: npm install --global pnpm@10 && pnpm install --frozen-lockfile
+    - if: inputs.rust == 'true'
+      shell: bash
+      run: |
+        if ! command -v rustup >/dev/null; then
+          curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.cargo/bin:$PATH"
+        fi
+        rustup toolchain install stable --profile minimal
+        rustup default stable
+        rustup target add arm-unknown-linux-musleabihf aarch64-unknown-linux-musl

@@ -1,0 +1,95 @@
+# Runs for every pull request, whatever it changes: the ruleset of main waits for these jobs by name, and one that never
+# starts would block the merge.
+name: Checks
+
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [main] # also fills the caches that pull requests start from
+  workflow_dispatch:
+  workflow_call: # by the release, which publishes what the builds leave
+    inputs:
+      version:
+        description: The version the builds get
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-checks-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  screen:
+    name: Screen
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+        with:
+          rust: 'false'
+      - run: pnpm check
+      - run: pnpm test
+      - run: pnpm build
+
+  test:
+    name: Test on ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: Linux, runner: ubuntu-24.04 }
+          - { system: Windows, runner: windows-latest }
+          - { system: macOS, runner: macos-latest }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
+        with:
+          workspaces: |
+            src-tauri
+            stoker
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends dbus gnome-keyring libayatana-appindicator3-dev librsvg2-dev libwebkit2gtk-4.1-dev
+      - if: runner.os == 'Linux'
+        name: Test, with a keyring for the saved passwords
+        run: dbus-run-session -- sh -ec 'printf test | gnome-keyring-daemon --unlock --components=secrets >/dev/null; cargo test --manifest-path src-tauri/Cargo.toml --lib --bins'
+      - if: runner.os != 'Linux'
+        run: cargo test --manifest-path src-tauri/Cargo.toml --lib --bins
+
+  pi:
+    name: Test on a mock Pi
+    runs-on: ubuntu-24.04-arm # Stoker is a program for ARM
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
+        with:
+          workspaces: |
+            src-tauri
+            stoker
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libayatana-appindicator3-dev librsvg2-dev libwebkit2gtk-4.1-dev
+      - run: test/fake-pi/up.sh
+      - run: cargo test --manifest-path src-tauri/Cargo.toml --test '*'
+      - name: The same without a shared connection, as on Windows
+        env:
+          PI_REMOTE_TEST_APART: 1
+        run: cargo test --manifest-path src-tauri/Cargo.toml --test fake_pi --test files --test login --test monitor --test power --test run_as --test tools --test trash_and_upload --test wifi_and_users
+      - run: scripts/test-stoker
+
+  build:
+    name: Build
+    uses: ./.github/workflows/build.yml
+    with:
+      version: ${{ inputs.version }}
