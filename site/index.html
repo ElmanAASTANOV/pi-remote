@@ -3,13 +3,55 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pi Remote</title>
-<meta name="description" content="A Mac app that opens a desktop for your Raspberry Pi over SSH. Files, backups, processes, Wi-Fi, Bluetooth, storage, a terminal, and your own apps kept running.">
-<meta property="og:title" content="Pi Remote">
-<meta property="og:description" content="A desktop for your Raspberry Pi, on your Mac, over SSH.">
-<meta property="og:image" content="img/share.png">
+<title>Pi Remote: a desktop for your Raspberry Pi over SSH</title>
+<meta name="description" content="See and control your Raspberry Pi from a Mac, Linux or Windows computer: files, processes, Wi-Fi, backups and a terminal in one free app, over SSH.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="__SITE_URL__/">
+<!-- For links in chats and on social networks. scripts/site fills in the address. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Pi Remote">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="__SITE_URL__/">
+<meta property="og:title" content="A desktop for your Raspberry Pi, over SSH">
+<meta property="og:description" content="Files, processes, Wi-Fi, backups, a firewall and a terminal for your Pi, in windows on your Mac, Linux or Windows computer. Free and open source.">
+<meta property="og:image" content="__SITE_URL__/img/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A Raspberry Pi Zero 2 W, connected over SSH to a desktop with windows">
+<meta name="twitter:card" content="summary_large_image">
+<!-- For search engines. Keep it true to what the page says. -->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Pi Remote",
+  "url": "__SITE_URL__/",
+  "image": "__SITE_URL__/img/share.png",
+  "screenshot": "__SITE_URL__/img/hero-light.webp",
+  "description": "See and control your Raspberry Pi from a Mac, Linux or Windows computer: files, processes, Wi-Fi, backups and a terminal in one free app, over SSH.",
+  "applicationCategory": "UtilitiesApplication",
+  "operatingSystem": "macOS, Windows 10, Windows 11, Linux",
+  "featureList": [
+    "Files of the Raspberry Pi in windows, with copy, paste and drag",
+    "Every process with its CPU, memory, network and ports",
+    "Wi-Fi and Bluetooth settings",
+    "Daily backups, with single files to put back",
+    "Terminal with tabs",
+    "Firewall and SSH keys, without locking yourself out",
+    "Your own Node apps and programs kept running",
+    "Scheduled jobs and cron",
+    "Storage map, disks and the 40 pins"
+  ],
+  "license": "https://opensource.org/license/mit",
+  "isAccessibleForFree": true,
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "downloadUrl": "https://github.com/ElmanAASTANOV/pi-remote/releases/latest",
+  "sameAs": "https://github.com/ElmanAASTANOV/pi-remote"
+}
+</script>
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="img/icon-small.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/icon-touch.png">
 <link rel="preload" href="fonts/familjen-grotesk.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -22,18 +64,18 @@
     <a href="#boards">Boards</a>
     <a href="#install">Install</a>
     <a href="#questions">Questions</a>
-    <a class="button small" href="Pi-Remote.dmg" download>Download</a>
+    <a class="button small" href="#install">Download</a>
   </nav>
 
   <div class="wide intro">
     <div>
-      <h1>A desktop for your Raspberry&nbsp;Pi, on your&nbsp;Mac</h1>
-      <p>Pi Remote connects over SSH and gives the Pi windows, a Dock and a menu bar. Your Mac draws all of it. Nothing gets installed on the Pi, unless you turn on Stoker to keep your apps running.</p>
+      <h1>A desktop for your Raspberry&nbsp;Pi, on your&nbsp;computer</h1>
+      <p>Pi Remote connects over SSH and gives the Pi windows, a Dock and a menu bar. Your computer draws all of it, on a Mac, Linux or Windows. Nothing gets installed on the Pi, unless you use a feature that needs it.</p>
       <p class="buttons">
-        <a class="button" href="Pi-Remote.dmg" download>Download for Mac</a>
-        <a class="button quiet needs-room" href="demo/index.html?open=Pi%20Zero%202" data-demo>Try it in the browser</a>
+        <a class="button" href="#install" data-download>Download</a>
+        <a class="button quiet needs-room" href="demo/?open=Pi%20Zero%202" data-demo>Try it in the browser</a>
       </p>
-      <p class="fine">Version 0.8.0, 6 MB, for Macs with an Apple chip</p>
+      <p class="fine"><span id="fits">For Macs with an Apple chip, and for Linux and Windows on Intel or AMD.</span> <a href="#install" id="others" hidden>Other systems</a></p>
       <p class="fine small-only">Open this page on a computer to try the app in the browser.</p>
     </div>
     <figure class="board">
@@ -50,7 +92,7 @@
         <img src="img/hero-light.webp" width="2880" height="1800" alt="The desktop of a Pi with three open windows: the System Monitor, Files and a Terminal">
       </picture>
       <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
-      <a class="start needs-room" href="demo/index.html?open=Pi%20Zero%202" data-demo><b>Click to use it</b>The real app, with a made-up Pi</a>
+      <a class="start needs-room" href="demo/?open=Pi%20Zero%202" data-demo><b>Click to use it</b>The real app, with a made-up Pi</a>
     </div>
   </div>
 </header>
@@ -58,9 +100,9 @@
 <main>
   <section class="ground facts">
     <div class="wide">
-      <div><strong>0</strong><p>programs installed on the Pi, unless you turn on Stoker. The app sends short shell scripts over SSH and reads what they print.</p></div>
+      <div><strong>0</strong><p>programs installed on the Pi to start with. The app sends short shell scripts over SSH and reads what they print. Only your own services, the firewall and scheduled jobs put something there, when you set them up.</p></div>
       <div><strong>1</strong><p>SSH key, the one you already use, or the password of your Pi. Devices come from your own SSH config, or you add them by hand.</p></div>
-      <div><strong>9 MB</strong><p>on your Mac. The app draws with the web view that macOS already has.</p></div>
+      <div><strong>9 MB</strong><p>on a Mac, and about 10 MB on Debian and Ubuntu. The app draws with the web view that the system already has.</p></div>
     </div>
     <p class="wide promise">Connecting only reads. Files, users, networks and processes change only when you say so.</p>
   </section>
@@ -89,8 +131,8 @@
 
         <article class="panel sea">
           <div class="words">
-            <h3>Files, as in Finder</h3>
-            <p>Look at a folder as icons, a list, columns or a gallery. Copy, cut and paste between folders, the desktop and USB disks, with the keys you know from the Mac. Drag files in from your Mac, and out again onto its desktop or into a mail. Press space to look into a picture.</p>
+            <h3>Files, as on your own computer</h3>
+            <p>Look at a folder as icons, a list, columns or a gallery. Copy, cut and paste between folders, the desktop and USB disks, with the keys you know. Drag files in from your computer, and save them back to it. On a Mac you can also drag them out, onto its desktop or into a mail. Press space to look into a picture.</p>
           </div>
           <picture><source media="(prefers-color-scheme: dark)" srcset="img/files-dark.webp"><img loading="lazy" src="img/files-light.webp" width="2000" height="1200" alt="A Files window with folders, disks in the sidebar and the details of a folder"></picture>
         </article>
@@ -106,10 +148,10 @@
         <article class="panel berry across flip">
           <div class="words">
             <h3>Change the Wi-Fi without losing the Pi</h3>
-            <p>A wrong network or address would cut you off. So the Pi tries it on its own and waits one minute for your Mac.</p>
+            <p>A wrong network or address would cut you off. So the Pi tries it on its own and waits one minute for your computer.</p>
             <ol class="trial">
               <li>The Pi joins the new network</li>
-              <li>Your Mac looks for it there</li>
+              <li>Your computer looks for it there</li>
               <li><b class="yes">Found</b> The Pi stays</li>
               <li><b class="no">Not found</b> The Pi goes back to the old network</li>
             </ol>
@@ -128,8 +170,8 @@
         <article class="panel sea across flip">
           <div class="words">
             <h3>Get yesterday's file back</h3>
-            <p>Back up the Pi to your Mac with one click, and then once a day by itself. Only files that changed travel, and each is kept once, so many backups take little room.</p>
-            <p>Open any of them like a folder. Put a single file back where it was, or save it to your Mac.</p>
+            <p>Back up the Pi to your computer with one click, and then once a day by itself while the app is open. Only files that changed travel, and each is kept once, so many backups take little room.</p>
+            <p>Open any of them like a folder. Put a single file back where it was, or save it to your computer.</p>
           </div>
           <picture><source media="(prefers-color-scheme: dark)" srcset="img/backup-dark.webp"><img loading="lazy" src="img/backup-light.webp" width="1800" height="1380" alt="The Backup page, with a list of backups and what was new in each"></picture>
         </article>
@@ -153,7 +195,7 @@
         <article class="panel berry across flip">
           <div class="words">
             <h3>Make SSH safer, without losing the way in</h3>
-            <p>Set up a key for your Mac with one click, then turn passwords off. A list shows every user, their keys and when they last came in, and one switch keeps somebody out.</p><p>The Pi tries each change for 30 seconds. If your Mac does not get in again, it takes the change back.</p>
+            <p>Set up a key for your computer with one click, then turn passwords off. A list shows every user, their keys and when they last came in, and one switch keeps somebody out.</p><p>The Pi tries each change for 30 seconds. If your computer does not get in again, it takes the change back.</p>
           </div>
           <picture><source media="(prefers-color-scheme: dark)" srcset="img/ssh-dark.webp"><img loading="lazy" src="img/ssh-light.webp" width="1800" height="1380" alt="The SSH page, with a lock between the Mac and the Pi"></picture>
         </article>
@@ -194,7 +236,7 @@
           <div class="words">
             <h3>Decide who gets in</h3>
             <p>Turn on the firewall, then open or close each port for your home network, Tailscale and the internet. Choose where each of your apps may go by itself.</p>
-            <p>You can't lock yourself out: if your Mac no longer reaches the Pi after a change, the Pi takes it back within 30 seconds.</p>
+            <p>You can't lock yourself out: if your computer no longer reaches the Pi after a change, the Pi takes it back within 30 seconds.</p>
           </div>
           <picture><source media="(prefers-color-scheme: dark)" srcset="img/firewall-dark.webp"><img loading="lazy" src="img/firewall-light.webp" width="1800" height="1380" alt="The firewall page: visitors from home, Tailscale and the internet in front of a wall, and the apps with their ports"></picture>
         </article>
@@ -226,12 +268,12 @@
             <li><i></i>backup.sh<small>saved</small></li>
             <li class="sent"><i></i>new-folder<small><span></span>waiting for the Pi</small></li>
           </ul>
-          <a class="button needs-room" href="demo/index.html?open=Pi%20Zero%202&amp;ping=800" data-demo>Try it with a delay of 0.8 seconds</a>
+          <a class="button needs-room" href="demo/?open=Pi%20Zero%202&amp;ping=800" data-demo>Try it with a delay of 0.8 seconds</a>
         </article>
       </div>
 
       <dl class="also">
-        <div><dt>Shells in tabs</dt><dd>⌘T opens a tab, ⌘N another window. Copy, paste and scroll as in any Mac terminal.</dd></div>
+        <div><dt>Shells in tabs</dt><dd>⌘T opens a tab, ⌘N another window. On Linux and Windows it is Ctrl+Shift+T and Ctrl+Shift+N.</dd></div>
         <div><dt>Other users</dt><dd>Open a window as root or as somebody else, without signing in again. Add, change and delete accounts.</dd></div>
         <div><dt>Saved networks</dt><dd>See the Wi-Fi password and all settings, or set up a network before it is in reach.</dd></div>
         <div><dt>Logs</dt><dd>All logs of the Pi in one place, live. Filter by service, time and how bad it is, or search and save them.</dd></div>
@@ -263,14 +305,29 @@
     <div class="wide">
       <div>
         <h2>Install it</h2>
-        <p>You need a Mac with an Apple chip and SSH access to the Pi.</p>
-        <p><a class="button" href="Pi-Remote.dmg" download>Download for Mac</a></p>
+        <p>You need SSH access to the Pi, and a computer with one of these:</p>
+        <fieldset class="systems">
+          <legend>Your system</legend>
+          <label><input type="radio" name="system" id="mac" checked><b>Mac</b><small>with an Apple chip</small></label>
+          <label><input type="radio" name="system" id="linux"><b>Linux</b><small>on a 64-bit Intel or AMD chip</small></label>
+          <label><input type="radio" name="system" id="windows"><b>Windows 10 or 11</b><small>on a 64-bit Intel or AMD chip</small></label>
+        </fieldset>
+        <p class="get for-mac"><a class="button" href="https://github.com/ElmanAASTANOV/pi-remote/releases/latest/download/Pi-Remote.dmg">Download for Mac</a><small>DMG, 6 MB</small></p>
+        <p class="get for-linux"><a class="button" href="https://github.com/ElmanAASTANOV/pi-remote/releases/latest/download/Pi-Remote.deb">Download for Debian and Ubuntu</a><small>deb, 5 MB</small></p>
+        <p class="get for-linux"><a class="button" href="https://github.com/ElmanAASTANOV/pi-remote/releases/latest/download/Pi-Remote.AppImage">Download for any Linux</a><small>AppImage, 85 MB, since it brings its own web view</small></p>
+        <p class="get for-windows"><a class="button" href="https://github.com/ElmanAASTANOV/pi-remote/releases/latest/download/Pi-Remote-Setup.exe">Download for Windows</a><small>Installer, 3 MB</small></p>
+        <p><a href="https://github.com/ElmanAASTANOV/pi-remote/releases/latest">What is new in this version</a></p>
       </div>
       <ol>
-        <li><h3>Drag the app into Applications</h3><p>Open the DMG file. Both are in its window.</p></li>
-        <li><h3>Allow it once</h3><p>This early version is not signed with an Apple Developer account, so macOS stops the first start. Click Done, then "Open Anyway" under System Settings, Privacy &amp; Security.</p></li>
-        <li><h3>Choose your Pi</h3><p>Hosts from your SSH config are in the list. For others, click "Add device". If the Pi does not know your SSH key, the app asks for your password. To go without one, run this once in the Mac's Terminal:</p>
-          <p class="code"><code id="command">ssh-copy-id pi@raspberrypi.local</code><button type="button" id="copy">Copy</button></p></li>
+        <li class="for-mac"><h3>Drag the app into Applications</h3><p>Open the DMG file. Both are in its window.</p></li>
+        <li class="for-mac"><h3>Allow it once</h3><p>This early version is not signed with an Apple Developer account, so macOS stops the first start. Click Done, then "Open Anyway" under System Settings, Privacy &amp; Security. If macOS asks whether the app may find devices on your local network, click Allow, or it can't reach your Pi.</p></li>
+        <li class="for-linux"><h3>Install the package, or start the AppImage</h3><p>On Debian 12, Ubuntu 22.04 or newer, run this in the folder with the deb file:</p>
+          <p class="code"><code>sudo apt install ./Pi-Remote.deb</code><button type="button" data-copy>Copy</button></p>
+          <p>The AppImage runs on any Linux at least as new as those. It needs no installation:</p>
+          <p class="code"><code>chmod +x Pi-Remote.AppImage &amp;&amp; ./Pi-Remote.AppImage</code><button type="button" data-copy>Copy</button></p></li>
+        <li class="for-windows"><h3>Open the installer</h3><p>This early version is not signed with a certificate, so Windows may warn about it. In that case click "More info", then "Run anyway".</p><p>The Windows version has been built and tested by machines, but nobody has tried it on a real PC yet. If something does not work, <a href="https://github.com/ElmanAASTANOV/pi-remote/issues">tell us on GitHub</a>.</p></li>
+        <li><h3>Choose your Pi</h3><p>Hosts from your SSH config are in the list. For others, click "Add device". If the Pi does not know your SSH key, the app asks for your password. To go without one, set up a key under Settings, SSH.<span class="not-windows"> Or run this once in a terminal:</span></p>
+          <p class="code not-windows"><code>ssh-copy-id pi@raspberrypi.local</code><button type="button" data-copy>Copy</button></p></li>
       </ol>
     </div>
   </section>
@@ -280,12 +337,12 @@
       <h2>Questions</h2>
       <div>
         <details><summary>Does it work with other Linux machines?</summary><p>Yes, with any Linux machine you reach over SSH. Debian and systems made from it, such as Ubuntu and Raspberry Pi OS, fit best. Very small systems such as Alpine have cut-down tools, so parts may not work there.</p></details>
-        <details><summary>Can I sign in with a password?</summary><p>Yes. The app tries your SSH key first. If the Pi does not take it, the app asks for your password. If <code>sudo</code> on the Pi wants one, the app asks for that too. It saves the first in the Mac's keychain if you like, where you can see, change or delete it. The one for <code>sudo</code> stays in memory until you disconnect.</p></details>
+        <details><summary>Can I sign in with a password?</summary><p>Yes. The app tries your SSH key first. If the Pi does not take it, the app asks for your password. If <code>sudo</code> on the Pi wants one, the app asks for that too. If you like, it saves the first in the Mac's keychain, your keyring on Linux or the Credential Manager of Windows, where you can see, change or delete it. The one for <code>sudo</code> stays in memory until you disconnect.</p></details>
         <details><summary>What is Stoker?</summary><p>A small program that keeps your own apps running on the Pi. It starts them with the Pi, starts them again when they fail, and tells the app how much CPU, memory, network and disk each one uses. The Service Manager installs it only after you agree, and can remove it again.</p></details>
         <details><summary>Does it act as root?</summary><p>Only when you ask it to, one window at a time, through <code>sudo</code>. The System Monitor also reads as root if <code>sudo</code> needs no password, to see all processes.</p></details>
-        <details><summary>What does it keep on my Mac?</summary><p>The list of devices and the last values it read, in a folder only you can open. Backups too, if you make any. They hold the passwords and keys of your Pi and are not encrypted. Your Pi's password goes into the Mac's keychain, if you let it. Wi-Fi and user passwords are never kept.</p></details>
+        <details><summary>What does it keep on my computer?</summary><p>The list of devices and the last values it read, in a folder only you can open. Backups too, if you make any. They hold the passwords and keys of your Pi and are not encrypted. Your Pi's password goes where your system keeps passwords, if you let it. Wi-Fi and user passwords are never kept.</p></details>
         <details><summary>What does a backup hold?</summary><p>The home folders, the system settings, your services and their data, the scheduled jobs, and a list of the programs you installed. You can add folders and leave others out. It is no copy of the whole memory card: to start with a new card, install the system first, then put your files back.</p></details>
-        <details><summary>Is there a version for Linux or Windows?</summary><p>Not to download yet. You can build one from the <a href="https://github.com/ElmanAASTANOV/pi-remote#linux-and-windows">source code</a>. The Linux one has been tried a little, the Windows one has never run on a real Windows.</p></details>
+        <details><summary>Is it the same on Linux and Windows?</summary><p>Nearly. The app looks the same everywhere, with Ctrl in place of ⌘. Dragging files out of the window works on the Mac only; elsewhere, right-click and choose "Save to this computer…". On Windows each action opens a connection of its own, so it takes a little longer, and if you turn SSH off from there, the app can't turn it on again. Both versions are new: the Linux one has been tried a little, the Windows one never on a real PC.</p></details>
         <details><summary>How do I get new versions?</summary><p>The app looks for one on GitHub when it starts, tells you what is new and asks. If you like, it updates by itself from then on. It installs only files signed with its own key.</p></details>
         <details><summary>What do I need for the Wi-Fi settings?</summary><p>NetworkManager on the device. Raspberry Pi OS uses it since version 12.</p></details>
         <details><summary>What has it been tested on?</summary><p>Mostly on Debian 12 and 13 in containers that act like a Pi, and so far only a little on a real Pi Zero W. Treat it as an early build.</p></details>
@@ -297,9 +354,9 @@
 <footer>
   <div class="wide">
     <h2>Give your Pi a desktop</h2>
-    <a class="button" href="Pi-Remote.dmg" download>Download for Mac</a>
+    <a class="button" href="#install" data-download>Download</a>
     <a href="https://github.com/ElmanAASTANOV/pi-remote">Source code on GitHub</a>
-    <p>Raspberry Pi is a trademark of Raspberry Pi Ltd. Mac and Finder are trademarks of Apple Inc. Pi Remote belongs to neither.</p>
+    <p>Raspberry Pi is a trademark of Raspberry Pi Ltd. Mac is a trademark of Apple Inc., Windows of Microsoft, Linux of Linus Torvalds. Pi Remote belongs to none of them.</p>
   </div>
 </footer>
 

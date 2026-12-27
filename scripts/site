@@ -1,13 +1,28 @@
 #!/bin/sh
-# Puts the website together in dist-site: the page, the app with made-up data to try, and the DMG of the newest release.
+# Puts the website together in dist-site: the page, and the app with made-up data to try. The downloads are links to
+# the newest release on GitHub, so a new version needs no new website.
+#
+#   SITE_URL=https://example.com/pi-remote scripts/site
+#
+# SITE_URL is the public address, a variable in GitHub's Actions settings. If it has a path, the page goes into a folder
+# of that name, so that a route such as example.com/pi-remote* finds every file. _headers stays on top, for Cloudflare.
 set -eu
 cd "$(dirname "$0")/.."
-FROM=https://github.com/ElmanAASTANOV/pi-remote/releases/latest/download
-VITE_DEMO=1 node_modules/.bin/vite build --base ./ --outDir dist-site/demo --emptyOutDir --logLevel warn
-cp -R site/. dist-site/
-curl -fsSL -o dist-site/Pi-Remote.dmg "$FROM/Pi-Remote.dmg" || { echo 'The newest release has no DMG, or GitHub did not answer.' >&2; exit 1; }
-# The page names the version and size of the DMG that lies next to it.
-VERSION=$(curl -fsSL "$FROM/latest.json" | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).version')
-SIZE=$((($(wc -c <dist-site/Pi-Remote.dmg) + 500000) / 1000000))
-sed "s/Version [0-9.]*, [0-9]* MB/Version $VERSION, $SIZE MB/" site/index.html >dist-site/index.html
-echo "The website is in dist-site"
+SITE_URL="${SITE_URL:-}"
+SITE_URL="${SITE_URL%/}"
+case "$SITE_URL" in
+  *[!A-Za-z0-9./:_~-]* | *..*) echo "SITE_URL has characters that don't belong there: $SITE_URL" >&2; exit 1 ;;
+  https://?* | http://127.0.0.1:*) ;;
+  *) echo 'SITE_URL has to be the https address of the page, such as https://example.com/pi-remote' >&2; exit 1 ;;
+esac
+rest="${SITE_URL#*://}"
+path="${rest#"${rest%%/*}"}" # "" or "/pi-remote"
+out="dist-site$path"
+
+rm -rf dist-site
+VITE_DEMO=1 node_modules/.bin/vite build --base ./ --outDir "$out/demo" --emptyOutDir --logLevel warn
+cp -R site/. "$out/"
+rm "$out/_headers"
+sed "s#__PATH__#$path#g" site/_headers >dist-site/_headers
+for file in index.html sitemap.xml; do sed "s#__SITE_URL__#$SITE_URL#g" "site/$file" >"$out/$file"; done
+echo "The website for $SITE_URL/ is in dist-site"

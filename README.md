@@ -203,7 +203,7 @@ To look at it without a Pi, run `pnpm dev:demo` and open http://127.0.0.1:1421. 
 
 ## Landing page
 
-The page is [`site/index.html`](site/index.html), with its styles in [`site/style.css`](site/style.css), its script in [`site/page.js`](site/page.js) and its pictures in [`site/img`](site/img). The demo and the download on it only work after a build: `pnpm site` puts everything together in `dist-site` and shows it at http://127.0.0.1:1422.
+The page is [`site/index.html`](site/index.html), with its styles in [`site/style.css`](site/style.css), its script in [`site/page.js`](site/page.js) and its pictures in [`site/img`](site/img). The demo on it only works after a build: `pnpm site` puts everything together in `dist-site` and shows it at http://127.0.0.1:1422/pi-remote/. The downloads are links to the newest release on GitHub.
 
 ## Use it
 
@@ -400,8 +400,8 @@ Settings, Firewall decides who gets in at each port of the Pi, and where its app
 | `pnpm release patch` | Let GitHub publish a new version, see [below](#publish-a-new-version). `minor` and `major` for larger changes |
 | `pnpm try` | Open the built app with the two mock Pis (needs Docker) |
 | `pnpm dev:demo` | Work on the screens in a browser with made-up data, at http://127.0.0.1:1421. `?open=Pi%20Zero%202` opens a device at once, `?ping=800` makes the line slow |
-| `pnpm site` | Build the landing page with the demo and the DMG of the newest release, and show it at http://127.0.0.1:1422 |
-| `pnpm site:build` | Only build it. `dist-site` then holds all a web server needs |
+| `pnpm site` | Build the landing page with the demo, and show it at http://127.0.0.1:1422/pi-remote/ |
+| `SITE_URL=https://example.com/pi-remote pnpm site:build` | Only build it, for that address. `dist-site` then holds all a web server needs |
 
 ## Publish a new version
 
@@ -424,7 +424,19 @@ Without a text, the titles of the commits since the last version say what is new
 - A release made on GitHub is marked as a pre-release until its files are there. The app always looks at the newest full release, so a release without files would leave everybody without updates.
 - To try a version first, tick "Set as a pre-release" yourself. It gets its files too, but stays one, so nobody gets it as an update. Later, make it the latest release to give it to everybody.
 - Only what is on `main` can become a release.
-- `pnpm site:build` then puts the landing page together with the new DMG. Upload `dist-site` to your web server yourself.
+- The last step puts the [landing page](#put-the-landing-page-online) online, as it is in that version. If only that step fails, the release is out all the same.
+
+### Put the landing page online
+
+The page is a Cloudflare Worker with static files, see [`wrangler.jsonc`](wrangler.jsonc). A push to `main` does not change it. Each release does, and for a change to the page alone there is Actions, Website, "Run workflow". It has to be set up once:
+
+1. In the settings of the repository, under Secrets and variables, Actions, add the secrets `CLOUDFLARE_API_TOKEN` (allowed to edit Workers scripts in the one account, nothing else) and `CLOUDFLARE_ACCOUNT_ID`, and the variable `SITE_URL`, such as `https://example.com/pi-remote`.
+2. Run the workflow once, so that Cloudflare has the Worker `pi-remote`.
+3. In Cloudflare, open that Worker, Settings, Domains & Routes, and add the route `example.com/pi-remote*`. Other routes of the domain stay as they are.
+
+The page has a `sitemap.xml` to hand in at Google Search Console and Bing Webmaster Tools. A `robots.txt` only counts at the top of the domain, so there is none here.
+
+### The key
 
 The key to sign with is `~/.tauri/pi-remote.key` on the Mac that made the first releases, and the secret `TAURI_SIGNING_PRIVATE_KEY` in the settings of the repository, under Secrets and variables, Actions. It is not in this repository. Keep a copy in a safe place: the app installs only updates signed with this key, so without it nobody gets an update again. Whoever has it can send updates to every user, and so can everybody who may push to the repository, because a workflow can use the secret. Pull requests from forks can't.
 
