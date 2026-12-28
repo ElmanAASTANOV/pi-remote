@@ -227,6 +227,107 @@ fn forwards_and_names_who_holds_a_port() {
 }
 
 #[test]
+fn changes_forwards_while_it_runs() {
+    let b = Bench::new("live-ports");
+    let service = TcpListener::bind("127.0.0.1:0").unwrap();
+    let to = service.local_addr().unwrap().port();
+    std::thread::spawn(move || service.incoming().flatten().for_each(|mut s| drop(s.write_all(b"hello"))));
+    let hello = |port: u16| {
+        let mut got = String::new();
+        let _ = TcpStream::connect(("127.0.0.1", port)).and_then(|mut s| s.read_to_string(&mut got));
+        got == "hello"
+    };
+    let (one, two) = (free_port(), free_port());
+    let config = |forward: Value| json!({ "name": "web", "runner": "program", "entry": "run.sh", "user": "pi", "forward": forward });
+    let save = |forward: Value| b.call(json!({ "do": "save", "config": config(forward) }));
+    b.add("web", "exec sleep 100", json!({ "forward": [{ "from": one, "to": to }] }));
+    b.ok(&["start", "web"]);
+    let pid = b.status("web")["pid"].clone();
+    assert!(hello(one) && !hello(two));
+    assert!(save(json!([{ "from": one, "to": to }, { "from": two, "to": to }]))["ok"].is_object());
+    assert!(hello(one) && hello(two));
+    // One that is taken changes nothing at all.
+    let taken = TcpListener::bind("[::]:0").unwrap();
+    let port = taken.local_addr().unwrap().port();
+    let no = save(json!([{ "from": one, "to": 9 }, { "from": port, "to": to }]));
+    assert!(no["error"]["message"].as_str().unwrap().contains("is taken by"), "{no}");
+    assert!(hello(one) && hello(two));
+    assert!(save(json!([]))["ok"].is_object());
+    assert!(!hello(one) && !hello(two));
+    let now = b.status("web");
+    assert_eq!((&now["pid"], &now["changed"]), (&pid, &json!(false)), "it never started over");
+}
+
+#[test]
+fn runs_an_app_in_several_copies() {
+    let b = Bench::new("copies");
+    let ports: Vec<u16> = (0..4).map(|_| free_port()).collect();
+    let config = |copies: &[u16]| json!({ "name": "web", "runner": "program", "entry": "run.sh", "user": "pi", "ports": [ports[0]], "copies": copies });
+    let save = |copies: &[u16]| b.call(json!({ "do": "save", "config": config(copies) }));
+    let copies = || b.status("web")["copies"].as_array().cloned().unwrap_or_default();
+    let running = || copies().iter().filter(|c| c["phase"] == "running").count();
+    b.add("web", "echo \"copy $PORT\"; exec sleep 100", json!({ "ports": [ports[0]], "copies": [ports[1], ports[2]] }));
+    b.ok(&["start", "web"]);
+    until("all three run", || running() == 3);
+    assert!(b.ok(&["logs", &format!("web.{}", ports[2])]).contains(&format!("copy {}", ports[2])));
+    assert_eq!(b.call(json!({ "do": "list" }))["ok"]["services"].as_array().unwrap().len(), 1, "it is still one service");
+    // Each copy has all its numbers, and those of the service are their sum.
+    let all = b.status("web");
+    for key in ["memory", "cpu_ms", "disk_read", "disk_write", "net_in", "net_out"] {
+        let each: Option<Vec<u64>> = all["copies"].as_array().unwrap().iter().map(|c| c.get(key).expect(key).as_u64()).collect();
+        assert_eq!(all[key].as_u64(), each.map(|e| e.iter().sum()), "{key}: {all}");
+    }
+    // Another one comes and one goes, and nobody else notices.
+    let pid = b.status("web")["pid"].clone();
+    assert!(save(&[ports[1], ports[3]])["ok"].is_object());
+    let at_work = || copies().iter().filter(|c| c["phase"] == "running").map(|c| c["port"].as_u64().unwrap() as u16).collect::<std::collections::BTreeSet<_>>();
+    until("the new one runs", || at_work() == [ports[0], ports[1], ports[3]].into()); // in any order, as the ports are random
+    assert_eq!((&b.status("web")["pid"], &b.status("web")["changed"]), (&pid, &json!(false)));
+    until("the log of the old one is gone", || !b.root.join(format!("var/log/stoker/web.{}.log", ports[2])).exists());
+    // Somebody else can't take the port of a copy.
+    let clash = json!({ "name": "clash", "runner": "node", "entry": "x.js", "user": "pi", "ports": [ports[1]] });
+    assert_eq!(b.kind(json!({ "do": "save", "config": clash })), "exists");
+    assert_eq!(b.kind(json!({ "do": "remove", "name": format!("web.{}", ports[1]) })), "invalid");
+
+    // Starting over goes one by one, so somebody is always there.
+    let pids = || copies().iter().map(|c| c["pid"].as_i64().unwrap_or(0)).collect::<Vec<_>>();
+    let before = pids();
+    b.ok(&["restart", "web"]);
+    until("all are new", || {
+        assert!(running() >= 2, "{:?}", copies());
+        pids().iter().zip(&before).all(|(a, b)| a != b && *a != 0)
+    });
+    // A new version that does not start leaves the others alone.
+    std::thread::sleep(Duration::from_millis(1200));
+    let before = pids();
+    b.script("web", "exit 1");
+    b.run(&["restart", "web"], "");
+    std::thread::sleep(Duration::from_secs(3));
+    assert_eq!(pids()[1..], before[1..], "the old ones still serve");
+    b.ok(&["stop", "web"]);
+    assert_eq!(running(), 0);
+    b.ok(&["remove", "web", "--files"]);
+    assert!(!b.app("web").exists());
+    assert_eq!(fs::read_dir(b.root.join("var/log/stoker")).unwrap().count(), 0);
+}
+
+#[test]
+fn gives_the_right_to_low_ports_and_no_other() {
+    let b = Bench::new("low");
+    let rights = "grep -E '^Cap(Eff|Prm|Amb)' /proc/self/status; id -u; exec sleep 100";
+    let config = |name: &str, low: bool| json!({ "name": name, "runner": "program", "entry": "run.sh", "user": "pi", "low_ports": low });
+    assert_eq!(b.call_as("pi", json!({ "do": "save", "config": config("mine", true) }))["error"]["kind"], "denied");
+    b.add("low", rights, json!({ "low_ports": true }));
+    b.add("usual", rights, json!({}));
+    for (name, set) in [("low", "0000000000000400"), ("usual", "0000000000000000")] {
+        b.ok(&["start", name]);
+        let log = b.ok(&["logs", name]);
+        assert_eq!(log.matches(set).count(), 3, "{name}:\n{log}");
+        assert!(log.lines().any(|l| l.ends_with(" 1000")), "{log}");
+    }
+}
+
+#[test]
 fn users_manage_only_their_own() {
     let b = Bench::new("rights");
     let config = |user: &str, forward: u16| json!({ "name": format!("x{forward}"), "runner": "program", "entry": "run.sh", "user": user, "forward": [{ "from": forward, "to": 3999 }] });

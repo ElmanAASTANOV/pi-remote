@@ -1,6 +1,7 @@
 /** Everything the screen asks of the Mac side. The demo version answers with made-up data. */
 import type { ByHand } from './probe/address'
 import type { Firewall, FirewallRules } from './probe/firewall'
+import type { FlueStatus, Pages } from './probe/flue'
 import type { Parcel, ServiceList } from './probe/services'
 import { track } from './waiting'
 import { SYSTEM, isMac } from './system'
@@ -116,6 +117,9 @@ export interface Entry {
   /** A folder with something in it. False if this user may not look inside. */
   filled: boolean
 }
+
+/** `from` is where its files are, if they stayed in another folder of the device. */
+export interface FlueWebsite { folder: string; from: string | null }
 
 export interface Folder {
   path: string
@@ -281,6 +285,16 @@ export type WifiEdit = Pick<NewNetwork, 'hidden' | 'auto' | 'priority' | 'byHand
 /** How joining a network ended. All but "joined" and "gone" leave the device on the network it came from. */
 export type JoinEnd = { end: 'joined' | 'wrongPassword' | 'outOfReach' | 'returned' | 'gone' } | { end: 'failed'; why: string }
 
+export interface FlueState {
+  /** Null if Flue is not there. */
+  version: string | null
+  /** The app carries a newer one. */
+  old: boolean
+  newest: string
+  /** Its settings are there, maybe from an earlier one. */
+  kept: boolean
+}
+
 /** What the device says about Stoker, the program that keeps services running. */
 export interface StokerState {
   /** The processor, as `uname -m` names it. */
@@ -304,6 +318,8 @@ export interface Shell {
   resize(cols: number, rows: number): void
   close(): void
 }
+
+export type HomeTrust = 'yes' | 'no' | 'byHand'
 
 export interface Backend {
   listDevices(): Promise<Device[]>
@@ -437,6 +453,30 @@ export interface Backend {
   stokerWatch(id: string, watch: number, seconds: number, onList: (list: ServiceList) => void): Promise<void>
   /** Sends the last lines of a log and then each new one, always whole lines, until stopWatch. */
   stokerLogs(on: Target, watch: number, name: string, onText: (text: string) => void): Promise<void>
+  /** What the device says about Flue, the web server in front of the apps. The phone has no part of Flue yet. */
+  flueState?(id: string): Promise<FlueState>
+  /** Adds it, or brings it up to date. Fails with "exists" and changes nothing if another program has one of the ports. */
+  flueInstall?(on: Target, http: number, https: number): Promise<FlueState>
+  /** With `everything`, its settings, certificates and keys go too. */
+  flueUninstall?(on: Target, everything: boolean): Promise<void>
+  /** One command of Flue, such as "settings". Gives back what it prints. */
+  flueCall?(on: Target, args: string[], input: string): Promise<string>
+  /** Sends a website of plain files and puts it in place as a whole, under /srv/flue. A `fresh` one never replaces another. Gives back its folder. */
+  fluePublish?(on: Target, request: { upload: number; paths: string[]; name: string; fresh: boolean }, onProgress: (sent: number, total: number) => void): Promise<string>
+  /** Whether Flue can show a folder of the device. "bare" has no index.html, and "closed" is one it may not read. */
+  flueFolder?(on: Target, path: string): Promise<'fine' | 'missing' | 'bare' | 'closed'>
+  /** The folders of all websites that came from this app, online or not. */
+  flueWebsites?(id: string): Promise<FlueWebsite[]>
+  /** Makes a website of a folder on the device. It stays there, or comes over as a copy. Gives back its place among the websites. */
+  flueAdopt?(on: Target, path: string, copy: boolean): Promise<string>
+  /** Whether this computer trusts the certificate that vouches for the addresses of a device at home. "byHand" where every browser has a list of its own. */
+  homeTrust?(pem: string): Promise<HomeTrust>
+  /** The system asks for a yes or a password first. Gives back how it is afterwards. */
+  setHomeTrust?(pem: string, on: boolean): Promise<HomeTrust>
+  /** Finds the finished website in what was chosen on this computer. */
+  lookAtSite?(paths: string[]): Promise<Pages>
+  /** Sends what Flue does right now, again and again until stopWatch. Then it fails with "stopped". */
+  flueWatch?(on: Target, watch: number, seconds: number, onStatus: (status: FlueStatus) => void): Promise<void>
   /** How many bytes a folder takes on the disk of the device. */
   folderSize(on: Target, folder: string): Promise<number>
   /** Shows a page of the device in the Mac's browser. */
@@ -636,6 +676,26 @@ async function tauri(): Promise<Backend> {
       text.onmessage = onText
       return invoke('stoker_logs', { ...at(on), watch, name, text })
     },
+    flueState: (id) => invoke('flue_state', { id }),
+    flueInstall: (on, http, https) => invoke('flue_install', { ...at(on), http, https }),
+    flueUninstall: (on, everything) => invoke('flue_uninstall', { ...at(on), everything }),
+    flueCall: (on, args, input) => invoke('flue_call', { ...at(on), args, input }),
+    fluePublish(on, request, onProgress) {
+      const progress = new Channel<[number, number]>()
+      progress.onmessage = ([sent, total]) => onProgress(sent, total)
+      return invoke('flue_publish', { ...at(on), ...request, progress })
+    },
+    flueFolder: (on, path) => invoke('flue_folder', { ...at(on), path }),
+    flueAdopt: (on, path, copy) => invoke('flue_adopt', { ...at(on), path, copy }),
+    flueWebsites: (id) => invoke('flue_websites', { id }),
+    homeTrust: (pem) => invoke('home_trust', { pem }),
+    setHomeTrust: (pem, on) => invoke('set_home_trust', { pem, on }),
+    lookAtSite: (paths) => invoke('look_at_site', { paths }),
+    flueWatch(on, watch, seconds, onStatus) {
+      const statuses = new Channel<FlueStatus>()
+      statuses.onmessage = onStatus
+      return invoke('flue_watch', { ...at(on), watch, seconds, statuses })
+    },
     folderSize: (on, folder) => invoke('folder_size', { ...at(on), folder }),
     openWeb: (address) => invoke('open_web', { address }),
     chooseFiles: (folders) => invoke('choose_files', { folders }),
@@ -746,6 +806,9 @@ function counted(b: Backend): Backend {
     stokerInstall: (on) => track('Installing Stoker', false, b.stokerInstall(on)),
     stokerUninstall: (...all) => track('Removing Stoker', false, b.stokerUninstall(...all)),
     stokerCall: (...all) => track('Asking Stoker', false, b.stokerCall(...all)),
+    ...(b.flueInstall && { flueInstall: (...all) => track('Setting up Flue', false, b.flueInstall!(...all)) }),
+    ...(b.flueUninstall && { flueUninstall: (...all) => track('Removing Flue', false, b.flueUninstall!(...all)) }),
+    ...(b.flueCall && { flueCall: (...all) => track('Asking Flue', false, b.flueCall!(...all)) }),
     deleteUser: (on, name, ...rest) => track(`Deleting ${name}`, false, b.deleteUser(on, name, ...rest)),
   }
 }

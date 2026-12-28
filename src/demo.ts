@@ -58,6 +58,7 @@ function madeUp(): [string, Node][] {
     file('/home/pi/Music/morning.mp3', 5_900_000, 40), file('/home/pi/Music/rain.flac', 31_000_000, 300),
     file('/home/pi/photos/garden.jpg', 3_120_000, 2), file('/home/pi/photos/sunset.jpg', 2_610_000, 15), file('/home/pi/photos/snow.png', 5_300_000, 400), file('/home/pi/photos/lake.webp', 910_000, 90),
     file('/home/pi/weather/app.py', 1_940, 1, 'import json, time\nfrom sensor import read\n\n\ndef main():\n    while True:\n        print(json.dumps(read()))\n        time.sleep(60)\n\n\nmain()\n'), file('/home/pi/weather/config.yaml', 96, 1, 'port: 8080\nplace: garden\nevery: 60\n'), file('/home/pi/weather/readings.db', 8_200_000, 0),
+    folder('/home/pi/Projects', 2), folder('/home/pi/Projects/blog', 2), file('/home/pi/Projects/blog/index.html', 1_420, 2, '<h1>My blog</h1>'), folder('/home/pi/Projects/blog/pics', 2), folder('/home/pi/Projects/private-notes', 4), file('/home/pi/Projects/private-notes/index.html', 820, 4, '<h1>Notes</h1>'),
     folder('/mnt', 500, 'root'), folder('/mnt/disk', 5), folder('/mnt/disk/Backups', 1), folder('/mnt/disk/Films', 30), folder('/mnt/disk/photos', 1),
     file('/mnt/disk/Backups/home-2026-12.tar.gz', 6_200_000_000, 1), file('/mnt/disk/Films/holiday.mkv', 3_400_000_000, 30), file('/mnt/disk/photos/cat.jpg', 48_213, 1),
     folder('/boot', 300, 'root'), folder('/boot/firmware', 300, 'root'), file('/boot/firmware/config.txt', 1_480, 60, '# For more options see http://rptl.io/configtxt\ndtparam=audio=on\n', '755', 'root'),
@@ -150,7 +151,7 @@ const monitor = demoMonitor(() => passwordGiven)
 const services = demoServices(() => passwordGiven, (path, owner) => {
   for (let at = path.indexOf('/', 1); at > 0; at = path.indexOf('/', at + 1)) if (!disk.has(path.slice(0, at))) disk.set(path.slice(0, at), node('folder', '', '755', 'root'))
   if (!disk.has(path)) disk.set(path, node('folder', '', '750', owner))
-})
+}, (upload) => stopped.has(upload))
 
 /** What the made-up backups hold: all as it was at the start. */
 const before = new Map(disk)

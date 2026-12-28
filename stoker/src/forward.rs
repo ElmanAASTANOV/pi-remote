@@ -11,6 +11,8 @@ const MOST: usize = 256;
 
 /// Runs until it is dropped.
 pub struct Forwarding {
+    pub from: u16,
+    pub to: u16,
     wake: UnixStream,
     thread: Option<JoinHandle<()>>,
 }
@@ -25,7 +27,7 @@ impl Forwarding {
         listener.set_nonblocking(true)?;
         let (wake, woken) = UnixStream::pair()?;
         let thread = std::thread::Builder::new().name(format!("port {from}")).spawn(move || serve(listener, woken, to))?;
-        Ok(Forwarding { wake, thread: Some(thread) })
+        Ok(Forwarding { from, to, wake, thread: Some(thread) })
     }
 }
 

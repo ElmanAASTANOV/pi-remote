@@ -10,7 +10,7 @@ import { readBoot, readTasks, toCalendar, type BootTimes, type SystemTimer, type
 import { dangerOf, readUnits, type Unit, type UnitAction } from './probe/units'
 import { onDevice, openApp, refresh, tell, useApp } from './store'
 
-export type ManagerPage = 'apps' | 'units' | 'jobs' | 'startup' | 'certs' | 'logs'
+export type ManagerPage = 'apps' | 'web' | 'units' | 'jobs' | 'startup' | 'certs' | 'logs'
 
 interface State {
   page: ManagerPage

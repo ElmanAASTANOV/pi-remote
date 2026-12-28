@@ -8,6 +8,7 @@ pub mod download;
 pub mod dragging;
 pub mod files;
 pub mod firewall;
+pub mod flue;
 pub mod keychain;
 pub mod keys;
 pub mod login;
@@ -23,6 +24,7 @@ pub mod system;
 pub mod terminal;
 pub mod tools;
 pub mod trash;
+pub mod trust;
 pub mod unpack;
 pub mod update;
 pub mod upload;
@@ -460,10 +462,80 @@ async fn stoker_logs(app: State<'_, App>, id: String, run_as: Option<String>, wa
     on_and_on(app, id, run_as, watch, move |ssh, d, job| ssh.stoker_logs(d, job, &name, |more| drop(text.send(more)))).await
 }
 
+#[tauri::command]
+async fn flue_state(app: State<'_, App>, id: String) -> Result<flue::State, SshError> {
+    on_device(app, id, None, |ssh, d| ssh.flue_state(d)).await
+}
+
+#[tauri::command]
+async fn flue_install(app: State<'_, App>, id: String, run_as: Option<String>, http: u16, https: u16) -> Result<flue::State, SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.flue_install(d, http, https)).await
+}
+
+#[tauri::command]
+async fn flue_uninstall(app: State<'_, App>, id: String, run_as: Option<String>, everything: bool) -> Result<(), SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.flue_uninstall(d, everything)).await
+}
+
+#[tauri::command]
+async fn flue_call(app: State<'_, App>, id: String, run_as: Option<String>, args: Vec<String>, input: String) -> Result<String, SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.flue_call(d, &args, &input)).await
+}
+
+/// Counts as an upload, so that stop_upload ends it too.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+async fn flue_publish(app: State<'_, App>, id: String, run_as: Option<String>, upload: u32, paths: Vec<PathBuf>, name: String, fresh: bool, progress: Channel<(u64, u64)>) -> Result<String, SshError> {
+    let job = Arc::new(Job::default());
+    app.uploads.lock().unwrap().insert(upload, Arc::clone(&job));
+    let result = on_device(app.clone(), id, run_as, move |ssh, d| {
+        ssh.flue_publish(d, &job, &paths, &name, fresh, |sent, total| drop(progress.send((sent, total))))
+    })
+    .await;
+    app.uploads.lock().unwrap().remove(&upload);
+    result
+}
+
+#[tauri::command]
+async fn flue_folder(app: State<'_, App>, id: String, run_as: Option<String>, path: String) -> Result<String, SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.flue_folder(d, &path)).await
+}
+
+#[tauri::command]
+async fn flue_adopt(app: State<'_, App>, id: String, run_as: Option<String>, path: String, copy: bool) -> Result<String, SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.flue_adopt(d, &path, copy)).await
+}
+
+#[tauri::command]
+async fn flue_websites(app: State<'_, App>, id: String) -> Result<Vec<flue::Website>, SshError> {
+    on_device(app, id, None, |ssh, d| ssh.flue_websites(d)).await
+}
+
+#[tauri::command]
+async fn look_at_site(paths: Vec<PathBuf>) -> Result<parcel::Pages, SshError> {
+    blocking(move || parcel::look_at_site(&paths)).await?
+}
+
+#[tauri::command]
+async fn flue_watch(app: State<'_, App>, id: String, run_as: Option<String>, watch: u32, seconds: u32, statuses: Channel<serde_json::Value>) -> Result<(), SshError> {
+    on_and_on(app, id, run_as, watch, move |ssh, d, job| ssh.flue_watch(d, job, seconds, |status| drop(statuses.send(status)))).await
+}
+
 /// `machine` is what `uname -m` says on the device.
 #[tauri::command]
 async fn look_at_files(paths: Vec<PathBuf>, machine: String) -> Result<Parcel, SshError> {
     blocking(move || parcel::look_at(&paths, &machine)).await?
+}
+
+/// Whether this computer trusts the certificate that vouches for the addresses of a device at home.
+#[tauri::command]
+async fn home_trust(pem: String) -> Result<trust::Trust, SshError> {
+    blocking(move || trust::look(&pem)).await?
+}
+
+#[tauri::command]
+async fn set_home_trust(pem: String, on: bool) -> Result<trust::Trust, SshError> {
+    blocking(move || trust::set(&pem, on)).await?
 }
 
 /// A text file for Downloads on this computer. An older one with the same name stays, and Finder or the like shows the new one.
@@ -1139,8 +1211,8 @@ pub fn run() {
             auto_open, report, list_folder, new_file, new_folder, rename, move_items, copy_items, peek, set_mode, read_text, write_text,
             set_unsaved, quit, trash, delete_forever, list_trash, put_back, empty_trash, upload, stop_upload,
             bluetooth, search_bluetooth, change_bluetooth, pair_bluetooth, show_bluetooth, tell_watch, watch, stop_watch, process_details, process_log, end_processes, wifi, wifi_details, wifi_password, edit_wifi, save_wifi, set_wifi_password, change_wifi, join_wifi,
-            users, add_user, set_user_password, set_admin, delete_user, time_facts, set_time_zone, set_auto_time, set_clock, power, came_back, firewall, set_firewall, tool, watch_tool, mac_keys, save_text, speed, try_speed, test_speed, settle_speed, space, give_password, screen_started, save_wallpaper, load_wallpaper,
-            look, set_look, stoker_state, stoker_install, stoker_uninstall, stoker_call, stoker_watch, stoker_logs, folder_size, open_web, look_at_files, choose_files, choose_folder, download, show_in_finder, drag_out, dragged_out, backups, set_backup_plan, back_up, backup_folder, save_from_backup, put_back_from_backup, delete_backup,
+            users, add_user, set_user_password, set_admin, delete_user, time_facts, set_time_zone, set_auto_time, set_clock, power, came_back, firewall, set_firewall, tool, watch_tool, mac_keys, save_text, home_trust, set_home_trust, speed, try_speed, test_speed, settle_speed, space, give_password, screen_started, save_wallpaper, load_wallpaper,
+            look, set_look, stoker_state, stoker_install, stoker_uninstall, stoker_call, stoker_watch, stoker_logs, flue_state, flue_install, flue_uninstall, flue_call, flue_watch, flue_publish, flue_folder, flue_adopt, flue_websites, look_at_site, folder_size, open_web, look_at_files, choose_files, choose_folder, download, show_in_finder, drag_out, dragged_out, backups, set_backup_plan, back_up, backup_folder, save_from_backup, put_back_from_backup, delete_backup,
             update::app_version, update::look_for_update, update::install_update, update::restart_app
         ])
         .build(tauri::generate_context!())

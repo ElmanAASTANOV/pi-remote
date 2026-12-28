@@ -52,6 +52,12 @@ pub struct Config {
     /// Where it listens. It gets the first one as PORT.
     #[serde(default)]
     pub ports: Vec<u16>,
+    /// Runs it once more for each of these, with that number as PORT. Something in front has to share the visitors out.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub copies: Vec<u16>,
+    /// Lets it open ports below 1024, which otherwise only root may.
+    #[serde(default, skip_serializing_if = "is_no")]
+    pub low_ports: bool,
     #[serde(default)]
     pub restart: Restart,
     /// Start it when the device starts.
@@ -71,6 +77,9 @@ pub struct Config {
 
 fn yes() -> bool {
     true
+}
+fn is_no(v: &bool) -> bool {
+    !v
 }
 fn ten() -> u32 {
     10
@@ -113,8 +122,17 @@ impl Config {
         if self.ports.contains(&0) || self.forward.iter().any(|f| f.from == 0 || f.to == 0) {
             return no("A port is a number from 1 to 65535");
         }
+        if !self.copies.is_empty() && self.ports.len() != 1 {
+            return no("Only a service with one port can run in several copies, as each copy gets a port of its own");
+        }
+        if self.copies.len() > 15 {
+            return no("A service runs 16 times at most");
+        }
+        if let Some((_, p)) = self.copies.iter().enumerate().find(|(i, p)| **p == 0 || self.ports.contains(p) || self.copies[..*i].contains(p)) {
+            return Err(format!("Each copy needs a port of its own, but {p} is there twice"));
+        }
         for (i, f) in self.forward.iter().enumerate() {
-            if self.ports.contains(&f.from) || f.from == f.to {
+            if self.ports.contains(&f.from) || self.copies.contains(&f.from) || f.from == f.to {
                 return Err(format!("The service itself listens on port {}, so it can't be forwarded", f.from));
             }
             if self.forward[..i].iter().any(|g| g.from == f.from || g.from == f.to || g.to == f.from) {
@@ -130,14 +148,20 @@ impl Config {
         Ok(())
     }
 
-    /// Whether a running service has to start again to follow `new`. A new title alone changes nothing for it.
+    /// Whether a running service has to start again to follow `new`. A new title, more copies or other forwards change
+    /// nothing for it.
     pub fn runs_like(&self, new: &Config) -> bool {
-        *self == Config { title: self.title.clone(), ..new.clone() }
+        *self == Config { title: self.title.clone(), copies: self.copies.clone(), forward: self.forward.clone(), ..new.clone() }
+    }
+
+    /// The settings of the copy with this port.
+    pub fn for_copy(&self, port: u16) -> Config {
+        Config { ports: vec![port], copies: Vec::new(), forward: Vec::new(), ..self.clone() }
     }
 
     /// Ports it can't share with another service.
     pub fn taken_ports(&self) -> impl Iterator<Item = u16> + '_ {
-        self.ports.iter().copied().chain(self.forward.iter().map(|f| f.from))
+        self.ports.iter().chain(&self.copies).copied().chain(self.forward.iter().map(|f| f.from))
     }
 }
 
@@ -202,5 +226,15 @@ NODE_ENV = "production"
         bad(|c| c.forward[0].from = 3000);
         bad(|c| c.forward.push(Forward { from: 80, to: 4000 }));
         bad(|c| c.forward.push(Forward { from: 81, to: 80 }));
+        bad(|c| c.copies = vec![3000]);
+        bad(|c| c.copies = vec![3001, 3001]);
+        bad(|c| c.copies = vec![80]);
+        bad(|c| (c.copies, c.ports) = (vec![3001], vec![]));
+        bad(|c| c.copies = (3001..3017).collect());
+        let mut copied = good.clone();
+        copied.copies = vec![3001, 3005];
+        copied.check().unwrap();
+        assert!(good.runs_like(&copied) && copied.taken_ports().eq([3000, 3001, 3005, 80]));
+        assert_eq!(copied.for_copy(3005).ports, [3005]);
     }
 }

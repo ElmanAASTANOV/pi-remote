@@ -100,6 +100,9 @@ pub struct Status {
     /// Why it is in this state, if there is more to say.
     pub message: Option<String>,
     pub ports: Vec<u16>,
+    /// The service itself and its copies, if it has any.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub copies: Vec<CopyStatus>,
     pub forward: Vec<Forward>,
     pub autostart: bool,
     /// In bytes.
@@ -116,6 +119,24 @@ pub struct Status {
     pub changed: bool,
     /// Whether the one who asks may change it.
     pub mine: bool,
+}
+
+/// One of several copies. Its log and its own start and stop go by the name `service.port`, except for the first one.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct CopyStatus {
+    pub port: u16,
+    pub phase: Phase,
+    pub pid: Option<i32>,
+    pub uptime_s: Option<u64>,
+    pub retry_in_s: Option<u64>,
+    pub restarts: u32,
+    pub message: Option<String>,
+    pub memory: u64,
+    pub cpu_ms: u64,
+    pub disk_read: u64,
+    pub disk_write: u64,
+    pub net_in: Option<u64>,
+    pub net_out: Option<u64>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]

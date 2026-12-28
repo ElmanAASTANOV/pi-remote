@@ -150,13 +150,14 @@
 /* what one service uses */
 .sm-charts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 11px; }
 @container (max-width: 58em) { .sm-charts { grid-template-columns: 1fr 1fr; } }
-.sm-chart { min-width: 0; padding: 12px 14px 9px; border-radius: 15px; background: var(--lift); box-shadow: var(--raised); }
+.sm-chart { display: flex; flex-direction: column; min-width: 0; padding: 12px 14px 9px; border-radius: 15px; background: var(--lift); box-shadow: var(--raised); }
 .sm-chart header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .sm-chart h3 { margin: 0; font-size: calc(12.5 * var(--px)); font-weight: 550; color: var(--dim); }
 .sm-chart header b { font-size: calc(19 * var(--px)); font-weight: 670; letter-spacing: -.02em; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.sm-chart > p { display: flex; justify-content: flex-end; gap: 10px; min-height: 1.4em; margin-bottom: 7px; font-size: calc(11.5 * var(--px)); color: var(--dim); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
+.sm-chart > p { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 9px; min-height: 1.4em; margin-bottom: 7px; font-size: calc(11.5 * var(--px)); color: var(--dim); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
 .sm-chart > p span { display: inline-flex; align-items: center; gap: 5px; }
-.sm-chart > p i { width: 9px; height: 3px; border-radius: 2px; background: var(--c); }
+.sm-chart > p i { width: 9px; height: 3px; border-radius: 2px; background: var(--c); } .sm-chart > p i.dash { background: radial-gradient(circle at 1.5px 1.5px, var(--c) 1.5px, transparent 1.7px) 0 0 / 4.500px 3px; }
+.sm-chart .chart { margin-top: auto; }
 .sm-chart .scale { display: none; }
 
 /* the log, dark in both looks */

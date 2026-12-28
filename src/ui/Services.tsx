@@ -1,11 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { takers } from '../drag'
 import { bytes, percent, rate } from '../format'
-import { doorsOf, shortSpan, portTexts, titleOf, type Sample, type Service } from '../probe/services'
-import { askToRemoveStoker, chooseFiles, goTo, installStoker, leaveServices, openServices, openWeb, takeFiles, useServices, webAddress } from '../services'
+import { addressesOf, askToRemoveFlue, hasFlue, knowsFlue, loadFlue, useFlue } from '../flue'
+import { FLUE } from '../probe/flue'
+import { copyPorts, shortSpan, titleOf, type Sample, type Service } from '../probe/services'
+import { askToRemoveStoker, chooseFiles, goTo, installStoker, leaveServices, openServices, openUrl, takeFiles, useServices, webAddress } from '../services'
 import { goToPage, useManager, type ManagerPage } from '../manager'
 import { openApp, showMenu, useApp, type Win } from '../store'
 import { Spark } from './Chart'
+import { FlueSign, FlueUpdate } from './FlueSign'
 import { AppIcon, Icon, type IconName } from './icons'
 import { Choice, usePageVisible } from './Monitor'
 import { NewService } from './ServiceForm'
@@ -15,6 +18,8 @@ import { Certificates } from './manager/Certificates'
 import { Logs } from './manager/Logs'
 import { Scheduled } from './manager/Scheduled'
 import { Startup } from './manager/Startup'
+import { Web } from './manager/Web'
+import { SiteSheet } from './manager/SiteSheet'
 import { SystemServices } from './manager/SystemServices'
 import { Copy, Meter, Tile, type Tint } from './settings/parts'
 
@@ -22,6 +27,7 @@ takers.set('service', (paths) => void takeFiles(paths))
 
 const PAGES: { id: ManagerPage; name: string; icon: IconName; tint: Tint }[] = [
   { id: 'apps', name: 'My apps', icon: 'program', tint: 'orange' },
+  { id: 'web', name: 'Web', icon: 'network', tint: 'mint' },
   { id: 'units', name: 'System services', icon: 'gear', tint: 'slate' },
   { id: 'jobs', name: 'Scheduled', icon: 'clock', tint: 'indigo' },
   { id: 'startup', name: 'At startup', icon: 'power', tint: 'green' },
@@ -31,6 +37,9 @@ const PAGES: { id: ManagerPage; name: string; icon: IconName; tint: Tint }[] = [
 
 export function Services({ win }: { win: Win }) {
   const page = useManager((s) => s.page)
+  const { sheet, settings } = useFlue()
+  const ready = !!settings
+  const apps = useServices((s) => s.list)?.services.filter((s) => s.name !== FLUE) ?? []
   const failed = useManager((s) => s.units?.filter((u) => u.state === 'failed').length ?? 0)
   const tasks = useManager((s) => s.tasks)
   const lost = tasks?.filter((t) => t.last && !t.last.ok) ?? []
@@ -40,7 +49,8 @@ export function Services({ win }: { win: Win }) {
       <nav className="sidebar mg-side" aria-label="Pages">
         {PAGES.map((p) => <button key={p.id} aria-current={p.id === page ? 'page' : undefined} title={p.name} onClick={() => goToPage(p.id)}><Tile icon={p.icon} tint={p.tint} /><span>{p.name}</span>{marks[p.id] ? <em title={`${marks[p.id]} failed`}>{marks[p.id]}</em> : null}</button>)}
       </nav>
-      {page === 'apps' ? <Apps win={win} /> : <div className="sm mg-main" key={page}>{page === 'units' ? <SystemServices /> : page === 'jobs' ? <Scheduled /> : page === 'startup' ? <Startup /> : page === 'certs' ? <Certificates /> : <Logs />}</div>}
+      {page === 'apps' ? <Apps win={win} /> : <div className="sm mg-main" key={page} {...(page === 'web' && ready && { 'data-take': 'web', 'data-hint': 'Drop to put a website online' })}>{page === 'web' ? <Web /> : page === 'units' ? <SystemServices /> : page === 'jobs' ? <Scheduled /> : page === 'startup' ? <Startup /> : page === 'certs' ? <Certificates /> : <Logs />}</div>}
+      {sheet && settings && <SiteSheet key={JSON.stringify(sheet)} f={settings} asked={sheet} apps={apps} />}
     </div>
   )
 }
@@ -112,8 +122,11 @@ function Dashboard() {
   const { list, history, looking, stoker } = useServices()
   const total = useApp((s) => s.info!.memory?.total)
   const [order, setOrder] = useState<Order>('Name')
+  useEffect(() => { if (knowsFlue()) void loadFlue() }, [])
   if (!list) return <Quiet text="Reading the services…" />
-  const { services, broken } = list
+  const { broken } = list
+  const services = list.services.filter((s) => s.name !== FLUE)
+  const helper = list.services.find((s) => s.name === FLUE)
   const now = (s: Service): Sample | undefined => history[s.name]?.at(-1)
   const samples = services.map(now).filter((s) => s !== undefined)
   const sum = (of: (s: Sample) => number | null) => samples.reduce((all, s) => all + (of(s) ?? 0), 0)
@@ -121,7 +134,7 @@ function Dashboard() {
   const trouble = services.filter((s) => s.phase === 'failed' || (s.phase === 'waiting' && s.retry_in_s !== null)).length
   const use = USES.find((u) => u.name === order)
   const shown = use ? services.toSorted((a, b) => (now(b) ? (use.of(now(b)!) ?? 0) : -1) - (now(a) ? (use.of(now(a)!) ?? 0) : -1)) : services.toSorted((a, b) => titleOf(a).localeCompare(titleOf(b)))
-  const more = [{ label: 'Show the settings files of Stoker', run: () => openApp('files', true, '/etc/stoker/services', 'root') }, null, { label: 'Remove Stoker from the device…', run: askToRemoveStoker }]
+  const more = [{ label: 'Show the settings files of Stoker', run: () => openApp('files', true, '/etc/stoker/services', 'root') }, null, ...(hasFlue() ? [{ label: 'Remove Flue from the device…', run: () => void askToRemoveFlue() }] : []), { label: 'Remove Stoker from the device…', run: askToRemoveStoker }]
   const memory = sum((s) => s.memory)
 
   return (
@@ -161,6 +174,7 @@ function Dashboard() {
           <ul className="sm-units">{shown.map((s) => <Unit key={s.name} service={s} samples={history[s.name] ?? []} />)}</ul>
         </>
       )}
+      {helper && <OwnUse service={helper} samples={history[FLUE] ?? []} />}
       {broken.map(([file, why]) => <p key={file} className="problem">{file} can't be used: {why}</p>)}
     </div>
   )
@@ -177,28 +191,51 @@ function Update({ to }: { to: string }) {
   )
 }
 
+const UsesNow = ({ samples }: { samples: Sample[] }) => USES.map((u) => (
+  <div key={u.name} className="sm-use">
+    <small>{u.name}</small><b>{samples.length ? u.show(samples.at(-1)!) : '…'}</b>
+    <Spark values={samples.map((x) => u.of(x) ?? 0).slice(-40)} max={Math.max(u.atLeast, ...samples.slice(-40).map((x) => u.of(x) ?? 0)) * 1.15} width={96} height={24} />
+  </div>
+))
+
+/** Flue is no app of yours, but what it uses should not stay hidden. */
+function OwnUse({ service: s, samples }: { service: Service; samples: Sample[] }) {
+  const open = () => goTo({ at: 'service', name: s.name })
+  return (
+    <>
+      <div className="sm-bar"><h3>Behind your apps</h3><small>Not in the totals above</small></div>
+      <ul className="sm-units"><li className={`sm-unit is-${s.phase}`} onClick={open}>
+        <span className="sm-tile fl-tile"><FlueSign size={26} /></span>
+        <div className="sm-who">
+          <button onClick={(e) => { e.stopPropagation(); open() }}><span>Flue</span></button>
+          <span><Phase service={s} />{s.uptime_s !== null && <small>for {shortSpan(s.uptime_s)}</small>}</span>
+          <small>Leads visitors to your apps</small>
+        </div>
+        {isOn(s) && s.pid !== null ? <UsesNow samples={samples} /> : <p className="sm-why">{s.message}</p>}
+      </li></ul>
+      <FlueUpdate />
+    </>
+  )
+}
+
 /** One service with all it uses right now, as a card as wide as the window. */
 function Unit({ service: s, samples }: { service: Service; samples: Sample[] }) {
-  const last = samples.at(-1)
-  const [door] = doorsOf(s)
-  const url = door && webAddress(door.port)
+  const addresses = addressesOf(s, useFlue((x) => x.settings), webAddress)
+  // A name is easier to remember than a number.
+  const url = (addresses.find((a) => a.way?.at === 'site' && a.way.site.host !== '*') ?? addresses[0])?.url
+  const times = copyPorts(s).length
   const open = () => goTo({ at: 'service', name: s.name })
   return (
     <li className={`sm-unit is-${s.phase}`} onClick={open} onContextMenu={(e) => showMenu(e, menuFor(s))}>
       <RunnerTile runner={s.runner} size={42} />
       <div className="sm-who">
-        <button onClick={(e) => { e.stopPropagation(); open() }}>{titleOf(s)}</button>
+        <button onClick={(e) => { e.stopPropagation(); open() }}><span>{titleOf(s)}</span>{(s.copies?.length ?? 0) > 1 && <em className="fl-times" title={`${times} copies share the visitors`}>×{times}</em>}</button>
         <span><Phase service={s} />{s.uptime_s !== null && <small>for {shortSpan(s.uptime_s)}</small>}</span>
         <small>{RUNNERS[s.runner].name} as {s.user}{s.restarts > 0 && `, ${s.restarts} ${s.restarts === 1 ? 'restart' : 'restarts'}`}</small>
         {url && <div className="sm-url" onClick={(e) => e.stopPropagation()}><small title={url}>{url}</small><Copy text={url} /></div>}
       </div>
-      {isOn(s) && s.pid !== null ? USES.map((u) => (
-        <div key={u.name} className="sm-use">
-          <small>{u.name}</small><b>{last ? u.show(last) : '…'}</b>
-          <Spark values={samples.map((x) => u.of(x) ?? 0).slice(-40)} max={Math.max(u.atLeast, ...samples.slice(-40).map((x) => u.of(x) ?? 0)) * 1.15} width={96} height={24} />
-        </div>
-      )) : <p className="sm-why">{s.message ?? (s.phase === 'stopped' ? 'Start it when you need it.' : '')}</p>}
-      <div className="sm-ports">{portTexts(s).map((p) => <button key={p} title={`Open port ${parseInt(p)} in the browser`} disabled={s.pid === null} onClick={(e) => { e.stopPropagation(); openWeb(parseInt(p)) }}>{p}</button>)}</div>
+      {isOn(s) && s.pid !== null ? <UsesNow samples={samples} /> : <p className="sm-why">{s.message ?? (s.phase === 'stopped' ? 'Start it when you need it.' : '')}</p>}
+      <div className="sm-ports">{addresses.filter((a) => a.way?.at !== 'site' || a.way.site.host === '*').slice(0, 4).map((a) => <button key={a.key} title={`Open port ${a.port} in the browser`} disabled={s.pid === null} onClick={(e) => { e.stopPropagation(); openUrl(a.url) }}>{a.inside === null ? a.port : `${a.port} → ${a.inside}`}</button>)}</div>
       <Controls service={s} />
     </li>
   )

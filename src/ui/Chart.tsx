@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { span } from '../format'
 
-export interface Series { name: string; tone: 1 | 2; values: number[] }
+export type Tone = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8
+/** Null is a gap. `dash` tells two lines of the same colour apart. */
+export interface Series { name: string; tone: Tone; values: (number | null)[]; dash?: boolean }
 
 interface Props {
   /** What the chart shows, for people who can't see it. */
@@ -59,12 +61,13 @@ export function linePath(points: [number, number][]): string {
 export function Chart({ label, series, times, range, height, format, max, atLeast = 1, limit }: Props) {
   const [box, width] = useWidth()
   const [at, setAt] = useState<number | null>(null)
+  const [flip, setFlip] = useState(false)
   const last = times.at(-1) ?? 0
   // One point more than fits, so the line runs in from the edge.
   const first = Math.max(0, times.findIndex((t) => last - t <= range) - 1)
   const shown = times.slice(first)
   const lines = series.map((s) => ({ ...s, values: s.values.slice(first) }))
-  const top = max ?? roundUp(Math.max(atLeast, ...lines.flatMap((l) => l.values)))
+  const top = max ?? roundUp(Math.max(atLeast, ...lines.flatMap((l) => l.values.map((v) => v ?? 0))))
   const right = width - 6 // room for the end marker
   const x = (t: number) => right - ((last - t) / range) * right
   const y = (v: number) => height - 1 - (Math.min(v, top) / top) * (height - 8)
@@ -76,16 +79,21 @@ export function Chart({ label, series, times, range, height, format, max, atLeas
     let best = 0
     shown.forEach((t, i) => Math.abs(x(t) - px) < Math.abs(x(shown[best]!) - px) && (best = i))
     setAt(best)
+    // A small chart is no wider than the bubble, so it may stand over the next chart, but not over the edge of the page.
+    setFlip(width > 300 ? x(shown[best]!) > width / 2 : (box.current!.closest('.sm-page')?.getBoundingClientRect().right ?? innerWidth) - e.clientX < 170)
   }
   function onKey(e: KeyboardEvent) {
     const by = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0
     if (!by || !shown.length) return
     e.preventDefault()
     e.stopPropagation()
-    setAt(Math.max(0, Math.min((index ?? shown.length - 1) + (index === null ? 0 : by), shown.length - 1)))
+    const next = Math.max(0, Math.min((index ?? shown.length - 1) + (index === null ? 0 : by), shown.length - 1))
+    setAt(next)
+    setFlip(x(shown[next]!) > width / 2)
   }
 
-  const now = lines.map((l) => `${l.name} ${l.values.length ? format(l.values.at(-1)!) : 'unknown'}`).join(', ')
+  const says = (v: number | null | undefined) => (v === null || v === undefined ? 'unknown' : format(v))
+  const now = lines.map((l) => `${l.name} ${says(l.values.at(-1))}`).join(', ')
   return (
     <figure className="chart">
       <div className="plot" ref={box} style={{ height }} role="img" tabIndex={0} aria-label={`${label}. Now ${now}`}
@@ -99,15 +107,22 @@ export function Chart({ label, series, times, range, height, format, max, atLeas
             {/* A new value slides in from the right. The key starts that movement again. */}
             <svg key={last} className="slide" width={width + 14} height={height + 10} viewBox={`0 -5 ${width + 14} ${height + 10}`}>
               {lines.map((l) => {
-                const points = l.values.map((v, i): [number, number] => [x(shown[i]!), y(v)])
-                if (!points.length) return null
-                const path = linePath(points)
-                const [ex, ey] = points.at(-1)!
+                const pieces: [number, number][][] = [[]]
+                l.values.forEach((v, i) => (v === null ? pieces.push([]) : pieces.at(-1)!.push([x(shown[i]!), y(v)])))
+                const end = pieces.at(-1)!.at(-1)
                 return (
                   <g key={l.name} className={`tone${l.tone}`}>
-                    <path className="area" d={`${path}L${ex} ${height}L${points[0]![0]} ${height}Z`} />
-                    <path className="line" d={path} />
-                    <circle className="end" cx={ex} cy={ey} r="4" />
+                    {pieces.filter((p) => p.length > 0).map((points) => {
+                      const path = linePath(points)
+                      return (
+                        <g key={points[0]![0]}>
+                          {/* Many areas on top of each other hide the lines. */}
+                          {lines.length <= 2 && !l.dash && <path className="area" d={`${path}L${points.at(-1)![0]} ${height}L${points[0]![0]} ${height}Z`} />}
+                          <path className="line" d={path} strokeDasharray={l.dash ? '1 5' : undefined} />
+                        </g>
+                      )
+                    })}
+                    {end && <circle className="end" cx={end[0]} cy={end[1]} r="4" />}
                   </g>
                 )
               })}
@@ -118,7 +133,7 @@ export function Chart({ label, series, times, range, height, format, max, atLeas
             {index !== null && (
               <g>
                 <line className="cross" x1={x(shown[index]!)} x2={x(shown[index]!)} y1="0" y2={height} />
-                {lines.map((l) => <circle key={l.name} className={`end tone${l.tone}`} cx={x(shown[index]!)} cy={y(l.values[index]!)} r="4" />)}
+                {lines.map((l) => l.values[index] !== null && <circle key={l.name} className={`end tone${l.tone}`} cx={x(shown[index]!)} cy={y(l.values[index]!)} r="4" />)}
               </g>
             )}
           </svg>}
@@ -127,8 +142,8 @@ export function Chart({ label, series, times, range, height, format, max, atLeas
         <span className="scale top">{format(top)}</span>
         {!shown.length && <span className="waiting">Collecting…</span>}
         {index !== null && (
-          <div className="bubble" style={x(shown[index]!) > width / 2 ? { right: width - x(shown[index]!) + 10 } : { left: x(shown[index]!) + 10 }}>
-            {lines.map((l) => <div key={l.name}><i className={`tone${l.tone}`} /><b>{format(l.values[index]!)}</b> {l.name}</div>)}
+          <div className="bubble" style={flip ? { right: width - x(shown[index]!) + 10 } : { left: x(shown[index]!) + 10 }}>
+            {lines.map((l) => <div key={l.name}><i className={`tone${l.tone}`} /><b>{l.values[index] === null ? '–' : format(l.values[index]!)}</b> {l.name}</div>)}
             <small>{last - shown[index]! < 1 ? 'now' : `${Math.round(last - shown[index]!)} s ago`}</small>
           </div>
         )}
@@ -138,7 +153,7 @@ export function Chart({ label, series, times, range, height, format, max, atLeas
   )
 }
 
-export function Legend({ items }: { items: { name: string; tone: 1 | 2; value: string }[] }) {
+export function Legend({ items }: { items: { name: string; tone: Tone; value: string }[] }) {
   return <div className="legend">{items.map((i) => <span key={i.name}><i className={`tone${i.tone}`} />{i.name} <b>{i.value}</b></span>)}</div>
 }
 
@@ -148,7 +163,7 @@ export function Spark({ values, max, width = 52, height = 20 }: { values: number
   const points = values.map((v, i): [number, number] => [(i / Math.max(1, values.length - 1)) * width, height - 1.5 - (Math.min(v, top) / top) * (height - 3)])
   const path = linePath(points)
   return (
-    <svg className="spark" width={width} height={height} aria-hidden="true">
+    <svg className="spark" width={width} height={height} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden="true">
       {points.length > 1 && <><path className="area" d={`${path}L${width} ${height}L0 ${height}Z`} /><path className="line" d={path} /></>}
     </svg>
   )

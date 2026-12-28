@@ -92,7 +92,7 @@ fn build_for(machine: &str) -> Option<&'static [u8]> {
     }
 }
 
-fn is_older(there: &str, here: &str) -> bool {
+pub(crate) fn is_older(there: &str, here: &str) -> bool {
     let numbers = |v: &str| v.split('.').map(|n| n.parse().unwrap_or(0)).collect::<Vec<u32>>();
     numbers(there) < numbers(here)
 }
@@ -199,10 +199,10 @@ impl Ssh {
 
 /// Holds back the last, unfinished line of what comes in, so no letter is ever cut in two.
 #[derive(Default)]
-struct Lines(Vec<u8>);
+pub(crate) struct Lines(Vec<u8>);
 
 impl Lines {
-    fn take(&mut self, bytes: &[u8]) -> Option<String> {
+    pub(crate) fn take(&mut self, bytes: &[u8]) -> Option<String> {
         let waiting = &mut self.0;
         let end = bytes.iter().rposition(|b| *b == b'\n').map(|at| waiting.len() + at + 1);
         waiting.extend_from_slice(bytes);

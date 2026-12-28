@@ -280,6 +280,80 @@ pub fn look_at(paths: &[PathBuf], device: &str) -> Result<Parcel, SshError> {
     Ok(parcel)
 }
 
+/// A website of plain files, before anything is sent.
+#[derive(Debug, Default, Serialize)]
+pub struct Pages {
+    /// What to upload. Of a folder, the things inside it.
+    pub paths: Vec<PathBuf>,
+    /// A name for its address and its folder.
+    pub name: String,
+    pub files: u64,
+    pub size: u64,
+    /// The folder inside the chosen one that holds the finished site, such as dist.
+    pub inside: Option<String>,
+    /// One page draws all others itself, so every address has to show it.
+    pub single: bool,
+}
+
+/// Where the usual tools put a site they have built.
+const BUILT: [&str; 7] = ["dist", "build", "out", "_site", "www", "public", "docs"];
+
+/// Finds the site in what was chosen. Hidden things stay here, since Flue never shows them and they may hold secrets.
+pub fn look_at_site(paths: &[PathBuf]) -> Result<Pages, SshError> {
+    let cannot = |path: &Path, e: std::io::Error| SshError::other(format!("Can't read {} on this {COMPUTER}: {e}", path.display()));
+    let last = |path: &Path| path.file_name().and_then(|n| n.to_str()).map(String::from);
+    let list = |folder: &Path| -> Result<Vec<PathBuf>, SshError> {
+        Ok(fs::read_dir(folder).map_err(|e| cannot(folder, e))?.flatten().map(|e| e.path()).collect())
+    };
+    let folder = match paths {
+        [one] if one.is_dir() => Some(one),
+        _ => None,
+    };
+    let mut found = Pages { paths: folder.map_or_else(|| Ok(paths.to_vec()), |f| list(f))?, ..Pages::default() };
+    let has = |paths: &[PathBuf], name: &str| paths.iter().any(|p| p.is_file() && last(p).as_deref() == Some(name));
+    let source = has(&found.paths, "package.json");
+    if let Some(folder) = folder.filter(|_| source || !has(&found.paths, "index.html")) {
+        found.inside = BUILT.iter().find(|b| (!source || **b != "public") && folder.join(b).join("index.html").is_file()).map(|b| b.to_string());
+        if let Some(inside) = &found.inside {
+            found.paths = list(&folder.join(inside))?;
+        } else if source {
+            return Err(SshError::other(format!("This is the source of a site. Build it on this {COMPUTER} first, often with npm run build. Then choose it again.")));
+        }
+    }
+    if !has(&found.paths, "index.html") {
+        return Err(SshError::other("There is no index.html in it. That is the page visitors see first."));
+    }
+    found.paths.retain(|p| last(p).is_some_and(|n| (!n.starts_with('.') || n == ".well-known") && n != "node_modules"));
+    found.paths.sort();
+
+    let (mut pages, mut scripts) = (0, 0);
+    let mut open = found.paths.clone();
+    while let Some(path) = open.pop() {
+        let about = if found.paths.contains(&path) { fs::metadata(&path) } else { fs::symlink_metadata(&path) }.map_err(|e| cannot(&path, e))?;
+        if about.is_dir() {
+            open.extend(list(&path)?);
+            continue;
+        }
+        found.files += 1;
+        found.size += about.len();
+        match path.extension().and_then(|e| e.to_str()) {
+            Some("html" | "htm") if last(&path).as_deref() != Some("404.html") => pages += 1,
+            Some("js" | "mjs") => scripts += 1,
+            _ => {}
+        }
+    }
+    let named = folder.and_then(|f| {
+        let own = last(f)?;
+        // "dist" says nothing about the site, but the folder around it does.
+        if BUILT.contains(&own.as_str()) { f.parent().and_then(last) } else { Some(own) }
+    });
+    found.name = Some(as_name(&named.unwrap_or_default())).filter(|n| !n.is_empty()).unwrap_or_else(|| "website".into());
+    // A page that draws all others comes from a project, whose package.json is here or next to the finished folder.
+    let project = source || folder.is_some_and(|f| last(f).is_some_and(|n| BUILT.contains(&n.as_str())) && f.with_file_name("package.json").is_file());
+    found.single = pages == 1 && scripts > 0 && project;
+    Ok(found)
+}
+
 /// Shows the system's window to pick files or folders. Only the Mac has one for both. Empty if the user picked none.
 #[cfg(not(target_os = "macos"))]
 pub fn choose(app: &tauri::AppHandle, folders: bool) -> Vec<PathBuf> {
@@ -373,6 +447,25 @@ mod tests {
         assert_eq!(found.entries.len(), 2, "packages are not places to start");
         assert_eq!((found.files, found.paths.len()), (4, 4), "without .git");
         assert!(found.warnings.is_empty());
+    }
+
+    #[test]
+    fn finds_the_website_in_what_was_chosen() {
+        let site = |f: &Folder| look_at_site(&[f.0.clone()]);
+        let plain = Folder::new("plain").with("index.html", "hi").with("about/index.html", "me").with("js/a.js", "").with(".env", "SECRET=1").with(".git/config", "x");
+        let found = site(&plain).unwrap();
+        assert_eq!((found.name.as_str(), found.files, found.paths.len(), found.single, &found.inside), ("my-app", 3, 3, false, &None), "without hidden files");
+
+        let source = Folder::new("source").with("package.json", "{}").with("index.html", "source").with("public/index.html", "no").with("src/app.js", "");
+        assert!(site(&source).unwrap_err().message.contains("npm run build"));
+        let built = source.with("dist/index.html", "done").with("dist/assets/a.js", "");
+        let found = site(&built).unwrap();
+        assert_eq!((found.inside.as_deref(), found.files, found.single), (Some("dist"), 2, true));
+        let found = look_at_site(&[built.0.join("dist")]).unwrap();
+        assert_eq!((found.name.as_str(), found.single, found.inside), ("my-app", true, None), "the folder around it has the name");
+
+        assert!(site(&Folder::new("nothing").with("readme.txt", "")).unwrap_err().message.contains("index.html"));
+        assert_eq!(look_at_site(&[plain.0.join("index.html")]).unwrap().name, "website");
     }
 
     #[test]

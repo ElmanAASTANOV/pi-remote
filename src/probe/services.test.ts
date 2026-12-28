@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { addReading, configOf, idFor, movePort, wantedPorts, draftOf, joinWords, newDraft, portTexts, readEnv, splitWords, writeEnv, type Service } from './services'
+import { addReading, configOf, copyPorts, idFor, movePort, wantedPorts, draftOf, joinWords, newDraft, portTexts, readEnv, splitWords, writeEnv, type Service } from './services'
 
 test('arguments split as in a shell and come back the same', () => {
   expect(splitWords(`--name "my app" --x='a "b"' plain\\ word ""`)).toEqual(['--name', 'my app', '--x=a "b"', 'plain word', ''])
@@ -27,7 +27,7 @@ test('a form becomes a config and back', () => {
 })
 
 test.each([
-  [{ name: ' ' }, 'a name'], [{ name: 'x'.repeat(61) }, 'too long'], [{ ports: '80', forward: '80' }, 'itself listens'], [{ entry: ' ' }, 'file that starts'], [{ args: '"' }, 'quote'], [{ ports: '99999' }, '65535'], [{ ports: 'web' }, '65535'],
+  [{ name: ' ' }, 'a name'], [{ name: 'x'.repeat(61) }, 'too long'], [{ ports: '3000, 80', forward: '80' }, 'itself listens'], [{ ports: '80', forward: '80', times: 2 }, 'at once'], [{ entry: ' ' }, 'file that starts'], [{ args: '"' }, 'quote'], [{ ports: '99999' }, '65535'], [{ ports: 'web' }, '65535'],
   [{ forward: '80' }, 'listens on'], [{ dir: 'srv' }, 'full path'], [{ memory: '1.5' }, 'whole number'],
 ])('a form with %j is refused', (part, why) => expect(configOf({ ...draft, ...part })).toContain(why))
 
@@ -42,6 +42,20 @@ test('use comes from two readings of the same process', () => {
   expect(addReading(history, before, [service({ pid: 8 })], 12_000)).toEqual(history)
   expect(addReading(history, before, [service({ pid: null })], 12_000)).toEqual({})
   expect(addReading({}, null, [service({})], 12_000)).toEqual({ web: [] })
+})
+
+test('each copy has a history of its own', () => {
+  const copy = (port: number, pid: number | null, cpu_ms: number) => ({ port, phase: 'running' as const, pid, uptime_s: 1, retry_in_s: null, restarts: 0, message: null, memory: 5, cpu_ms, disk_read: 0, disk_write: 0, net_in: 0, net_out: 0 })
+  const at = (pids: (number | null)[], cpu: number) => [service({ pid: pids[0]!, cpu_ms: cpu * 2, copies: pids.map((p, i) => copy(3000 + i, p, cpu * i)) })]
+  const first = addReading({}, { services: at([7, 8], 1000), at: 10_000 }, at([7, 8], 2000), 12_000)
+  expect([first.web!.length, first['web.3000']![0]!.cpu, first['web.3001']![0]!.cpu]).toEqual([1, 0, 50])
+  // The first one starts again. Nothing that was there gets lost.
+  const second = addReading(first, { services: at([7, 8], 2000), at: 12_000 }, at([null, 8], 3000), 14_000)
+  expect([second.web!.length, second['web.3000']!.length, second['web.3001']!.length]).toEqual([1, 1, 2])
+})
+
+test('the same port in and out needs nobody in between', () => {
+  expect(configOf({ ...draft, ports: '3000', forward: '3000' })).toMatchObject({ ports: [3000], forward: [] })
 })
 
 test('forwarded ports show where they lead', () => {
@@ -62,4 +76,16 @@ test('ports in use move everywhere in the form', () => {
   expect(wantedPorts({ ports: '3000, 80800 x', forward: '80 8443:3000' })).toEqual([3000, 80, 8443])
   expect(movePort({ ports: '3000, 3001', forward: '80 8443:3000 81:30001' }, 3000, 3002)).toEqual({ ports: '3002, 3001', forward: '80 8443:3002 81:30001' })
   expect(movePort({ ports: '3000', forward: '80:3000' }, 80, 8080)).toEqual({ ports: '3000', forward: '8080:3000' })
+})
+
+test('copies keep their ports', () => {
+  const config = configOf({ ...draft, ports: '3000', times: 3, copies: [3001, 3002, 3003] })
+  expect(config).toMatchObject({ ports: [3000], copies: [3001, 3002] })
+  if (typeof config === 'string') throw new Error(config)
+  expect(draftOf(config, 'visitor')).toMatchObject({ times: 3, copies: [3001, 3002], balance: 'visitor' })
+  // One that the app itself or a visitor uses now has to find another place.
+  expect(configOf({ ...draft, ports: '3001', forward: '3002', times: 3, copies: [3001, 3002] })).not.toHaveProperty('copies')
+  expect(configOf({ ...draft, ports: '1, 2', times: 2 })).toContain('one port')
+  const copy = (port: number) => ({ port, phase: 'running' as const, pid: 1, uptime_s: 1, retry_in_s: null, restarts: 0, message: null, memory: 1, cpu_ms: 1, disk_read: 0, disk_write: 0, net_in: null, net_out: null })
+  expect([copyPorts(service({})), copyPorts(service({ copies: [copy(3000), copy(3004)] }))]).toEqual([[3000], [3000, 3004]])
 })

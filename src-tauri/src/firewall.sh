@@ -32,7 +32,10 @@ near() {
 groups() {
   echo "flush chain $T apps"
   while read -r level chain path; do
-    [ -d "/sys/fs/cgroup/$path" ] && printf 'add rule %s apps socket cgroupv2 level %s "%s" goto %s\n' "$T" "$level" "$path" "$chain"
+    # The copies of an app have groups of their own, with their port at the end.
+    for g in "/sys/fs/cgroup/$path" "/sys/fs/cgroup/$path".[0-9]*; do
+      [ -d "$g" ] && printf 'add rule %s apps socket cgroupv2 level %s "%s" goto %s\n' "$T" "$level" "${g#/sys/fs/cgroup/}" "$chain"
+    done
   done < "$R/groups"
   true
 }

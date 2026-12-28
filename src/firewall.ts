@@ -150,12 +150,12 @@ export function removeRule(rule: Rule) {
   })
 }
 
-/** For a service that has just started. Its ports may not be in the list yet. */
-export async function openFor(service: string, ports: { port: number; open: Place[] }[], out: Place[]): Promise<boolean> {
+/** For a service that has just started. Its ports may not be in the list yet. Without `out`, where it may go stays as it is. */
+export async function openFor(service: string, ports: { port: number; open: Place[] }[], out: Place[] | null): Promise<boolean> {
   await loadFirewall()
   const f = get().firewall
   if (!f?.on) return true
-  return apply(withApps(withPorts(f, new Map(ports.map((p) => [p.port, p.open]))), (a) => (a.service === service && a.out ? { ...a, out } : a)))
+  return apply(withApps(withPorts(f, new Map(ports.map((p) => [p.port, p.open]))), (a) => (out && a.service === service && a.out ? { ...a, out } : a)))
 }
 
 export const askToStart = () => set({ starting: true })
