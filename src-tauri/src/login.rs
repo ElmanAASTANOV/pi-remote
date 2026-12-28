@@ -6,7 +6,7 @@
 
 use std::collections::HashMap;
 use std::ffi::OsString;
-use std::io::{self, BufRead, BufReader, Read, Write};
+use std::io::{self, BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -17,8 +17,12 @@ use uds_windows::{UnixListener, UnixStream};
 
 const SOCKET: &str = "PI_REMOTE_LOGIN_SOCKET";
 const DEVICE: &str = "PI_REMOTE_LOGIN_DEVICE";
-/// Ends a question. Windows sometimes does not tell that the other side has nothing more to say, so the question says it.
+/// Ends a question and an answer. The system can't be trusted to tell when the other side has nothing more to say: Windows
+/// loses that now and then, and a program that starts at the wrong moment holds a copy of the socket open.
 const END: u8 = 0;
+/// An answer takes no time at all, so one that does not come got lost, and the next try gets it.
+const TRIES: usize = 5;
+const PATIENCE: Duration = Duration::from_secs(2);
 
 struct Login {
     user: String,
@@ -43,7 +47,8 @@ impl Logins {
         let shared = Arc::clone(&known);
         std::thread::spawn(move || {
             for stream in listener.incoming().flatten() {
-                let _ = answer(stream, &shared);
+                let shared = Arc::clone(&shared);
+                std::thread::spawn(move || answer(stream, &shared)); // so that one that hangs keeps nobody waiting
             }
         });
         Ok(Logins { known, socket, helper: std::env::current_exe()? })
@@ -95,21 +100,28 @@ impl Logins {
     }
 }
 
-/// Gives out the password if ssh asks for this very login.
+/// Gives out the password if ssh asks for this very login, else an empty answer.
 fn answer(mut stream: UnixStream, known: &Mutex<HashMap<String, Login>>) -> io::Result<()> {
-    stream.set_read_timeout(Some(Duration::from_secs(5)))?;
-    let mut asked = Vec::new();
-    BufReader::new(&stream).read_until(END, &mut asked)?;
-    if asked.pop() != Some(END) {
-        return Ok(()); // it broke off
+    stream.set_read_timeout(Some(PATIENCE))?;
+    let asked = hear(&stream)?;
+    let password = asked.split_once('\n').and_then(|(device, prompt)| {
+        known.lock().unwrap().get(device).filter(|l| is_for(prompt, &l.user, &l.host)).map(|l| l.password.clone())
+    });
+    say(&mut stream, &password.unwrap_or_default())
+}
+
+fn say(stream: &mut UnixStream, text: &str) -> io::Result<()> {
+    stream.write_all(&[text.as_bytes(), &[END]].concat())
+}
+
+/// What the other side says, up to its end. An error if it broke off.
+fn hear(stream: &UnixStream) -> io::Result<String> {
+    let mut said = Vec::new();
+    BufReader::new(stream).read_until(END, &mut said)?;
+    if said.pop() != Some(END) {
+        return Err(io::ErrorKind::UnexpectedEof.into());
     }
-    let asked = String::from_utf8_lossy(&asked);
-    let Some((device, prompt)) = asked.split_once('\n') else { return Ok(()) };
-    let password = match known.lock().unwrap().get(device) {
-        Some(login) if is_for(prompt, &login.user, &login.host) => login.password.clone(),
-        _ => return Ok(()),
-    };
-    stream.write_all(password.as_bytes())
+    String::from_utf8(said).map_err(|_| io::ErrorKind::InvalidData.into())
 }
 
 /// A host on the way to the device may want a password too, and its ssh runs the same helper. It must not get the one
@@ -128,11 +140,15 @@ pub fn asked_by_ssh() -> Option<bool> {
 }
 
 fn ask(socket: &Path, device: &str, prompt: &str) -> io::Result<String> {
-    let mut stream = UnixStream::connect(socket)?;
-    stream.write_all(&[format!("{device}\n{prompt}").as_bytes(), &[END]].concat())?;
-    let mut password = String::new();
-    stream.read_to_string(&mut password)?;
-    Ok(password)
+    let mut tries = 1;
+    loop {
+        let mut stream = UnixStream::connect(socket)?; // the app is gone if this fails
+        let answer = stream.set_read_timeout(Some(PATIENCE)).and_then(|()| say(&mut stream, &format!("{device}\n{prompt}"))).and_then(|()| hear(&stream));
+        if answer.is_ok() || tries == TRIES {
+            return answer;
+        }
+        tries += 1;
+    }
 }
 
 #[cfg(test)]
@@ -147,7 +163,7 @@ mod tests {
         let get = |device: &str, prompt: &str| ask(&socket, device, prompt).unwrap();
         assert_eq!(get("saved:1", "pi@10.0.0.5's password: "), "it's a \\ \"secret\" ü");
         assert_eq!(get("saved:1", "(pi@10.0.0.5) Password: "), "it's a \\ \"secret\" ü");
-        // Now and then, one of many got no answer on Windows.
+        // Now and then, one of many got lost on Windows.
         for _ in 0..500 {
             assert_eq!(get("saved:1", "pi@10.0.0.5's password: "), "it's a \\ \"secret\" ü");
         }
