@@ -121,6 +121,7 @@ export function demoServices(mayBeRoot: () => boolean, makeFolder: (path: string
       const r = request as { do: string; name: string; ports: number[]; new?: boolean; config: ServiceConfig }
       if (r.do === 'list') return list(as)
       if (r.do === 'ports') {
+        if (r.ports.length > 32) return failWith('other', 'Ask for 32 ports at most')
         const others = new Map([[22, 'sshd'], [8080, 'weather']])
         const owner = (port: number) => (flue.ports().includes(port) ? FLUE : [...services.values()].find((f) => f.config.name !== r.name && listens(f).includes(port))?.config.name)
         const offered: number[] = []

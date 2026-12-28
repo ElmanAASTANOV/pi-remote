@@ -293,12 +293,18 @@ const portsIn = (c: ServiceConfig) => [...c.ports, ...(c.copies ?? [])]
 async function withCopies(config: ServiceConfig, times: number): Promise<ServiceConfig> {
   const have = config.copies ?? []
   if (have.length >= times - 1) return config
-  const taken = [...have, ...(config.forward ?? []).map((f) => f.from)]
-  const near = Array.from({ length: 40 }, (_, i) => config.ports[0]! + 1 + i).filter((p) => p < 65_536 && !taken.includes(p))
-  const uses = await callStoker<PortUse[]>({ do: 'ports', ports: near, name: config.name })
-  const free = near.filter((p) => !uses.some((u) => u.port === p)).slice(0, times - 1 - have.length)
-  if (have.length + free.length < times - 1) throw { kind: 'other', message: `There are not enough free ports after ${config.ports[0]}` } satisfies SshError
-  return { ...config, copies: [...have, ...free] }
+  const own = [...have, ...(config.forward ?? []).map((f) => f.from)]
+  const first = config.ports[0]!
+  const near = Array.from({ length: 40 }, (_, i) => first + 1 + i).filter((p) => p < 65_536 && !own.includes(p))
+  const copies = [...have]
+  while (copies.length < times - 1) {
+    // Only as many as are still missing. If one is taken, the next number gets its turn.
+    const ports = near.splice(0, times - 1 - copies.length)
+    if (!ports.length) throw { kind: 'other', message: `There are not enough free ports after ${first}` } satisfies SshError
+    const uses = await callStoker<PortUse[]>({ do: 'ports', ports, name: config.name })
+    copies.push(...ports.filter((p) => !uses.some((u) => u.port === p)))
+  }
+  return { ...config, copies }
 }
 
 /** The settings of Flue once an app has these ports, copies and visitors. */
