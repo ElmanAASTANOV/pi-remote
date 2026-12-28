@@ -1,6 +1,8 @@
+import { useEffect } from 'react'
 import { hasFirewall } from '../../firewall'
+import { loadPeople, usePeople } from '../../people'
 import { useApp, type SettingsPage } from '../../store'
-import { BoardView } from '../BoardView'
+import { Avatar } from '../Avatar'
 import type { IconName } from '../icons'
 import { About } from './About'
 import { BackupPage } from './BackupPage'
@@ -44,11 +46,7 @@ export function Settings() {
   return (
     <div className="split settings">
       <nav className="sidebar">
-        <button className="device-card" aria-label={`About ${info.host}`} onClick={() => show('about')}>
-          <BoardView model={info.model} />
-          <b>{info.host}</b>
-          <small>{info.model?.replace(/^Raspberry /, '').replace(/ Rev .*/, '') ?? info.os}</small>
-        </button>
+        <UserCard host={info.host} open={() => show('users')} />
         {groups.map((group, i) => (
           <div key={i}>
             {group.filter((p) => p.shown).map((p) => (
@@ -71,5 +69,23 @@ export function Settings() {
       {current === 'look' && <LookPage />}
       {current === 'updates' && <UpdatesPage />}
     </div>
+  )
+}
+
+/** Whose desktop this is, at the top of the sidebar. Opens the page about the users. */
+function UserCard({ host, open }: { host: string; open: () => void }) {
+  const user = useApp((s) => s.info!.user)
+  const as = useApp((s) => s.as) ?? user
+  const live = useApp((s) => s.live)
+  const people = usePeople((s) => s.people)
+  useEffect(() => { if (live && !usePeople.getState().people) void loadPeople() }, [live])
+  const person = people?.all.find((p) => p.name === as)
+  const about = as === 'root' ? '' : person?.about ?? ''
+  const role = as === 'root' ? 'May do everything' : !person ? 'Account' : person.admin ? 'Administrator' : 'User'
+  return (
+    <button className="user-card" title={`${as}@${host}`} onClick={open}>
+      <Avatar name={as} about={about} size={42} />
+      <span><b>{about || as}</b><small>{as}@{host}</small><small>{role}</small></span>
+    </button>
   )
 }
