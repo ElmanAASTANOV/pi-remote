@@ -6,8 +6,7 @@
 
 use std::collections::HashMap;
 use std::ffi::OsString;
-use std::io::{self, Read, Write};
-use std::net::Shutdown;
+use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -18,6 +17,8 @@ use uds_windows::{UnixListener, UnixStream};
 
 const SOCKET: &str = "PI_REMOTE_LOGIN_SOCKET";
 const DEVICE: &str = "PI_REMOTE_LOGIN_DEVICE";
+/// Ends a question. Windows sometimes does not tell that the other side has nothing more to say, so the question says it.
+const END: u8 = 0;
 
 struct Login {
     user: String,
@@ -97,8 +98,12 @@ impl Logins {
 /// Gives out the password if ssh asks for this very login.
 fn answer(mut stream: UnixStream, known: &Mutex<HashMap<String, Login>>) -> io::Result<()> {
     stream.set_read_timeout(Some(Duration::from_secs(5)))?;
-    let mut asked = String::new();
-    stream.read_to_string(&mut asked)?;
+    let mut asked = Vec::new();
+    BufReader::new(&stream).read_until(END, &mut asked)?;
+    if asked.pop() != Some(END) {
+        return Ok(()); // it broke off
+    }
+    let asked = String::from_utf8_lossy(&asked);
     let Some((device, prompt)) = asked.split_once('\n') else { return Ok(()) };
     let password = match known.lock().unwrap().get(device) {
         Some(login) if is_for(prompt, &login.user, &login.host) => login.password.clone(),
@@ -124,8 +129,7 @@ pub fn asked_by_ssh() -> Option<bool> {
 
 fn ask(socket: &Path, device: &str, prompt: &str) -> io::Result<String> {
     let mut stream = UnixStream::connect(socket)?;
-    stream.write_all(format!("{device}\n{prompt}").as_bytes())?;
-    stream.shutdown(Shutdown::Write)?;
+    stream.write_all(&[format!("{device}\n{prompt}").as_bytes(), &[END]].concat())?;
     let mut password = String::new();
     stream.read_to_string(&mut password)?;
     Ok(password)
@@ -143,6 +147,10 @@ mod tests {
         let get = |device: &str, prompt: &str| ask(&socket, device, prompt).unwrap();
         assert_eq!(get("saved:1", "pi@10.0.0.5's password: "), "it's a \\ \"secret\" ü");
         assert_eq!(get("saved:1", "(pi@10.0.0.5) Password: "), "it's a \\ \"secret\" ü");
+        // Now and then, one of many got no answer on Windows.
+        for _ in 0..500 {
+            assert_eq!(get("saved:1", "pi@10.0.0.5's password: "), "it's a \\ \"secret\" ü");
+        }
         for other in ["pi@jump's password: ", "(pi@jump) (pi@10.0.0.5) Password: ", "Enter passphrase for key '/k': ", ""] {
             assert_eq!(get("saved:1", other), "", "{other}");
         }
