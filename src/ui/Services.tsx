@@ -1,16 +1,17 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { takers } from '../drag'
 import { bytes, percent, rate } from '../format'
-import { addressesOf, askToRemoveFlue, hasFlue, knowsFlue, loadFlue, useFlue } from '../flue'
+import { addressesOf, askToRemoveFlue, hasFlue, knowsFlue, loadFlue, useFlue, useKnown } from '../flue'
 import { FLUE } from '../probe/flue'
 import { copyPorts, shortSpan, titleOf, type Sample, type Service } from '../probe/services'
 import { askToRemoveStoker, chooseFiles, goTo, installStoker, leaveServices, openServices, openUrl, takeFiles, useServices, webAddress } from '../services'
 import { goToPage, useManager, type ManagerPage } from '../manager'
+import { useMonitor } from '../monitor'
 import { openApp, showMenu, useApp, type Win } from '../store'
-import { Spark } from './Chart'
+import { Past, Spark } from './Chart'
 import { FlueSign, FlueUpdate } from './FlueSign'
 import { AppIcon, Icon, type IconName } from './icons'
-import { Choice, usePageVisible } from './Monitor'
+import { Choice, PaceBar, usePageVisible } from './Monitor'
 import { NewService } from './ServiceForm'
 import { ServicePage } from './ServicePage'
 import { Controls, isOn, menuFor, Phase, RUNNERS, RunnerTile, USES, type Use } from './ServiceParts'
@@ -59,11 +60,13 @@ function Apps({ win }: { win: Win }) {
   const { stoker, doing, list, problem, place } = useServices()
   const device = useApp((s) => s.device!.id)
   const watching = usePageVisible() && !win.minimized
+  const every = useMonitor((s) => s.every)
+  const readAt = useServices((s) => s.readAt)
   useEffect(() => {
     if (!watching) return
     void openServices()
     return leaveServices
-  }, [watching, device])
+  }, [watching, device, every])
 
   if (doing === 'remove') return <Quiet text="Removing Stoker…" />
   if (!stoker) return problem ? <Stage title="The device gave no answer" text={problem} /> : <Quiet text="Looking for Stoker on the device…" />
@@ -80,6 +83,7 @@ function Apps({ win }: { win: Win }) {
   return (
     <div className="sm" data-take="service" data-hint={open ? `Drop new files for ${titleOf(open)}` : 'Drop to make a service of it'}>
       {problem && <p className="sm-strip bad" role="alert"><Icon name="warning" size={16} /><span>{problem}</span></p>}
+      {place.at !== 'new' && list && <PaceBar readAt={readAt} live={!problem} />}
       {place.at === 'new' ? <NewService /> : open ? <ServicePage key={open.name} service={open} /> : <Dashboard />}
     </div>
   )
@@ -130,6 +134,10 @@ function Dashboard() {
   const now = (s: Service): Sample | undefined => history[s.name]?.at(-1)
   const samples = services.map(now).filter((s) => s !== undefined)
   const sum = (of: (s: Sample) => number | null) => samples.reduce((all, s) => all + (of(s) ?? 0), 0)
+  // One that is new has fewer readings. The newest of all belong together.
+  const lists = services.map((s) => (history[s.name] ?? []).slice(-40))
+  const long = Math.max(0, ...lists.map((l) => l.length))
+  const past = (of: (s: Sample) => number | null) => Array.from({ length: long }, (_, i) => lists.reduce((n, l) => { const s = l[i - long + l.length]; return n + (s ? (of(s) ?? 0) : 0) }, 0))
   const running = services.filter((s) => s.phase === 'running').length
   const trouble = services.filter((s) => s.phase === 'failed' || (s.phase === 'waiting' && s.retry_in_s !== null)).length
   const use = USES.find((u) => u.name === order)
@@ -151,10 +159,10 @@ function Dashboard() {
         </div>
         {services.length > 0 && (
           <dl className="sm-totals">
-            <div><dt>CPU</dt><dd>{percent(sum((s) => s.cpu))}</dd><small>of one core</small></div>
-            <div><dt>Memory</dt><dd>{bytes(memory, 1024)}</dd>{total ? <><Meter part={memory / total} label="Memory of all services" /><small>of {bytes(total, 1024)}</small></> : null}</div>
-            <div><dt>Network</dt><dd>{rate(sum((s) => s.down) + sum((s) => s.up))}</dd><small>↓ {rate(sum((s) => s.down))} ↑ {rate(sum((s) => s.up))}</small></div>
-            <div><dt>Disk</dt><dd>{rate(sum((s) => s.read) + sum((s) => s.write))}</dd><small>read and written</small></div>
+            <div><Past values={past((s) => s.cpu)} atLeast={5} /><dt>CPU</dt><dd>{percent(sum((s) => s.cpu))}</dd><small>of one core</small></div>
+            <div><Past values={past((s) => s.memory)} atLeast={total ?? 1} /><dt>Memory</dt><dd>{bytes(memory, 1024)}</dd>{total ? <><Meter part={memory / total} label="Memory of all services" /><small>of {bytes(total, 1024)}</small></> : null}</div>
+            <div><Past values={past((s) => s.down)} other={past((s) => s.up)} atLeast={2000} /><dt>Network</dt><dd>{rate(sum((s) => s.down) + sum((s) => s.up))}</dd><small className="sm-both"><span>in {rate(sum((s) => s.down))}</span><span>out {rate(sum((s) => s.up))}</span></small></div>
+            <div><Past values={past((s) => s.read)} other={past((s) => s.write)} atLeast={2000} /><dt>Disk</dt><dd>{rate(sum((s) => s.read) + sum((s) => s.write))}</dd><small className="sm-both"><span>read {rate(sum((s) => s.read))}</span><span>write {rate(sum((s) => s.write))}</span></small></div>
           </dl>
         )}
       </header>
@@ -220,7 +228,7 @@ function OwnUse({ service: s, samples }: { service: Service; samples: Sample[] }
 
 /** One service with all it uses right now, as a card as wide as the window. */
 function Unit({ service: s, samples }: { service: Service; samples: Sample[] }) {
-  const addresses = addressesOf(s, useFlue((x) => x.settings), webAddress)
+  const addresses = addressesOf(s, useKnown(), webAddress)
   // A name is easier to remember than a number.
   const url = (addresses.find((a) => a.way?.at === 'site' && a.way.site.host !== '*') ?? addresses[0])?.url
   const times = copyPorts(s).length

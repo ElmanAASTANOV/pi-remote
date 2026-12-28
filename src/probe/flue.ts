@@ -48,6 +48,8 @@ export interface FlueSettings {
 
 export interface Count { requests: number; errors: number; refused: number; cached: number; bytes: number }
 export interface FlueTarget { address: string; down: boolean; active: number; requests: number; errors: number; millis: number }
+/** One request, and the copy that answered it. Null if Flue answered by itself. */
+export interface FlueVisit { n: number; /** In milliseconds since 1970. */ time: number; at: string; method: string; path: string; to: string | null; status: number; millis: number }
 export interface FlueStatus {
   version: string
   uptime_s: number
@@ -61,6 +63,8 @@ export interface FlueStatus {
   sites: { host: string; count: Count }[]
   forwards: { port: number; count: Count }[]
   targets: FlueTarget[]
+  /** The newest requests. Older versions of Flue don't tell. */
+  visits?: FlueVisit[]
   problems: string[]
 }
 /** `from` and `until` are in seconds. */
@@ -71,7 +75,7 @@ export interface FlueLook { now: { settings: FlueSettings; was: string }; certif
 
 export const FLUE = 'flue'
 export const addressOf = (port: number) => `127.0.0.1:${port}`
-const portIn = (to: string) => (/^(?:127\.0\.0\.1|localhost|\[::1\]):(\d+)$/.exec(to) ? Number(to.slice(to.lastIndexOf(':') + 1)) : 0)
+export const portIn = (to: string) => (/^(?:127\.0\.0\.1|localhost|\[::1\]):(\d+)$/.exec(to) ? Number(to.slice(to.lastIndexOf(':') + 1)) : 0)
 const leadsTo = (to: string[], ports: number[]) => to.some((t) => ports.includes(portIn(t)))
 const sites = (f: FlueSettings) => f.site ?? []
 const forwards = (f: FlueSettings) => f.forward ?? []
@@ -256,7 +260,7 @@ export function leadTo(site: FlueSite, lead: Lead): FlueSite {
 export const dropSite = (f: FlueSettings, host: string): FlueSettings => ({ ...f, site: sites(f).filter((s) => s.host !== host) })
 
 /** What happened between two readings of a counter, per second. Flue starts to count anew when it starts anew. */
-export interface Pace { at: number; requests: number; errors: number; cached: number; bytes: number }
+export interface Pace { at: number; requests: number; errors: number; cached: number; bytes: number; /** Open connections at that moment. Only for all addresses together. */ open?: number }
 export type Paces = Record<string, Pace[]>
 const MOST = 60
 const NONE: Count = { requests: 0, errors: 0, refused: 0, cached: 0, bytes: 0 }
@@ -272,9 +276,28 @@ export function addPaces(paces: Paces, before: { status: FlueStatus; at: number 
     const was = name ? old.get(name) : all(before.status)
     if (!was) continue
     const per = (what: keyof Count) => Math.max(0, count[what] - was[what]) / seconds
-    next[name] = [...(paces[name] ?? []), { at: at / 1000, requests: per('requests'), errors: per('errors'), cached: per('cached'), bytes: per('bytes') }].slice(-MOST)
+    next[name] = [...(paces[name] ?? []), { at: at / 1000, requests: per('requests'), errors: per('errors'), cached: per('cached'), bytes: per('bytes'), ...(name === '' && { open: now.connections }) }].slice(-MOST)
   }
   return next
+}
+
+export interface Reading { at: number; targets: FlueTarget[] }
+export interface Load { down: boolean; /** Requests a second over the last readings. */ pace: number }
+const LATELY = 6
+export const addReading = (list: Reading[], targets: FlueTarget[], at: number): Reading[] => {
+  // The counts start again with Flue.
+  const again = targets.some((t) => t.requests < (list.at(-1)?.targets.find((x) => x.address === t.address)?.requests ?? 0))
+  return [...(again ? [] : list), { at, targets }].slice(-LATELY)
+}
+
+/** How much each copy has to do. */
+export function loadsOf(readings: Reading[], to: string[]): Load[] {
+  const [first, now] = [readings[0], readings.at(-1)]
+  const seconds = first && now ? (now.at - first.at) / 1000 : 0
+  return to.map((address) => {
+    const [was, is] = [first, now].map((r) => r?.targets.find((t) => t.address === address))
+    return { down: !!is?.down, pace: seconds && was && is ? (is.requests - was.requests) / seconds : 0 }
+  })
 }
 
 /** "12 a second", or "3 a minute" when little goes on. */

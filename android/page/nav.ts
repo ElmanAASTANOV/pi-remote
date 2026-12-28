@@ -21,6 +21,7 @@ export type Page =
   /** Without a time, all backups. With one, a folder in it. */
   | { is: 'backup'; at?: number; path?: string }
   /** The addresses Flue leads visitors by, the form for one of them, and keys for programs. */
+  | { is: 'requests'; name: string }
   | { is: 'web' } | { is: 'site' } | { is: 'keys' }
   | { is: 'units' } | { is: 'jobs' } | { is: 'cron' } | { is: 'look' } | { is: 'new-service' }
   | { is: 'unit'; name: string }

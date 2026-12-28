@@ -11,6 +11,7 @@ import { GOOD_FOR, Scene } from '../../src/ui/FlueScene'
 import { FlueSign } from '../../src/ui/FlueSign'
 import { Icon } from '../../src/ui/icons'
 import { open, openNewApp } from './nav'
+import { RefreshBar } from './Refresh'
 import { Badge, Bar, copy, Empty, Group, IconButton, Next, Restarting, Row, Scroll, Sheet, showActions, Spinner, TextButton, type Action } from './parts'
 import { useList } from './Services'
 import { AppBadge, FlueBadge, Linked, SiteBadge, Target, UpdateStrip, useApps, useFlueLive, WallHints, type Way } from './WebParts'
@@ -20,8 +21,8 @@ const bare = (url: string) => url.replace(/^https?:\/\//, '')
 const again = () => Promise.race([openFlue(), new Promise((done) => setTimeout(done, 900))])
 
 export function WebPage() {
-  useList()
-  useFlueLive()
+  useList(true)
+  useFlueLive(true)
   const { flue, settings, locked, doing, problem } = useFlue()
   const away = useApp((s) => !!s.away)
   if (away) return <><Bar title="Web addresses" /><Restarting /></>
@@ -127,7 +128,7 @@ function Open({ f }: { f: FlueSettings }) {
     const give = () => void openSite({ host: null, app: s.name })
     const note = ports.length > 1 && s.copies ? <><span className="lights">{ports.map((p) => { const t = status?.targets.find((x) => x.address === addressOf(p)); return <i key={p} className={!t ? '' : t.down ? 'down' : 'up'} /> })}</span>{ports.length} copies, {BALANCES[balanceOf(f, ports)].name.toLowerCase()}</> : `App, port ${s.ports.join(' and ')}`
     return <Linked key={s.name} label={titleOf(s)} ways={waysOf(by)} blank={{ text: 'Give it an address', note: `So far ${bare(webAddress(s.ports[0]!))}`, run: give }}>
-      <Target lead={<AppBadge runner={s.runner} />} title={titleOf(s)} note={note} onClick={() => showActions({ title: titleOf(s), lead: <AppBadge runner={s.runner} />, items: [{ label: 'Show the app', icon: 'gauge', run: () => open({ is: 'service', name: s.name }, 'services') }, { label: 'Add another address', icon: 'network', run: give }] })} />
+      <Target lead={<AppBadge runner={s.runner} />} title={titleOf(s)} note={note} onClick={() => showActions({ title: titleOf(s), lead: <AppBadge runner={s.runner} />, items: [...(by.sites.length + by.forwards.length ? [{ label: 'Show its requests', icon: 'fork' as const, note: ports.length > 1 ? 'And which copy gets each one' : 'As they come in', run: () => open({ is: 'requests', name: s.name }) }] : []), { label: 'Show the app', icon: 'gauge', run: () => open({ is: 'service', name: s.name }, 'services') }, { label: 'Add another address', icon: 'network', run: give }] })} />
     </Linked>
   }
 
@@ -135,6 +136,7 @@ function Open({ f }: { f: FlueSettings }) {
     <>
       <Bar title="Web addresses"><IconButton icon="dots" label="More" onClick={more} /></Bar>
       <Scroll onRefresh={again}>
+        <RefreshBar />
         <section className="flue-hero">
           <header><span><FlueSign size={26} /></span><div><h2>{count ? <><b key={count}>{count}</b> {count === 1 ? 'address is' : 'addresses are'} online</> : 'Ready for the first address'}</h2><p>{all.length ? `${paceText(all.at(-1)!)}${all.at(-1) ? '' : ' requests'} right now` : 'Counting the visitors…'}</p></div></header>
           <span className="flue-spark" aria-hidden="true">{all.length > 1 && <Spark values={all} max={Math.max(1, ...all) * 1.15} width={320} height={44} />}</span>

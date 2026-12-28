@@ -1,6 +1,6 @@
 /** Your apps on the device, kept running by Stoker. */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { addressesOf, askToRemoveFlue, knowsFlue, loadFlue, openSite, useFlue } from '../../src/flue'
+import { addressesOf, askToRemoveFlue, knowsFlue, loadFlue, openSite, useFlue, useKnown } from '../../src/flue'
 import { bytes, percent, rate } from '../../src/format'
 import { useMonitor } from '../../src/monitor'
 import { BALANCES, balanceOf, FLUE, listed, waysTo } from '../../src/probe/flue'
@@ -107,7 +107,7 @@ function List() {
 function Card({ service: s, samples }: { service: Service; samples: Sample[] }) {
   const last = samples.at(-1)
   const busy = useServices((x) => x.busy.has(s.name))
-  const f = useFlue((x) => x.settings)
+  const f = useKnown()
   const ways = addressesOf(s, f, webAddress)
   const named = ways.find((a) => a.way?.at === 'site' && a.way.site.host !== '*')
   const copies = s.copies?.length ?? 0
@@ -134,7 +134,8 @@ export function ServicePage({ name }: { name: string }) {
   const [look, setLook] = useState<Look>('log')
   useList(look === 'use')
   useAddresses()
-  const { flue, settings } = useFlue()
+  const flue = useFlue((x) => x.flue)
+  const settings = useKnown()
   const [picked, setPicked] = useState<number[]>([])
   const [logged, setLogged] = useState(0)
   const { list, history, busy, problem } = useServices()

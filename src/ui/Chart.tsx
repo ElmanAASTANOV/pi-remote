@@ -169,6 +169,12 @@ export function Spark({ values, max, width = 52, height = 20 }: { values: number
   )
 }
 
+/** How a number went lately, as the background of its box. With `other`, two of them on one scale, each in its colour. */
+export function Past({ values, other, atLeast = 1 }: { values: number[]; other?: number[]; /** So that small changes stay small. */ atLeast?: number }) {
+  const max = Math.max(atLeast, ...[...values, ...(other ?? [])].map((v) => v * 1.15))
+  return <span className={other ? 'past two' : 'past'} aria-hidden="true">{values.length > 1 && <><Spark values={values} max={max} width={200} height={50} />{other && <Spark values={other} max={max} width={200} height={50} />}</>}</span>
+}
+
 export interface Part { name: string; kind: 'used' | 'cache' | 'free' | 'swap'; value: number }
 
 /** Memory drawn as a stick of RAM that stands upright and fills from the bottom. The parts go from the bottom up. */

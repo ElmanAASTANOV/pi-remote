@@ -28,6 +28,7 @@ import { ServicePage, ServicesHome } from './Services'
 import { SitePage } from './Site'
 import { Notes, Sheets } from './Sheets'
 import { TerminalPage } from './Terminal'
+import { RequestsPage } from './Requests'
 import { VpnPage } from './Vpn'
 import { WebPage } from './Web'
 
@@ -54,6 +55,7 @@ function show(page: Page): ReactNode {
     case 'hardware': return <HardwarePage />
     case 'https': return <HttpsPage />
     case 'web': return <WebPage />
+    case 'requests': return <RequestsPage key={page.name} name={page.name} />
     case 'site': return <SitePage />
     case 'keys': return <KeysPage />
     case 'storage': return <StoragePage />

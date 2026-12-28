@@ -1,12 +1,7 @@
 /** How often the pages with live numbers read the device. One choice for all of them, as in the System Monitor of the desktop. */
-import { backend } from '../../src/backend'
 import { RATES, setEvery, useMonitor } from '../../src/monitor'
 import { Icon } from '../../src/ui/icons'
 import { buzz } from './parts'
-
-// The list of services knows only one speed on the desktop. Here it keeps to the same choice.
-const follow = backend.stokerWatch
-backend.stokerWatch = (id, watch, _seconds, onList) => follow(id, watch, useMonitor.getState().every, onList)
 
 export function RefreshBar() {
   const { every, paused } = useMonitor()

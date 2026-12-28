@@ -125,8 +125,8 @@ impl Config {
         if !self.copies.is_empty() && self.ports.len() != 1 {
             return no("Only a service with one port can run in several copies, as each copy gets a port of its own");
         }
-        if self.copies.len() > 15 {
-            return no("A service runs 16 times at most");
+        if self.copies.len() > 19 {
+            return no("A service runs 20 times at most");
         }
         if let Some((_, p)) = self.copies.iter().enumerate().find(|(i, p)| **p == 0 || self.ports.contains(p) || self.copies[..*i].contains(p)) {
             return Err(format!("Each copy needs a port of its own, but {p} is there twice"));
@@ -230,7 +230,7 @@ NODE_ENV = "production"
         bad(|c| c.copies = vec![3001, 3001]);
         bad(|c| c.copies = vec![80]);
         bad(|c| (c.copies, c.ports) = (vec![3001], vec![]));
-        bad(|c| c.copies = (3001..3017).collect());
+        bad(|c| c.copies = (3001..3021).collect());
         let mut copied = good.clone();
         copied.copies = vec![3001, 3005];
         copied.check().unwrap();

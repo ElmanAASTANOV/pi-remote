@@ -232,7 +232,16 @@ fn a_stopped_or_failed_upload_leaves_nothing() {
     // Stop once data is really moving, not after a guessed time.
     let stopped = b.ssh.upload(&d, &job, &[big.clone()], &dir, false, false, |sent, _| if sent > 0 { job.stop() });
     assert_eq!(stopped.unwrap_err().kind, ErrorKind::Stopped);
-    assert!(listed(&b, &d, &dir).is_empty());
+    // The device hears of it a moment later. It may only then make its folder, and removes it at once.
+    let start = std::time::Instant::now();
+    loop {
+        let left = listed(&b, &d, &dir);
+        if left.is_empty() {
+            break;
+        }
+        assert!(start.elapsed() < Duration::from_secs(10), "still there: {left:?}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
     let before = Job::default();
     before.stop();
     assert_eq!(b.ssh.upload(&d, &before, &[big.clone()], &dir, false, false, |_, _| {}).unwrap_err().kind, ErrorKind::Stopped);
@@ -255,6 +264,7 @@ fn a_stopped_or_failed_upload_leaves_nothing() {
     let new = format!("{dir}/Desktop");
     assert_eq!(b.ssh.upload(&d, &Job::default(), &[small], &new, true, false, |_, _| {}).unwrap(), ["small"]);
     assert_eq!(listed(&b, &d, &new), ["small"]);
+    assert_eq!(listed(&b, &d, &dir), ["Desktop", "disk"], "nothing of the stopped one came back");
 }
 
 #[test]

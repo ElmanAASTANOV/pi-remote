@@ -39,7 +39,7 @@ fn whole_way(b: &Bench, pi: &Device, root: &Device) {
     let list = b.ssh.stoker_call(pi, &json!({"do": "list"})).unwrap();
     let flue = &list["services"][0];
     assert_eq!((&flue["name"], &flue["phase"], &flue["user"], &flue["mine"]), (&json!("flue"), &json!("running"), &json!("flue"), &json!(false)), "{flue}");
-    assert_eq!(run(root, "stat -c '%U %a' /var/lib/stoker/apps/flue /var/lib/stoker/apps/flue/flue /etc/flue /var/lib/flue | tr '\\n' ' '"), "root 755 root 755 root 750 flue 700");
+    assert_eq!(run(root, "stat -c '%U %a' /var/lib/stoker/apps/flue /var/lib/stoker/apps/flue/flue /etc/flue /var/lib/flue | tr '\\n' ' '"), "root 755 root 755 root 750 flue 711");
 
     // The forward moves over: Stoker lets go of the port, then Flue takes it.
     let read = || serde_json::from_str::<Value>(&call(&["settings"], "").unwrap()).unwrap();
@@ -54,6 +54,10 @@ fn whole_way(b: &Bench, pi: &Device, root: &Device) {
     assert_eq!(saved["restart"], false);
     assert!(first_line(80).starts_with("SSH-2.0"), "{}", first_line(80));
     assert!(first_line(8080).starts_with("HTTP/1."), "{}", first_line(8080));
+    // Who has no password for root still sees where the addresses lead, but no more.
+    let known = b.ssh.flue_state(pi).unwrap().addresses.unwrap();
+    assert_eq!((&known["site"][0]["host"], &known["forward"][0]["app"]), (&json!("pictures.local"), &json!("shell")));
+    assert_eq!(run(pi, "cat /etc/flue/flue.toml /var/lib/flue/home.toml 2>/dev/null; ls /var/lib/flue 2>/dev/null"), "");
     // Two people at once, and a mistake.
     assert!(call(&["save"], &old.to_string()).unwrap_err().message.contains("Somebody else"));
     let mut bad = read();

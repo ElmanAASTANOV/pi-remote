@@ -19,7 +19,11 @@ const ARM64: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/flue-arm64"));
 const STATE: &str = r#"
 echo "machine $(uname -m)"
 p=/var/lib/stoker/apps/flue/flue
-[ -x $p ] && echo "version $($p version 2>/dev/null)"
+a=/var/lib/flue/addresses.json
+if [ -x $p ]; then
+  echo "version $($p version 2>/dev/null)"
+  [ -r $a ] && echo "addresses $(cat $a)"
+fi
 [ -d /etc/flue ] && echo kept
 exit 0
 "#;
@@ -214,6 +218,8 @@ pub struct State {
     pub newest: &'static str,
     /// Settings are there, maybe from an earlier Flue.
     pub kept: bool,
+    /// Where each address leads. Flue tells that much to everybody on the device, since 0.1.4.
+    pub addresses: Option<Value>,
 }
 
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -225,7 +231,8 @@ pub struct Website {
 
 fn read_state(text: &str) -> State {
     let version = text.lines().find_map(|l| l.strip_prefix("version ")).map(|v| v.trim().to_string());
-    State { old: version.as_ref().is_some_and(|v| is_older(v, VERSION)), version, newest: VERSION, kept: text.lines().any(|l| l == "kept") }
+    let addresses = text.lines().find_map(|l| l.strip_prefix("addresses ")).and_then(|a| serde_json::from_str(a).ok());
+    State { old: version.as_ref().is_some_and(|v| is_older(v, VERSION)), version, newest: VERSION, kept: text.lines().any(|l| l == "kept"), addresses }
 }
 
 fn build_for(machine: &str) -> Option<&'static [u8]> {
@@ -374,7 +381,8 @@ mod tests {
 
     #[test]
     fn reads_the_state() {
-        let there = read_state("machine armv6l\nversion 0.0.9\nkept\n");
+        let there = read_state("machine armv6l\nversion 0.0.9\naddresses {\"http\":80}\nkept\n");
+        assert_eq!(there.addresses, Some(serde_json::json!({ "http": 80 })));
         assert!(there.old && there.kept && there.version.as_deref() == Some("0.0.9"));
         assert_eq!(read_state("machine armv6l\n"), State { newest: VERSION, ..State::default() });
     }

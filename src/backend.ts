@@ -1,7 +1,7 @@
 /** Everything the screen asks of the Mac side. The demo version answers with made-up data. */
 import type { ByHand } from './probe/address'
 import type { Firewall, FirewallRules } from './probe/firewall'
-import type { FlueLook, FlueStatus, Pages } from './probe/flue'
+import type { FlueLook, FlueSettings, FlueStatus, Pages } from './probe/flue'
 import type { Parcel, ServiceConfig, ServiceList } from './probe/services'
 import { track } from './waiting'
 import { SYSTEM, isMac } from './system'
@@ -294,6 +294,8 @@ export interface FlueState {
   newest: string
   /** Its settings are there, maybe from an earlier one. */
   kept: boolean
+  /** Which address leads to which app. Everybody on the device may know that, unlike the rest of the settings. */
+  addresses?: FlueSettings | null
 }
 
 /** What the device says about Stoker, the program that keeps services running. */
