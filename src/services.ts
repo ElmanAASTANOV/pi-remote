@@ -7,11 +7,11 @@ import { joinPath } from './files'
 import { openFor, useFirewall } from './firewall'
 import { forgetApp, hasFlue, knowsFlue, loadFlue, saveFlue, useFlue } from './flue'
 import { guard } from './guard'
+import { useMonitor } from './monitor'
 import { balanceOf, FLUE, holderIn, moveApp, portsOf, setPorts, setSite, addressOf, type Balance, type FlueSettings } from './probe/flue'
 import { addReading, copyPorts, sameRun, APPS_FOLDER, folderOf, titleOf, type History, type Parcel, type PortUse, type Service, type ServiceConfig, type ServiceList } from './probe/services'
 import { ask, onDevice, openApp, tell, useApp, type Upload } from './store'
 
-const EVERY = 2
 const TRY_AGAIN = 4000
 
 export type Place = { at: 'list' } | { at: 'new'; host?: string } | { at: 'service'; name: string }
@@ -79,7 +79,7 @@ export async function openServices() {
       void askToUpdate()
     }
     if (!stoker.version || !stoker.running || stoker.problem) return
-    await backend.stokerWatch(device.id, mine, EVERY, (list) => {
+    await backend.stokerWatch(device.id, mine, useMonitor.getState().every, (list) => {
       if (watching !== mine) return
       const at = Date.now()
       set((s) => ({ list, readAt: at, problem: null, history: addReading(s.history, s.list && { services: s.list.services, at: s.readAt }, list.services, at) }))
@@ -198,13 +198,18 @@ async function during(name: string, work: () => Promise<void>) {
   }
 }
 
-export const change = (s: Service, what: 'start' | 'stop' | 'restart') =>
-  during(s.name, async () => {
+/** All visitors come through Flue, so the app asks before it goes away, even for a moment. */
+const mayChange = async (s: Service, what: 'start' | 'stop' | 'restart') => s.name !== FLUE || what === 'start' || guard(what === 'stop'
+  ? { title: 'Stop Flue?', button: 'Stop Flue', points: ['Nobody reaches your web addresses and websites until you start it again.', 'Your apps keep running.'] }
+  : { title: 'Restart Flue?', button: 'Restart Flue', points: ['Your web addresses and websites are away for a few seconds, and what somebody loads right now breaks off.', 'Your apps keep running.'] })
+
+export const change = async (s: Service, what: 'start' | 'stop' | 'restart') =>
+  (await mayChange(s, what)) ? during(s.name, async () => {
     const now = await callStoker<Service>({ do: what, name: s.name }, !s.mine)
     learn(now)
     if (what === 'stop' || now.phase === 'running') return
     tell({ bad: true, text: `${titleOf(s)} did not start. ${now.message ?? ''}`, action: { label: 'Show its log', run: () => { goTo({ at: 'service', name: s.name }); openApp('services') } } })
-  })
+  }) : undefined
 
 /** Stoker never deletes a folder that somebody chose. */
 const ownFolder = (s: Service) => s.dir === `${APPS_FOLDER}/${s.name}`

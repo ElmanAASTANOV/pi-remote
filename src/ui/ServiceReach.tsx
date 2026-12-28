@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { askToStart, flipPort, hasFirewall, loadFirewall, setOut, setPorts, useFirewall } from '../firewall'
 import { doorsIn, PLACES, placesOf, toggled, whoIn, type Firewall, type Place, type Way } from '../probe/firewall'
-import { useFlue } from '../flue'
+import { useKnown } from '../flue'
 import { waysTo } from '../probe/flue'
 import { copyPorts, type Service } from '../probe/services'
 import { openSettings } from '../store'
@@ -65,7 +65,7 @@ export function Reach({ port }: { port: number }) {
 export function OtherWays({ service: s }: { service: Service }) {
   const f = useWall(s.pid)
   const app = f?.on && f.apps.find((a) => a.service === s.name)
-  const settings = useFlue((x) => x.settings)
+  const settings = useKnown()
   if (!app) return null
   const behind = [...new Set([...s.forward.map((x) => x.to), ...(settings ? copyPorts(s).filter((p) => waysTo(settings, [p]).length > 0) : [])])]
   const spare = behind.filter((p) => app.doors.some((d) => d.port === p && d.open.length > 0))

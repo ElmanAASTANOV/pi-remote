@@ -162,7 +162,7 @@ export function addReading(history: History, before: { services: Service[]; at: 
 
 /** The ports that all copies of a service listen on. A service that runs once has only its own. */
 export const copyPorts = (s: Pick<Service, 'ports' | 'copies'>) => (s.copies?.length ? s.copies.map((c) => c.port) : s.ports)
-export const MOST_COPIES = 8
+export const MOST_COPIES = 20
 
 export const phaseText = (s: Pick<Service, 'phase' | 'retry_in_s'>) =>
   s.phase === 'waiting' ? (s.retry_in_s === null ? 'Waits for its turn' : s.retry_in_s ? `Starts again in ${s.retry_in_s} s` : 'Starts again') : { running: 'Running', stopped: 'Stopped', stopping: 'Stopping', failed: 'Failed' }[s.phase]

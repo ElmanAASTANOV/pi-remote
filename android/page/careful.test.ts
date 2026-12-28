@@ -3,6 +3,7 @@ import { useApp } from '../../src/store'
 import { useWifi } from '../../src/wifi'
 import { askToForgetWifi, askToRestart, askToShutDown, askToTurnBluetoothOff, joinSaved } from './careful'
 
+vi.hoisted(() => { for (const name of ['localStorage', 'sessionStorage']) Object.assign(globalThis, { [name]: { getItem: () => null, setItem: () => {} } }) })
 vi.mock('../../src/backend', async (real) => ({ ...(await real<object>()) }))
 const waits = () => Object.fromEntries((useApp.getState().question?.answers ?? []).map((a) => [a.label, a.wait ?? 0]))
 beforeEach(() => useApp.setState({ question: null }))

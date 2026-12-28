@@ -3,8 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent,
 import { bytes, percent, rate } from '../format'
 import { phaseText, titleOf, type Runner, type Sample, type Service } from '../probe/services'
 import { askToDelete, change, followLog, goTo, useServices } from '../services'
-import { FLUE } from '../probe/flue'
-import { ask, openApp, useApp, type MenuItem } from '../store'
+import { openApp, useApp, type MenuItem } from '../store'
 import { Icon, type IconName } from './icons'
 import { CODES, kindOf } from './LogView'
 import { usePageVisible } from './Monitor'
@@ -30,12 +29,6 @@ export type Use = (typeof USES)[number]['name']
 export const openFolder = (s: Service) => openApp('files', true, s.dir, s.user === useApp.getState().info!.user ? null : s.user)
 export const isOn = (s: Service) => s.pid !== null || s.phase === 'waiting'
 
-const askToStopFlue = (s: Service) => ask({
-  title: 'Stop Flue?',
-  text: 'All your web addresses go offline until you start it again. Your apps keep running.',
-  answers: [{ label: 'Cancel' }, { label: 'Stop Flue', run: () => void change(s, 'stop') }],
-})
-
 /** What a click with the right button, or on the three dots, offers. */
 export function menuFor(s: Service): MenuItem[] {
   return [
@@ -53,7 +46,7 @@ export function menuFor(s: Service): MenuItem[] {
 export function Controls({ service: s, words = false }: { service: Service; words?: boolean }) {
   const busy = useServices((x) => x.busy.has(s.name))
   const on = isOn(s)
-  const press = (what: 'start' | 'stop' | 'restart') => (e: MouseEvent) => { e.stopPropagation(); if (s.name === FLUE && what === 'stop') askToStopFlue(s); else void change(s, what) }
+  const press = (what: 'start' | 'stop' | 'restart') => (e: MouseEvent) => { e.stopPropagation(); void change(s, what) }
   const button = (what: 'start' | 'stop' | 'restart', icon: IconName, name: string) => (
     <button title={words ? undefined : name} aria-label={`${name} ${titleOf(s)}`} disabled={busy} onClick={press(what)}><Icon name={icon} size={15} />{words && name}</button>
   )
