@@ -1,5 +1,6 @@
 /** A made-up system for the pages of Service Manager. It keeps what you change until the page loads again. */
 import type { Backend, SshError, Target } from './backend'
+import { demoVpn } from './demoVpn'
 
 const failWith = (kind: SshError['kind'], message: string) => Promise.reject({ kind, message } satisfies SshError)
 const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))
@@ -187,6 +188,8 @@ export function demoTools(passwordGiven: () => boolean): Pick<Backend, 'tool' | 
     `${(Date.now() / 1000 - 180).toFixed(6)} pi sshd[1]: Accepted ${ssh.keys.some((k) => k[0] === MAC.print) ? `publickey for pi from 192.168.1.5 port 50212 ssh2: ED25519 ${MAC.print}` : 'password for pi from 192.168.1.5 port 50212 ssh2'}`,
   ].join('\n')}\n`
 
+  const vpn = demoVpn(needsRoot)
+
   const tool: Backend['tool'] = async (on, name, args, input) => {
     await wait(140)
     const no = needsRoot(on)
@@ -308,6 +311,7 @@ export function demoTools(passwordGiven: () => boolean): Pick<Backend, 'tool' | 
         if (on.as) ssh.others[on.as] = (ssh.others[on.as] ?? []).filter((k) => k[0] !== b)
         else ssh.keys = ssh.keys.filter((k) => k[0] !== b)
         return ''
+      case 'vpn-facts': case 'vpn': case 'vpn-add': case 'vpn-remove': case 'vpn-signin': return vpn(on, name, args, input)
       case 'https-facts': return safeText(isRoot(on))
       case 'https':
         if (no) return failWith(...no)

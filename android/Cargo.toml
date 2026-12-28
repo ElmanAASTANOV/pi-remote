@@ -58,6 +58,9 @@ path = "../src-tauri/tests/stoker.rs"
 name = "tools"
 path = "../src-tauri/tests/tools.rs"
 [[test]]
+name = "vpn"
+path = "../src-tauri/tests/vpn.rs"
+[[test]]
 name = "trash_and_upload"
 path = "../src-tauri/tests/trash_and_upload.rs"
 [[test]]

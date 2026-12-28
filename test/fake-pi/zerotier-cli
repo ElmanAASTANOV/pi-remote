@@ -1,0 +1,12 @@
+#!/bin/sh
+# A made-up zerotier-cli. The network 8056c2e21c0000ff does not let the device in.
+[ "$(id -u)" = 0 ] || { echo 'authtoken.secret not found' >&2; exit 2; }
+f=/opt/zerotier-networks; touch $f
+case $1 in
+  join) echo "$2" >> $f; echo '200 join OK' ;;
+  leave) sed -i "/^$2$/d" $f; echo '200 leave OK' ;;
+  -j) printf '['; sep=; sort -u $f | while read -r n; do
+        s=OK; [ "$n" != 8056c2e21c0000ff ] || s=ACCESS_DENIED
+        printf '%s{"id":"%s","name":"earth","status":"%s","assignedAddresses":["10.147.1.5/24"],"portDeviceName":"ztfake"}' "$sep" "$n" $s; sep=,
+      done; echo ']' ;;
+esac

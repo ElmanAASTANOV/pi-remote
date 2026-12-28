@@ -15,6 +15,7 @@ import { StoragePage } from './StoragePage'
 import { TimePage } from './TimePage'
 import { UpdatesPage } from './UpdatesPage'
 import { UsersPage } from './UsersPage'
+import { VpnPage } from './VpnPage'
 
 export function Settings() {
   const info = useApp((s) => s.info)!
@@ -24,6 +25,7 @@ export function Settings() {
       { id: 'about', name: 'About', icon: 'board', tint: 'teal', shown: true },
       { id: 'network', name: 'Network', icon: 'network', tint: 'blue', shown: info.network !== null },
       { id: 'bluetooth', name: 'Bluetooth', icon: 'bluetooth', tint: 'indigo', shown: true },
+      { id: 'vpn', name: 'VPN', icon: 'vpn', tint: 'green', shown: true },
       { id: 'storage', name: 'Storage', icon: 'storage', tint: 'amber', shown: info.volumes.length + info.disks.length > 0 },
       { id: 'hardware', name: 'Hardware', icon: 'cpu', tint: 'lime', shown: true },
       { id: 'firewall', name: 'Firewall', icon: 'shield', tint: 'brick', shown: hasFirewall() },
@@ -58,6 +60,7 @@ export function Settings() {
       {current === 'about' && <About info={info} />}
       {current === 'network' && <NetworkPage network={info.network!} host={info.host} />}
       {current === 'bluetooth' && <BluetoothPage />}
+      {current === 'vpn' && <VpnPage />}
       {current === 'storage' && <StoragePage info={info} />}
       {current === 'backup' && <BackupPage />}
       {current === 'hardware' && <HardwarePage />}

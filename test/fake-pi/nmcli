@@ -4,6 +4,7 @@
 #   Neighbour      any password with "right" in it works
 #   Cafe guests    joins, but from there this Mac can't reach the stand-in, so it comes back after a minute
 #   Found by scan  only shows up after a new search
+#   a VPN whose server is cut.example.com cuts this Mac off, and one at gone.example.com never connects
 #   an address set by hand works in 192.168.1.x with the router 192.168.1.1. With any other this Mac is cut off
 umask 000 # all users of the stand-in share it
 S=/run/fake-nmcli
@@ -40,7 +41,35 @@ cut_off() { # sshd is gone while the stand-in is "in the cafe"
   if [ "$1" = yes ]; then systemctl stop ssh.socket ssh 2>/dev/null; pkill sshd; else systemctl is-active -q ssh || systemctl start ssh; fi
 }
 
+# WireGuard. Each one is a file with what the app saved, and a card that does nothing.
+W=$S/vpn; mkdir -p $W 2>/dev/null
+vpn() { sed -n "s/^$2=//p" "$W/$1" | head -n 1; }
+if [ -n "$uuid" ] && [ -f "$W/$uuid" ]; then
+  n=$(vpn "$uuid" id)
+  case "$*" in
+    *"connection.uuid"*) echo "$uuid" ;;
+    *"GENERAL.STATE"*) [ ! -e "/sys/class/net/$n" ] || echo activated ;;
+    *"IP4.ADDRESS"*) [ ! -e "/sys/class/net/$n" ] || vpn "$uuid" address1 ;;
+    *"vpn.service-type"*) echo ;;
+    *"autoconnect yes"*) root; sed -i 's/^autoconnect=.*/autoconnect=true/' "$W/$uuid" ;;
+    *"autoconnect no"*) root; sed -i 's/^autoconnect=.*/autoconnect=false/' "$W/$uuid" ;;
+    *"connection up"*)
+      root; ! grep -q '^endpoint=gone.example.com' "$W/$uuid" || { echo 'Error: Connection activation failed: No valid secrets' >&2; exit 4; }
+      ip tuntap add dev "$n" mode tun && ip addr add "$(vpn "$uuid" address1)" dev "$n" && ip link set "$n" up
+      ! grep -q '^endpoint=cut.example.com' "$W/$uuid" || cut_off yes ;;
+    *"connection down"*) root; ip link del "$n"; cut_off no ;;
+    *"connection delete"*) root; ip link del "$n" 2>/dev/null; rm -f "$W/$uuid" "/etc/NetworkManager/system-connections/pi-remote-$uuid.nmconnection" ;;
+  esac
+  exit
+fi
+
 case "$*" in
+  *"UUID,TYPE,AUTOCONNECT,DEVICE,STATE,NAME"*)
+    for f in $W/*; do
+      [ -f "$f" ] || continue; u=${f##*/}; n=$(vpn "$u" id); a=no; [ "$(vpn "$u" autoconnect)" != true ] || a=yes
+      if [ -e "/sys/class/net/$n" ]; then echo "$u:wireguard:$a:$n:activated:$n"; else echo "$u:wireguard:$a:::$n"; fi
+    done ;;
+  *"-g NAME connection show"*) for f in $S/saved/*; do get "${f##*/}" name; done; for f in $W/*; do [ ! -f "$f" ] || vpn "${f##*/}" id; done ;;
   *"-f connection.id,"*)
     known; key=wpa-psk; [ -n "$(get "$uuid" psk)" ] || key=
     printf '%s\n' "connection.id:$(get "$uuid" name)" "connection.autoconnect:$(get "$uuid" auto)" "connection.autoconnect-priority:$(setting "$uuid" priority 0)" "connection.timestamp:$(get "$uuid" used)" \
@@ -94,6 +123,7 @@ case "$*" in
   *"connection load"*)
     root
     uuid=$(sed -n 's/^uuid=//p' "$last")
+    if grep -q '^type=wireguard' "$last"; then cat "$last" > "$W/$uuid"; exit; fi
     ssid=$(printf "$(sed -n 's/^ssid=//p' "$last" | tr ';' '\n' | while read -r n; do [ -n "$n" ] && printf '\\%03o' "$n"; done)")
     auto=no; grep -q '^autoconnect=true' "$last" && auto=yes
     printf 'name=%s\nssid=%s\nauto=%s\nused=0\npsk=%s\n' "$(sed -n 's/^id=//p' "$last")" "$ssid" $auto "$(sed -n 's/^psk=//p' "$last" | sed 's/\\\\/\\/g')" > "$S/saved/$uuid"

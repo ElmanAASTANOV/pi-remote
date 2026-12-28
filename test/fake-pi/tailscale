@@ -1,9 +1,20 @@
 #!/bin/sh
-# A made-up tailscale: just enough of `status` and `serve`. /opt/tailscale-no-https says that the network does not allow HTTPS yet.
+# A made-up tailscale: just enough of `status`, `serve`, `up`, `down` and `logout`. /opt/tailscale-state holds how it is. /opt/tailscale-no-https says that the network does not allow HTTPS yet.
 f=/opt/tailscale-serve
-[ -f $f ] || : > $f
+[ -f $f ] || touch $f 2>/dev/null
+state=$(cat /opt/tailscale-state 2>/dev/null || echo Running)
+be() { [ "$(id -u)" = 0 ] || { echo 'Access denied: prefs write access denied' >&2; exit 1; }; echo "$1" > /opt/tailscale-state; }
 case "$1 $2" in
-  'status --json') echo '{"Version":"1.90.1","BackendState":"Running","Self":{"DNSName":"fake-pi.tail1234.ts.net.","Online":true},"CertDomains":["fake-pi.tail1234.ts.net"]}' ;;
+  'up ')
+    [ "$state" != NeedsLogin ] || { be Waiting; while [ ! -e /opt/tailscale-signed-in ]; do sleep .5; done; }
+    be Running ;;
+  'down ') be Stopped ;;
+  'logout ') be NeedsLogin ;;
+  'status --json')
+    # As the real one writes it, with a space behind each colon.
+    if [ "$state" = Waiting ]; then printf '{\n  "BackendState": "NeedsLogin",\n  "AuthURL": "https://login.tailscale.com/a/1234abcd"\n}\n'; exit; fi
+    [ "$state" = Running ] || { printf '{\n  "BackendState": "%s",\n  "AuthURL": ""\n}\n' "$state"; exit; }
+    echo '{"Version":"1.90.1","BackendState": "Running","CurrentTailnet":{"Name":"tail1234.ts.net"},"Self":{"TailscaleIPs":["100.90.1.2"],"DNSName":"fake-pi.tail1234.ts.net.","Online":true},"CertDomains":["fake-pi.tail1234.ts.net"]}' ;;
   'serve status')
     [ -s $f ] || { echo '{}'; exit 0; }
     printf '{\n  "TCP": {'; sep=

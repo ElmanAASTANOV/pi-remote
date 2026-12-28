@@ -7,6 +7,7 @@
  * ?bluetooth=off starts with Bluetooth off, =none, =disabled, =program or =stopped without it,
  * ?speed=hangs gives a processor that does not take a new speed, =fails one that miscounts then, =hot or =hand one that must not get one,
  * ?firewall=on starts with the firewall on, =home without Tailscale, =ufw with another one in charge, =fails refuses new rules,
+ * ?vpn=none has no VPN, =on starts connected, =cut cuts the Mac off, =via comes in over Tailscale, =signin has to sign in there, =silent gets no answer,
  * ?macbuttons leaves room for the Mac's window buttons, which the website draws,
  * ?clock=wrong gives the device a clock that is late and set by hand,
  * ?login makes the device want a password to sign in, ?password one for sudo (both are "raspberry"), ?model=<name> gives it another model (empty for a PC).

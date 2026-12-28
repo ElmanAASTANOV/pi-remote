@@ -135,7 +135,7 @@ jobs:
       - name: The same without a shared connection, as on Windows
         env:
           PI_REMOTE_TEST_APART: 1
-        run: scripts/tell-why cargo test --manifest-path src-tauri/Cargo.toml --test backup --test download --test fake_pi --test files --test login --test monitor --test power --test run_as --test tools --test trash_and_upload --test wifi_and_users
+        run: scripts/tell-why cargo test --manifest-path src-tauri/Cargo.toml --test backup --test download --test fake_pi --test files --test login --test monitor --test power --test run_as --test tools --test trash_and_upload --test vpn --test wifi_and_users
       - run: scripts/test-stoker
 
   phone:

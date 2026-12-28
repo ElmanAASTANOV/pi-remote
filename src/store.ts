@@ -9,7 +9,7 @@ import { menuBar, useTextSize } from './textSize'
 import { forgetAnswers } from './waiting'
 
 export type AppName = 'files' | 'monitor' | 'settings' | 'services' | 'terminal' | 'editor'
-export type SettingsPage = 'about' | 'network' | 'bluetooth' | 'firewall' | 'ssh' | 'hardware' | 'storage' | 'backup' | 'users' | 'time' | 'look' | 'updates'
+export type SettingsPage = 'about' | 'network' | 'bluetooth' | 'vpn' | 'firewall' | 'ssh' | 'hardware' | 'storage' | 'backup' | 'users' | 'time' | 'look' | 'updates'
 
 export interface Win {
   id: number

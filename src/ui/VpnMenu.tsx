@@ -1,0 +1,38 @@
+import { connected } from '../probe/vpn'
+import { openSettings } from '../store'
+import { connect, disconnect, loadVpns, useVpn } from '../vpn'
+import { Icon } from './icons'
+import { Switch } from './settings/parts'
+import { canSwitch, isOn, sayState, SIGNS } from './settings/VpnPage'
+import { Popup } from './WifiMenu'
+
+/** The VPN or virtual network in use, in the menu bar. It only shows up if the device has one. */
+export function VpnMenu() {
+  const { vpns, busy } = useVpn()
+  if (!vpns || vpns.all.length === 0) return null
+  const on = connected(vpns)
+  const first = on.find((v) => v.all) ?? on[0]
+  const names = on.map((v) => v.name).join(', ')
+  return (
+    <Popup name="VPN" title={first ? `VPN: ${names}` : 'VPN, not connected'} onOpen={() => void loadVpns()}
+      sign={<>{busy?.what === 'up' || busy?.what === 'down' ? <span className="spinner" /> : <span className={first ? 'vp-sign' : 'vp-sign off'}><Icon name={first ? SIGNS[first.kind] : 'vpn'} size={16} /></span>}{first && <span className="vp-name">{first.name}{on.length > 1 && ` +${on.length - 1}`}</span>}</>}>
+      {(close) => (
+        <>
+          <header><b>VPN</b><small>{on.length ? `${on.length} connected` : 'Not connected'}</small></header>
+          {vpns.all.map((v) => {
+            const doing = busy?.id === v.id ? busy.what : null
+            return (
+              <div key={v.id} className={isOn(v) ? 'net now' : 'net now vp-off'}>
+                <span className="disc"><Icon name={SIGNS[v.kind]} size={15} /></span>
+                <span><b>{v.name}</b><small>{sayState(v, doing)}</small></span>
+                {canSwitch(v) && <Switch on={doing === 'up' || (doing !== 'down' && isOn(v))} label={`Connect ${v.name}`} disabled={!!busy} onChange={(to) => void (to ? connect(v) : disconnect(v))} />}
+              </div>
+            )
+          })}
+          <hr />
+          <button className="more" onClick={() => { close(); openSettings('vpn') }}>VPN settings…</button>
+        </>
+      )}
+    </Popup>
+  )
+}
