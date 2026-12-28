@@ -100,9 +100,14 @@ export function Monitor({ win, active }: { win: Win; active: boolean }) {
 
 // ---- shared pieces
 
-/** Above every page: how often the device is read, and if it still answers. */
 function Pace() {
-  const { every, readAt, live, paused } = useMonitor()
+  const { readAt, live, paused } = useMonitor()
+  return <PaceBar readAt={readAt} live={live} paused={paused}><button className="round" title={paused ? 'Go on' : 'Pause'} aria-label={paused ? 'Go on' : 'Pause'} onClick={() => useMonitor.setState({ paused: !paused })}><Icon name={paused ? 'play' : 'pause'} size={15} /></button></PaceBar>
+}
+
+/** Above every page with live numbers: how often the device is read, which counts for all of them, and if it still answers. */
+export function PaceBar({ readAt, live, paused = false, children }: { readAt: number; live: boolean; paused?: boolean; children?: ReactNode }) {
+  const every = useMonitor((s) => s.every)
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000)
@@ -117,7 +122,7 @@ function Pace() {
       <span className={paused ? 'beat' : late ? 'beat late' : live ? 'beat live' : 'beat'} role="status">{!paused && !live ? <span className="spinner" /> : <i key={readAt} />}{state}</span>
       <span className="pace-name">Refresh every</span>
       <Choice label="Refresh every" value={every} options={RATES.map((r) => ({ value: r, name: `${r} s` }))} onChange={setEvery} />
-      <button className="round" title={paused ? 'Go on' : 'Pause'} aria-label={paused ? 'Go on' : 'Pause'} onClick={() => useMonitor.setState({ paused: !paused })}><Icon name={paused ? 'play' : 'pause'} size={15} /></button>
+      {children}
     </div>
   )
 }

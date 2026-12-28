@@ -1,6 +1,6 @@
 /** A made-up Flue for the browser demo. ?flue starts with it on the device, with an address for two of the apps. ?flue=busy has another web server on port 80. */
 import type { Backend, FlueState, HomeTrust, SshError } from './backend'
-import { addressOf, isHomeName, WEBSITES, type Count, type FlueCertificate, type FlueKey, type FlueSettings, type FlueStatus, type FlueTarget } from './probe/flue'
+import { addressOf, isHomeName, WEBSITES, type Count, type FlueCertificate, type FlueKey, type FlueSettings, type FlueStatus, type FlueTarget, type FlueVisit } from './probe/flue'
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
 const failWith = (kind: SshError['kind'], message: string) => Promise.reject({ kind, message } satisfies SshError)
@@ -25,12 +25,16 @@ export interface Around {
 
 export type DemoFlue = Required<Pick<Backend, 'flueState' | 'flueInstall' | 'flueUninstall' | 'flueCall' | 'flueWatch' | 'fluePublish' | 'flueFolder' | 'flueAdopt' | 'flueWebsites' | 'lookAtSite' | 'homeTrust' | 'setHomeTrust'>> & { ports(): number[]; portHolder(what: string): Promise<string>; stopFlueWatch(watch: number): void }
 
+const ASKED = [['GET', '/'], ['GET', '/api/plants'], ['GET', '/photos/fern.jpg'], ['GET', '/api/sensors'], ['POST', '/api/water'], ['GET', '/api/plants/7'], ['GET', '/style.css'], ['GET', '/photos/monstera-window.jpg'], ['PUT', '/api/plants/7/schedule']] as const
+
 export function demoFlue(around: Around): DemoFlue {
   const how = new URLSearchParams(location.search).get('flue')
   let busy = how === 'busy'
-  const state: FlueState = { version: null, old: false, newest: '0.1.3', kept: false }
+  const state: FlueState = { version: null, old: false, newest: '0.1.4', kept: false }
   let settings: FlueSettings = { threads: 1, max_connections: 128, cache_mb: 6, http: 80, https: 443, names: true, log_requests: false }
   let was = 1
+  let asked: FlueVisit[] = []
+  let seen = 0
   let since = Date.now()
   let keys: FlueKey[] = []
   const given = new Map<string, FlueCertificate>()
@@ -41,14 +45,15 @@ export function demoFlue(around: Around): DemoFlue {
   const websites = new Set<string>()
   const links = new Map<string, string>()
   const count = (key: string) => counts.get(key) ?? counts.set(key, { requests: 0, errors: 0, refused: 0, cached: 0, bytes: 0 }).get(key)!
-  const target = (address: string) => targets.get(address) ?? targets.set(address, { address, down: false, active: 0, requests: 0, errors: 0, millis: 24 }).get(address)!
+  const target = (address: string) => targets.get(address) ?? targets.set(address, { address, down: false, active: 0, requests: 0, errors: 0, millis: 0 }).get(address)!
   const portOf = (address: string) => Number(address.slice(address.lastIndexOf(':') + 1))
 
   if (how !== null && how !== 'busy' && around.hasStoker()) {
-    Object.assign(state, { version: how === 'old' ? '0.1.2' : '0.1.3', old: how === 'old', kept: true })
+    Object.assign(state, { version: how === 'old' ? '0.1.3' : '0.1.4', old: how === 'old', kept: true })
+    const plants = Array.from({ length: Number(new URLSearchParams(location.search).get('copies') ?? 3) }, (_, i) => addressOf(3000 + i))
     settings.site = [
-      { host: '*', app: 'water-plants', route: [{ path: '/', to: [addressOf(3000), addressOf(3001), addressOf(3002)] }] },
-      { host: 'plants.local', certificate: 'home', app: 'water-plants', route: [{ path: '/', to: [addressOf(3000), addressOf(3001), addressOf(3002)], health: '/health', cache: true }] },
+      { host: '*', app: 'water-plants', route: [{ path: '/', to: plants }] },
+      { host: 'plants.local', certificate: 'home', app: 'water-plants', route: [{ path: '/', to: plants, health: '/health', cache: true }] },
       { host: 'bell.local', app: 'door-bell', route: [{ path: '/', to: [addressOf(9001)], api_key: true, requests_per_minute: 60 }] },
       { host: 'holiday.local', certificate: 'home', files: `${WEBSITES}/holiday` },
     ]
@@ -71,11 +76,16 @@ export function demoFlue(around: Around): DemoFlue {
       for (let i = 0; i < visits; i++) {
         c.requests++
         c.bytes += 2000 + Math.random() * 9000
-        if (cache && Math.random() < 0.4) c.cached++
+        const [method, path] = ASKED[Math.floor(Math.random() ** 1.6 * ASKED.length)]!
+        const tell = (to: string | null, status: number, millis: number) => { asked = [...asked, { n: ++seen, time: Date.now(), at: key, method, path, to, status, millis }].slice(-60) }
+        if (cache && method === 'GET' && Math.random() < 0.25) { c.cached++; tell(null, 200, 0) }
         else if (up.length === 0) c.errors++
         else {
-          const t = target(up[balance === 'visitor' ? Math.floor(Math.random() ** 2 * up.length) : c.requests % up.length]!)
+          const t = target(up[balance === 'visitor' ? Math.floor(Math.random() ** 2 * up.length) : balance === 'fewest' ? Math.floor(Math.random() * up.length) : c.requests % up.length]!)
+          const millis = Math.round(8 + Math.random() ** 3 * 90 + (portOf(t.address) % 5) * 3)
           t.requests++
+          t.millis += millis
+          tell(t.address, method === 'POST' && Math.random() < 0.15 ? 422 : 200, millis)
           t.active = Math.floor(Math.random() * 3)
         }
       }
@@ -91,7 +101,7 @@ export function demoFlue(around: Around): DemoFlue {
     return {
       version: state.version!, uptime_s: Math.floor((Date.now() - since) / 1000), threads: 1, memory: 2.9e6 + Math.random() * 2e5, connections: 2 + Math.floor(Math.random() * 6), max_connections: settings.max_connections, turned_away: 0,
       cache_bytes: 812_000, cache_answers: 37, sites: (settings.site ?? []).map((s) => ({ host: s.host, count: { ...count(s.host) } })), forwards: (settings.forward ?? []).map((f) => ({ port: f.port, count: { ...count(`:${f.port}`) } })),
-      targets: [...used].map((a) => ({ ...target(a) })), problems: [],
+      targets: [...used].map((a) => ({ ...target(a) })), visits: asked, problems: [],
     }
   }
   const certificates = (): FlueCertificate[] => [
@@ -157,7 +167,8 @@ export function demoFlue(around: Around): DemoFlue {
     },
     async flueState() {
       await wait(120)
-      return { ...state }
+      const open: FlueSettings = { http: settings.http, https: settings.https, forward: settings.forward, site: settings.site?.map(({ host, app, certificate, route }) => ({ host, app, certificate, route: route?.map(({ path, to }) => ({ path, to })) })) } as FlueSettings
+      return { ...state, addresses: state.version ? open : null }
     },
     async flueInstall(on, http, https) {
       await root(on.as)
@@ -169,7 +180,7 @@ export function demoFlue(around: Around): DemoFlue {
         since = Date.now()
         around.add()
       }
-      return { ...Object.assign(state, { version: '0.1.3', old: false, kept: true }) }
+      return { ...Object.assign(state, { version: '0.1.4', old: false, kept: true }) }
     },
     async flueUninstall(on, everything) {
       await root(on.as)

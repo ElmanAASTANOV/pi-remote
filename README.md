@@ -282,7 +282,7 @@ The page is [`site/index.html`](site/index.html), with its styles in [`site/styl
 | See CPU, memory, storage, network and temperature | Open System Monitor in the Dock, or click the temperature in the menu bar |
 | See the frequency of CPU, GPU and RAM | System Monitor, Overview. Click one for more, such as the GPU's cores, voltage, screens and video formats |
 | See which process uses a port or folder | System Monitor, Processes. Search for the port, folder or name |
-| Choose how often the System Monitor reads | "Refresh every" at its top: 1 to 30 seconds, or pause |
+| Choose how often live numbers come in | "Refresh every" at the top of the System Monitor, "My apps" and Web: 1 to 30 seconds. One choice counts for all of them |
 | End a process or read its log | Click it, then Quit or Show log. A right-click also offers to end its subprocesses |
 | Keep an app of yours running on the Pi | Open Service Manager in the Dock, then drop the app's files on it |
 | See what each service uses, or its log | Service Manager. Click a service for charts, log and settings |
@@ -313,7 +313,7 @@ Service Manager keeps your own apps running on the Pi. When you open it the firs
 - Give a service any name you like, and change it later. Stoker makes the name of its folder from the first one.
 - Each service has its own folder in `/var/lib/stoker/apps`, a user it runs as, arguments, variables, a memory limit and a log.
 - It can pass a port on, such as 80 to 3000. This works for TCP. With Flue on the Pi, Flue does this instead. The form checks while you type if somebody else uses a port, and offers a free one.
-- It can run several copies of a service. Each copy has a port of its own, and Flue shares the visitors between them. You see what each copy uses.
+- It can run up to 20 copies of a service. Each copy has a port of its own, and Flue shares the visitors between them. You see what each copy uses.
 - A service with a port shows its address, such as `http://raspberrypi.local:3000`, ready to copy.
 - It shows CPU, memory, network and disk of each service. If the device can't count the network of a single service, the app shows "–".
 - "My apps" lists only services that Stoker runs. "System services" shows those of systemd.
@@ -390,6 +390,8 @@ Stoker reads the files in `/etc/stoker/services` only when it starts itself. If 
 The page Web of Service Manager gives apps and websites an address such as `photos.local`, which works on the computers and phones at home without a domain. [Flue](https://github.com/ElmanAASTANOV/flue), a small web server, does the work. It is not on the Pi until you click "Add Flue", and Stoker keeps it running. In the Android app, the same is under More, "Web addresses".
 
 - Each address has an arrow to what it opens. Pull the arrow to another app or website to change it. On a phone, tap the address and choose "Connect to something else". The app asks first, and "Undo" takes it back.
+- Click an app to see its requests on their way: from the address on the left to the copy on the right that answers. "Show each request" lists them instead and follows the newest one until you scroll up. On a phone, tap the app and choose "Show its requests". Flue remembers the last 60 requests, in memory and only while you look. It leaves out what comes after the `?` in an address.
+- "My apps" shows the addresses of your apps even before you type a password. Flue tells everybody on the Pi where its addresses lead, but nothing else.
 - **Websites** are folders with an `index.html`. Upload one, and it lies in `/srv/flue/<name>`, or choose a folder that is on the Pi already. It needs no app.
 - **https:** Flue makes and renews the certificates for names at home. A browser warns about them until the device trusts Flue once. On the page Certificates, one button does this on a Mac or Windows computer. For a phone, scan the code there, and a page shows each step. The Android app opens that page itself.
 - The app adds a certificate to your computer only if it is limited to names at home, such as those that end in `.local`. "Stop trusting…" takes it away again.

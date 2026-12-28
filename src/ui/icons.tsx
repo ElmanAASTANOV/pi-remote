@@ -13,6 +13,7 @@ const PATHS = {
   cable: <path d="M7 3.5v4M13 3.5v4M5 7.5h10V11a5 5 0 0 1-10 0zM10 16v1.5" />,
   refresh: <path d="M16 6.5V3.2M16 6.5h-3.3M16 6.5A7 7 0 1 0 17 10" />,
   plus: <path d="M10 4v12M4 10h12" />,
+  fork: <path d="M3 10h4.5c3.5 0 3-5 6.5-5H17M7.5 10c3.5 0 3 5 6.5 5H17" />,
   chevron: <path d="M7.5 4.5 13 10l-5.5 5.5" />,
   search: <><circle cx="9" cy="9" r="5" /><path d="m13 13 3.5 3.5" /></>,
   warning: <path d="M10 3 2.5 16.5h15zM10 8.5v3.5M10 14.3v.1" />,

@@ -1,5 +1,6 @@
 /** What the pages about web addresses share: the cards that show which address opens what, and the signs in them. */
 import { useEffect, type ReactNode } from 'react'
+import { useMonitor } from '../../src/monitor'
 import { gapsIn, leaveFlue, openFlue, updateFlue, useFlue } from '../../src/flue'
 import { setPorts } from '../../src/firewall'
 import { placesOf } from '../../src/probe/firewall'
@@ -21,13 +22,15 @@ export const AppBadge = ({ runner }: { runner: Runner }) => <Badge icon={runner 
 export const useApps = () => (useServices((s) => s.list)?.services ?? []).filter((s) => s.name !== 'flue')
 
 /** Follows what Flue does, as long as the page is in sight. */
-export function useFlueLive() {
+export function useFlueLive(mayPause = false) {
   const live = useApp((s) => s.live && !s.away)
+  const { every, paused } = useMonitor()
+  const rests = useFlue((s) => mayPause && paused && !!s.status)
   useEffect(() => {
-    if (!live) return
+    if (!live || rests) return
     void openFlue()
     return leaveFlue
-  }, [live])
+  }, [live, every, rests])
 }
 
 /** Stays until the new version is on the device. */

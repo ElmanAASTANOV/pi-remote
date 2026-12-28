@@ -6,7 +6,8 @@ import { chooseHere } from './choose'
 import { guard, refused } from './guard'
 import { hasFirewall, loadFirewall, setPorts as setDoors, useFirewall } from './firewall'
 import { goToPage } from './manager'
-import { addPaces, addressOf, alone, countsFor, isHomeName, opensNothing, balanceOf, dropSite, leadTo, listed, setSite, dropApp, FLUE, portsOf, setPorts, urlOf, WEBSITES, waysTo, type FlueCertificate, type FlueKey, type FlueLook, type FlueSettings, type FlueSite, type FlueStatus, type FlueWay, type Pages, type Paces } from './probe/flue'
+import { useMonitor } from './monitor'
+import { addPaces, addReading, addressOf, alone, countsFor, isHomeName, opensNothing, balanceOf, dropSite, leadTo, listed, setSite, dropApp, FLUE, portsOf, setPorts, urlOf, WEBSITES, waysTo, type FlueCertificate, type FlueKey, type FlueLook, type FlueSettings, type FlueSite, type FlueStatus, type FlueWay, type Pages, type Paces, type Reading } from './probe/flue'
 import { doorsIn, placesOf, type Firewall } from './probe/firewall'
 import { daysLeft } from './probe/https'
 import { copyPorts, idFor, titleOf, type Service, type ServiceConfig } from './probe/services'
@@ -14,7 +15,6 @@ import { callStoker, configFor, goTo, installStoker, useServices, webHost } from
 import { COMPUTER } from './system'
 import { ask, askForAdmin, onDevice, tell, useApp, type Upload } from './store'
 
-const EVERY = 2
 const TRY_AGAIN = 4000
 
 interface State {
@@ -29,6 +29,8 @@ interface State {
   status: FlueStatus | null
   readAt: number
   paces: Paces
+  /** The copies in the last few readings. */
+  readings: Reading[]
   certificates: FlueCertificate[]
   /** Whether this computer trusts the certificates Flue makes. Null while nobody knows. */
   trust: HomeTrust | null
@@ -55,7 +57,7 @@ export interface SiteAsk {
   /** Or one that is on the device already. */
   folder?: string
 }
-const NOTHING: State = { flue: null, settings: null, was: '', locked: false, status: null, readAt: 0, paces: {}, certificates: [], trust: null, websites: [], links: {}, keys: [], doing: null, problem: null, saving: false, sheet: null }
+const NOTHING: State = { flue: null, settings: null, was: '', locked: false, status: null, readAt: 0, paces: {}, readings: [], certificates: [], trust: null, websites: [], links: {}, keys: [], doing: null, problem: null, saving: false, sheet: null }
 export const useFlue = create<State>(() => NOTHING)
 const { getState: get, setState: set } = useFlue
 const here = () => useApp.getState().device
@@ -150,14 +152,14 @@ export async function openFlue() {
     set({ flue: state, problem: null })
     offerUpdate(state)
     if (!state.version) return set({ settings: null, status: null, locked: false })
-    await backend.flueWatch!({ id: device.id, as: admin() }, mine, EVERY, (status) => {
+    await backend.flueWatch!({ id: device.id, as: admin() }, mine, useMonitor.getState().every, (status) => {
       if (watching !== mine) return
       if ('now' in status) {
         takeIn(status)
         return void loadExtras()
       }
       const at = Date.now()
-      set((s) => ({ status, readAt: at, problem: null, paces: addPaces(s.paces, s.status && { status: s.status, at: s.readAt }, status, at) }))
+      set((s) => ({ status, readAt: at, problem: null, paces: addPaces(s.paces, s.status && { status: s.status, at: s.readAt }, status, at), readings: addReading(s.readings, status.targets, at) }))
     })
   } catch (e) {
     if (watching !== mine) return
@@ -609,6 +611,9 @@ export interface Address {
   port: number
   way: FlueWay | null
 }
+
+/** The settings, or while they are locked what everybody may know of them. */
+export const useKnown = () => useFlue((s) => s.settings ?? s.flue?.addresses ?? null)
 
 /** All addresses of an app: those Flue gives it, and its own ports where nothing stands in front. */
 export function addressesOf(s: Service, f: FlueSettings | null, plain: (port: number) => string): Address[] {

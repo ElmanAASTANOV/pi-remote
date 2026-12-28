@@ -43,7 +43,9 @@ export function Copies({ draft: d, set }: { draft: Draft; set: (part: Partial<Dr
 }
 
 /** The colour of a copy, in the tiles and in the charts. It stays the same, whichever others are chosen. */
-export const toneOf = (at: number) => ((at % MOST_COPIES) + 1) as Tone
+/** So many colours there are. */
+export const TONES = 8
+export const toneOf = (at: number) => ((at % TONES) + 1) as Tone
 
 /** The copies of an app that runs. Those that are chosen get a line of their own in the charts. */
 export function CopiesNow({ service: s, chosen, choose }: { service: Service; chosen: number[]; choose: (ports: number[]) => void }) {

@@ -14,7 +14,7 @@ interface Fake { config: ServiceConfig; active: ServiceConfig; phase: Service['p
 /** `makeFolder` puts a folder on the made-up disk. */
 export function demoServices(mayBeRoot: () => boolean, makeFolder: (path: string, owner: string) => void, stopped: (upload: number) => boolean): Pick<Backend, 'stokerState' | 'stokerInstall' | 'stokerUninstall' | 'stokerCall' | 'stokerWatch' | 'stokerLogs' | 'chooseFiles' | 'lookAtFiles' | 'folderSize' | 'openWeb'> & DemoFlue & { stopServiceWatch(watch: number): void; apps(): DemoApp[] } {
   const query = new URLSearchParams(location.search)
-  const stoker: StokerState = { machine: 'armv6l', version: query.has('stoker') ? (query.get('stoker') === 'old' ? '0.1.0' : '0.2.1') : null, running: query.has('stoker'), problem: null, old: query.get('stoker') === 'old', newest: '0.2.1' }
+  const stoker: StokerState = { machine: 'armv6l', version: query.has('stoker') ? (query.get('stoker') === 'old' ? '0.1.0' : '0.2.2') : null, running: query.has('stoker'), problem: null, old: query.get('stoker') === 'old', newest: '0.2.2' }
   const withFlue = query.has('flue') && query.get('flue') !== 'busy'
   const services = new Map<string, Fake>()
   const stops = new Map<number, () => void>()
@@ -22,7 +22,7 @@ export function demoServices(mayBeRoot: () => boolean, makeFolder: (path: string
   const base: Omit<ServiceConfig, 'name' | 'runner' | 'entry'> = { args: [], user: 'pi', ports: [], restart: 'always', autostart: true, stop_seconds: 10 }
   const add = (config: ServiceConfig, part: Partial<Fake>) => services.set(config.name, { config, active: config, phase: 'stopped', pid: null, since: Date.now(), restarts: 0, message: null, cpu: 0, log: [], used: { cpu: 0, memory: config.runner === 'node' ? 46e6 : 3.1e6, read: 0, write: 0, down: 0, up: 0 }, ...part })
   if (stoker.version) {
-    add({ ...base, name: 'water-plants', title: 'Water the plants 🌱', runner: 'node', entry: 'server.js', args: ['--every', '6 h'], ports: [3000], ...(withFlue ? { copies: [3001, 3002] } : { forward: [{ from: 80, to: 3000 }] }), env: { NODE_ENV: 'production' } }, { phase: 'running', pid: 4101, since: Date.now() - 93 * 3600_000, cpu: 6.4, log: [`${stamp()} [stoker] Started as process 4101`, `${stamp()} Listening on 3000`] })
+    add({ ...base, name: 'water-plants', title: 'Water the plants 🌱', runner: 'node', entry: 'server.js', args: ['--every', '6 h'], ports: [3000], ...(withFlue ? { copies: Array.from({ length: Number(new URLSearchParams(location.search).get('copies') ?? 3) - 1 }, (_, i) => 3001 + i) } : { forward: [{ from: 80, to: 3000 }] }), env: { NODE_ENV: 'production' } }, { phase: 'running', pid: 4101, since: Date.now() - 93 * 3600_000, cpu: 6.4, log: [`${stamp()} [stoker] Started as process 4101`, `${stamp()} Listening on 3000`] })
     add({ ...base, name: 'door-bell', runner: 'program', entry: 'door-bell', user: 'anna', ports: [9001] }, { phase: 'running', pid: 4102, since: Date.now() - 25 * 60_000, restarts: 3, cpu: 1.1, log: [`${stamp()} [stoker] Started as process 4102`, `${stamp()} warning: no camera found, going on without`] })
     add({ ...base, name: 'photo-frame', runner: 'node', entry: 'index.js' }, { phase: 'waiting', restarts: 4, message: 'It ended with code 1', log: [`${stamp()} [stoker] Started as process 4150`, `${stamp()} Error: Cannot find module 'sharp'`, `${stamp()} [stoker] It ended with code 1`] })
   }
@@ -106,7 +106,7 @@ export function demoServices(mayBeRoot: () => boolean, makeFolder: (path: string
     async stokerInstall(on) {
       await root(on.as)
       await wait(900)
-      return { ...Object.assign(stoker, { version: '0.2.1', running: true, old: false }) }
+      return { ...Object.assign(stoker, { version: '0.2.2', running: true, old: false }) }
     },
     async stokerUninstall(on) {
       await root(on.as)

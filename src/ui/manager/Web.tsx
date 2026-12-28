@@ -8,15 +8,17 @@ import { opensNothing, addressOf, BALANCES, keyOfPort, listed, paceText, shownBy
 import { copyPorts, shortSpan, titleOf, type Service } from '../../probe/services'
 import { goTo, leaveServices, openServices, openUrl, useServices, webAddress, webHost } from '../../services'
 import { goToPage } from '../../manager'
+import { useMonitor } from '../../monitor'
 import { openApp, showMenu, useApp, type MenuItem } from '../../store'
-import { Spark } from '../Chart'
+import { Past, Spark } from '../Chart'
 import { Icon, type IconName } from '../icons'
 import { GOOD_FOR, Scene } from '../FlueScene'
 import { FlueSign, FlueUpdate } from '../FlueSign'
-import { usePageVisible } from '../Monitor'
+import { PaceBar, usePageVisible } from '../Monitor'
 import { RunnerTile } from '../ServiceParts'
 import { useWall } from '../ServiceReach'
 import { Copy } from '../settings/parts'
+import { CopiesLive } from './CopiesLive'
 import { Loading } from './shared'
 import { mayGive, mayTake, Pulled, startPull, usePull } from './Pull'
 import { SiteTile } from './WebParts'
@@ -27,7 +29,8 @@ takers.set('web', (paths) => void openSite({ host: null, website: true, paths })
 const useApps = () => (useServices((s) => s.list)?.services ?? []).filter((s) => s.name !== 'flue')
 
 export function Web() {
-  const { flue, settings, locked, doing, problem } = useFlue()
+  const { flue, settings, locked, doing, problem, status, readAt } = useFlue()
+  const every = useMonitor((s) => s.every)
   const device = useApp((s) => s.device!.id)
   const seen = usePageVisible()
   useEffect(() => {
@@ -38,7 +41,7 @@ export function Web() {
       leaveFlue()
       leaveServices()
     }
-  }, [seen, device])
+  }, [seen, device, every])
   if (doing?.what === 'remove') return <div className="sm-page"><Loading text="Removing Flue…" /></div>
   if (!flue) return <div className="sm-page">{problem ? <p className="sm-strip bad" role="alert"><Icon name="warning" size={16} /><span>{problem}</span></p> : <Loading text="Looking for Flue on the device…" />}</div>
   if (!flue.version) return <Setup kept={flue.kept} busy={doing?.step ?? null} problem={problem} />
@@ -52,7 +55,7 @@ export function Web() {
       </div>
     )
   }
-  return <Open settings={settings} />
+  return <><PaceBar readAt={readAt} live={!!status} /><Open settings={settings} /></>
 }
 
 // ---- before it is there ----
@@ -78,7 +81,8 @@ function Setup({ kept, busy, problem }: { kept: boolean; busy: string | null; pr
 function Open({ settings: f }: { settings: FlueSettings }) {
   const { flue, status, paces, problem, keys, websites } = useFlue()
   const apps = useApps()
-  const all = paces['']?.at(-1)
+  const past = (paces[''] ?? []).slice(-SEEN)
+  const all = past.at(-1)
   const cpu = useServices((s) => s.history.flue?.at(-1)?.cpu) ?? undefined
   const sites = f.site ?? []
   const forwards = f.forward ?? []
@@ -109,10 +113,10 @@ function Open({ settings: f }: { settings: FlueSettings }) {
           <button className="sm-dots" title="More" aria-label="More" onClick={(e) => showMenu(e, more)}><Icon name="dots" size={17} /></button>
         </div>
         <dl className="fl-totals">
-          <div><dt>Requests</dt><dd>{all ? paceText(all.requests) : '…'}</dd><small>{requests.toLocaleString()} since it started</small></div>
-          <div><dt>Open connections</dt><dd>{status?.connections ?? '…'}</dd><small>{status?.turned_away ? `${status.turned_away} turned away` : `room for ${f.max_connections}`}</small></div>
-          <div><dt>From its memory</dt><dd>{requests ? percent((cached / requests) * 100) : '–'}</dd><small>answers the app did not have to make</small></div>
-          <div className={errors ? 'bad' : ''}><dt>Errors</dt><dd>{status ? errors.toLocaleString() : '…'}</dd><small>{down.length ? `${down.length} ${down.length === 1 ? 'copy does' : 'copies do'} not answer` : 'all apps answer'}</small></div>
+          <div><Past values={past.map((p) => p.requests)} /><dt>Requests</dt><dd>{all ? paceText(all.requests) : '…'}</dd><small>{requests.toLocaleString()} since it started</small></div>
+          <div><Past values={past.map((p) => p.open ?? 0)} atLeast={4} /><dt>Open connections</dt><dd>{status?.connections ?? '…'}</dd><small>{status?.turned_away ? `${status.turned_away} turned away` : `room for ${f.max_connections}`}</small></div>
+          <div><Past values={past.map((p) => (p.requests ? p.cached / p.requests : 0))} atLeast={0.5} /><dt>From its memory</dt><dd>{requests ? percent((cached / requests) * 100) : '–'}</dd><small>answers the app did not have to make</small></div>
+          <div className={errors ? 'bad' : ''}><Past values={past.map((p) => p.errors)} atLeast={0.5} /><dt>Errors</dt><dd>{status ? errors.toLocaleString() : '…'}</dd><small>{down.length ? `${down.length} ${down.length === 1 ? 'copy does' : 'copies do'} not answer` : 'all apps answer'}</small></div>
         </dl>
       </header>
       <FlueUpdate />
@@ -165,7 +169,7 @@ export function WallHints({ f, apps, only }: { f: FlueSettings; apps: Service[];
 }
 
 /** A light for each copy: green if it answers. */
-const Lights = ({ to, targets, apps }: { to: string[]; targets: FlueTarget[]; apps: Service[] }) => (
+const Lights = ({ to, targets, apps }: { to: string[]; targets: FlueTarget[]; apps: Service[] }) => to.length > 4 ? <i className={targets.some((t) => t.down && to.includes(t.address)) ? 'bad' : 'up'} /> : (
   <span className="fl-lights">
     {to.map((address) => {
       const t = targets.find((x) => x.address === address)
@@ -206,13 +210,27 @@ const PLATE = 64
 const PLATE_GAP = 8
 const END_GAP = 25
 
+interface Live { open: boolean; toggle: () => void }
+/** An address with what you can do with it. */
+function Plate({ way: w, live, aim = '', over }: { way: Way; live?: Live; aim?: string; over?: (on: boolean) => void }) {
+  const name = w.url.replace(/^https?:\/\//, '')
+  const inner = <><span className={w.safe ? 'fl-sign safe' : 'fl-sign'}><Icon name={w.icon} size={16} /></span><span><b>{name}</b><small>{w.rules.join(', ')}</small></span></>
+  return (
+    <li className={`fl-plate${aim}`} data-way={w.at} title={w.rules.join(', ')} onPointerEnter={() => over?.(true)} onPointerLeave={() => over?.(false)} onContextMenu={(e) => showMenu(e, w.more)}>
+      {live ? <button title={live.open ? 'Close' : 'Show its requests'} aria-label={`Requests to ${name}`} aria-expanded={live.open} onClick={live.toggle}>{inner}</button> : w.change ? <button title="Change this address" aria-label={`Change ${name}`} onClick={w.change}>{inner}</button> : <div>{inner}</div>}
+      <span className="fl-tools"><button title="Open in the browser" aria-label={`Open ${w.url}`} onClick={() => openUrl(w.url)}><Icon name="open" size={15} /></button><Copy text={w.url} /></span>
+      <button className="fl-more" title="More" aria-label={`More for ${name}`} onClick={(e) => showMenu(e, w.more)}><Icon name="dots" size={16} /></button>
+    </li>
+  )
+}
+
 /** One website or app on the right, and all names that lead there on the left. With `loose`, the names lead nowhere yet. Dots run along the arrows, faster the more goes on. */
-function Thing({ id, ways, add, off = false, loose, name = '', children }: { loose?: () => void; name?: string; id: string; ways: Way[]; add?: { text: string; note: string; run: () => void }; off?: boolean; children?: ReactNode }) {
+function Thing({ id, ways, add, off = false, loose, name = '', live, children }: { /** Opens and closes what goes on in its copies. */ live?: Live;  loose?: () => void; name?: string; id: string; ways: Way[]; add?: { text: string; note: string; run: () => void }; off?: boolean; children?: ReactNode }) {
   const { status, paces } = useFlue()
   const [over, setOver] = useState<string | null>(null)
   const pull = usePull((s) => s.pull)
   const hand = pull && mayTake(pull, id) ? (pull.over === id ? ' may aim' : ' may') : ''
-  const grab = (w: Way) => (e: PointerEvent<Element>) => startPull(e, w.at, w.url.replace(/^https?:\/\//, ''), id)
+  const grab = (w: Way) => (e: PointerEvent<Element>) => startPull(e, w.at, w.url.replace(/^https?:\/\//, ''), id, live?.toggle)
   const rows = Math.max(1, ways.length)
   const y = (i: number) => ((i + 0.5) / rows) * 100
   // Each arrow has its own end on the card, close to the others, so you can tell which one you take.
@@ -224,19 +242,9 @@ function Thing({ id, ways, add, off = false, loose, name = '', children }: { loo
     return { pace, dead, about: count && `${count.requests.toLocaleString()} requests, ${bytes(count.bytes)}, ${count.errors.toLocaleString()} errors` }
   })
   return (
-    <article className={`fl-thing${off ? ' off' : ''}${loose ? ' loose' : ''}${hand}`} data-lead={id}>
+    <article className={`fl-thing${live ? ' many' : ''}${live?.open ? ' open' : ''}${off ? ' off' : ''}${loose ? ' loose' : ''}${hand}`} data-lead={id}>
       <ul>
-        {ways.map((w) => {
-          const name = w.url.replace(/^https?:\/\//, '')
-          const inner = <><span className={w.safe ? 'fl-sign safe' : 'fl-sign'}><Icon name={w.icon} size={16} /></span><span><b>{name}</b><small>{w.rules.join(', ')}</small></span></>
-          return (
-            <li key={w.at} className={`fl-plate${pull && mayGive(pull, w.at) ? (pull.over === w.at ? ' take aim' : ' take') : ''}`} data-way={w.at} title={w.rules.join(', ')} onPointerEnter={() => setOver(w.at)} onPointerLeave={() => setOver(null)} onContextMenu={(e) => showMenu(e, w.more)}>
-              {w.change ? <button title="Change this address" aria-label={`Change ${name}`} onClick={w.change}>{inner}</button> : <div>{inner}</div>}
-              <span className="fl-tools"><button title="Open in the browser" aria-label={`Open ${w.url}`} onClick={() => openUrl(w.url)}><Icon name="open" size={15} /></button><Copy text={w.url} /></span>
-              <button className="fl-more" title="More" aria-label={`More for ${name}`} onClick={(e) => showMenu(e, w.more)}><Icon name="dots" size={16} /></button>
-            </li>
-          )
-        })}
+        {ways.map((w) => <Plate key={w.at} way={w} live={live} aim={pull && mayGive(pull, w.at) ? (pull.over === w.at ? ' take aim' : ' take') : ''} over={(on) => setOver(on ? w.at : null)} />)}
         {ways.length === 0 && add && <li><button className="fl-plate blank" onClick={add.run}><span className="fl-sign"><Icon name="plus" size={16} /></span><span><b>{add.text}</b><small>{add.note}</small></span></button></li>}
       </ul>
       <div className="fl-arrows">
@@ -251,7 +259,7 @@ function Thing({ id, ways, add, off = false, loose, name = '', children }: { loo
         {ways.map((w, i) => <i key={w.at} className={`fl-plug${over === w.at ? ' lit' : ''}${pull?.at === w.at ? ' gone' : ''}${look[i]!.dead ? ' dead' : ''}`} style={{ top: `${end(i)}%` }} title="Pull it to another website or app" onPointerDown={grab(w)} onPointerEnter={() => setOver(w.at)} onPointerLeave={() => setOver(null)}><Icon name="chevron" size={12} /></i>)}
         {!loose && look.map(({ pace, dead, about }, i) => <b key={ways[i]!.at} className={`${dead ? 'dead' : ''}${y(i) > 50 ? ' under' : ''}`} style={{ top: `${y(i)}%` }} title={about}>{dead ? 'no answer' : pace === undefined ? '…' : pace ? paceText(pace) : 'quiet'}</b>)}
       </div>
-      {loose ? <button className="fl-slot" onClick={loose}><b>Nothing yet</b><small>Pull the arrow, or <u>choose here</u></small></button> : <div className="fl-target">{ways.length > 0 && <Together ats={ways.map((w) => w.at)} />}{children}</div>}
+      {loose ? <button className="fl-slot" onClick={loose}><b>Nothing yet</b><small>Pull the arrow, or <u>choose here</u></small></button> : <div className="fl-target" onClick={live && ((e) => (e.target as Element).closest('button') || live.toggle())}>{ways.length > 0 && <Together ats={ways.map((w) => w.at)} />}{children}</div>}
     </article>
   )
 }
@@ -296,13 +304,18 @@ function AppCard({ f, app, ...by }: { f: FlueSettings; app: Service } & Shown) {
   const give = () => void openSite({ host: null, app: app.name })
   const show = () => { goToPage('apps'); goTo({ at: 'service', name: app.name }) }
   const balance = (way && (way.at === 'site' ? way.route : way.forward).balance) ?? 'turns'
-  return (
-    <Thing id={`app:${app.name}`} name={titleOf(app)} ways={waysIn(f, by)} add={{ text: 'Give it an address', note: `so far ${webAddress(app.ports[0]!).replace('http://', '')}`, run: give }}>
-      <RunnerTile runner={app.runner} size={42} />
-      <div><b>{titleOf(app)}</b><p>{way && <Lights to={to} targets={targets} apps={apps} />}<span>{to.length > 1 ? `${to.length} copies, ${BALANCES[balance].name.toLowerCase()}` : `App, port ${app.ports.join(' and ')}`}</span></p></div>
-      <button className="fl-more" title="More" aria-label={`More for ${titleOf(app)}`} onClick={(e) => showMenu(e, [{ label: 'Show the app', run: show }, { label: 'Add another address…', run: give }])}><Icon name="dots" size={16} /></button>
-    </Thing>
-  )
+  const [open, setOpen] = useState(false)
+  const ways = waysIn(f, by)
+  const live = ways.length > 0 ? { open, toggle: () => setOpen(!open) } : undefined
+  const dead = targets.filter((t) => t.down && to.includes(t.address)).length
+  const face = <>
+    <RunnerTile runner={app.runner} size={open ? 30 : 42} />
+    <div><b>{titleOf(app)}</b><p>{way && !open && <Lights to={to} targets={targets} apps={apps} />}<span>{to.length > 1 ? `${dead ? `${to.length - dead} of ${to.length}` : to.length} copies, ${BALANCES[balance].name.toLowerCase()}` : `App, port ${app.ports.join(' and ')}`}</span></p></div>
+    <button className="fl-more" title="More" aria-label={`More for ${titleOf(app)}`} onClick={(e) => showMenu(e, [{ label: 'Show the app', run: show }, { label: 'Add another address…', run: give }])}><Icon name="dots" size={16} /></button>
+    {live && !open && <button className="fl-more fl-fold" title="Show its requests" aria-label={`Requests of ${titleOf(app)}`} onClick={live.toggle}><Icon name="chevron" size={14} /></button>}
+  </>
+  if (live?.open) return <CopiesLive close={live.toggle} to={to} ats={ways.map((w) => w.at)} names={ways.map((w) => w.url.replace(/^https?:\/\//, ''))} plates={ways.map((w) => <Plate key={w.at} way={w} live={live} />)}>{face}</CopiesLive>
+  return <Thing live={live} id={`app:${app.name}`} name={titleOf(app)} ways={ways} add={{ text: 'Give it an address', note: `so far ${webAddress(app.ports[0]!).replace('http://', '')}`, run: give }}>{face}</Thing>
 }
 
 /** Keys for programs that may use an app. Each one shows once. */

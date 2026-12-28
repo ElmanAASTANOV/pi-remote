@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { bytes, percent, rate } from '../format'
-import { addressesOf, askToRemoveFlue, knowsFlue, loadFlue, openSite, useFlue } from '../flue'
+import { addressesOf, askToRemoveFlue, knowsFlue, loadFlue, openSite, useFlue, useKnown } from '../flue'
 import { FLUE, waysTo } from '../probe/flue'
 import { configOf, copyKey, copyPorts, draftOf, sameRun, shortSpan, titleOf, type Draft, type Sample, type Service } from '../probe/services'
 import { change, chooseFiles, goTo, openUrl, portTrouble, replaceFiles, saveChanges, setupOf, sizeOf, stopSending, useServices, webAddress } from '../services'
@@ -78,7 +78,8 @@ export function ServicePage({ service: s }: { service: Service }) {
 
 /** Where to reach it from any computer in the network. */
 function Addresses({ service: s }: { service: Service }) {
-  const { flue, settings } = useFlue()
+  const flue = useFlue((x) => x.flue)
+  const settings = useKnown()
   const { facts, busy } = useHttps()
   // Asked for once per visit to a device.
   useEffect(() => { if (!useHttps.getState().facts) void loadHttps() }, [])

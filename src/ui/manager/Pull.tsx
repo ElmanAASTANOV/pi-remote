@@ -17,8 +17,8 @@ export const mayTake = (pull: Pull, id: string) => pull.at !== null && id !== pu
 /** The same for an address, if a website or app is in the hand. */
 export const mayGive = (pull: Pull, at: string) => pull.at === null && (!at.startsWith(':') || pull.home.startsWith('app:'))
 
-/** Starts to pull once the pointer really moves. `home` is what the address opens now, or with `at` null what looks for an address. */
-export function startPull(e: Press<Element>, at: string | null, name: string, home: string) {
+/** Starts to pull once the pointer really moves. Without that it was a `tap`. `home` is what the address opens now, or with `at` null what looks for an address. */
+export function startPull(e: Press<Element>, at: string | null, name: string, home: string, tap?: () => void) {
   const from = e.currentTarget.closest('article')?.querySelector<HTMLElement>(at === null ? '.fl-target' : `[data-way="${CSS.escape(at)}"]`)
   if (e.button !== 0 || !from) return
   e.preventDefault()
@@ -55,7 +55,9 @@ export function startPull(e: Press<Element>, at: string | null, name: string, ho
   }
   const drop = () => {
     const over = last?.over
+    const still = !last
     end()
+    if (still) tap?.()
     if (over) askToMove(at ?? over, at === null ? home : over)
   }
   const key = (k: KeyboardEvent) => { if (k.key === 'Escape') { k.stopPropagation(); end() } }
