@@ -468,8 +468,8 @@ async fn flue_state(app: State<'_, App>, id: String) -> Result<flue::State, SshE
 }
 
 #[tauri::command]
-async fn flue_install(app: State<'_, App>, id: String, run_as: Option<String>, http: u16, https: u16) -> Result<flue::State, SshError> {
-    on_device(app, id, run_as, move |ssh, d| ssh.flue_install(d, http, https)).await
+async fn flue_install(app: State<'_, App>, id: String, run_as: Option<String>, http: u16, https: u16, moves: Vec<serde_json::Value>) -> Result<flue::State, SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.flue_install(d, http, https, &moves)).await
 }
 
 #[tauri::command]

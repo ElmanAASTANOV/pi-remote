@@ -100,7 +100,7 @@
 .split { display: flex; gap: 3px; height: 22px; margin: 4px 18px 8px; } .split i { flex: 1 1 0; border-radius: 5px; transition: flex-grow .5s; } i.used { background: var(--chart1); } i.cache { background: color-mix(in srgb, var(--chart1) 42%, var(--card)); } i.free { background: var(--soft); } .facts dt i { width: 12px; height: 12px; border-radius: 4px; }
 .disk { padding: 8px 18px 16px; display: grid; gap: 8px; } .disk .card-head { padding: 0; min-height: 40px; }
 .search-box input { width: 100%; height: 52px; padding: 0 20px; border: 0; border-radius: 26px; background: var(--card); }
-.tone1 { --c: var(--chart1); } .tone2 { --c: var(--chart2); }
+.tone1 { --c: var(--chart1); } .tone2 { --c: var(--chart2); } .tone3 { --c: var(--chart3); } .tone4 { --c: var(--chart4); } .tone5 { --c: var(--chart5); } .tone6 { --c: var(--chart6); } .tone7 { --c: var(--chart7); } .tone8 { --c: var(--chart8); }
 .chart { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; touch-action: pan-y; } .plot { position: relative; } .plot svg { display: block; overflow: visible; } .plot .grid { stroke: var(--grid); }
 .area { fill: color-mix(in srgb, var(--c) 17%, transparent); stroke: none; } .line:is(path) { fill: none; stroke: var(--c); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; } .end { fill: var(--c); stroke: var(--card); stroke-width: 2; }
 .spark { --c: var(--chart1); overflow: visible; } .spark .line { stroke-width: 1.7; }

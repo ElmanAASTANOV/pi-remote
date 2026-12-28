@@ -66,6 +66,8 @@ export interface FlueStatus {
 /** `from` and `until` are in seconds. */
 export interface FlueCertificate { name: string; hosts: string[]; from: number; until: number; home: boolean }
 export interface FlueKey { name: string; created: number }
+/** All that the pages need, read with one request. `was` tells Flue which settings a change was made to. */
+export interface FlueLook { now: { settings: FlueSettings; was: string }; certificates: FlueCertificate[]; keys: FlueKey[] }
 
 export const FLUE = 'flue'
 export const addressOf = (port: number) => `127.0.0.1:${port}`

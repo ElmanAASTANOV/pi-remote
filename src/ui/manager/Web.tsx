@@ -1,16 +1,17 @@
 import { useEffect, useState, type PointerEvent, type ReactNode } from 'react'
 import { bytes, percent } from '../../format'
 import { setPorts } from '../../firewall'
-import { newApp, addFlue, addKey, askToDisconnect, askToDropSite, askToRemoveFlue, askToRemoveKey, askToTrashWebsite, changeFlue, chooseWebsite, leaveFlue, openFlue, openSite, unlock, useFlue } from '../../flue'
+import { newApp, addFlue, addKey, askToDisconnect, askToDropPort, askToDropSite, askToRemoveFlue, askToRemoveKey, askToTrashWebsite, chooseWebsite, gapsIn, leaveFlue, openFlue, openSite, unlock, useFlue } from '../../flue'
 import { takers } from '../../drag'
-import { doorsIn, placesOf } from '../../probe/firewall'
+import { placesOf } from '../../probe/firewall'
 import { opensNothing, addressOf, BALANCES, keyOfPort, listed, paceText, shownBy, urlOf, waysTo, type FlueSettings, type FlueTarget, type Shown } from '../../probe/flue'
 import { copyPorts, shortSpan, titleOf, type Service } from '../../probe/services'
 import { goTo, leaveServices, openServices, openUrl, useServices, webAddress, webHost } from '../../services'
 import { goToPage } from '../../manager'
-import { ask, openApp, showMenu, useApp, type MenuItem } from '../../store'
+import { openApp, showMenu, useApp, type MenuItem } from '../../store'
 import { Spark } from '../Chart'
 import { Icon, type IconName } from '../icons'
+import { GOOD_FOR, Scene } from '../FlueScene'
 import { FlueSign, FlueUpdate } from '../FlueSign'
 import { usePageVisible } from '../Monitor'
 import { RunnerTile } from '../ServiceParts'
@@ -44,9 +45,9 @@ export function Web() {
   if (!settings) {
     return (
       <div className="fl-stage">
-        <Scene lanes={3} />
+        <Scene lanes={3} busy={!locked && !problem} />
         <h2>Flue is on this Pi</h2>
-        <p>{locked ? 'Its addresses and keys are for administrators. Type your password once to see them.' : (problem ?? 'Reading its settings…')}</p>
+        <p role="status">{locked ? 'Its addresses and keys are for administrators. Type your password once to see them.' : problem ?? <><span className="spinner" /> Reading its addresses. A small Pi may take a few seconds.</>}</p>
         {locked && <button className="sm-go fl-go" onClick={unlock}><Icon name="key" size={15} /> Show them</button>}
       </div>
     )
@@ -55,26 +56,6 @@ export function Web() {
 }
 
 // ---- before it is there ----
-
-const GOOD_FOR: [IconName, string, string][] = [
-  ['network', 'Names, not numbers', 'weather.local works on every phone and computer at home.'],
-  ['lock', 'https at home', 'Nobody on the way can read along. No domain needed.'],
-  ['picture', 'Websites', 'Drop a folder with pages here, and it is online.'],
-  ['group', 'Several copies', 'Visitors are shared, and an app restarts without a gap.'],
-]
-
-/** Visitors come in on the left, pass Flue in the middle and leave to the apps on the right. */
-const Scene = ({ lanes, busy = false }: { lanes: number; busy?: boolean }) => (
-  <div className={busy ? 'fl-scene busy' : 'fl-scene'} aria-hidden="true">
-    <span className="fl-end"><Icon name="phone" size={22} /><Icon name="mac" size={22} /><Icon name="tablet" size={20} /></span>
-    <svg viewBox="0 0 400 120" preserveAspectRatio="none">
-      {[20, 60, 100].map((y, i) => <g key={`in-${y}`}><path d={`M0 ${y} C90 ${y} 100 60 180 60`} /><path className="run" d={`M0 ${y} C90 ${y} 100 60 180 60`} pathLength={100} style={{ animationDelay: `${i * -0.9}s` }} /></g>)}
-      {Array.from({ length: lanes }, (_, i) => (lanes === 1 ? 60 : 20 + (80 / (lanes - 1)) * i)).map((y, i) => <g key={`out-${y}`}><path d={`M220 60 C300 60 310 ${y} 400 ${y}`} /><path className="run out" d={`M220 60 C300 60 310 ${y} 400 ${y}`} pathLength={100} style={{ animationDelay: `${i * -0.7 - 0.4}s` }} /></g>)}
-    </svg>
-    <b><FlueSign size={30} /></b>
-    <span className="fl-end"><Icon name="node" size={22} /><Icon name="program" size={22} /><Icon name="picture" size={22} /></span>
-  </div>
-)
 
 function Setup({ kept, busy, problem }: { kept: boolean; busy: string | null; problem: string | null }) {
   const host = useApp((s) => s.info!.host)
@@ -142,6 +123,7 @@ function Open({ settings: f }: { settings: FlueSettings }) {
       <section className="fl-things">
         <header><h3>Addresses</h3><small>{shown.free.length ? 'Pull the arrow to a website or app below' : 'Pull an arrow to change what an address opens'}</small><button className="pill" onClick={() => void openSite({ host: null })}><Icon name="plus" size={13} /> New address</button></header>
         {shown.free.map((s) => <Thing key={s.host} id="free:" ways={waysIn(f, { sites: [s], forwards: [] })} loose={() => void openSite({ host: s.host })} />)}
+        {shown.free.length === 0 && count > 0 && <p className="fl-below"><Icon name="check" size={14} />{count === 1 ? 'Your address is below, next to what it opens.' : `All ${count} addresses are below, each next to what it opens.`}</p>}
       </section>
       <section className="fl-things">
         <header><h3>Websites</h3><small>Flue shows the files itself</small><button className="pill" onClick={put}><Icon name="plus" size={13} /> New website</button></header>
@@ -168,15 +150,11 @@ function Open({ settings: f }: { settings: FlueSettings }) {
   )
 }
 
-/** What the firewall should do about Flue: let visitors in at the front, and nobody past it. With `only`, it looks just at those ports. */
+/** What the firewall should do about Flue. With `only`, it looks just at those ports. */
 export function WallHints({ f, apps, only }: { f: FlueSettings; apps: Service[]; only?: number[] }) {
   const wall = useWall(JSON.stringify([f.site, f.forward]))
   if (!wall?.on) return null
-  const sites = f.site ?? []
-  const front = [...(sites.length ? [f.http] : []), ...(sites.some((s) => s.certificate) ? [f.https] : []), ...(f.forward ?? []).map((x) => x.port)].filter((p) => p && (!only || only.includes(p)))
-  const doors = doorsIn(wall)
-  const shut = front.filter((p) => doors.some((d) => d.port === p && d.open.length === 0))
-  const past = only ? [] : apps.flatMap(copyPorts).filter((p) => !front.includes(p) && waysTo(f, [p]).length > 0 && doors.some((d) => d.port === p && d.open.length > 0))
+  const { shut, past } = gapsIn(wall, f, apps, only)
   const ports = (list: number[]) => `${list.length === 1 ? 'port' : 'ports'} ${listed(list.map(String))}`
   return (
     <>
@@ -218,11 +196,7 @@ function waysIn(f: FlueSettings, { sites, forwards }: Shown): Way[] {
     }),
     ...forwards.map((x): Way => {
       const url = webAddress(x.port)
-      const remove = () => ask({
-        title: `Take port ${x.port} away?`, text: 'Nobody reaches the app there any more. The app itself keeps running.',
-        answers: [{ label: 'Cancel' }, { label: 'Take it away', run: () => void changeFlue((o) => ({ ...o, forward: o.forward?.filter((y) => y.port !== x.port) })) }],
-      })
-      return { at: keyOfPort(x.port), url, icon: 'cable', safe: false, rules: ['the whole port'], to: x.to, more: [{ label: 'Open in the browser', run: () => openUrl(url) }, null, { label: 'Take it away…', run: remove }] }
+      return { at: keyOfPort(x.port), url, icon: 'cable', safe: false, rules: ['the whole port'], to: x.to, more: [{ label: 'Open in the browser', run: () => openUrl(url) }, null, { label: 'Take it away…', run: () => askToDropPort(x.port) }] }
     }),
   ]
 }

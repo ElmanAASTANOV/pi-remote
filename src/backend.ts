@@ -1,8 +1,8 @@
 /** Everything the screen asks of the Mac side. The demo version answers with made-up data. */
 import type { ByHand } from './probe/address'
 import type { Firewall, FirewallRules } from './probe/firewall'
-import type { FlueStatus, Pages } from './probe/flue'
-import type { Parcel, ServiceList } from './probe/services'
+import type { FlueLook, FlueStatus, Pages } from './probe/flue'
+import type { Parcel, ServiceConfig, ServiceList } from './probe/services'
 import { track } from './waiting'
 import { SYSTEM, isMac } from './system'
 
@@ -166,7 +166,7 @@ export interface TrashItem extends Trashed {
 export type ToolName =
   | 'units' | 'unit' | 'unit-file' | 'boot' | 'tasks' | 'task-text' | 'task-save' | 'task' | 'timer' | 'cron' | 'cron-check'
   | 'journal' | 'journal-facts' | 'journal-do'
-  | 'https-facts' | 'https' | 'cert-renew'
+  | 'port-holder' | 'https-facts' | 'https' | 'cert-renew'
   | 'disk-facts' | 'disk'
   | 'hw-facts' | 'hw-set' | 'pins' | 'pin-set'
   | 'ssh-facts' | 'ssh-port' | 'ssh-set' | 'ssh-marks' | 'ssh-user' | 'ssh-power' | 'ssh-key' | 'ssh-key-remove'
@@ -453,10 +453,11 @@ export interface Backend {
   stokerWatch(id: string, watch: number, seconds: number, onList: (list: ServiceList) => void): Promise<void>
   /** Sends the last lines of a log and then each new one, always whole lines, until stopWatch. */
   stokerLogs(on: Target, watch: number, name: string, onText: (text: string) => void): Promise<void>
-  /** What the device says about Flue, the web server in front of the apps. The phone has no part of Flue yet. */
+  /** What the device says about Flue, the web server in front of the apps. */
   flueState?(id: string): Promise<FlueState>
   /** Adds it, or brings it up to date. Fails with "exists" and changes nothing if another program has one of the ports. */
-  flueInstall?(on: Target, http: number, https: number): Promise<FlueState>
+  /** `moves` are the settings of the services whose ports Stoker lets go of, right before Flue starts. */
+  flueInstall?(on: Target, http: number, https: number, moves: ServiceConfig[]): Promise<FlueState>
   /** With `everything`, its settings, certificates and keys go too. */
   flueUninstall?(on: Target, everything: boolean): Promise<void>
   /** One command of Flue, such as "settings". Gives back what it prints. */
@@ -476,7 +477,7 @@ export interface Backend {
   /** Finds the finished website in what was chosen on this computer. */
   lookAtSite?(paths: string[]): Promise<Pages>
   /** Sends what Flue does right now, again and again until stopWatch. Then it fails with "stopped". */
-  flueWatch?(on: Target, watch: number, seconds: number, onStatus: (status: FlueStatus) => void): Promise<void>
+  flueWatch?(on: Target, watch: number, seconds: number, onStatus: (status: FlueStatus | FlueLook) => void): Promise<void>
   /** How many bytes a folder takes on the disk of the device. */
   folderSize(on: Target, folder: string): Promise<number>
   /** Shows a page of the device in the Mac's browser. */
@@ -677,7 +678,7 @@ async function tauri(): Promise<Backend> {
       return invoke('stoker_logs', { ...at(on), watch, name, text })
     },
     flueState: (id) => invoke('flue_state', { id }),
-    flueInstall: (on, http, https) => invoke('flue_install', { ...at(on), http, https }),
+    flueInstall: (on, http, https, moves) => invoke('flue_install', { ...at(on), http, https, moves }),
     flueUninstall: (on, everything) => invoke('flue_uninstall', { ...at(on), everything }),
     flueCall: (on, args, input) => invoke('flue_call', { ...at(on), args, input }),
     fluePublish(on, request, onProgress) {
@@ -692,7 +693,7 @@ async function tauri(): Promise<Backend> {
     setHomeTrust: (pem, on) => invoke('set_home_trust', { pem, on }),
     lookAtSite: (paths) => invoke('look_at_site', { paths }),
     flueWatch(on, watch, seconds, onStatus) {
-      const statuses = new Channel<FlueStatus>()
+      const statuses = new Channel<FlueStatus | FlueLook>()
       statuses.onmessage = onStatus
       return invoke('flue_watch', { ...at(on), watch, seconds, statuses })
     },

@@ -16,7 +16,7 @@ pnpm install && cd android && pnpm install
 
 | Command, in this folder | What it does |
 |---|---|
-| `pnpm dev:demo` | The app in a browser with made-up data, at http://127.0.0.1:1431. `?stoker` puts services there, `?firewall=on` turns the firewall on, `?fail=unreachable&lost` shows a network that loses answers |
+| `pnpm dev:demo` | The app in a browser with made-up data, at http://127.0.0.1:1431. `?stoker` puts services there, `?stoker&flue` web addresses too, `?firewall=on` turns the firewall on, `?fail=unreachable&lost` shows a network that loses answers |
 | `pnpm phone` | Run it on a phone or virtual phone for development, with live reload |
 | `pnpm phone:build` | Build the APK: `gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk`. It has a signature for trying it out |
 | `pnpm check` and `pnpm test` | Types, and if the app knows every command that the shared code asks for |

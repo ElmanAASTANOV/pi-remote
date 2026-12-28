@@ -2,6 +2,8 @@
 import { useEffect, useRef } from 'react'
 import { create } from 'zustand'
 import type { Entry } from '../../src/backend'
+import { newApp, useFlue } from '../../src/flue'
+import { goToPage, useManager } from '../../src/manager'
 import { useServices } from '../../src/services'
 import { useApp, type SettingsPage } from '../../src/store'
 import { openWindows } from './windows'
@@ -18,6 +20,8 @@ export type Page =
   | { is: 'disk'; name: string }
   /** Without a time, all backups. With one, a folder in it. */
   | { is: 'backup'; at?: number; path?: string }
+  /** The addresses Flue leads visitors by, the form for one of them, and keys for programs. */
+  | { is: 'web' } | { is: 'site' } | { is: 'keys' }
   | { is: 'units' } | { is: 'jobs' } | { is: 'cron' } | { is: 'look' } | { is: 'new-service' }
   | { is: 'unit'; name: string }
   | { is: 'logs'; unit: string }
@@ -58,6 +62,25 @@ export const cutTo = (count: number) => set((s) => ({ way: 'out', stacks: { ...s
 
 /** Takes the page you see away, whatever asks before the back gesture. */
 export const leavePage = () => cutTo(get().stacks[get().tab].length - 1)
+
+/** Takes all pages of one kind away, wherever they lie. */
+export function drop(is: Page['is']) {
+  const { stacks } = get()
+  if (!Object.values(stacks).some((pages) => pages.some((p) => p.is === is))) return
+  set({ way: 'out', stacks: Object.fromEntries(Object.entries(stacks).map(([tab, pages]) => [tab, pages.filter((p) => p.is !== is)])) as Nav['stacks'] })
+}
+
+/** The form for a new app, as it was left if it is open already. */
+function showForm() {
+  const { stacks, tab, seen } = get()
+  const at = stacks.services.findIndex((p) => p.is === 'new-service')
+  if (at < 0) return open({ is: 'new-service' }, 'services')
+  if (tab !== 'services' || at < stacks.services.length - 1) set({ tab: 'services', way: 'side', seen: [...new Set([...seen, 'services' as const])], stacks: { ...stacks, services: stacks.services.slice(0, at + 1) } })
+}
+export function openNewApp(host?: string) {
+  newApp(host)
+  showForm()
+}
 
 // ---- the back gesture
 
@@ -112,6 +135,19 @@ export async function watchBackGesture() {
   useNav.subscribe(check)
   check()
 }
+
+// The shared files know a sheet and pages of a window. Here each is a page of its own.
+useFlue.subscribe((now, before) => {
+  if (now.sheet === before.sheet) return
+  drop('site')
+  if (now.sheet) open({ is: 'site' })
+})
+useManager.subscribe(({ page }) => {
+  if (page !== 'web' && page !== 'certs') return
+  const is = page === 'web' ? 'web' : 'https'
+  goToPage('apps')
+  if (get().stacks[get().tab].at(-1)?.is !== is) open({ is })
+})
 
 const SETTINGS: Partial<Record<SettingsPage, Page>> = { network: { is: 'network' }, bluetooth: { is: 'bluetooth' }, firewall: { is: 'firewall' }, ssh: { is: 'ssh' }, hardware: { is: 'hardware' }, storage: { is: 'storage' }, backup: { is: 'backup' }, users: { is: 'users' }, time: { is: 'time' }, look: { is: 'look' } }
 openWindows((app, path, as) => {

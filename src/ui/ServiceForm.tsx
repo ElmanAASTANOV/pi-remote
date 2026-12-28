@@ -1,12 +1,13 @@
 import { useEffect, useId, useRef, useState, type ClipboardEvent, type ReactNode } from 'react'
 import { openFor } from '../firewall'
-import { addFlue, knowsFlue, loadFlue, openSite, unlock, useFlue } from '../flue'
+import { addFlue, knowsFlue, openSite, unlock, useFlue } from '../flue'
 import { bytes } from '../format'
 import { loadPeople, usePeople } from '../people'
 import { placesOf, whoIn, type Place } from '../probe/firewall'
-import { hostTrouble, urlOf, waysTo } from '../probe/flue'
-import { APPS_FOLDER, configOf, idFor, movePort, newDraft, readEnv, wantedPorts, writeEnv, type Draft, type Parcel, type PortUse, type Runner } from '../probe/services'
-import { chooseFiles, goTo, holderOf, installStoker, launch, leaveForm, madeName, portsInUse, portTrouble, openUrl, stopSending, THROUGH, useServices, webAddress, webHost } from '../services'
+import { hostTrouble, urlOf } from '../probe/flue'
+import { APPS_FOLDER, configOf, idFor, movePort, newDraft, readEnv, writeEnv, type Draft, type Parcel, type Runner } from '../probe/services'
+import { chooseFiles, goTo, holderOf, installStoker, launch, leaveForm, madeName, portTrouble, openUrl, stopSending, THROUGH, useServices, webAddress, webHost } from '../services'
+import { useWayIn } from '../reach'
 import { useApp } from '../store'
 import { Icon } from './icons'
 import { Copies } from './ServiceCopies'
@@ -97,50 +98,12 @@ export function Cards({ draft: d, set, fixed = false, entries, needsFolder = fal
   )
 }
 
-const TYPING = 350
-
-/** Asks the device about the ports in the form, a moment after the last key. Null while the answer is on its way, a text if there is none. */
-function usePorts(ports: number[], name: string): PortUse[] | string | null {
-  const version = useServices((s) => s.stoker?.version)
-  const key = `${ports.join()} ${version}`
-  const [answer, setAnswer] = useState<{ key: string; uses: PortUse[] | string }>({ key: '', uses: [] })
-  useEffect(() => {
-    let current = true
-    const timer = setTimeout(() => void portsInUse(ports, name).then((uses) => current && setAnswer({ key, uses })), TYPING)
-    return () => {
-      current = false
-      clearTimeout(timer)
-    }
-  }, [key, name])
-  return answer.key === key ? answer.uses : null
-}
-
 /** Draws the way from visitors to the app and all its copies, with the ports on it, and says if somebody else has one of them. */
 function Ports({ draft: d, set, text, service, host }: { host: string; draft: Draft; set: (part: Partial<Draft>) => void; text: (name: keyof Draft, hint?: string) => object; service: string }) {
-  const own = Number(d.ports.split(/[\s,]+/).filter(Boolean)[0])
-  const from = parseInt(d.forward)
-  const outside = from || own
-  const wanted = wantedPorts(d)
-  const answer = usePorts(wanted, service)
-  const uses = typeof answer === 'string' ? null : answer
+  const { own, from, outside, wanted, answer, uses, many, missing, copies, names, ways, led, direct, same } = useWayIn(d, service, host)
   const { stoker, doing } = useServices()
   const { flue, settings, locked, doing: adding } = useFlue()
-  useEffect(() => { if (knowsFlue()) void loadFlue() }, [])
-  // Stoker went on passing visitors on where nobody added Flue. Only a new port needs it.
-  const [had] = useState(d.forward)
-  const many = knowsFlue() && d.times > 1
-  const missing = knowsFlue() && flue && !flue.version && ((d.forward !== had && from > 0 && from !== own) || many)
-  const copies = many ? Array.from({ length: d.times - 1 }, (_, i) => d.copies.filter((p) => p !== own)[i] ?? null) : []
-  const ways = settings && own ? waysTo(settings, [own, ...d.copies]).flatMap((w) => (w.at === 'site' ? [w.site] : [])) : []
-  // One that is only typed so far has no settings to open.
-  const names = new Map<string, { safe: boolean; url: string; there: boolean }>()
-  for (const s of ways) if (s.host !== '*') names.set(s.host, { safe: !!s.certificate, url: urlOf(settings!, s, webHost()), there: true })
-  if (host && !names.has(host)) names.set(host, { safe: false, url: settings ? urlOf(settings, { host }, webHost()) : `http://${host}`, there: false })
   const shown = [...names].slice(0, 4)
-  const led = many || !!missing || (!!flue?.version && ((from > 0 && from !== own) || names.size > 0))
-  // The same port in and out is the app itself. Only copies need one port for visitors and others for themselves.
-  const direct = !from || from === own
-  const same = many && from > 0 && from === own
   const news = useRef<HTMLDivElement>(null)
   const clash = same || !!answer?.length
   // The bar with the buttons would cover it in a low window.
@@ -376,7 +339,7 @@ function Done({ draft, id, url, who }: { draft: Draft; id: string; url: string |
     <section className="sm-card sm-done">
       <span><Icon name="check" size={34} /></span>
       <h2>{draft.name} is running</h2>
-      <p>{draft.autostart ? 'Stoker keeps it running and starts it together with the Pi.' : 'Stoker keeps it running.'}{draft.times > 1 && ` It runs ${draft.times} times.`}</p>
+      <p>{draft.autostart ? 'Stoker keeps it running and starts it together with the Pi.' : 'Stoker keeps it running.'}{draft.times > 1 && ` It runs in ${draft.times} copies.`}</p>
       {port > 0 && <p className="sm-address"><Icon name="network" size={15} /><code>{address}</code><Copy text={address} /></p>}
       {port > 0 && who && <p className="fw-say"><Icon name="shield" size={15} />{who}.</p>}
       <div className="sm-launch-end">

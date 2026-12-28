@@ -20,7 +20,7 @@ export default defineConfig({
   plugins: [phone(), react()],
   clearScreen: false,
   // Files of the desktop app must not bring a second React along.
-  resolve: { dedupe: ['react', 'react-dom', 'zustand', '@tauri-apps/api', '@xterm/xterm', '@xterm/addon-fit'] },
+  resolve: { dedupe: ['react', 'react-dom', 'zustand', 'uqr', '@tauri-apps/api', '@xterm/xterm', '@xterm/addon-fit'] },
   server: { port: 1430, strictPort: true, host: '127.0.0.1', fs: { allow: [resolve(import.meta.dirname, '..')] } },
   build: { target: 'chrome111', outDir: '../dist', emptyOutDir: true },
 })

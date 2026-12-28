@@ -1,21 +1,12 @@
-import { useEffect, useMemo, useState } from 'react'
-import { encode } from 'uqr'
+import { useEffect, useState } from 'react'
 import { askToStopTrust, guideAt, loadTrust, saveHomeCertificate, trustHere, useFlue } from '../../flue'
 import { useApp } from '../../store'
 import { COMPUTER } from '../../system'
+import { Code } from '../Code'
 import { FlueUpdate } from '../FlueSign'
 import { Icon } from '../icons'
 import { Copy } from '../settings/parts'
 import { Lock } from './CertificateParts'
-
-/** A picture for the camera of a phone. Always dark on white, as not every camera reads the other way round. */
-function Code({ text }: { text: string }) {
-  const { size, path } = useMemo(() => {
-    const { size, data } = encode(text, { ecc: 'M', border: 2 })
-    return { size, path: data.map((row, y) => row.map((on, x) => (on ? `M${x} ${y}h1v1h-1z` : '')).join('')).join('') }
-  }, [text])
-  return <svg className="ht-code" viewBox={`0 0 ${size} ${size}`} role="img" aria-label={`Code for ${text}`} shapeRendering="crispEdges"><path d={path} /></svg>
-}
 
 /** Browsers know nothing of a certificate made at home until somebody tells them. One button for this computer, one code for all others. */
 export function TrustDevices() {

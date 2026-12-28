@@ -387,14 +387,16 @@ Stoker reads the files in `/etc/stoker/services` only when it starts itself. If 
 
 ### Web addresses and Flue
 
-The page Web of Service Manager gives apps and websites an address such as `photos.local`, which works on the computers and phones at home without a domain. [Flue](https://github.com/ElmanAASTANOV/flue), a small web server, does the work. It is not on the Pi until you click "Add Flue", and Stoker keeps it running. The Android app does not show it yet.
+The page Web of Service Manager gives apps and websites an address such as `photos.local`, which works on the computers and phones at home without a domain. [Flue](https://github.com/ElmanAASTANOV/flue), a small web server, does the work. It is not on the Pi until you click "Add Flue", and Stoker keeps it running. In the Android app, the same is under More, "Web addresses".
 
-- Each address has an arrow to what it opens. Pull the arrow to another app or website to change it. The app asks first, and "Undo" takes it back.
+- Each address has an arrow to what it opens. Pull the arrow to another app or website to change it. On a phone, tap the address and choose "Connect to something else". The app asks first, and "Undo" takes it back.
 - **Websites** are folders with an `index.html`. Upload one, and it lies in `/srv/flue/<name>`, or choose a folder that is on the Pi already. It needs no app.
-- **https:** Flue makes and renews the certificates for names at home. A browser warns about them until the device trusts Flue once. On the page Certificates, one button does this on a Mac or Windows computer. For a phone, scan the code there, and a page shows each step.
+- **https:** Flue makes and renews the certificates for names at home. A browser warns about them until the device trusts Flue once. On the page Certificates, one button does this on a Mac or Windows computer. For a phone, scan the code there, and a page shows each step. The Android app opens that page itself.
 - The app adds a certificate to your computer only if it is limited to names at home, such as those that end in `.local`. "Stop trusting…" takes it away again.
+- The switch next to an address turns `http://` into `https://`, also called TLS. Next to it, "Encrypted" or "Not encrypted" says how it is now.
 - For a name on the internet, bring your own certificate.
 - An address can ask for a key, and limit how often a visitor may ask.
+- Flue needs port 80. If Stoker passes it on for one of your apps, it moves to Flue and the app keeps running. If another program has it, the app names it and asks: stop it, or let Flue use 8080 and 8443. It never offers to stop SSH, the network or containers.
 - "My apps" shows what Flue itself uses, under "Behind your apps".
 - When the app brings a newer Flue, it offers to update the one on the Pi. The new one takes over the open ports, so visitors still get answers. This works from Flue 0.1.2 on. If the new one does not start, the old one comes back.
 - "Remove Flue from the device…" is in the menu with the three dots on the page Web. It asks whether to keep settings and certificates. Your apps and the folders of your websites stay in any case.
@@ -544,7 +546,8 @@ Their Bluetooth is a stand-in for BlueZ, the Bluetooth service of Linux: it hear
 - `src-tauri/src/flue.rs`: puts Flue on the device, updates and removes it, and sends websites
 - `src-tauri/src/trust.rs`: lets this computer trust the certificates of Flue, and refuses any that counts for more than names at home
 - `src-tauri/flue/`: the version of Flue the app brings, and its checksums. The build gets the two programs from the [release of Flue](https://github.com/ElmanAASTANOV/flue/releases), or from `../flue/dist` if they fit
-- `src/flue.ts`, `src/probe/flue.ts` and `src/ui/manager/`: the pages Web and Certificates
+- `src/flue.ts`, `src/site.ts`, `src/reach.ts`, `src/walk.ts` and `src/probe/flue.ts`: what both apps need for web addresses and websites
+- `src/ui/manager/`: the pages Web and Certificates of the desktop app. Those of the phone are `Web.tsx`, `Site.tsx`, `Keys.tsx` and `Https.tsx` in `android/page/`
 - `src/services.ts` and `src/ui/Service*.tsx`: the Service Manager
 - `src/probe/graphics.ts`: what GPU each Raspberry Pi has, and what the readings say about it
 - `src/probe/`: turns the script's answer into values

@@ -9,12 +9,12 @@ import { lined, Wires } from './FlueWires'
 import { Icon } from './icons'
 
 /** Flue in the middle, with a line to each copy. */
-function Fan({ copies, balance }: { copies: { port: number; up: boolean }[]; balance: Balance | null }) {
+export function Fan({ copies, balance }: { copies: { /** Null for one that gets its port with the change. */ port: number | null; up: boolean }[]; balance: Balance | null }) {
   return (
     <div className="fl-copies" aria-hidden="true">
       <span><Icon name="people" size={20} /><small>Visitors</small></span>
       <Wires from={lined(['on'])} to={lined(copies.map((c) => (c.up ? 'on' : 'dead')))} balance={balance ?? 'turns'} asleep={!balance} />
-      <ul style={{ height: `calc(${lined(copies.map(() => 'on')).height} * var(--px))` }}>{copies.map((c) => <li key={c.port} className={c.up ? 'up' : 'down'}><i />port {c.port}</li>)}</ul>
+      <ul style={{ height: `calc(${lined(copies.map(() => 'on')).height} * var(--px))` }}>{copies.map((c, i) => <li key={c.port ?? -i} className={c.up ? 'up' : 'down'}><i />{c.port ? `port ${c.port}` : 'new copy'}</li>)}</ul>
     </div>
   )
 }

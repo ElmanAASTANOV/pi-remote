@@ -164,15 +164,19 @@ impl Ssh {
     /// ends or the connection breaks. All of them are errors, since a stream is meant to go on.
     pub(crate) fn stream(&self, device: &Device, job: &Job, script: &str, args: &[&str], mut on_bytes: impl FnMut(&[u8])) -> Result<(), SshError> {
         // Whether sudo wants the password has to be known before. If there is none, the script itself will tell.
-        let device = &match &device.run_as {
-            Some(RunAs { password: Some(_), .. }) => self.settle_access(device)?,
+        let settled = match &device.run_as {
+            Some(RunAs { password: Some(_), .. }) => self.known_access(device)?,
             _ => device.clone(),
         };
-        let line = Self::script_line(device, script, args);
-        match self.stream_once(device, job, &line, true, &mut on_bytes) {
-            Err(e) if e.kind == ErrorKind::Full => self.stream_once(device, job, &line, false, &mut on_bytes),
+        let line = Self::script_line(&settled, script, args);
+        let end = match self.stream_once(&settled, job, &line, true, &mut on_bytes) {
+            Err(e) if e.kind == ErrorKind::Full => self.stream_once(&settled, job, &line, false, &mut on_bytes),
             result => result,
+        };
+        if end.as_ref().is_err_and(|e| e.kind != ErrorKind::Stopped) {
+            self.forget_access(device); // sudo may ask for something else by now, so the next try checks anew
         }
+        end
     }
 
     fn stream_once(&self, device: &Device, job: &Job, line: &str, spare: bool, on_bytes: &mut impl FnMut(&[u8])) -> Result<(), SshError> {

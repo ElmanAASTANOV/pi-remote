@@ -72,6 +72,30 @@ fn streams_readings_and_leaves_nothing_running() {
     assert_eq!(b.ssh.watch(&root(&old, None), &Job::default(), 1, |_| {}).unwrap_err().kind, ErrorKind::NeedsPassword);
 }
 
+/// To check a password takes a Pi Zero two seconds of its only core.
+#[test]
+fn checks_the_password_once() {
+    let b = Bench::new("watch-once");
+    let old = b.trusted("fake-pi-old");
+    let checks = || {
+        std::thread::sleep(Duration::from_millis(700)); // until the log has it
+        let out = b.ssh.script(&old, "\njournalctl -t sudo --no-pager -o cat | grep -c '#012true'", &[], b"").unwrap();
+        String::from_utf8_lossy(&out.stdout).trim().parse::<usize>().unwrap()
+    };
+    let pi = root(&old, Some("raspberry"));
+    b.ssh.script(&pi, "\ntrue", &[], b"").unwrap(); // what the app does with a password that somebody typed
+    let before = checks();
+    readings(&b, &pi, 1);
+    readings(&b, &pi, 1);
+    assert_eq!(checks(), before, "the password was right already");
+    // Another password is another matter, and so is one that nobody tried since the app forgot the device.
+    assert_eq!(b.ssh.watch(&root(&old, Some("nope")), &Job::default(), 1, |_| {}).unwrap_err().kind, ErrorKind::WrongPassword);
+    b.ssh.forget(&old.id);
+    let before = checks();
+    readings(&b, &pi, 1);
+    assert!(checks() > before);
+}
+
 #[test]
 fn tells_about_a_process_and_its_logs() {
     let (b, pi, _) = setup("about");

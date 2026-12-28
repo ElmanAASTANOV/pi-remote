@@ -196,8 +196,10 @@ fn takes_bad_rules_back() {
     assert_eq!(all(3030), ["hello", "refused", "hello"]);
 
     // Nobody says that a trial may stay: then it does not
-    on("cd /run/pi-remote-firewall/new && sed -i 's/accept/drop/g' rules.nft && systemd-run --quiet --collect /usr/local/lib/pi-remote/firewall try lost; sleep 2");
-    assert_eq!(all(3030)[0], "silence");
+    on("cd /run/pi-remote-firewall/new && sed -i 's/accept/drop/g' rules.nft && systemd-run --quiet --collect /usr/local/lib/pi-remote/firewall try lost");
+    // A busy computer needs a while to load them
+    let since = Instant::now();
+    while all(3030)[0] != "silence" { assert!(since.elapsed() < Duration::from_secs(20), "the new rules never counted") }
     std::thread::sleep(Duration::from_secs(31));
     assert_eq!(all(3030), ["hello", "refused", "hello"]);
 

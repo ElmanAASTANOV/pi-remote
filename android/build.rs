@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::{env, fs};
 
-/// The build of the desktop app also builds Stoker, which both apps carry inside. The app's own part follows from there.
+/// The build of the desktop app also builds Stoker and gets Flue, which both apps carry inside. The app's own part follows from there.
 mod desktop {
     include!("../src-tauri/build.rs");
 
@@ -39,5 +39,6 @@ fn main() {
     adapt("pack.rs", &[NO_MAC], None);
     adapt("unpack.rs", &[NO_MAC], None);
     adapt("parcel.rs", &[], Some(("/// Shows the system's window to pick files or folders.", "#[cfg(test)]")));
+    println!("cargo:rustc-cfg=phone");
     desktop::build();
 }

@@ -1,14 +1,12 @@
 import { useRef, useState, type ReactNode } from 'react'
-import { addCertificate } from '../../flue'
+import { addCertificate, readCertificate, SOON, type GivenCertificate } from '../../flue'
 import { openPage } from '../../https'
 import { deviceNow } from '../../manager'
 import { daysLeft } from '../../probe/https'
 import { idFor } from '../../probe/services'
 import { Icon } from '../icons'
+import { Scheme } from '../Scheme'
 import { Copy } from '../settings/parts'
-
-export const SOON = 30
-export const dayOf = (at: number) => new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
 
 /** How many days a certificate lasts, in a ring that empties. */
 export function Ring({ from, until }: { from: number; until: number }) {
@@ -28,25 +26,27 @@ export const Lock = ({ on }: { on: boolean }) => (
   <svg className={on ? 'ht-lock on' : 'ht-lock'} viewBox="0 0 24 24" aria-hidden="true"><path d="M8 11V7.500a4 4 0 0 1 8 0V11" /><rect x="5" y="11" width="14" height="9.500" rx="2.400" /><circle cx="12" cy="15.700" r="1.400" /></svg>
 )
 
+/** Says in words what the lock means, next to its switch. */
+export const Locked = ({ on, busy }: { on: boolean; busy: boolean }) => <span className={on && !busy ? 'ht-locked on' : 'ht-locked'}>{busy ? <span className="spinner" /> : <Lock on={on} />}{busy ? 'One moment…' : on ? 'Encrypted' : 'Not encrypted'}</span>
+
 export const Url = ({ url, children }: { url: string; children?: ReactNode }) => (
-  <p className="ht-url"><button className="link" title="Open in the browser" onClick={() => openPage(url)}>{url}</button><Copy text={url} />{children}</p>
+  <p className="ht-url"><button className="link" title="Open in the browser" onClick={() => openPage(url)}>{url.startsWith('https://') ? <><Scheme on />{url.slice(8)}</> : url}</button><Copy text={url} />{children}</p>
 )
 
 /** A certificate from elsewhere, for a name that is not at home. `host` is the address that waits for it. */
 export function AddCertificate({ host, name: old = '', onClose }: { host?: string; name?: string; onClose: (added: string | null) => void }) {
   const input = useRef<HTMLInputElement>(null)
   const [name, setName] = useState(old || (host ? idFor(host) : ''))
-  const [files, setFiles] = useState<{ names: string[]; pem: string } | null>(null)
+  const [files, setFiles] = useState<GivenCertificate | null>(null)
   const [wrong, setWrong] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   async function take(list: FileList | null) {
     const all = [...(list ?? [])]
     if (!all.length) return
-    if (all.some((f) => f.size > 200_000)) return setWrong('That is too large for a certificate.')
-    const pem = (await Promise.all(all.map((f) => f.text()))).join('\n')
-    setFiles({ names: all.map((f) => f.name), pem })
-    setWrong(!pem.includes('-----BEGIN CERTIFICATE') ? 'There is no certificate in it. Flue reads files that start with -----BEGIN CERTIFICATE.' : !pem.includes('PRIVATE KEY-----') ? 'The key is missing. Choose both files together.' : null)
-    if (!name) setName(idFor(all[0]!.name.replace(/\.[^.]*$/, '')))
+    const given = await readCertificate(all)
+    setFiles(given.pem ? given : null)
+    setWrong(given.wrong)
+    if (!name) setName(given.name)
   }
   async function save() {
     setBusy(true)
