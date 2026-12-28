@@ -166,6 +166,9 @@ pub struct Ssh {
     /// By the id of the device: its name in the local network, if the plain one leads nowhere.
     local_names: Mutex<HashMap<String, String>>,
     lines: Mutex<HashMap<PathBuf, Arc<Line>>>,
+    /// By the device and the user to act as: the password that was right, and whether sudo asked for it at all. To check one
+    /// takes a small Pi seconds of its only core, so nothing checks twice.
+    settled: Mutex<HashMap<(String, String), (String, bool)>>,
     running: Mutex<usize>,
     one_ended: Condvar,
 }
@@ -215,7 +218,7 @@ impl Ssh {
         private_folder(&sockets)?;
         let run = format!("{} {}", std::process::id(), now_ms());
         let logins = Logins::new(sockets.join(format!("ask-{:016x}", fnv1a(&run))))?;
-        Ok(Ssh { shares: cfg!(unix), config, sockets, run, logins, local_names: Mutex::default(), lines: Mutex::default(), running: Mutex::new(0), one_ended: Condvar::new() })
+        Ok(Ssh { shares: cfg!(unix), config, sockets, run, logins, local_names: Mutex::default(), lines: Mutex::default(), settled: Mutex::default(), running: Mutex::new(0), one_ended: Condvar::new() })
     }
 
     fn socket(&self, device: &Device) -> PathBuf {
@@ -499,14 +502,45 @@ impl Ssh {
         }
         if let Some(run_as) = &device.run_as {
             if code == Some(PASSWORD_NOT_USED) && run_as.password.is_some() {
+                self.note_access(device, Some(false));
                 let run_as = Some(RunAs { password: None, ..run_as.clone() });
                 return self.script(&Device { run_as, ..device.clone() }, script, args, input);
             }
             if let Some(error) = sudo_error(code, &String::from_utf8_lossy(&output.stderr)) {
+                self.note_access(device, None);
                 return Err(error);
             }
+            self.note_access(device, Some(true));
         }
         Ok(output)
+    }
+
+    /// Remembers whether sudo asked for the password of `device`, or forgets it.
+    fn note_access(&self, device: &Device, asked: Option<bool>) {
+        let Some(RunAs { user, password: Some(password) }) = &device.run_as else { return };
+        let (mut settled, key) = (self.settled.lock().unwrap(), (device.id.clone(), user.clone()));
+        match asked {
+            Some(asked) => drop(settled.insert(key, (password.clone(), asked))),
+            None => drop(settled.remove(&key)),
+        }
+    }
+
+    /// Like `settle_access`, but without a new check if an earlier request already told. Then the request itself may still
+    /// find that this changed, and has to call `forget_access`.
+    pub(crate) fn known_access(&self, device: &Device) -> Result<Device, SshError> {
+        if let Some(RunAs { user, password: Some(password) }) = &device.run_as {
+            let known = self.settled.lock().unwrap().get(&(device.id.clone(), user.clone())).filter(|(p, _)| p == password).map(|(_, asked)| *asked);
+            match known {
+                Some(true) => return Ok(device.clone()),
+                Some(false) => return Ok(Device { run_as: Some(RunAs { user: user.clone(), password: None }), ..device.clone() }),
+                None => {}
+            }
+        }
+        self.settle_access(device)
+    }
+
+    pub(crate) fn forget_access(&self, device: &Device) {
+        self.note_access(device, None);
     }
 
     /// The device with the password left out if its sudo does not want one. For input that can only be sent once.
@@ -517,7 +551,10 @@ impl Ssh {
         };
         let without = Device { run_as: Some(RunAs { user: user.clone(), password: None }), ..device.clone() };
         match self.check_access(&without) {
-            Ok(()) => Ok(without),
+            Ok(()) => {
+                self.note_access(device, Some(false));
+                Ok(without)
+            }
             Err(e) if e.kind == ErrorKind::NeedsPassword => self.check_access(device).map(|()| device.clone()),
             Err(e) => Err(e),
         }
@@ -557,6 +594,7 @@ impl Ssh {
     pub fn forget(&self, device: &str) {
         self.logins.forget(device);
         self.local_names.lock().unwrap().remove(device);
+        self.settled.lock().unwrap().retain(|(id, _), _| id != device);
     }
 
     /// Takes one trip.

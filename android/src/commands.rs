@@ -12,7 +12,7 @@ use crate::terminal::{Event, Terminals};
 use crate::trash::{self, Failure, TrashItem, TrashResult, Trashed};
 use crate::upload::Job;
 use crate::wifi::{JoinEnd, NewNetwork, WifiEdit};
-use crate::{backup, bluetooth, copying, download, firewall, keys, private_write, speed, stoker};
+use crate::{backup, bluetooth, copying, download, firewall, flue, keys, private_write, speed, stoker};
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -405,6 +405,65 @@ pub async fn stoker_watch(app: State<'_, App>, id: String, watch: u32, seconds: 
 #[tauri::command]
 pub async fn stoker_logs(app: State<'_, App>, id: String, run_as: Option<String>, watch: u32, name: String, text: Channel<String>) -> Result<(), SshError> {
     on_and_on(app, id, run_as, watch, move |ssh, d, job| ssh.stoker_logs(d, job, &name, |more| drop(text.send(more)))).await
+}
+
+#[tauri::command]
+pub async fn flue_state(app: State<'_, App>, id: String) -> Result<flue::State, SshError> {
+    on_device(app, id, None, |ssh, d| ssh.flue_state(d)).await
+}
+
+#[tauri::command]
+pub async fn flue_install(app: State<'_, App>, id: String, run_as: Option<String>, http: u16, https: u16, moves: Vec<serde_json::Value>) -> Result<flue::State, SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.flue_install(d, http, https, &moves)).await
+}
+
+#[tauri::command]
+pub async fn flue_uninstall(app: State<'_, App>, id: String, run_as: Option<String>, everything: bool) -> Result<(), SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.flue_uninstall(d, everything)).await
+}
+
+#[tauri::command]
+pub async fn flue_call(app: State<'_, App>, id: String, run_as: Option<String>, args: Vec<String>, input: String) -> Result<String, SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.flue_call(d, &args, &input)).await
+}
+
+/// Counts as an upload, so that stop_upload ends it too.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn flue_publish(app: State<'_, App>, id: String, run_as: Option<String>, upload: u32, paths: Vec<PathBuf>, name: String, fresh: bool, progress: Channel<(u64, u64)>) -> Result<String, SshError> {
+    let job = Arc::new(Job::default());
+    app.uploads.lock().unwrap().insert(upload, Arc::clone(&job));
+    let result = on_device(app.clone(), id, run_as, move |ssh, d| {
+        ssh.flue_publish(d, &job, &paths, &name, fresh, |sent, total| drop(progress.send((sent, total))))
+    })
+    .await;
+    app.uploads.lock().unwrap().remove(&upload);
+    result
+}
+
+#[tauri::command]
+pub async fn flue_folder(app: State<'_, App>, id: String, run_as: Option<String>, path: String) -> Result<String, SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.flue_folder(d, &path)).await
+}
+
+#[tauri::command]
+pub async fn flue_adopt(app: State<'_, App>, id: String, run_as: Option<String>, path: String, copy: bool) -> Result<String, SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.flue_adopt(d, &path, copy)).await
+}
+
+#[tauri::command]
+pub async fn flue_websites(app: State<'_, App>, id: String) -> Result<Vec<flue::Website>, SshError> {
+    on_device(app, id, None, |ssh, d| ssh.flue_websites(d)).await
+}
+
+#[tauri::command]
+pub async fn look_at_site(paths: Vec<PathBuf>) -> Result<parcel::Pages, SshError> {
+    blocking(move || parcel::look_at_site(&paths)).await?
+}
+
+#[tauri::command]
+pub async fn flue_watch(app: State<'_, App>, id: String, run_as: Option<String>, watch: u32, seconds: u32, statuses: Channel<serde_json::Value>) -> Result<(), SshError> {
+    on_and_on(app, id, run_as, watch, move |ssh, d, job| ssh.flue_watch(d, job, seconds, |status| drop(statuses.send(status)))).await
 }
 
 /// `machine` is what `uname -m` says on the device.

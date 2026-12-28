@@ -37,7 +37,7 @@ fn build_stoker() {
 /// Flue comes finished from its own repository. Takes the two programs from src-tauri/flue, from a copy of that repository
 /// next to this one, or from its release, whichever fits the checksums that are kept here.
 fn get_flue() {
-    let kept = Path::new(env!("CARGO_MANIFEST_DIR")).join("flue");
+    let kept = Path::new(env!("CARGO_MANIFEST_DIR")).join("../src-tauri/flue");
     for file in ["VERSION", "SHA256SUMS", "flue-arm", "flue-arm64"] {
         println!("cargo:rerun-if-changed={}", kept.join(file).display());
     }
@@ -65,9 +65,8 @@ fn get_flue() {
 
 fn main() {
     build_stoker();
-    // The Android app runs this file too, and has no Flue yet.
-    if Path::new(env!("CARGO_MANIFEST_DIR")).ends_with("src-tauri") {
-        get_flue();
-    }
+    get_flue();
+    // Some tests leave out what a phone has no part in. Its own build sets this.
+    println!("cargo:rustc-check-cfg=cfg(phone)");
     tauri_build::build()
 }

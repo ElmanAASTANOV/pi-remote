@@ -23,18 +23,18 @@ fn whole_way(b: &Bench, pi: &Device, root: &Device) {
 
     let fresh = b.ssh.flue_state(pi).unwrap();
     assert!(fresh.version.is_none() && !fresh.old && !fresh.kept);
-    assert!(b.ssh.flue_install(root, 80, 443).unwrap_err().message.contains("Stoker"));
+    assert!(b.ssh.flue_install(root, 80, 443, &[]).unwrap_err().message.contains("Stoker"));
     b.ssh.stoker_install(root).unwrap();
 
     // Somebody else has the port. Nothing changes, and the app learns who it is. SSH stands in for a web server.
-    let taken = b.ssh.flue_install(root, 80, 22).unwrap_err();
+    let taken = b.ssh.flue_install(root, 80, 22, &[]).unwrap_err();
     assert_eq!((taken.kind, taken.message.as_str()), (ErrorKind::Exists, "sshd uses port 22"));
     assert_eq!(left(), "");
 
     // An app passes visitors on from port 80, as Stoker did before there was a Flue.
     let mut app = json!({"name": "shell", "runner": "program", "entry": "x", "ports": [22], "forward": [{"from": 80, "to": 22}]});
     b.ssh.stoker_call(root, &json!({"do": "save", "config": app, "new": true})).unwrap();
-    let there = b.ssh.flue_install(root, 80, 443).unwrap();
+    let there = b.ssh.flue_install(root, 80, 443, &[]).unwrap();
     assert!(there.version.is_some() && !there.old && there.kept, "{there:?}");
     let list = b.ssh.stoker_call(pi, &json!({"do": "list"})).unwrap();
     let flue = &list["services"][0];
@@ -64,7 +64,11 @@ fn whole_way(b: &Bench, pi: &Device, root: &Device) {
     let certificates: Value = serde_json::from_str(&call(&["certificates"], "").unwrap()).unwrap();
     assert!(certificates.to_string().contains("pictures.local"), "{certificates}");
     // This computer would take it, as it counts only at home. Looking changes nothing.
-    pi_remote::trust::look(&call(&["home-certificate"], "").unwrap()).unwrap();
+    let vouches = call(&["home-certificate"], "").unwrap();
+    assert!(vouches.starts_with("-----BEGIN CERTIFICATE"));
+    // A phone shows the guide of Flue instead.
+    #[cfg(not(phone))]
+    pi_remote::trust::look(&vouches).unwrap();
     assert!(call(&["key", "add", "My phone"], "").unwrap().trim().len() > 20);
     assert_eq!(call(&["serve"], "").unwrap_err().kind, ErrorKind::Other);
 
@@ -72,6 +76,9 @@ fn whole_way(b: &Bench, pi: &Device, root: &Device) {
     let (tell, statuses) = mpsc::channel::<Value>();
     std::thread::scope(|scope| {
         let watching = scope.spawn(|| b.ssh.flue_watch(root, &job, 1, move |s| drop(tell.send(s))));
+        // The first message has all that the pages need, so that nobody has to ask as root again.
+        let look = statuses.recv_timeout(Duration::from_secs(8)).unwrap();
+        assert!(look["now"]["settings"]["http"] == 8080 && look["now"]["was"].is_string() && look["certificates"].is_array() && look["keys"][0]["name"] == "My phone", "{look}");
         for _ in 0..2 {
             let status = statuses.recv_timeout(Duration::from_secs(8)).unwrap();
             assert!(status["forwards"][0]["count"]["requests"].as_u64().unwrap() >= 2, "{status}");
@@ -83,11 +90,11 @@ fn whole_way(b: &Bench, pi: &Device, root: &Device) {
     assert_eq!(run(pi, "cat /proc/[0-9]*/cmdline 2>/dev/null | tr '\\0' ' ' | grep -c 'flue [w]atch'"), "0", "a reader is left on the device");
 
     // An update keeps the settings. One that does not start gives way to the old one.
-    b.ssh.flue_install(root, 1, 2).unwrap();
+    b.ssh.flue_install(root, 1, 2, &[]).unwrap();
     assert!(first_line(80).starts_with("SSH-2.0"));
     let sum = || run(pi, "cksum < /var/lib/stoker/apps/flue/flue");
     let good = sum();
-    let refused = b.ssh.flue_put(root, b"#!/bin/sh\n[ \"$1\" = version ]\n", 80, 443).unwrap_err();
+    let refused = b.ssh.flue_put(root, b"#!/bin/sh\n[ \"$1\" = version ]\n", 80, 443, &[]).unwrap_err();
     assert!(refused.message.contains("the old one is back"), "{}", refused.message);
     assert_eq!(sum(), good);
     assert!(first_line(80).starts_with("SSH-2.0"));
@@ -98,14 +105,14 @@ fn whole_way(b: &Bench, pi: &Device, root: &Device) {
     assert_eq!(run(root, "find /etc/flue /var/lib/flue ! -user root"), "");
     assert_eq!(first_line(80), "");
     assert_eq!(b.ssh.stoker_call(pi, &json!({"do": "list"})).unwrap()["services"].as_array().unwrap().len(), 1, "the apps stay");
-    let again = b.ssh.flue_install(root, 80, 443).unwrap();
+    let again = b.ssh.flue_install(root, 80, 443, &[]).unwrap();
     assert!(again.version.is_some());
     assert!(first_line(80).starts_with("SSH-2.0"));
 
     // A new one that does not start leaves nothing.
     b.ssh.flue_uninstall(root, true).unwrap();
     assert_eq!(left(), "");
-    let refused = b.ssh.flue_put(root, b"#!/bin/sh\n[ \"$1\" = version ] || { echo 'no luck today'; exit 1; }\n", 80, 443).unwrap_err();
+    let refused = b.ssh.flue_put(root, b"#!/bin/sh\n[ \"$1\" = version ] || { echo 'no luck today'; exit 1; }\n", 80, 443, &[]).unwrap_err();
     assert!(refused.message.contains("no luck today"), "{}", refused.message);
     assert_eq!(left(), "");
     b.ssh.flue_uninstall(root, true).unwrap(); // nothing there is fine too
@@ -124,7 +131,7 @@ fn adds_flue_to_a_pi_whose_sudo_wants_a_password() {
     let b = Bench::new("flue-old");
     let _spare = Spare::start_as(&b, "pi-remote-fake-pi-old");
     let pi = b.trusted("spare");
-    assert_eq!(b.ssh.flue_install(&root(&pi, None), 80, 443).unwrap_err().kind, ErrorKind::NeedsPassword);
+    assert_eq!(b.ssh.flue_install(&root(&pi, None), 80, 443, &[]).unwrap_err().kind, ErrorKind::NeedsPassword);
     whole_way(&b, &pi, &root(&pi, Some("raspberry")));
 }
 
@@ -157,7 +164,7 @@ fn shares_visitors_between_copies() {
     let call = |args: &[&str], input: &str| b.ssh.flue_call(&root, &args.iter().map(|a| a.to_string()).collect::<Vec<_>>(), input).unwrap();
     let stoker = |ask: Value| b.ssh.stoker_call(&root, &ask).unwrap();
     b.ssh.stoker_install(&root).unwrap();
-    b.ssh.flue_install(&root, 80, 443).unwrap();
+    b.ssh.flue_install(&root, 80, 443, &[]).unwrap();
     run("mkdir -p /srv/web && cat > /srv/web/run.py && chmod -R a+rx /srv/web", COPY);
     run("cat > /srv/ask.py", ASK);
     stoker(json!({"do": "save", "new": true, "config": {"name": "web", "runner": "program", "entry": "run.py", "dir": "/srv/web", "user": "pi", "ports": [3000], "copies": [3001, 3002]}}));
@@ -192,7 +199,7 @@ fn shares_visitors_between_copies() {
     std::thread::scope(|scope| {
         let visitors = scope.spawn(|| ask(150, 0.03));
         std::thread::sleep(Duration::from_millis(500));
-        b.ssh.flue_install(&root, 80, 443).unwrap();
+        b.ssh.flue_install(&root, 80, 443, &[]).unwrap();
         let seen = visitors.join().unwrap();
         assert!(!seen.contains("no="), "somebody got no answer during the update: {seen}");
     });
@@ -209,7 +216,7 @@ fn puts_a_website_online() {
     let run = |script: &str| String::from_utf8_lossy(&b.ssh.script(&root, &format!("\n{script}"), &[], b"").unwrap().stdout).trim().to_string();
     let call = |args: &[&str], input: &str| b.ssh.flue_call(&root, &args.iter().map(|a| a.to_string()).collect::<Vec<_>>(), input).unwrap();
     b.ssh.stoker_install(&root).unwrap();
-    b.ssh.flue_install(&root, 80, 443).unwrap();
+    b.ssh.flue_install(&root, 80, 443, &[]).unwrap();
 
     let here = std::env::temp_dir().join(format!("pi-remote-site-{}", std::process::id()));
     let write = |name: &str, text: &str| {
@@ -284,4 +291,70 @@ fn puts_a_website_online() {
     b.ssh.flue_uninstall(&root, true).unwrap();
     assert_eq!(run("cat /srv/flue/pictures/index.html"), "second");
     let _ = std::fs::remove_dir_all(&here);
+}
+
+/// Port 80 is seldom free on a device that people already use. Stoker passes it on for an app, or some other program has it.
+#[test]
+fn gets_port_80_from_others() {
+    let b = Bench::new("flue-ports");
+    let _spare = Spare::start(&b);
+    let pi = b.trusted("spare");
+    let root = root(&pi, None);
+    let run = |script: &str, input: &str| String::from_utf8_lossy(&b.ssh.script(&root, &format!("\n{script}"), &[], input.as_bytes()).unwrap().stdout).trim().to_string();
+    let stoker = |ask: Value| b.ssh.stoker_call(&root, &ask).unwrap();
+    let port = |what: &str, port: u16, seen: &str| b.ssh.tool(&root, "port-holder", &[what.into(), port.to_string(), seen.into()], "").map(|t| t.trim().to_string());
+    let answer = || run("for i in $(seq 40); do a=$(python3 -c \"import urllib.request as u; print(u.urlopen('http://127.0.0.1/', timeout=5).read().decode())\" 2>/dev/null) && break; sleep 0.2; done; echo \"$a\"", "");
+    b.ssh.stoker_install(&root).unwrap();
+    run("mkdir -p /srv/web && cat > /srv/web/run.py && chmod -R a+rx /srv/web", COPY);
+    stoker(json!({"do": "save", "new": true, "config": {"name": "web", "runner": "program", "entry": "run.py", "dir": "/srv/web", "user": "pi", "ports": [3000], "forward": [{"from": 80, "to": 3000}], "env": {"SECRET": "it's \"one\""}}}));
+    stoker(json!({"do": "start", "name": "web"}));
+    assert_eq!(answer(), "3000");
+    assert_eq!(port("who", 80, "").unwrap(), "fixed stoker");
+
+    // The app says which ports Stoker should let go of. Without that, Flue has nowhere to listen, and says so in one sentence.
+    let refused = b.ssh.flue_install(&root, 80, 443, &[]).unwrap_err();
+    assert_eq!((refused.kind, refused.message.as_str()), (ErrorKind::Exists, "Port 80 is taken by another program"));
+    let config = stoker(json!({"do": "get", "name": "web"}));
+    let refused = b.ssh.flue_put(&root, b"#!/bin/sh\n[ \"$1\" = version ] || { echo 'no luck today'; exit 1; }\n", 80, 443, &[config.clone()]).unwrap_err();
+    assert_eq!(refused.message, "no luck today");
+    assert_eq!((answer().as_str(), &stoker(json!({"do": "get", "name": "web"}))), ("3000", &config), "Stoker has its port back");
+    b.ssh.flue_install(&root, 80, 443, &[config.clone()]).unwrap();
+    let now = stoker(json!({"do": "get", "name": "web"}));
+    assert_eq!((&now["forward"], &now["env"]), (&Value::Null, &config["env"]), "it leaves empty lists out");
+    let flue = |args: &[&str], input: &str| b.ssh.flue_call(&root, &args.iter().map(|a| a.to_string()).collect::<Vec<_>>(), input).unwrap();
+    let mut look: Value = serde_json::from_str(&flue(&["look"], "")).unwrap();
+    look["now"]["settings"]["site"] = json!([
+        {"host": "*", "app": "web", "route": [{"path": "/", "to": ["127.0.0.1:3000"]}]},
+        {"host": "web.local", "certificate": "home", "app": "web", "route": [{"path": "/", "to": ["127.0.0.1:3000"]}]},
+    ]);
+    // The answer to a change has the new state in its last line, with the certificate that Flue just made.
+    let said = flue(&["and-look", "save"], &look["now"].to_string());
+    let after: Value = serde_json::from_str(said.trim_end().lines().last().unwrap()).unwrap();
+    assert!(after["now"]["settings"]["site"][1]["host"] == "web.local" && after["now"]["was"] != look["now"]["was"] && after["certificates"][0]["hosts"][0] == "web.local", "{after}");
+    let said = flue(&["and-look", "key", "add", "phone"], "");
+    assert!(said.lines().next().unwrap().len() > 20 && said.contains("\"name\":\"phone\""), "{said}");
+    assert!(b.ssh.flue_call(&root, &["and-look".into(), "serve".into()], "").is_err());
+    assert_eq!(answer(), "3000");
+    b.ssh.flue_uninstall(&root, true).unwrap();
+
+    // One of the apps, SSH, a service of the system, and a program that somebody started.
+    let list = stoker(json!({"do": "list"}));
+    let who = port("who", 3000, "").unwrap();
+    assert!(who.starts_with("app ") && who.split(' ').any(|p| p == list["services"][0]["pid"].to_string()), "{who}");
+    assert_eq!(port("who", 22, "").unwrap(), "fixed sshd");
+    assert!(port("stop", 22, "fixed sshd").unwrap_err().message.contains("does not stop"));
+    assert_eq!(port("who", 80, "").unwrap(), "");
+    run("printf '[Service]\\nExecStart=/usr/bin/python3 -m http.server 80\\n[Install]\\nWantedBy=multi-user.target\\n' > /etc/systemd/system/shop.service; systemctl daemon-reload; systemctl enable -q --now shop", "");
+    assert_ne!(answer(), "");
+    let taken = b.ssh.flue_install(&root, 80, 443, &[]).unwrap_err();
+    assert_eq!((taken.kind, taken.message.as_str()), (ErrorKind::Exists, "python3 uses port 80"));
+    assert_eq!(port("who", 80, "").unwrap(), "unit shop.service");
+    assert!(port("stop", 80, "unit other.service").unwrap_err().message.contains("Something else"));
+    port("stop", 80, "unit shop.service").unwrap();
+    assert_eq!(run("systemctl is-active shop; systemctl is-enabled shop", ""), "inactive\ndisabled");
+    run("nohup python3 -m http.server 80 >/dev/null 2>&1 &", "");
+    assert_ne!(answer(), "");
+    assert_eq!(port("who", 80, "").unwrap(), "program python3");
+    port("stop", 80, "program python3").unwrap();
+    b.ssh.flue_install(&root, 80, 443, &[]).unwrap();
 }

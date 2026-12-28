@@ -11,6 +11,7 @@ import { EditorPage } from './Editor'
 import { FirewallPage } from './Firewall'
 import { HardwarePage } from './Hardware'
 import { HttpsPage } from './Https'
+import { KeysPage } from './Keys'
 import { CronForm, JobForm, JobsPage } from './Jobs'
 import { LookPage } from './Look'
 import { More } from './More'
@@ -24,8 +25,10 @@ import { resetNav, showTab, useNav, type Page, type Tab } from './nav'
 import { ActionSheet, buzz } from './parts'
 import { ground } from './phone'
 import { ServicePage, ServicesHome } from './Services'
+import { SitePage } from './Site'
 import { Notes, Sheets } from './Sheets'
 import { TerminalPage } from './Terminal'
+import { WebPage } from './Web'
 
 const TABS: [Tab, string, IconName | null][] = [['home', 'Home', 'home'], ['files', 'Files', 'folder'], ['services', 'Services', 'heart'], ['terminal', 'Terminal', null], ['more', 'More', 'icons']]
 /** The shared icons have no sign for it, since a desktop shows its own picture in the Dock. */
@@ -48,6 +51,9 @@ function show(page: Page): ReactNode {
     case 'zones': return <ZonesPage />
     case 'hardware': return <HardwarePage />
     case 'https': return <HttpsPage />
+    case 'web': return <WebPage />
+    case 'site': return <SitePage />
+    case 'keys': return <KeysPage />
     case 'storage': return <StoragePage />
     case 'disk': return <DiskPage name={page.name} />
     case 'backup': return page.at === undefined ? <BackupPage /> : <BackupFolder at={page.at} path={page.path ?? '/'} />

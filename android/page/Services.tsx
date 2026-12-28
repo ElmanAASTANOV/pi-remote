@@ -1,19 +1,23 @@
 /** Your apps on the device, kept running by Stoker. */
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { addressesOf, askToRemoveFlue, knowsFlue, loadFlue, openSite, useFlue } from '../../src/flue'
 import { bytes, percent, rate } from '../../src/format'
 import { useMonitor } from '../../src/monitor'
-import { doorsOf, phaseText, shortSpan, titleOf, type Sample, type Service } from '../../src/probe/services'
-import { askToRemoveStoker, change, followLog, installStoker, leaveServices, openServices, openWeb, useServices, webAddress } from '../../src/services'
+import { BALANCES, balanceOf, FLUE, listed, waysTo } from '../../src/probe/flue'
+import { copyKey, copyPorts, phaseText, shortSpan, titleOf, type Sample, type Service } from '../../src/probe/services'
+import { askToRemoveStoker, change, followLog, installStoker, leaveServices, openServices, openUrl, useServices, webAddress } from '../../src/services'
 import { useApp } from '../../src/store'
-import { Chart, Legend, Spark, type Series } from '../../src/ui/Chart'
+import { Chart, Legend, Spark, type Series, type Tone } from '../../src/ui/Chart'
 import { Icon, type IconName } from '../../src/ui/icons'
 import { CODES, kindOf } from '../../src/ui/LogView'
+import { Fan, toneOf } from '../../src/ui/ServiceCopies'
 import { askToDeleteService } from './careful'
 import { back, open } from './nav'
-import { Badge, Bar, buzz, Chips, copy, Empty, IconButton, Restarting, Scroll, showActions, Spinner } from './parts'
+import { Badge, Bar, buzz, Chips, copy, Empty, Group, IconButton, Next, Restarting, Row, Scroll, showActions, Spinner, TextButton } from './parts'
 import { RefreshBar } from './Refresh'
+import { FlueBadge, UpdateStrip } from './WebParts'
 
-const isOn = (s: Service) => s.pid !== null || s.phase === 'waiting'
+const isOn = (s: Service) => s.pid !== null || s.phase === 'waiting' || !!s.copies?.some((c) => c.pid !== null)
 const NONE: Sample[] = []
 
 /** The list comes in as long as a page of this kind is in sight. A page with a button to pause stops once it has one. */
@@ -28,8 +32,15 @@ export function useList(mayPause = false) {
   }, [live, every, rests])
 }
 
+/** Which addresses lead to the apps. It never asks for a password by itself. */
+function useAddresses() {
+  const live = useApp((s) => s.live && !s.away)
+  useEffect(() => { if (live && knowsFlue()) void loadFlue() }, [live])
+}
+
 export function ServicesHome() {
   useList()
+  useAddresses()
   const { stoker, list, problem, doing } = useServices()
   const away = useApp((s) => !!s.away)
   const more = () => showActions({ title: 'Service Manager', note: stoker?.version ? `Stoker ${stoker.version}` : undefined, items: [
@@ -64,12 +75,19 @@ function Setup({ stopped, busy, problem }: { stopped: boolean; busy: boolean; pr
 
 function List() {
   const { list, history } = useServices()
-  const { services, broken } = list!
+  const { broken } = list!
+  // Flue is no app of yours, but works behind them.
+  const services = list!.services.filter((s) => s.name !== FLUE)
+  const flue = list!.services.find((s) => s.name === FLUE)
+  const f = useFlue((s) => s.settings)
   const bad = services.filter((s) => s.phase === 'failed' || (s.phase === 'waiting' && s.retry_in_s !== null))
   const on = services.filter((s) => s.phase === 'running')
   const last = (s: Service) => history[s.name]?.at(-1)
   const sum = (of: (s: Sample) => number) => services.reduce((all, s) => all + (last(s) ? of(last(s)!) : 0), 0)
-  if (!services.length) return <Empty icon="program" title="Ready for your first app" text="Tap New to send an app from your phone. A larger one is easier to send from the desktop app." />
+  const behind = flue && (
+    <Group title="Behind your apps"><div className="card list"><Row lead={<FlueBadge />} title="Web addresses" note={flue.phase !== 'running' ? <><i className={`dot is-${flue.phase}`} /> Flue: {phaseText(flue)}</> : `${f ? `${(f.site?.length ?? 0) + (f.forward?.length ?? 0)} addresses, ` : ''}Flue uses ${bytes(flue.memory, 1024)}`} end={<Next />} onClick={() => open({ is: 'web' })} /></div></Group>
+  )
+  if (!services.length) return <><Empty icon="program" title="Ready for your first app" text="Tap New to send an app from your phone. A larger one is easier to send from the desktop app." />{behind}</>
   return (
     <>
       <p className={bad.length ? 'verdict bad' : 'verdict'}>
@@ -80,6 +98,7 @@ function List() {
       <ul className="services">
         {services.toSorted((a, b) => Number(bad.includes(b)) - Number(bad.includes(a)) || titleOf(a).localeCompare(titleOf(b))).map((s) => <Card key={s.name} service={s} samples={history[s.name] ?? NONE} />)}
       </ul>
+      {behind}
       {broken.map(([file, why]) => <p key={file} className="problem">{file} can't be used: {why}</p>)}
     </>
   )
@@ -88,19 +107,22 @@ function List() {
 function Card({ service: s, samples }: { service: Service; samples: Sample[] }) {
   const last = samples.at(-1)
   const busy = useServices((x) => x.busy.has(s.name))
-  const doors = doorsOf(s)
+  const f = useFlue((x) => x.settings)
+  const ways = addressesOf(s, f, webAddress)
+  const named = ways.find((a) => a.way?.at === 'site' && a.way.site.host !== '*')
+  const copies = s.copies?.length ?? 0
   return (
     <li className={`service is-${s.phase}`}>
       <button className="service-open" onClick={() => open({ is: 'service', name: s.name })}>
         <Badge icon={s.runner === 'node' ? 'node' : 'program'} tint={s.runner === 'node' ? 'green' : 'amber'} />
-        <span className="row-text"><b>{titleOf(s)}</b><small><i className={`dot is-${s.phase}`} />{phaseText(s)}{s.uptime_s !== null && ` for ${shortSpan(s.uptime_s)}`}</small></span>
+        <span className="row-text"><b>{titleOf(s)}</b><small><i className={`dot is-${s.phase}`} />{phaseText(s)}{s.uptime_s !== null && ` for ${shortSpan(s.uptime_s)}`}{copies > 1 && `, ${copies} copies`}</small></span>
       </button>
       <button className="service-power" disabled={busy} aria-label={`${isOn(s) ? 'Stop' : 'Start'} ${titleOf(s)}`} onClick={() => { buzz(); void change(s, isOn(s) ? 'stop' : 'start') }}>{busy ? <i className="spinner" /> : <Icon name={isOn(s) ? 'stop' : 'play'} size={28} />}</button>
       {isOn(s) && s.pid !== null ? (
         <div className="service-use">
           <span><small>CPU</small><b>{last ? percent(last.cpu) : '…'}</b><Spark values={samples.slice(-40).map((x) => x.cpu)} max={Math.max(5, ...samples.slice(-40).map((x) => x.cpu)) * 1.15} width={64} height={22} /></span>
           <span><small>Memory</small><b>{last ? bytes(last.memory, 1024) : '…'}</b></span>
-          {doors[0] && <span><small>Port</small><b>{doors.map((d) => d.port).join(', ')}</b></span>}
+          {named ? <span className="service-at"><Icon name={named.url.startsWith('https') ? 'lock' : 'network'} size={17} /><b>{named.url.replace(/^https?:\/\//, '')}</b></span> : ways[0] && <span><small>Port</small><b>{[...new Set(ways.map((d) => d.port))].join(', ')}</b></span>}
         </div>
       ) : s.message && <p className="service-why">{s.message}</p>}
     </li>
@@ -111,6 +133,10 @@ type Look = 'log' | 'use' | 'facts'
 export function ServicePage({ name }: { name: string }) {
   const [look, setLook] = useState<Look>('log')
   useList(look === 'use')
+  useAddresses()
+  const { flue, settings } = useFlue()
+  const [picked, setPicked] = useState<number[]>([])
+  const [logged, setLogged] = useState(0)
   const { list, history, busy, problem } = useServices()
   const s = list?.services.find((x) => x.name === name)
   // Deleted, here or elsewhere: there is nothing to show any more.
@@ -118,14 +144,26 @@ export function ServicePage({ name }: { name: string }) {
   if (!s) return <><Bar title={name} />{problem ? <p className="problem">{problem}</p> : <Spinner text="Reading the service…" />}</>
   const waits = busy.has(s.name)
   const on = isOn(s)
+  // The app looks after Flue itself: its files, its updates and its settings.
+  const own = s.name === FLUE
+  const copies = (s.copies?.length ?? 0) > 1 ? s.copies! : []
+  const at = Math.max(0, copies.findIndex((c) => c.port === logged))
+  // Stoker calls the first copy by the name of the service alone.
+  const log = at === 0 ? s.name : copyKey(s.name, copies[at]!.port)
+  const ways = addressesOf(s, settings, webAddress)
+  const named = settings ? waysTo(settings, copyPorts(s)).some((w) => w.at === 'site' && w.site.host !== '*') : false
+  const give = () => void openSite({ host: null, app: s.name })
   const act = (what: 'start' | 'stop' | 'restart', icon: IconName, word: string, strong = false) => (
     <button className={strong ? 'strong' : 'soft'} disabled={waits} onClick={() => { buzz(); void change(s, what) }}>{waits && strong ? <i className="spinner" /> : <Icon name={icon} size={22} />}{word}</button>
   )
   return (
     <>
       <Bar title={titleOf(s)} note={<><i className={`dot is-${s.phase}`} />{phaseText(s)}{s.uptime_s !== null && ` for ${shortSpan(s.uptime_s)}`}</>}>
-        <IconButton icon="dots" label="More" onClick={() => showActions({ title: titleOf(s), note: s.dir, items: [
+        <IconButton icon="dots" label="More" onClick={() => showActions({ title: titleOf(s), note: s.dir, items: own ? [
+          { label: 'Show the addresses', icon: 'network', run: () => open({ is: 'web' }) }, null, { label: 'Remove Flue', icon: 'trash', bad: true, run: () => void askToRemoveFlue() },
+        ] : [
           { label: 'Settings', icon: 'gear', note: 'Name, ports, variables', run: () => open({ is: 'service-settings', name: s.name }) },
+          ...(knowsFlue() && flue && s.ports.length ? [{ label: named ? 'Add another web address' : 'Give it a web address', icon: 'network' as const, note: 'A name such as weather.local', run: give }] : []),
           { label: 'New version', icon: 'upload', note: 'Send new files from this phone', run: () => open({ is: 'new-version', name: s.name }) },
           { label: 'Open its folder', icon: 'folder', run: () => open({ is: 'folder', path: s.dir, as: s.user === useApp.getState().info!.user ? null : s.user }, 'files') },
           null,
@@ -134,18 +172,19 @@ export function ServicePage({ name }: { name: string }) {
       </Bar>
       <div className="service-head">
         {s.message && s.phase !== 'running' && <p className="problem">{s.message}</p>}
-        {doorsOf(s).map(({ port, inside }) => {
-          const url = webAddress(port)
-          return (
-            <div key={port} className="address">
-              <button disabled={s.pid === null} onClick={() => openWeb(port)}><Icon name="network" size={20} /><span className="row-text"><b>{url.replace('http://', '')}</b>{inside !== null && <small>goes to port {inside}</small>}</span></button>
-              <IconButton icon="copy" label={`Copy ${url}`} onClick={() => copy(url, 'Address copied')} />
-            </div>
-          )
-        })}
+        {own && <UpdateStrip />}
+        {own ? <div className="card list flue-to"><Row lead={<FlueBadge />} title="Show its addresses" note="And what each of them opens" end={<Next />} onClick={() => open({ is: 'web' })} /></div> : ways.slice(0, 3).map(({ key, url, inside, way }) => (
+          <div key={key} className="address">
+            <button disabled={!on} onClick={() => openUrl(url)}><Icon name={url.startsWith('https') ? 'lock' : 'network'} size={20} /><span className="row-text"><b>{url.replace(/^https?:\/\//, '')}</b>{inside !== null && <small>{copies.length && way ? `goes to ${copies.length} copies` : `goes to port ${inside}`}</small>}</span></button>
+            <IconButton icon="copy" label={`Copy ${url}`} onClick={() => copy(url, 'Address copied')} />
+            {way?.at === 'site' && <IconButton icon="edit" label={`Change ${url}`} onClick={() => void openSite({ host: way.site.host })} />}
+          </div>
+        ))}
+        {!own && ways.length > 3 && <TextButton onClick={() => open({ is: 'web' })}>{ways.length - 3} more</TextButton>}
         <Chips label="Show" value={look} onChange={setLook} options={[{ value: 'log', name: 'Log', icon: 'log' }, { value: 'use', name: 'Usage', icon: 'gauge' }, { value: 'facts', name: 'Details', icon: 'list' }]} />
       </div>
-      {look === 'log' ? <Log service={s} /> : <Scroll>{look === 'use' ? <><RefreshBar /><Usage samples={history[s.name] ?? NONE} on={s.pid !== null} /></> : <Facts service={s} />}</Scroll>}
+      {look === 'log' ? <>{copies.length > 0 && <Chips label="Whose log" value={String(copies[at]!.port)} options={copies.map((c) => ({ value: String(c.port), name: `Port ${c.port}` }))} onChange={(p) => setLogged(Number(p))} />}<Log key={log} service={{ name: log, mine: s.mine }} /></>
+        : <Scroll>{look === 'use' ? <><RefreshBar />{copies.length > 0 && <CopiesNow service={s} chosen={picked} choose={setPicked} />}{copies.some((c) => picked.includes(c.port)) ? <CopyUsage lines={copies.flatMap((c, i) => (picked.includes(c.port) ? [{ name: `Port ${c.port}`, tone: toneOf(i), samples: history[copyKey(s.name, c.port)] ?? NONE, on: c.pid !== null }] : []))} /> : <Usage samples={history[s.name] ?? NONE} on={on} />}</> : <Facts service={s} />}</Scroll>}
       <footer className="thumb two">{on ? <>{act('stop', 'stop', 'Stop')}{act('restart', 'refresh', 'Restart', true)}</> : act('start', 'play', 'Start', true)}</footer>
     </>
   )
@@ -154,23 +193,67 @@ export function ServicePage({ name }: { name: string }) {
 function Facts({ service: s }: { service: Service }) {
   const facts: [string, string][] = [
     ['Runs as', s.user], ['Kind', s.runner === 'node' ? 'Node app' : 'Program'], ['Starts with the device', s.autostart ? 'Yes' : 'No'], ['Restarts since', String(s.restarts)],
-    ['Folder', s.dir], ...(s.pid ? [['Process', String(s.pid)] as [string, string]] : []),
+    ...(s.copies && s.copies.length > 1 ? [['Copies on', listed(s.copies.map((c) => String(c.port)))] as [string, string]] : []), ['Folder', s.dir], ...(s.pid ? [['Process', String(s.pid)] as [string, string]] : []),
   ]
   return <dl className="facts">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+}
+
+function UseCard({ title, value, series, times, format, atLeast }: { title: string; value: string; series: Series[]; times: number[]; format: (n: number) => string; atLeast: number }) {
+  const known = (times.at(-1) ?? 0) - (times[0] ?? 0)
+  return (
+    <section className="card chart-card"><div className="card-head"><h2>{title}</h2><b>{value}</b></div>
+      {series.length > 1 && <Legend items={series.map((x) => ({ name: x.name, tone: x.tone, value: format(x.values.at(-1) ?? 0) }))} />}
+      <Chart label={title} series={series} times={times} range={known <= 30 ? 30 : known <= 60 ? 60 : 120} height={120} format={format} atLeast={atLeast} />
+    </section>
+  )
+}
+
+/** The copies of an app. Those that are chosen get a line of their own in the charts. */
+function CopiesNow({ service: s, chosen, choose }: { service: Service; chosen: number[]; choose: (ports: number[]) => void }) {
+  const f = useFlue((x) => x.settings)
+  const copies = s.copies!
+  const up = copies.filter((c) => c.phase === 'running').length
+  const balance = f && waysTo(f, copyPorts(s)).length ? balanceOf(f, copyPorts(s)) : null
+  const some = copies.some((c) => chosen.includes(c.port))
+  return (
+    <Group title={up === copies.length ? `${up} copies run` : `${up} of ${copies.length} copies run`} note={balance ? `Visitors: ${BALANCES[balance].name.toLowerCase()}` : 'No address shares visitors between them yet'}>
+      <Fan copies={copies.map((c) => ({ port: c.port, up: c.phase === 'running' }))} balance={balance} />
+      <div className="clones inset" role="group" aria-label="What the charts show">
+        <button aria-pressed={!some} onClick={() => { buzz(6); choose([]) }}><i>{!some && <Icon name="check" size={14} />}</i><b>All together</b><small>{bytes(s.memory, 1024)}</small></button>
+        {copies.map((c, i) => {
+          const on = chosen.includes(c.port)
+          return <button key={c.port} className={`tone${toneOf(i)}`} aria-pressed={on} onClick={() => { buzz(6); choose(on ? chosen.filter((p) => p !== c.port) : [...chosen, c.port]) }}><i>{on && <Icon name="check" size={14} />}</i><b>Port {c.port}<span className={`dot is-${c.phase}`} /></b><small>{c.pid === null ? phaseText(c) : bytes(c.memory, 1024)}{c.restarts > 0 && `, ${c.restarts} ${c.restarts === 1 ? 'restart' : 'restarts'}`}</small></button>
+        })}
+      </div>
+    </Group>
+  )
+}
+
+function CopyUsage({ lines }: { lines: { name: string; tone: Tone; samples: Sample[]; on: boolean }[] }) {
+  // All were read at the same moments, but one that started again misses some of them.
+  const times = [...new Set(lines.flatMap((l) => l.samples.map((x) => x.at)))].sort((a, b) => a - b)
+  const known = lines.map((l) => new Map(l.samples.map((x) => [x.at, x])))
+  const newest = known.map((m, i) => (lines[i]!.on ? m.get(times.at(-1)!) : undefined))
+  if (!lines.some((l) => l.on)) return <Empty icon="gauge" title={lines.length > 1 ? 'They do not run' : 'It does not run'} />
+  const card = (title: string, of: (s: Sample) => number, format: (n: number) => string, atLeast: number) => (
+    <UseCard title={title} value={newest.some(Boolean) ? format(newest.reduce((n, x) => n + (x ? of(x) : 0), 0)) : '…'} times={times} format={format} atLeast={atLeast}
+      series={lines.map((l, i) => ({ name: l.name, tone: l.tone, values: times.map((t) => { const x = known[i]!.get(t); return x ? of(x) : null }) }))} />
+  )
+  return (
+    <div className="stack inset">
+      {card('CPU', (x) => x.cpu, percent, 5)}
+      {card('Memory', (x) => x.memory, (n) => bytes(n, 1024), 1024 * 1024)}
+      {lines.every((l) => l.samples.every((x) => x.down !== null)) && card('Network, both ways', (x) => x.down! + x.up!, rate, 1000)}
+      {card('Disk, both ways', (x) => x.read + x.write, rate, 1000)}
+    </div>
+  )
 }
 
 function Usage({ samples, on }: { samples: Sample[]; on: boolean }) {
   const last = samples.at(-1)
   const times = samples.map((x) => x.at)
-  const known = (times.at(-1) ?? 0) - (times[0] ?? 0)
-  const range = known <= 30 ? 30 : known <= 60 ? 60 : 120
   if (!on) return <Empty icon="gauge" title="It does not run" text="Start it to see what it uses." />
-  const card = (title: string, value: string, series: Series[], format: (n: number) => string, atLeast: number) => (
-    <section className="card chart-card"><div className="card-head"><h2>{title}</h2><b>{value}</b></div>
-      {series.length > 1 && <Legend items={series.map((x) => ({ name: x.name, tone: x.tone, value: format(x.values.at(-1) ?? 0) }))} />}
-      <Chart label={title} series={series} times={times} range={range} height={120} format={format} atLeast={atLeast} />
-    </section>
-  )
+  const card = (title: string, value: string, series: Series[], format: (n: number) => string, atLeast: number) => <UseCard {...{ title, value, series, times, format, atLeast }} />
   return (
     <div className="stack">
       {card('CPU', last ? percent(last.cpu) : '…', [{ name: 'CPU', tone: 1, values: samples.map((x) => x.cpu) }], percent, 5)}

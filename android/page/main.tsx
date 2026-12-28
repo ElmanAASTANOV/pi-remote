@@ -1,6 +1,7 @@
 import './base.css'
 import './pages.css'
 import './settings.css'
+import './web.css'
 import { createRoot } from 'react-dom/client'
 import { backend } from '../../src/backend'
 import { watchBackups } from '../../src/backup'

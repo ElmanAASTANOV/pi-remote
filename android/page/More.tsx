@@ -19,6 +19,7 @@ const GROUPS: { name: string; items: Item[] }[] = [
     ['bluetooth', 'blue', 'Bluetooth', 'Speakers, keyboards and more', () => open({ is: 'bluetooth' })],
     ['shield', 'berry', 'Firewall', 'Who may reach which port', () => open({ is: 'firewall' })],
     ['key', 'violet', 'SSH', 'Who may sign in, and how', () => open({ is: 'ssh' })],
+    ['network', 'teal', 'Web addresses', 'Names and websites for your apps', () => open({ is: 'web' })],
     ['lock', 'green', 'Secure addresses', 'https for your apps', () => open({ is: 'https' })],
   ] },
   { name: 'Device', items: [

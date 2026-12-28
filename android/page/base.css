@@ -9,7 +9,7 @@
   --press: #1b222714;
   --accent: #1f6f78; --on-accent: #fff; --tint: #cfe4e4; --on-tint: #0f4047;
   --bad: #ac3325; --bad-back: #fae4de; --good: #24774a; --warn: #a3630f;
-  --chart1: #0085a1; --chart2: #c8602a; --grid: #0000000f;
+  --chart1: #0085a1; --chart2: #c8602a; --chart3: #6b4fc4; --chart4: #3f8f3a; --chart5: #c43d7d; --chart6: #a57a00; --chart7: #2f62c9; --chart8: #d0353a; --grid: #0000000f;
   --spring: cubic-bezier(.2, 1.1, .3, 1); --ease: cubic-bezier(.2, 0, 0, 1);
 }
 @media (prefers-color-scheme: dark) {
@@ -19,7 +19,7 @@
     --press: #ffffff1a;
     --accent: #6cc3c8; --on-accent: #08272b; --tint: #1f4a50; --on-tint: #c5eaec;
     --bad: #ffa595; --bad-back: #43241e; --good: #7fd3a0; --warn: #f0b46a;
-    --chart1: #1fa7b8; --chart2: #d98445; --grid: #ffffff14;
+    --chart1: #1fa7b8; --chart2: #d98445; --chart3: #9a7ff0; --chart4: #5aa84f; --chart5: #e0609c; --chart6: #b99320; --chart7: #5b8def; --chart8: #e8656a; --grid: #ffffff14;
   }
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }

@@ -25,6 +25,8 @@ exit 0
 "#;
 
 // Another program that holds a port gets named before anything changes. If a step fails, all that this run did goes again.
+// Stoker may hold them for apps. It lets go right before Flue starts, since Flue gives up if it gets no port at all. What to
+// tell Stoker comes in front of the program: $4 lines to let go, and as many to take all back.
 // The program belongs to root, so that Flue, which strangers talk to, can't change itself.
 const INSTALL: &str = r#"
 PATH=$PATH:/usr/sbin:/sbin
@@ -52,6 +54,9 @@ fi
 umask 022
 t=$(mktemp -d /var/lib/stoker/.flue-XXXXXX) || exit
 trap 'rm -rf -- "$t"' EXIT
+: > "$t/go"; : > "$t/back"
+i=0; while [ $i -lt "$4" ] && IFS= read -r l; do printf '%s\n' "$l" >> "$t/go"; i=$((i + 1)); done
+i=0; while [ $i -lt "$4" ] && IFS= read -r l; do printf '%s\n' "$l" >> "$t/back"; i=$((i + 1)); done
 cat > "$t/flue" || exit
 [ "$(wc -c < "$t/flue")" -eq "$1" ] || { echo 'Flue did not arrive whole. Try again.' >&2; exit 1; }
 chmod 755 "$t/flue" && "$t/flue" version >/dev/null || { echo 'Flue does not run on this device' >&2; exit 1; }
@@ -64,15 +69,18 @@ if [ -n "$old" ]; then
   exit 1
 fi
 
-user= etc= var= service=
+user= etc= var= service= moved=
 undo() {
-  why=$($S logs flue -n 5 2>/dev/null)
+  # The last thing Flue itself said, without the time.
+  why=$($S logs flue -n 20 2>/dev/null | grep -vF '[stoker]' | sed 's/^[0-9-]* [0-9:]* //' | tail -n 1)
   [ -z "$service" ] || ask '{"do":"remove","name":"flue","files":false}' 2>/dev/null
   rm -rf $D
   [ -z "$user" ] || userdel flue 2>/dev/null
   [ -z "$etc" ] || rm -rf $E
   [ -z "$var" ] || rm -rf $V
+  [ -z "$moved" ] || while IFS= read -r l; do ask "$l"; done < "$t/back"
   [ -z "$why" ] || printf '%s\n' "$why" >&2
+  case $why in 'Port '*' is taken by '*) exit 45 ;; esac
   exit 1
 }
 if [ -z "$uid" ]; then useradd --system --user-group --no-create-home --home-dir $V --shell /usr/sbin/nologin flue >&2 || exit; user=yes; fi
@@ -85,6 +93,8 @@ rm -rf $D
 ask '{"do":"save","new":true,"config":{"name":"flue","title":"Flue","runner":"program","entry":"flue","args":["serve"],"user":"flue","ports":[],"low_ports":true,"memory_limit_mb":30}}' || undo
 service=yes
 chown root:root $D && chmod 755 $D && mv "$t/flue" $D/flue && chown root:root $D/flue || undo
+moved=yes
+while IFS= read -r l; do ask "$l" || undo; done < "$t/go"
 ask '{"do":"start","name":"flue"}' && answers || undo
 "#;
 
@@ -178,7 +188,21 @@ fi
 printf %s "$d/$name"
 "#;
 
-const CALL: &str = "\nexec /var/lib/stoker/apps/flue/flue \"$@\"";
+// Each request as root checks the password, and that alone keeps a Pi Zero W busy for two seconds. So one request brings all
+// that the pages need: "look" the settings, certificates and keys in one line, "and-look" the same after a change.
+const CALL: &str = r#"
+f=/var/lib/stoker/apps/flue/flue
+look() {
+  s=$($f settings </dev/null) && c=$($f certificates </dev/null) && k=$($f keys </dev/null) || exit
+  printf '{"now":%s,"certificates":%s,"keys":%s}\n' "$s" "$c" "$k"
+}
+case $1 in
+  look) look ;;
+  and-look) shift; $f "$@" || exit; echo; look ;;
+  watch) look; exec $f "$@" ;;
+  *) exec $f "$@" ;;
+esac
+"#;
 
 #[derive(Debug, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -216,7 +240,8 @@ fn build_for(machine: &str) -> Option<&'static [u8]> {
 fn may_ask(args: &[&str]) -> bool {
     let name = |n: &str| !n.is_empty() && !n.starts_with('-');
     match args {
-        ["settings" | "save" | "certificates" | "home-certificate" | "keys"] | ["status", "--json"] => true,
+        ["and-look", rest @ ..] => !matches!(rest, ["look" | "and-look", ..]) && may_ask(rest),
+        ["look" | "settings" | "save" | "certificates" | "home-certificate" | "keys"] | ["status", "--json"] => true,
         ["certificate" | "key", "add" | "remove", n] => name(n),
         _ => false,
     }
@@ -228,18 +253,24 @@ impl Ssh {
     }
 
     /// Adds Flue or brings it up to date. Needs root and a running Stoker. An error of the kind "exists" names the
-    /// program that has one of the two ports. Then nothing has changed.
-    pub fn flue_install(&self, device: &Device, http: u16, https: u16) -> Result<State, SshError> {
+    /// program that has one of the two ports. Then nothing has changed. `moves` are the settings of the services whose ports
+    /// Stoker passes on. It stops that, and whoever calls this tells Flue to go on with it.
+    pub fn flue_install(&self, device: &Device, http: u16, https: u16, moves: &[Value]) -> Result<State, SshError> {
         let as_me = Device { run_as: None, ..device.clone() };
         let facts = self.flue_script(&as_me, STATE, &[], b"")?;
         let machine = facts.lines().find_map(|l| l.strip_prefix("machine ")).unwrap_or_default();
         let program = build_for(machine).ok_or_else(|| SshError::other(format!("Flue runs on Raspberry Pis and other ARM devices. This one has another processor ({machine}).")))?;
-        self.flue_put(device, program, http, https)?;
+        self.flue_put(device, program, http, https, moves)?;
         self.flue_state(&as_me)
     }
 
-    pub fn flue_put(&self, device: &Device, program: &[u8], http: u16, https: u16) -> Result<(), SshError> {
-        self.flue_script(device, INSTALL, &[&program.len().to_string(), &http.to_string(), &https.to_string()], program).map(drop)
+    pub fn flue_put(&self, device: &Device, program: &[u8], http: u16, https: u16, moves: &[Value]) -> Result<(), SshError> {
+        let save = |config: &Value| format!("{}\n", serde_json::json!({ "do": "save", "config": config }));
+        let without = |config: &Value| { let mut c = config.clone(); c["forward"] = serde_json::json!([]); c };
+        // As input and not as arguments, which everybody on the device can read. Settings may hold secrets.
+        let mut input: Vec<u8> = moves.iter().map(|c| save(&without(c))).chain(moves.iter().map(save)).collect::<String>().into_bytes();
+        input.extend_from_slice(program);
+        self.flue_script(device, INSTALL, &[&program.len().to_string(), &http.to_string(), &https.to_string(), &moves.len().to_string()], &input).map(drop)
     }
 
     /// With `everything`, its settings, certificates and API keys go too.
@@ -256,13 +287,14 @@ impl Ssh {
         self.flue_script(device, CALL, &args, input.as_bytes())
     }
 
-    /// Sends what Flue does right now, every few seconds, until `job` is stopped or the connection breaks.
+    /// First sends what "look" gives, then what Flue does right now, every few seconds, until `job` is stopped or the connection breaks.
     pub fn flue_watch(&self, device: &Device, job: &Job, seconds: u32, on_status: impl Fn(Value)) -> Result<(), SshError> {
         let mut lines = Lines::default();
         self.stream(device, job, CALL, &["watch", &seconds.max(1).to_string()], |bytes| {
-            if let Some(status) = lines.take(bytes).and_then(|text| serde_json::from_str(text.lines().last()?).ok()) {
-                on_status(status);
-            }
+            let Some(text) = lines.take(bytes) else { return };
+            let count = text.lines().count();
+            // Of several numbers only the newest ones matter.
+            text.lines().enumerate().filter(|(i, l)| i + 1 == count || l.starts_with("{\"now\"")).filter_map(|(_, l)| serde_json::from_str(l).ok()).for_each(&on_status);
         })
     }
 

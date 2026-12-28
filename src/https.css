@@ -59,3 +59,10 @@
 .ht-files > ul { animation: mg-page .25s ease both; } .ht-files > footer { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; } .ht-files > footer small { color: var(--dim); }
 .ht-own { animation: mg-page .25s ease both; } .ht-drop { display: grid; justify-items: center; gap: 3px; padding: 17px; border-radius: 14px; color: var(--text); border: 1.5px dashed color-mix(in srgb, #22a596 60%, transparent); background: color-mix(in srgb, #22a596 8%, transparent); } .ht-drop svg { color: #178a7c; } .ht-drop b { font-weight: 600; } .ht-drop:hover { background: color-mix(in srgb, #22a596 15%, transparent); }
 .ht-own > p { color: var(--dim); } .ht-own > p b { color: var(--text); font-weight: 600; }
+
+/* http turns into https as you switch it on */
+.scheme { color: var(--dim); font-weight: 450; transition: color .3s; }
+.scheme i { display: inline-block; vertical-align: bottom; max-width: 0; overflow: hidden; font-style: normal; opacity: 0; transform: translateY(-70%); transition: max-width .3s ease, opacity .25s, transform .45s cubic-bezier(.3, 1.8, .5, 1); }
+.scheme.on { color: var(--good); } .scheme.on i { max-width: 1.2ch; opacity: 1; transform: none; font-weight: 700; }
+.ht-locked { flex: none; min-width: calc(116 * var(--px)); display: inline-flex; align-items: center; gap: 7px; font-size: calc(12 * var(--px)); font-weight: 550; color: var(--dim); transition: color .3s; } .ht-locked.on { color: var(--good); } .ht-locked .ht-lock { width: 20px; height: 20px; } .ht-locked .spinner { margin: 0 3px; }
+@media (prefers-reduced-motion: reduce) { .scheme, .scheme i { transition: none; } }

@@ -23,10 +23,11 @@ export interface Around {
   makeFolder(path: string, owner: string): void
 }
 
-export type DemoFlue = Required<Pick<Backend, 'flueState' | 'flueInstall' | 'flueUninstall' | 'flueCall' | 'flueWatch' | 'fluePublish' | 'flueFolder' | 'flueAdopt' | 'flueWebsites' | 'lookAtSite' | 'homeTrust' | 'setHomeTrust'>> & { ports(): number[]; stopFlueWatch(watch: number): void }
+export type DemoFlue = Required<Pick<Backend, 'flueState' | 'flueInstall' | 'flueUninstall' | 'flueCall' | 'flueWatch' | 'fluePublish' | 'flueFolder' | 'flueAdopt' | 'flueWebsites' | 'lookAtSite' | 'homeTrust' | 'setHomeTrust'>> & { ports(): number[]; portHolder(what: string): Promise<string>; stopFlueWatch(watch: number): void }
 
 export function demoFlue(around: Around): DemoFlue {
   const how = new URLSearchParams(location.search).get('flue')
+  let busy = how === 'busy'
   const state: FlueState = { version: null, old: false, newest: '0.1.3', kept: false }
   let settings: FlueSettings = { threads: 1, max_connections: 128, cache_mb: 6, http: 80, https: 443, names: true, log_requests: false }
   let was = 1
@@ -101,8 +102,12 @@ export function demoFlue(around: Around): DemoFlue {
     }),
   ]
 
-  async function call([what, how, name]: string[], input: string): Promise<string> {
+  const look = () => JSON.stringify({ now: { settings, was: String(was) }, certificates: certificates(), keys })
+  async function call(all: string[], input: string): Promise<string> {
+    const [what, how, name] = all
+    if (what === 'and-look') return `${await call(all.slice(1), input)}\n${look()}\n`
     if (!state.version) return failWith('missing', 'Flue is not on this device')
+    if (what === 'look') return look()
     if (what === 'settings') return JSON.stringify({ settings, was: String(was) })
     if (what === 'certificates') return JSON.stringify(certificates())
     if (what === 'keys') return JSON.stringify(keys)
@@ -145,6 +150,11 @@ export function demoFlue(around: Around): DemoFlue {
     },
     ports: () => (state.version ? [settings.http, settings.https, ...(settings.forward ?? []).map((f) => f.port)].filter(Boolean) : []),
     stopFlueWatch: (watch) => stops.get(watch)?.(),
+    async portHolder(what) {
+      await wait(what === 'stop' ? 1400 : 250)
+      if (what === 'stop') busy = false
+      return busy ? 'unit nginx.service' : ''
+    },
     async flueState() {
       await wait(120)
       return { ...state }
@@ -154,7 +164,7 @@ export function demoFlue(around: Around): DemoFlue {
       await wait(1100)
       if (!around.hasStoker()) return failWith('other', 'Flue needs Stoker, which is not on this device')
       if (!state.version) {
-        if (how === 'busy' && http === 80) return failWith('exists', 'nginx uses port 80')
+        if (busy && http === 80) return failWith('exists', 'nginx uses port 80')
         if (!state.kept) settings = { ...settings, http, https, site: [], forward: [] }
         since = Date.now()
         around.add()
@@ -211,6 +221,7 @@ export function demoFlue(around: Around): DemoFlue {
     async flueWatch(on, watch, seconds, onStatus) {
       await root(on.as)
       return new Promise<void>((_, stop) => {
+        onStatus(JSON.parse(look()))
         onStatus(status())
         const timer = setInterval(() => (state.version ? onStatus(status()) : (clearInterval(timer), stop({ kind: 'dropped', message: 'Flue does not answer' }))), seconds * 1000)
         stops.set(watch, () => { clearInterval(timer); stops.delete(watch); stop({ kind: 'stopped', message: 'You stopped it' }) })

@@ -1,17 +1,18 @@
 import { useEffect, useState } from 'react'
-import { askToRemoveCertificate, knowsFlue, loadExtras, loadFlue, useFlue } from '../../flue'
+import { askToRemoveCertificate, dayOf, knowsFlue, SOON, loadExtras, loadFlue, useFlue } from '../../flue'
 import { loadHttps, openPage, renew, setHttps, useHttps } from '../../https'
 import { deviceNow } from '../../manager'
 import type { FlueCertificate } from '../../probe/flue'
 import { daysLeft, type Certificate, type SafeAddress } from '../../probe/https'
 import { titleOf } from '../../probe/services'
-import { leaveServices, openServices, useServices } from '../../services'
+import { leaveServices, openServices, openUrl, useServices, webAddress } from '../../services'
 import { openApp, useApp } from '../../store'
 import { Icon } from '../icons'
+import { Scheme } from '../Scheme'
 import { usePageVisible } from '../Monitor'
 import { RunnerTile } from '../ServiceParts'
 import { Switch } from '../settings/parts'
-import { AddCertificate, dayOf, Lock, Ring, SOON, Url } from './CertificateParts'
+import { AddCertificate, Locked, Ring, Url } from './CertificateParts'
 import { HomeLocks } from './HomeLocks'
 import { Empty, Hero, Loading, useReading } from './shared'
 import { TrustDevices } from './TrustDevices'
@@ -53,8 +54,8 @@ export function Certificates() {
     <div className="sm-page">
       {trouble}
       <Hero tone={late ? 'red' : 'blue'} icon="lock"
-        title={late ? `${late === 1 ? 'One certificate ends' : `${late} certificates end`} soon` : safe ? <><b className="mg-count">{safe}</b> {safe < all ? `of ${all} addresses have a lock` : safe === 1 ? 'address has a lock' : 'addresses have a lock'}</> : ways ? 'Put a lock on your addresses' : 'Locks for your addresses'}
-        about="With a lock, the browser uses https, and nobody on the way can read along."
+        title={late ? `${late === 1 ? 'One certificate ends' : `${late} certificates end`} soon` : safe ? <><b className="mg-count">{safe}</b> {safe < all ? `of ${all} addresses use https` : safe === 1 ? 'address uses https' : 'addresses use https'}</> : ways ? 'Turn http into https' : 'https for your addresses'}
+        about="https, also called TLS, encrypts what goes between the browser and the Pi. Nobody on the way can read along."
         below={ways && <Way host={host} on={safe > 0} />} />
 
       {knowsFlue() && <HomeLocks />}
@@ -76,7 +77,7 @@ export function Certificates() {
             {others.map((a) => (
               <li key={a.port} className="ht-app on">
                 <div><b>{a.to ? `Port ${a.to}` : 'Something else'}</b><Funnel at={a} /></div>
-                <Lock on />{a.to && <Switch on label={`https for port ${a.to}`} disabled={busy.has(a.to)} onChange={() => void setHttps(`Port ${a.to}`, a.to!, false)} />}
+                <Locked on busy={!!a.to && busy.has(a.to)} />{a.to && <Switch on label={`https for port ${a.to}`} disabled={busy.has(a.to)} onChange={() => void setHttps(`Port ${a.to}`, a.to!, false)} />}
               </li>
             ))}
             <Another ports={facts.ports} taken={[...apps.map((a) => a.port), ...others.flatMap((a) => a.to ?? [])]} />
@@ -143,8 +144,8 @@ function AppRow({ title, runner, port, many, safe, busy }: { title: string; runn
   return (
     <li className={safe ? 'ht-app on' : 'ht-app'}>
       <RunnerTile runner={runner} size={34} />
-      <div><b>{title}{many && <small> port {port}</small>}</b>{safe ? <Funnel at={safe} /> : <p>{busy ? 'Setting it up…' : `No lock, on port ${port}`}</p>}</div>
-      {busy ? <span className="spinner" /> : <Lock on={!!safe} />}
+      <div><b>{title}{many && <small> port {port}</small>}</b>{safe ? <Funnel at={safe} /> : busy ? <p>Setting it up…</p> : <p className="ht-url"><button className="link" title="Open in the browser" onClick={() => openUrl(webAddress(port))}><Scheme on={false} />{webAddress(port).replace('http://', '')}</button></p>}</div>
+      <Locked on={!!safe} busy={busy} />
       <Switch on={!!safe} label={`https for ${title}${many ? `, port ${port}` : ''}`} disabled={busy} onChange={(on) => void setHttps(title, port, on)} />
     </li>
   )

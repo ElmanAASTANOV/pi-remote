@@ -209,7 +209,7 @@ const PROGRAMS = new Set(['/usr/bin/python3', '/bin/sh', '/bin/bash', '/usr/bin/
 const answers: Backend = {
   ...tools,
   ...backups,
-  tool: (on, name, args, input) => (name === 'cron-check' ? wait(450).then(() => checkFiles(on, input)) : name === 'cron' ? wait(400).then(() => editCron(args)) : tools.tool(on, name, args, input)),
+  tool: (on, name, args, input) => (name === 'cron-check' ? wait(450).then(() => checkFiles(on, input)) : name === 'cron' ? wait(400).then(() => editCron(args)) : name === 'port-holder' ? services.portHolder(args[0]!) : tools.tool(on, name, args, input)),
   async trash(on, folder, names) {
     await check(on, folder, 'change')
     const moved = [], failed = []

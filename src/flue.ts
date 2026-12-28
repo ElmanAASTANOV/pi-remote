@@ -4,11 +4,12 @@ import { newUpload } from './actions'
 import { backend, newWatch, toSshError, type FlueState, type HomeTrust } from './backend'
 import { chooseHere } from './choose'
 import { guard, refused } from './guard'
-import { loadFirewall, setPorts as setDoors, useFirewall } from './firewall'
+import { hasFirewall, loadFirewall, setPorts as setDoors, useFirewall } from './firewall'
 import { goToPage } from './manager'
-import { addPaces, addressOf, alone, opensNothing, balanceOf, dropSite, leadTo, listed, setSite, dropApp, FLUE, portsOf, setPorts, urlOf, WEBSITES, waysTo, type FlueCertificate, type FlueKey, type FlueSettings, type FlueSite, type FlueStatus, type FlueWay, type Pages, type Paces } from './probe/flue'
-import { doorsIn } from './probe/firewall'
-import { copyPorts, titleOf, type Service, type ServiceConfig } from './probe/services'
+import { addPaces, addressOf, alone, countsFor, isHomeName, opensNothing, balanceOf, dropSite, leadTo, listed, setSite, dropApp, FLUE, portsOf, setPorts, urlOf, WEBSITES, waysTo, type FlueCertificate, type FlueKey, type FlueLook, type FlueSettings, type FlueSite, type FlueStatus, type FlueWay, type Pages, type Paces } from './probe/flue'
+import { doorsIn, placesOf, type Firewall } from './probe/firewall'
+import { daysLeft } from './probe/https'
+import { copyPorts, idFor, titleOf, type Service, type ServiceConfig } from './probe/services'
 import { callStoker, configFor, goTo, installStoker, useServices, webHost } from './services'
 import { COMPUTER } from './system'
 import { ask, askForAdmin, onDevice, tell, useApp, type Upload } from './store'
@@ -60,24 +61,41 @@ const { getState: get, setState: set } = useFlue
 const here = () => useApp.getState().device
 const admin = () => (useApp.getState().info?.user === 'root' ? null : 'root')
 
-/** The phone has no part of Flue yet. */
-export const knowsFlue = () => !!backend.flueState && (COMPUTER as string) !== 'phone'
+export const knowsFlue = () => !!backend.flueState
 export const hasFlue = () => !!get().flue?.version
 
 useApp.subscribe((now, before) => {
   if (now.device?.id === before.device?.id) return
   leaveFlue()
   offered = false
+  home = null
   set(NOTHING)
 })
 
 const reason = (e: unknown) => `${toSshError(e).message.replace(/\.$/, '')}.`
 const flue = (args: string[], input = '') => onDevice(admin(), (on) => backend.flueCall!(on, args, input))
 
-/** Reads the settings. Without `asking` it stays quiet if that takes a password. Says if they are there. */
+/** Settings younger than this do not need to be read again. A change notices by itself if somebody else made one. */
+const FRESH = 5 * 60_000
+let lookedAt = 0
+function takeIn({ now, certificates, keys }: FlueLook) {
+  lookedAt = Date.now()
+  set({ settings: now.settings, was: now.was, certificates, keys, locked: false })
+}
+/** Changes something as root, and reads all anew with the same request. Gives back what Flue said. */
+async function tellFlue(args: string[], input = ''): Promise<string> {
+  const device = here()
+  const text = (await flue(['and-look', ...args], input)).trimEnd()
+  const end = text.lastIndexOf('\n')
+  if (here() === device) takeIn(JSON.parse(text.slice(end + 1)) as FlueLook)
+  return text.slice(0, end).trim()
+}
+
+/** Reads the settings, certificates and keys. Without `asking` it stays quiet if that takes a password, and content with what it read a short while ago. Says if they are there. */
 export async function loadFlue(asking = false): Promise<boolean> {
   const device = here()
   if (!device || !knowsFlue()) return false
+  if (!asking && get().settings && Date.now() - lookedAt < FRESH) return true
   try {
     const state = await backend.flueState!(device.id)
     if (here() !== device) return false
@@ -87,27 +105,29 @@ export async function loadFlue(asking = false): Promise<boolean> {
       set({ settings: null, status: null, locked: false })
       return false
     }
-    const read = (args: string[]) => (asking ? flue(args) : backend.flueCall!({ id: device.id, as: admin() }, args, ''))
-    const { settings, was } = JSON.parse(await read(['settings'])) as { settings: FlueSettings; was: string }
+    const look = JSON.parse(await (asking ? flue(['look']) : backend.flueCall!({ id: device.id, as: admin() }, ['look'], ''))) as FlueLook
     if (here() !== device) return false
-    set({ settings, was, locked: false })
+    takeIn(look)
     return true
   } catch (e) {
     if (here() !== device) return false
-    const { kind, message } = toSshError(e)
-    if (kind === 'needsPassword' || kind === 'wrongPassword' || kind === 'noAdmin') set({ locked: true })
-    else if (kind !== 'stopped') set({ problem: message })
+    couldNot(e)
     return false
   }
 }
+function couldNot(e: unknown) {
+  const { kind, message } = toSshError(e)
+  if (kind === 'needsPassword' || kind === 'wrongPassword' || kind === 'noAdmin') set({ locked: true })
+  else if (kind !== 'stopped') set({ problem: message })
+}
 
-/** Certificates and keys, which only their own pages need. */
+/** The folders with websites, which nobody needs a password to see. */
 export async function loadExtras() {
   const device = here()
   if (!get().settings) return
   try {
-    const [certificates, keys, websites] = await Promise.all([flue(['certificates']), flue(['keys']), backend.flueWebsites!(device!.id)])
-    if (here() === device) set({ websites: websites.map((w) => w.folder), links: Object.fromEntries(websites.flatMap((w) => (w.from ? [[w.folder, w.from]] : []))), certificates: JSON.parse(certificates), keys: JSON.parse(keys) })
+    const websites = await backend.flueWebsites!(device!.id)
+    if (here() === device) set({ websites: websites.map((w) => w.folder), links: Object.fromEntries(websites.flatMap((w) => (w.from ? [[w.folder, w.from]] : []))) })
   } catch (e) {
     if (here() === device && toSshError(e).kind !== 'stopped') set({ problem: toSshError(e).message })
   }
@@ -118,28 +138,32 @@ let watching: number | null = null
 let offered = false
 let retry: ReturnType<typeof setTimeout> | undefined
 
-/** Follows what Flue does, until leaveFlue. */
-export async function openFlue(asking = false) {
+/** Follows what Flue does, until leaveFlue. The same request brings the settings first. */
+export async function openFlue() {
   leaveFlue()
   const device = here()
   if (!device || !knowsFlue()) return
   const mine = (watching = newWatch())
-  if (!(await loadFlue(asking))) {
-    if (watching === mine && get().problem) retry = setTimeout(() => watching === mine && void openFlue(), TRY_AGAIN)
-    return
-  }
-  if (watching !== mine) return
-  void loadExtras()
   try {
+    const state = await backend.flueState!(device.id)
+    if (watching !== mine) return
+    set({ flue: state, problem: null })
+    offerUpdate(state)
+    if (!state.version) return set({ settings: null, status: null, locked: false })
     await backend.flueWatch!({ id: device.id, as: admin() }, mine, EVERY, (status) => {
       if (watching !== mine) return
+      if ('now' in status) {
+        takeIn(status)
+        return void loadExtras()
+      }
       const at = Date.now()
       set((s) => ({ status, readAt: at, problem: null, paces: addPaces(s.paces, s.status && { status: s.status, at: s.readAt }, status, at) }))
     })
   } catch (e) {
     if (watching !== mine) return
-    set({ problem: toSshError(e).message, status: null })
-    retry = setTimeout(() => watching === mine && void openFlue(), TRY_AGAIN)
+    set({ status: null })
+    couldNot(e)
+    if (!get().locked) retry = setTimeout(() => watching === mine && void openFlue(), TRY_AGAIN)
   }
 }
 
@@ -162,9 +186,8 @@ export async function saveFlue(change: (f: FlueSettings) => FlueSettings | strin
       if (typeof next === 'string') return next
       if (JSON.stringify(next) === JSON.stringify(settings)) return null
       try {
-        const saved = JSON.parse(await flue(['save'], JSON.stringify({ settings: next, was }))) as { was: string; restart: boolean }
+        const saved = JSON.parse(await tellFlue(['save'], JSON.stringify({ settings: next, was }))) as { restart: boolean }
         if (here() !== device) return null
-        set({ settings: next, was: saved.was })
         if (saved.restart) await callStoker({ do: 'restart', name: FLUE }, true)
         void loadExtras()
         return null
@@ -182,10 +205,35 @@ export async function saveFlue(change: (f: FlueSettings) => FlueSettings | strin
 
 /** The same for a click. Says what went wrong at the bottom of the window. */
 export async function changeFlue(change: (f: FlueSettings) => FlueSettings | string, done?: string): Promise<boolean> {
+  const before = get().settings
   const wrong = await saveFlue(change)
   if (wrong) tell({ bad: true, text: wrong })
-  else if (done) tell({ text: done })
+  else {
+    if (done) tell({ text: done })
+    void offerDoors(before)
+  }
   return !wrong
+}
+
+/** Asks to open ports that Flue needs since a change. The firewall drops visitors without a word, so their browsers wait and nobody knows why. */
+export async function offerDoors(before: FlueSettings | null) {
+  const device = here()
+  const f = get().settings
+  if (!f || !hasFirewall()) return
+  const had = before ? frontOf(before) : []
+  const fresh = frontOf(f).filter((p) => !had.includes(p))
+  if (!fresh.length) return
+  await loadFirewall()
+  const wall = useFirewall.getState().firewall
+  const { shut } = gapsIn(wall, f, [], fresh)
+  if (!wall || !shut.length || here() !== device || useApp.getState().question) return
+  const ports = `${shut.length === 1 ? 'port' : 'ports'} ${listed(shut.map(String))}`
+  const open = placesOf(wall).filter((p) => p !== 'internet')
+  ask({
+    title: `Open ${ports} in the firewall?`,
+    text: `${shut.includes(f.https) ? 'That is the port for https. ' : ''}The firewall blocks it now, so browsers wait and never get an answer. This lets in ${wall.tailscale ? 'your home network and Tailscale' : 'your home network'}, and not the internet.`,
+    answers: [{ label: 'Not now' }, { label: 'Open for home', run: () => void setDoors(shut.map((port) => ({ port, open }))) }],
+  })
 }
 
 // ---- addresses and websites ----
@@ -284,6 +332,11 @@ export const askToDropSite = (site: FlueSite, done?: () => void) => ask({
   answers: [{ label: 'Cancel' }, { label: 'Take it away', run: () => void changeFlue((f) => dropSite(f, site.host)).then((gone) => gone && done?.()) }],
 })
 
+export const askToDropPort = (port: number) => ask({
+  title: `Take port ${port} away?`, text: 'Nobody reaches the app there any more. The app itself keeps running.',
+  answers: [{ label: 'Cancel' }, { label: 'Take it away', run: () => void changeFlue((f) => ({ ...f, forward: f.forward?.filter((x) => x.port !== port) })) }],
+})
+
 /** A website that is offline goes to the Trash of root. */
 export const askToTrashWebsite = (folder: string) => ask({
   title: `Move the website ${folder.slice(folder.lastIndexOf('/') + 1)} to the Trash?`,
@@ -344,38 +397,91 @@ export async function addFlue(http = 80, https = 443, show = true): Promise<void
     const before = ((await callStoker<{ services: Service[] }>({ do: 'list' })).services).filter((s) => s.forward.length > 0)
     // An app that has port 443 as a whole keeps it.
     const safe = before.some((s) => s.forward.some((f) => f.from === https)) ? 8443 : https
+    const moves: ServiceConfig[] = []
+    for (const s of before) moves.push(await callStoker<ServiceConfig>({ do: 'get', name: s.name }, !s.mine))
     step('install', 'Sending Flue')
-    const state = await onDevice(admin(), (on) => backend.flueInstall!(on, http, safe))
+    const state = await onDevice(admin(), (on) => backend.flueInstall!(on, http, safe, moves))
     set({ flue: state })
-    if (!(await loadFlue(true))) throw { kind: 'other', message: get().problem ?? 'Flue does not answer.' }
+    const answers = await loadFlue(true)
     const lost: string[] = []
-    for (const s of before) {
+    for (const [i, s] of before.entries()) {
       step('install', `Moving the ports of ${titleOf(s)}`)
-      if (!(await takeOver(s))) lost.push(titleOf(s))
+      if (!answers || !(await takeOver(s, moves[i]!))) lost.push(titleOf(s))
     }
+    if (!answers) throw { kind: 'other', message: get().problem ?? 'Flue does not answer.' }
     set({ doing: null })
+    if (watching !== null) void openFlue() // a page that waited for Flue
     if (show) goToPage('web')
     tell(lost.length ? { bad: true, text: `Flue is on the device. Stoker still passes on the ports of ${lost.join(' and ')}.` } : { text: show ? 'Flue is on the device. Give an app a web address next.' : 'Flue is on the device.' })
   } catch (e) {
     const { kind, message } = toSshError(e)
     set({ doing: null })
-    if (kind === 'exists' && http === 80) {
+    const port = kind === 'exists' && Number(/\bport (\d+)/i.exec(message)?.[1])
+    if (port) {
+      const by = await holderOf(port)
+      const other = http === 80 ? { label: 'Use 8080 and 8443', run: () => void addFlue(8080, 8443, show) } : null
       ask({
-        title: `${message}.`,
-        text: 'That is the usual port for web pages, and only one program can have it. Flue can take 8080 and 8443 instead. Addresses then end with that number, such as weather.local:8080. The other program stays as it is.',
-        answers: [{ label: 'Cancel' }, { label: 'Use 8080 and 8443', run: () => void addFlue(8080, 8443, show) }],
+        title: by ? `${by.title} uses port ${port}.` : `${message}.`,
+        text: [
+          port === 80 ? 'That is the usual port for web pages, and only one program can have it.' : 'Only one program can have a port.',
+          by && `If you stop ${by.title}, Flue takes the port.`,
+          other && `${by ? 'Or ' : ''}Flue can take 8080 and 8443${by ? '' : ' instead'}. Addresses then end with that number, such as weather.local:8080, and ${by ? by.title : 'the other program'} stays as it is.`,
+        ].filter(Boolean).join(' '),
+        answers: [{ label: 'Cancel' }, ...(by ? [{ label: `Stop ${by.title}…`, run: () => void makeRoom(by, port, () => addFlue(http, https, show)) }] : []), ...(other ? [other] : [])],
       })
     } else if (kind !== 'stopped') set({ problem: message })
   }
 }
 
-/** Stoker lets go of the ports of an app, and Flue takes them. If Flue can't, Stoker gets them back. */
-async function takeOver(s: Service): Promise<boolean> {
-  const config = await callStoker<ServiceConfig>({ do: 'get', name: s.name }, !s.mine)
-  await callStoker({ do: 'save', config: { ...config, forward: [] } }, !s.mine)
+/** Who has a port that Flue needs. Null if it is nothing that the app may stop, such as SSH. */
+interface Holder { title: string; /** How the device names it. */ says: string; app: Service | null; unit: boolean }
+
+async function holderOf(port: number): Promise<Holder | null> {
+  try {
+    const says = (await onDevice(admin(), (on) => backend.tool(on, 'port-holder', ['who', String(port), '']))).trim()
+    const [kind, ...rest] = says.split(' ')
+    if (kind === 'app') {
+      const { services } = await callStoker<{ services: Service[] }>({ do: 'list' })
+      const app = services.find((s) => [s.pid, ...(s.copies ?? []).map((c) => c.pid)].some((p) => p && rest.includes(String(p))))
+      return app ? { title: titleOf(app), says, app, unit: false } : null
+    }
+    return kind === 'unit' || kind === 'program' ? { title: rest.join(' ').replace(/\.service$/, ''), says, app: null, unit: kind === 'unit' } : null
+  } catch {
+    return null
+  }
+}
+
+/** Stops what has the port, and keeps it from taking the port again with the next start of the device. */
+async function makeRoom({ title, says, app, unit }: Holder, port: number, then: () => Promise<void>) {
+  if (!(await guard({
+    title: `Stop ${title}?`,
+    button: 'Stop it',
+    points: [
+      `Nobody reaches ${title} until you start it again.`,
+      app ? 'It also no longer starts with the Pi. Its files and settings stay.' : unit ? 'It also no longer starts with the Pi. You can change both under System services.' : 'It gets time to save its work. Whoever started it has to start it again.',
+      app ? `To use it together with Flue, let it listen on another port than ${port}. Then give it an address.` : `Flue then takes port ${port}.`,
+    ],
+  }))) return
+  step('install', `Stopping ${title}`)
+  try {
+    if (app) {
+      const config = await callStoker<ServiceConfig>({ do: 'get', name: app.name }, !app.mine)
+      await callStoker({ do: 'stop', name: app.name }, !app.mine)
+      if (config.autostart) await callStoker({ do: 'save', config: { ...config, autostart: false } }, !app.mine)
+    } else await onDevice(admin(), (on) => backend.tool(on, 'port-holder', ['stop', String(port), says]))
+  } catch (e) {
+    const { kind, message } = toSshError(e)
+    return set({ doing: null, problem: kind === 'stopped' ? null : message })
+  }
+  set({ doing: null })
+  await then()
+}
+
+/** Stoker has let go of the ports of an app, and Flue takes them. If Flue can't, Stoker gets them back. */
+async function takeOver(s: Service, config: ServiceConfig): Promise<boolean> {
   const own = copyPorts(s)
   const wrong = await saveFlue((f) => setPorts(f, s.name, own, config.forward ?? [], (to) => (s.ports.length === 1 ? own : [to]), 'turns'))
-  if (wrong) await callStoker({ do: 'save', config }, true)
+  if (wrong) await callStoker({ do: 'save', config }, true).catch(() => {}) // the other apps still need their ports
   return !wrong
 }
 
@@ -395,7 +501,7 @@ export async function updateFlue() {
   const followed = watching !== null
   step('install', 'Updating Flue')
   try {
-    const state = await onDevice(admin(), (on) => backend.flueInstall!(on, 80, 443))
+    const state = await onDevice(admin(), (on) => backend.flueInstall!(on, 80, 443, []))
     set({ flue: state, doing: null })
     tell({ text: `Flue is up to date (${state.version}).` })
   } catch (e) {
@@ -403,6 +509,23 @@ export async function updateFlue() {
     refused(e, 'Could not update Flue. ')
   }
   void (followed ? openFlue() : loadFlue())
+}
+
+/** The ports where visitors come to Flue. */
+function frontOf(f: FlueSettings): number[] {
+  const sites = f.site ?? []
+  return [...(sites.length ? [f.http] : []), ...(sites.some((s) => s.certificate) ? [f.https] : []), ...(f.forward ?? []).map((x) => x.port)].filter(Boolean)
+}
+
+/** What the firewall should do about Flue: let visitors in at the front, and nobody past it. With `only`, it looks just at those ports. */
+export function gapsIn(wall: Firewall | null, f: FlueSettings, apps: Service[], only?: number[]): { shut: number[]; past: number[] } {
+  if (!wall?.on) return { shut: [], past: [] }
+  const front = frontOf(f).filter((p) => !only || only.includes(p))
+  const doors = doorsIn(wall)
+  return {
+    shut: front.filter((p) => doors.some((d) => d.port === p && d.open.length === 0)),
+    past: only ? [] : apps.flatMap(copyPorts).filter((p) => !front.includes(p) && waysTo(f, [p]).length > 0 && doors.some((d) => d.port === p && d.open.length > 0)),
+  }
 }
 
 /** Apps that visitors reach only through Flue, as the firewall keeps them away from the port behind it. */
@@ -457,6 +580,7 @@ export async function askToRemoveFlue() {
         await callStoker({ do: 'save', config: { ...config, forward } }, true).catch(() => lost.push(titleOf(s)))
       }
       const old = get().flue!
+      home = null
       set({ ...NOTHING, flue: { ...old, version: null, old: false, kept: !everything } })
       tell(lost.length ? { bad: true, text: `Flue is gone, but Stoker could not take the ports of ${lost.join(' and ')} back.` } : { text: 'Flue is gone from the device.' })
       if (closed.length) offerToOpen(closed)
@@ -516,8 +640,7 @@ export async function forgetApp(ports: number[]) {
 /** Makes a key and gives it back. Nobody can read it a second time. */
 export async function addKey(name: string): Promise<{ key: string } | { wrong: string }> {
   try {
-    const key = (await flue(['key', 'add', name])).trim()
-    void loadExtras()
+    const key = await tellFlue(['key', 'add', name])
     return { key }
   } catch (e) {
     return { wrong: reason(e) }
@@ -528,12 +651,17 @@ export function askToRemoveKey(name: string) {
   ask({
     title: `Take the key of ${name} away?`,
     text: 'Whoever uses it gets no answers any more. You can make a new one at any time.',
-    answers: [{ label: 'Cancel' }, { label: 'Take it away', run: () => void flue(['key', 'remove', name]).then(loadExtras, (e) => refused(e)) }],
+    answers: [{ label: 'Cancel' }, { label: 'Take it away', run: () => void tellFlue(['key', 'remove', name]).catch((e) => refused(e)) }],
   })
 }
 
 /** The certificate that vouches for all others Flue makes. It stays the same for as long as Flue has its folder. */
-const homeCertificate = () => flue(['home-certificate'])
+let home: { of: string; text: string } | null = null
+async function homeCertificate(): Promise<string> {
+  const of = here()!.id
+  if (home?.of !== of) home = { of, text: await flue(['home-certificate']) }
+  return home.text
+}
 
 export async function loadTrust() {
   const device = here()
@@ -563,6 +691,31 @@ export const askToStopTrust = () => ask({
   text: `Then the browser on this ${COMPUTER} warns again before it opens your addresses at home. You can turn it back on at any time.`,
   answers: [{ label: 'Cancel' }, { label: 'Stop trusting', run: () => void trustHere(false) }],
 })
+
+export const SOON = 30
+export const dayOf = (at: number) => new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
+
+/** What the pages about certificates tell of one address. `now` is the clock of the device. */
+export function lockOf(f: FlueSettings, site: FlueSite, certificates: FlueCertificate[], apps: Service[], now: number) {
+  const to = site.route?.find((r) => r.path === '/')?.to ?? []
+  const app = apps.find((s) => s.name !== FLUE && copyPorts(s).some((p) => to.includes(addressOf(p))))
+  const on = !!site.certificate && f.https > 0
+  const cert = certificates.find((c) => (site.certificate === 'home' ? c.home && c.hosts.includes(site.host) : !c.home && c.name === site.certificate))
+  const left = cert && daysLeft({ until: cert.until * 1000 }, now)
+  // It takes any name, and a certificate is for one.
+  const every = site.host === '*'
+  return {
+    app, on, cert, every, home: isHomeName(site.host),
+    opens: site.files ? last(site.files) : app ? titleOf(app) : opensNothing(site) ? 'nothing yet' : to[0],
+    late: on && !cert?.home && left !== undefined && left < SOON,
+    /** One of yours that would do for it. */
+    own: certificates.find((c) => !c.home && countsFor(c, site.host) && c.until * 1000 > now),
+    says: every ? 'Opens by any name, and https needs one name'
+      : !on ? 'Others in your network could read along'
+        : site.certificate === 'home' ? 'Renews itself'
+          : left === undefined ? 'With your certificate' : left < 0 ? `Your certificate ended on ${dayOf(cert!.until * 1000)}` : `Your certificate lasts until ${dayOf(cert!.until * 1000)}`,
+  }
+}
 
 /** Turns https on or off for an address at home. `certificate` is one of yours, or "home" for one that Flue makes. */
 export async function setLock(host: string, certificate: string | null) {
@@ -600,10 +753,20 @@ export async function saveHomeCertificate(): Promise<boolean> {
   }
 }
 
+/** A certificate and its key, from one file or two. `wrong` says what is missing. */
+export interface GivenCertificate { names: string[]; name: string; pem: string; wrong: string | null }
+export async function readCertificate(files: File[]): Promise<GivenCertificate> {
+  const names = files.map((x) => x.name)
+  const name = idFor((names[0] ?? '').replace(/\.[^.]*$/, ''))
+  if (files.some((x) => x.size > 200_000)) return { names, name, pem: '', wrong: 'That is too large for a certificate.' }
+  const pem = (await Promise.all(files.map((x) => x.text()))).join('\n')
+  const wrong = !pem.includes('-----BEGIN CERTIFICATE') ? 'There is no certificate in it. Flue reads files that start with -----BEGIN CERTIFICATE.' : !pem.includes('PRIVATE KEY-----') ? 'The key is missing. Choose both files together.' : null
+  return { names, name, pem, wrong }
+}
+
 export async function addCertificate(name: string, pem: string): Promise<string | null> {
   try {
-    await flue(['certificate', 'add', name], pem)
-    await loadExtras()
+    await tellFlue(['certificate', 'add', name], pem)
     return null
   } catch (e) {
     return reason(e)
@@ -616,9 +779,14 @@ export function askToRemoveCertificate(name: string) {
   ask({
     title: `Remove the certificate ${name}?`,
     text: 'Its key goes too. You need both files again to add it later.',
-    answers: [{ label: 'Cancel' }, { label: 'Remove', run: () => void flue(['certificate', 'remove', name]).then(loadExtras, (e) => refused(e)) }],
+    answers: [{ label: 'Cancel' }, { label: 'Remove', run: () => void tellFlue(['certificate', 'remove', name]).catch((e) => refused(e)) }],
   })
 }
 
 /** Shows what root alone may see. */
-export const unlock = () => void askForAdmin().then((given) => { if (given) void openFlue(true) })
+/** From the click on, the pages say that they read. A small Pi takes seconds, and a button that stays would get more clicks. */
+export const unlock = () => void askForAdmin().then((given) => {
+  if (!given) return
+  set({ locked: false, problem: null })
+  void openFlue()
+})

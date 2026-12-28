@@ -106,6 +106,7 @@ const TOOLS: &[(&str, &str, &[Is])] = &[
         OneOf(&["mount", "unmount", "auto", "manual", "eject", "format", "rename", "delete", "add", "erase", "grow"]),
         Disk, Big, Maybe(&OneOf(&["ext4", "vfat", "exfat"])), Maybe(&Label), User, Maybe(&Big), Maybe(&Big),
     ]),
+    ("port-holder", include_str!("tools/port-holder.sh"), &[OneOf(&["who", "stop"]), Port, Line]),
     ("https-facts", include_str!("tools/https-facts.sh"), &[]),
     ("https", include_str!("tools/https.sh"), &[OneOf(&["on", "off"]), Port, Port]),
     ("cert-renew", include_str!("tools/cert-renew.sh"), &[User]),

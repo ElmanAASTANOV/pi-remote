@@ -1,26 +1,11 @@
-import { useEffect, useState } from 'react'
-import { backend, toSshError, type Folder } from '../../backend'
-import { onDevice } from '../../store'
+import { useWalk } from '../../walk'
 import { Icon } from '../icons'
 
 /** Walks through the folders of the Pi until one has an index.html. */
 export function PiFolder({ start, use }: { start: string; use: (path: string) => void }) {
-  const [path, setPath] = useState(start)
-  const [folder, setFolder] = useState<Folder | null>(null)
-  const [wrong, setWrong] = useState<string | null>(null)
-  useEffect(() => {
-    let current = true
-    onDevice(null, (on) => backend.listFolder(on, path)).then(
-      (f) => { if (current) { setFolder(f); setWrong(null) } },
-      (e) => { if (current) setWrong(toSshError(e).message) },
-    )
-    return () => { current = false }
-  }, [path])
+  const { wrong, setPath, folder } = useWalk(start)
   if (!folder) return <p className="fl-says" role="status">{wrong ?? 'Looking at the folders of the Pi…'}</p>
-  const here = folder.path
-  const parts = here.split('/').filter(Boolean)
-  const folders = folder.entries.filter((e) => (e.kind === 'folder' || e.targetKind === 'folder') && !e.name.startsWith('.')).sort((a, b) => a.name.localeCompare(b.name))
-  const ready = folder.entries.some((e) => e.name === 'index.html')
+  const { here, parts, folders, ready } = folder
   return (
     <div className="fl-walk">
       <nav aria-label="Folder on the Pi">

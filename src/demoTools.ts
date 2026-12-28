@@ -192,6 +192,7 @@ export function demoTools(passwordGiven: () => boolean): Pick<Backend, 'tool' | 
     const no = needsRoot(on)
     const [a = '', b = '', c = '', d = '', e = '', f = ''] = args
     switch (name) {
+      case 'port-holder': return '' // demo.ts answers this one
       case 'units': return unitText()
       case 'tasks': return taskText()
       case 'boot': return '@time\nStartup finished in 3.512s (kernel) + 21.480s (userspace) \n@blame\n8.120s NetworkManager-wait-online.service\n4.302s apt-daily.service\n2.950s dev-mmcblk0p2.device\n1.733s stoker.service\n1.204s bluetooth.service\n 912ms ssh.service\n@rc\n'
