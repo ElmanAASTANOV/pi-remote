@@ -1,10 +1,10 @@
 //! One service: starts it, notices its end and decides what comes next. Nothing here waits. The daemon calls in when
 //! something happened.
 
-use crate::config::{Config, Restart, Runner};
+use crate::config::{Config, Forward, Restart, Runner};
 use crate::forward::Forwarding;
 use crate::log::Log;
-use crate::protocol::{Phase, Status};
+use crate::protocol::{CopyStatus, Phase, Status};
 use crate::system::{self, User};
 use crate::traffic::Traffic;
 use std::fs::{self, File};
@@ -33,6 +33,10 @@ pub enum After {
 
 pub struct Service {
     pub config: Config,
+    /// The port of a copy. None for the service itself.
+    pub copy: Option<u16>,
+    /// A copy that nobody wants any more. It goes once it has ended.
+    pub unwanted: bool,
     pub log: Log,
     pub dir: PathBuf,
     pub phase: Phase,
@@ -57,7 +61,7 @@ pub struct Service {
 impl Service {
     pub fn new(config: Config, dir: PathBuf, log: PathBuf, first_pause: Duration) -> Self {
         Service {
-            config, dir, log: Log::new(log), phase: Phase::Stopped, active: None, child: None, group: None, traffic: None, output: None,
+            config, copy: None, unwanted: false, dir, log: Log::new(log), phase: Phase::Stopped, active: None, child: None, group: None, traffic: None, output: None,
             read_after: None, forwards: Vec::new(), since: Instant::now(), timer: None, after: After::Rest, crashes: 0,
             restarts: 0, message: None, first_pause,
         }
@@ -175,18 +179,7 @@ impl Service {
                 return Err(format!("Port {port} is taken by {who}"));
             }
         }
-        if self.forwards.is_empty() {
-            for f in &config.forward {
-                let forwarding = Forwarding::start(f.from, f.to).map_err(|e| {
-                    self.forwards.clear();
-                    match system::listener(f.from) {
-                        Some(who) => format!("Port {} is taken by {who}", f.from),
-                        None => format!("Can't listen on port {}: {e}", f.from),
-                    }
-                })?;
-                self.forwards.push(forwarding);
-            }
-        }
+        self.follow_forwards(&config.forward).inspect_err(|_| self.forwards.clear())?;
         command.args(&config.args).env_clear();
         for (key, value) in [("HOME", &user.home), ("USER", &user.name), ("LOGNAME", &user.name), ("SHELL", &user.shell), ("PATH", &path)] {
             command.env(key, value);
@@ -200,7 +193,8 @@ impl Service {
         let failed = |e: io::Error| format!("The system refused to start it: {e}");
         let (ours, theirs) = pipe().map_err(failed)?;
         command.stdin(Stdio::null()).stdout(theirs.try_clone().map_err(failed)?).stderr(theirs);
-        self.group = system::own_group().map(|g| g.join(format!("app-{}", config.name)));
+        let copy = self.copy.map_or(String::new(), |p| format!(".{p}"));
+        self.group = system::own_group().map(|g| g.join(format!("app-{}{copy}", config.name)));
         if let Some(group) = &self.group {
             let _ = fs::create_dir(group);
         }
@@ -212,7 +206,7 @@ impl Service {
         }
         // Not worth a word if it fails. Then the list just has no numbers for it.
         self.traffic = self.group.as_ref().and_then(|g| Traffic::count(g).ok());
-        enter(&mut command, &self.dir, user, entrance).map_err(failed)?;
+        enter(&mut command, &self.dir, user, entrance, config.low_ports).map_err(failed)?;
 
         let child = command.spawn().map_err(|e| match e.raw_os_error() {
             Some(libc::ENOEXEC) => format!("{} is not a program for this device", config.entry),
@@ -226,6 +220,47 @@ impl Service {
         (self.child, self.output, self.read_after) = (Some(child), Some(File::from(ours)), None);
         (self.phase, self.since, self.after, self.active) = (Phase::Running, now, After::Rest, Some(config));
         Ok(())
+    }
+
+    /// Opens and closes what is needed for these. On a failure, those that were there before stay.
+    fn follow_forwards(&mut self, wanted: &[Forward]) -> Result<(), String> {
+        let same = |h: &Forwarding, f: &Forward| h.from == f.from && h.to == f.to;
+        // One that changes where it leads has to let go of its port first.
+        let gone: Vec<Forward> = self.forwards.iter().filter(|h| !wanted.iter().any(|f| same(h, f))).map(|h| Forward { from: h.from, to: h.to }).collect();
+        let stay = |h: &Forwarding| !wanted.iter().any(|f| f.from == h.from && !same(h, f));
+        self.forwards.retain(stay);
+        let mut new = Vec::new();
+        for f in wanted.iter().filter(|f| !self.forwards.iter().any(|h| same(h, f))) {
+            match Forwarding::start(f.from, f.to) {
+                Ok(forwarding) => new.push(forwarding),
+                Err(e) => {
+                    let who = system::listener(f.from);
+                    drop(new);
+                    let back = gone.iter().filter(|g| !self.forwards.iter().any(|h| same(h, g))).filter_map(|g| Forwarding::start(g.from, g.to).ok()).collect::<Vec<_>>();
+                    self.forwards.extend(back);
+                    return Err(who.map_or(format!("Can't listen on port {}: {e}", f.from), |w| format!("Port {} is taken by {w}", f.from)));
+                }
+            }
+        }
+        self.forwards.retain(|h| wanted.iter().any(|f| same(h, f)));
+        self.forwards.extend(new);
+        Ok(())
+    }
+
+    /// Forwards are Stoker's own work, so new ones count at once, without a new start.
+    pub fn change_forwards(&mut self, wanted: &[Forward]) -> Result<(), String> {
+        let Some(active) = &mut self.active else {
+            self.forwards.clear(); // it opens them when it starts
+            return Ok(());
+        };
+        if active.forward == wanted {
+            return Ok(());
+        }
+        active.forward = wanted.to_vec();
+        self.follow_forwards(wanted).inspect_err(|_| {
+            let now = self.forwards.iter().map(|h| Forward { from: h.from, to: h.to }).collect();
+            self.active.iter_mut().for_each(|a| a.forward = Vec::clone(&now));
+        })
     }
 
     /// True once the main process has ended. It stays in the process table, so its number can't go to another one yet.
@@ -353,6 +388,7 @@ impl Service {
             restarts: self.restarts,
             message: self.message.clone().filter(|_| self.phase != Phase::Running),
             ports: self.config.ports.clone(),
+            copies: Vec::new(),
             forward: self.config.forward.clone(),
             autostart: self.config.autostart,
             memory: used.memory,
@@ -365,6 +401,34 @@ impl Service {
             changed: self.active.as_ref().is_some_and(|a| !a.runs_like(&self.config)),
             mine,
         }
+    }
+
+    /// Adds what the copies are up to. The numbers of a service are those of all its copies together.
+    pub fn status_with(&self, copies: &[&Service], mine: bool) -> Status {
+        let mut all = self.status(mine);
+        if copies.is_empty() {
+            return all;
+        }
+        let short = |s: &Service, port: u16| {
+            let now = s.status(mine);
+            CopyStatus {
+                port, phase: now.phase, pid: now.pid, uptime_s: now.uptime_s, retry_in_s: now.retry_in_s, restarts: now.restarts, message: now.message,
+                memory: now.memory, cpu_ms: now.cpu_ms, disk_read: now.disk_read, disk_write: now.disk_write, net_in: now.net_in, net_out: now.net_out,
+            }
+        };
+        all.copies.extend(self.config.ports.first().map(|p| short(self, *p)));
+        for s in copies {
+            let now = s.status(mine);
+            all.copies.extend(s.copy.map(|p| short(s, p)));
+            all.memory += now.memory;
+            all.cpu_ms += now.cpu_ms;
+            all.disk_read += now.disk_read;
+            all.disk_write += now.disk_write;
+            all.net_in = all.net_in.zip(now.net_in).map(|(a, b)| a + b);
+            all.net_out = all.net_out.zip(now.net_out).map(|(a, b)| a + b);
+            all.changed |= now.changed;
+        }
+        all
     }
 }
 
@@ -401,7 +465,7 @@ fn pipe() -> io::Result<(OwnedFd, OwnedFd)> {
 
 /// Sets up what the new process does between its birth and the program: its own session and control group, then the
 /// user, and only then the folder, so it can't get into one that is closed to that user.
-fn enter(command: &mut Command, dir: &Path, user: User, entrance: Option<File>) -> io::Result<()> {
+fn enter(command: &mut Command, dir: &Path, user: User, entrance: Option<File>, low_ports: bool) -> io::Result<()> {
     let dir = system::c_string(dir)?;
     let switch = unsafe { libc::geteuid() } != user.uid;
     let check = |result: libc::c_int| if result == 0 { Ok(()) } else { Err(io::Error::last_os_error()) };
@@ -418,11 +482,40 @@ fn enter(command: &mut Command, dir: &Path, user: User, entrance: Option<File>) 
             if switch {
                 check(libc::setgroups(user.groups.len() as _, user.groups.as_ptr()))?;
                 check(libc::setgid(user.gid))?;
+                if low_ports {
+                    check(libc::prctl(libc::PR_SET_KEEPCAPS, 1))?;
+                }
                 check(libc::setuid(user.uid))?;
+                if low_ports {
+                    keep_low_ports()?;
+                }
             }
             libc::umask(0o022);
             check(libc::chdir(dir.as_ptr()))
         });
+    }
+    Ok(())
+}
+
+/// Gives up all of root's rights but one: to open ports below 1024. The program that starts next inherits it.
+fn keep_low_ports() -> io::Result<()> {
+    // From linux/capability.h
+    const VERSION_3: u32 = 0x2008_0522;
+    const NET_BIND_SERVICE: u32 = 10;
+    #[repr(C)]
+    struct Set {
+        effective: u32,
+        permitted: u32,
+        inheritable: u32,
+    }
+    let one = 1 << NET_BIND_SERVICE;
+    let head = [VERSION_3, 0];
+    let sets = [Set { effective: one, permitted: one, inheritable: one }, Set { effective: 0, permitted: 0, inheritable: 0 }];
+    unsafe {
+        if libc::syscall(libc::SYS_capset, head.as_ptr(), sets.as_ptr()) != 0
+            || libc::prctl(libc::PR_CAP_AMBIENT, libc::PR_CAP_AMBIENT_RAISE, NET_BIND_SERVICE as libc::c_ulong, 0, 0) != 0 {
+            return Err(io::Error::last_os_error());
+        }
     }
     Ok(())
 }

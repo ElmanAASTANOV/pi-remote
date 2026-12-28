@@ -9,9 +9,9 @@
   </picture>
 </p>
 
-Pi Remote is a light app for Mac, Linux and Windows that opens a macOS style desktop for a Raspberry Pi. For [Android](#android) there is an app with the same features, on pages made for a phone. Your computer or phone draws everything. The Pi only runs small shell scripts, and nothing gets installed on it, unless you use a feature that needs it. To keep your own apps running, the app puts [Stoker](#service-manager-and-stoker), a small program, on the Pi. For the [firewall](#firewall), it puts a script and a systemd service there, and each [timer or startup script](#the-other-pages) you make is a script with a systemd service of its own. Connecting only reads. Files, users, networks and processes change only when you say so.
+Pi Remote is a light app for Mac, Linux and Windows that opens a macOS style desktop for a Raspberry Pi. For [Android](#android) there is an app with the same features, on pages made for a phone. Your computer or phone draws everything. The Pi only runs small shell scripts, and nothing gets installed on it, unless you use a feature that needs it. To keep your own apps running, the app puts [Stoker](#service-manager-and-stoker), a small program, on the Pi. To give them web addresses, it puts [Flue](#web-addresses-and-flue), a small web server, next to it. For the [firewall](#firewall), it puts a script and a systemd service there, and each [timer or startup script](#the-other-pages) you make is a script with a systemd service of its own. Connecting only reads. Files, users, networks and processes change only when you say so.
 
-It also works with other Linux machines you reach over SSH. Debian and systems made from it fit best. Stoker and the firewall need systemd, and Stoker also needs an ARM processor, so it does not run on a PC.
+It also works with other Linux machines you reach over SSH. Debian and systems made from it fit best. Stoker, Flue and the firewall need systemd, and Stoker and Flue also need an ARM processor, so they do not run on a PC.
 
 > [!NOTE]
 > This is an early build. It has been tested mostly on Debian 12 and 13 in containers that act like a Pi, and so far only a little on a real Pi Zero W. The versions for Linux and Windows are new: the Linux one has been tried against such containers, the Windows one has been built but never run on a real Windows. The Android app is new too, and has run on one real phone so far. This page speaks of the Mac. [Linux and Windows](#linux-and-windows) and [Android](#android) say what is different there.
@@ -95,7 +95,7 @@ It also works with other Linux machines you reach over SSH. Debian and systems m
     <td valign="top">
       <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/certificates-dark.webp"><img src="site/img/certificates-light.webp" alt="Apps with their https address, and a certificate with the days it has left"></picture>
       <h3>https and certificates</h3>
-      With Tailscale, one switch gives an app an https address. You also see how long each certificate on the Pi lasts.
+      One switch puts a lock on an address, at home with <a href="#web-addresses-and-flue">Flue</a> or everywhere with Tailscale. You also see how long each certificate on the Pi lasts.
     </td>
     <td valign="top">
       <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/logs-dark.webp"><img src="site/img/logs-light.webp" alt="The log of the whole Pi with errors in red"></picture>
@@ -312,7 +312,8 @@ Service Manager keeps your own apps running on the Pi. When you open it the firs
 - For Node apps, Node has to be on the Pi already. Install it with `sudo apt install nodejs`, for example. Stoker also finds it if the user of the service got it with nvm or Volta.
 - Give a service any name you like, and change it later. Stoker makes the name of its folder from the first one.
 - Each service has its own folder in `/var/lib/stoker/apps`, a user it runs as, arguments, variables, a memory limit and a log.
-- It can pass a port on, such as 80 to 3000. This works for TCP. The form checks while you type if somebody else uses a port, and offers a free one.
+- It can pass a port on, such as 80 to 3000. This works for TCP. With Flue on the Pi, Flue does this instead. The form checks while you type if somebody else uses a port, and offers a free one.
+- It can run several copies of a service. Each copy has a port of its own, and Flue shares the visitors between them. You see what each copy uses.
 - A service with a port shows its address, such as `http://raspberrypi.local:3000`, ready to copy.
 - It shows CPU, memory, network and disk of each service. If the device can't count the network of a single service, the app shows "–".
 - "My apps" lists only services that Stoker runs. "System services" shows those of systemd.
@@ -384,6 +385,20 @@ stoker restart weather
 
 Stoker reads the files in `/etc/stoker/services` only when it starts itself. If you edit one there, nothing changes until `sudo systemctl restart stoker`, which stops all services and then starts those with `autostart`.
 
+### Web addresses and Flue
+
+The page Web of Service Manager gives apps and websites an address such as `photos.local`, which works on the computers and phones at home without a domain. [Flue](https://github.com/ElmanAASTANOV/flue), a small web server, does the work. It is not on the Pi until you click "Add Flue", and Stoker keeps it running. The Android app does not show it yet.
+
+- Each address has an arrow to what it opens. Pull the arrow to another app or website to change it. The app asks first, and "Undo" takes it back.
+- **Websites** are folders with an `index.html`. Upload one, and it lies in `/srv/flue/<name>`, or choose a folder that is on the Pi already. It needs no app.
+- **https:** Flue makes and renews the certificates for names at home. A browser warns about them until the device trusts Flue once. On the page Certificates, one button does this on a Mac or Windows computer. For a phone, scan the code there, and a page shows each step.
+- The app adds a certificate to your computer only if it is limited to names at home, such as those that end in `.local`. "Stop trusting…" takes it away again.
+- For a name on the internet, bring your own certificate.
+- An address can ask for a key, and limit how often a visitor may ask.
+- "My apps" shows what Flue itself uses, under "Behind your apps".
+- When the app brings a newer Flue, it offers to update the one on the Pi. The new one takes over the open ports, so visitors still get answers. This works from Flue 0.1.2 on. If the new one does not start, the old one comes back.
+- "Remove Flue from the device…" is in the menu with the three dots on the page Web. It asks whether to keep settings and certificates. Your apps and the folders of your websites stay in any case.
+
 ### The other pages
 
 System services, Scheduled, At startup, Certificates and Logs work without Stoker. They need systemd, which Raspberry Pi OS and Debian have. Each page asks the Pi only while it is open, and nothing new keeps running there.
@@ -394,8 +409,8 @@ System services, Scheduled, At startup, Certificates and Logs work without Stoke
 - The Pi runs all of these without the app. For another user or root, the Pi may ask for your password. If it does, a cron job does not show in the list afterwards, because reading it takes the password too.
 - "Check the file" looks as the user the job runs as. A program or script has to be executable. A script that `python3`, `sh` or the like gets only has to be readable. It can't check what is only known when the job runs, such as a path with a variable in it, and it does not run anything.
 - What a cron job prints is lost on most Pis, unless you let the app add it to a file.
-- https goes through `tailscale serve`. Only your own devices in Tailscale can open the address. Your network has to allow https once, and the app shows the page for it. The plain address stays.
-- The app does not make certificates for names at home, such as `pi.local`, since browsers would warn about them.
+- https away from home goes through `tailscale serve`. Only your own devices in Tailscale can open the address. Your network has to allow https once, and the app shows the page for it. The plain address stays.
+- For https at home, see [Web addresses and Flue](#web-addresses-and-flue).
 
 ## Dangerous changes
 
@@ -485,7 +500,7 @@ It puts the key and its password into `~/.tauri/pi-remote-android.p12` and `~/.t
 | `pnpm check` | Types |
 | `pnpm test` | Reading the device's answers, the System Monitor's sums and process tree, Wi-Fi, Bluetooth, users, disks, kinds, order and groups of files, favourites, the folder map, changes that wait for the device, cron schedules, permissions, line ends |
 | `PI_REMOTE_VM=2250 pnpm test:ssh --test firewall -- --ignored` | Where apps may go, and a restart with the firewall on. Docker can't do that, so it takes a machine of its own, such as Debian in QEMU, with its SSH on this port of the Mac. Everything on it may get lost |
-| `pnpm fake-pi`, then `pnpm test:ssh` | SSH, host keys, signing in with a password, the terminal, file actions, copies to another disk, Trash, uploads, downloads, backups, acting as others, live readings, logs, ending processes, Wi-Fi, users, date and time, restarting, Bluetooth, the processor speed, the firewall, and Stoker, against the mock Pis. `far_away` puts a line with 400 ms delay in between and counts the trips. It empties the Trash on `fake-pi` |
+| `pnpm fake-pi`, then `pnpm test:ssh` | SSH, host keys, signing in with a password, the terminal, file actions, copies to another disk, Trash, uploads, downloads, backups, acting as others, live readings, logs, ending processes, Wi-Fi, users, date and time, restarting, Bluetooth, the processor speed, the firewall, Stoker and Flue, against the mock Pis. `far_away` puts a line with 400 ms delay in between and counts the trips. It empties the Trash on `fake-pi` |
 | `pnpm --dir android test:ssh` | The same against the SSH client of the phone app, and that it gets through a network that loses answers |
 | `scripts/test-stoker` | Stoker, the program in `stoker/` that keeps services running, on the running `fake-pi` |
 | `PI_REMOTE_OPEN=fake-pi pnpm try` | Opens that device at once and prints the timings |
@@ -526,6 +541,10 @@ Their Bluetooth is a stand-in for BlueZ, the Bluetooth service of Linux: it hear
 - `src-tauri/src/stoker.rs`: puts Stoker on the device, updates and removes it, and passes requests on
 - `src-tauri/src/parcel.rs`: looks through files before they go to the Pi, and warns about parts made for another system
 - `stoker/`: the program that keeps services running. It shares no code with the app
+- `src-tauri/src/flue.rs`: puts Flue on the device, updates and removes it, and sends websites
+- `src-tauri/src/trust.rs`: lets this computer trust the certificates of Flue, and refuses any that counts for more than names at home
+- `src-tauri/flue/`: the version of Flue the app brings, and its checksums. The build gets the two programs from the [release of Flue](https://github.com/ElmanAASTANOV/flue/releases), or from `../flue/dist` if they fit
+- `src/flue.ts`, `src/probe/flue.ts` and `src/ui/manager/`: the pages Web and Certificates
 - `src/services.ts` and `src/ui/Service*.tsx`: the Service Manager
 - `src/probe/graphics.ts`: what GPU each Raspberry Pi has, and what the readings say about it
 - `src/probe/`: turns the script's answer into values

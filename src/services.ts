@@ -4,14 +4,17 @@ import { newUpload } from './actions'
 import { backend, newWatch, toSshError, type SshError, type StokerState } from './backend'
 import { chooseHere } from './choose'
 import { joinPath } from './files'
+import { openFor, useFirewall } from './firewall'
+import { forgetApp, hasFlue, knowsFlue, loadFlue, saveFlue, useFlue } from './flue'
 import { guard } from './guard'
-import { addReading, APPS_FOLDER, folderOf, titleOf, type History, type Parcel, type PortUse, type Service, type ServiceConfig, type ServiceList } from './probe/services'
+import { balanceOf, FLUE, holderIn, moveApp, portsOf, setPorts, setSite, addressOf, type Balance, type FlueSettings } from './probe/flue'
+import { addReading, copyPorts, sameRun, APPS_FOLDER, folderOf, titleOf, type History, type Parcel, type PortUse, type Service, type ServiceConfig, type ServiceList } from './probe/services'
 import { ask, onDevice, openApp, tell, useApp, type Upload } from './store'
 
 const EVERY = 2
 const TRY_AGAIN = 4000
 
-export type Place = { at: 'list' } | { at: 'new' } | { at: 'service'; name: string }
+export type Place = { at: 'list' } | { at: 'new'; host?: string } | { at: 'service'; name: string }
 
 interface State {
   /** Null until the device told. */
@@ -168,12 +171,12 @@ const refused = (e: unknown, about = '') => {
 }
 
 /** Asks as the signed-in user, and as root if Stoker says that this takes root. */
-async function call<T>(request: object, asRoot = false): Promise<T> {
+export async function callStoker<T>(request: object, asRoot = false): Promise<T> {
   try {
     return (await onDevice(asRoot ? admin() : null, (on) => backend.stokerCall(on, request))) as T
   } catch (e) {
     if (asRoot || !admin() || toSshError(e).kind !== 'denied') throw e
-    return call(request, true)
+    return callStoker(request, true)
   }
 }
 
@@ -197,7 +200,7 @@ async function during(name: string, work: () => Promise<void>) {
 
 export const change = (s: Service, what: 'start' | 'stop' | 'restart') =>
   during(s.name, async () => {
-    const now = await call<Service>({ do: what, name: s.name }, !s.mine)
+    const now = await callStoker<Service>({ do: what, name: s.name }, !s.mine)
     learn(now)
     if (what === 'stop' || now.phase === 'running') return
     tell({ bad: true, text: `${titleOf(s)} did not start. ${now.message ?? ''}`, action: { label: 'Show its log', run: () => { goTo({ at: 'service', name: s.name }); openApp('services') } } })
@@ -209,7 +212,8 @@ const ownFolder = (s: Service) => s.dir === `${APPS_FOLDER}/${s.name}`
 export function askToDelete(s: Service) {
   const go = (files: boolean) =>
     during(s.name, async () => {
-      await call({ do: 'remove', name: s.name, files }, !s.mine)
+      await callStoker({ do: 'remove', name: s.name, files }, !s.mine)
+      await forgetApp(copyPorts(s))
       const { place } = get()
       if (place.at === 'service' && place.name === s.name) goTo({ at: 'list' })
       set((now) => ({ list: now.list && { ...now.list, services: now.list.services.filter((o) => o.name !== s.name) } }))
@@ -230,7 +234,13 @@ export async function portsInUse(ports: number[], name: string): Promise<PortUse
   const stoker = get().stoker
   if (stoker?.version === '0.1.0') return `Stoker ${stoker.version} can't check ports. Version ${stoker.newest} can.`
   try {
-    return await call<PortUse[]>({ do: 'ports', ports, name })
+    const uses = await callStoker<PortUse[]>({ do: 'ports', ports, name })
+    const f = useFlue.getState().settings
+    // Flue has its ports on behalf of the apps. One that this app has already, or that is still free there, is fine.
+    return uses.flatMap((u) => {
+      const holder = f && u.by === FLUE ? holderIn(f, u.port, name) : u.by
+      return holder === null ? [] : [{ ...u, by: holder ?? u.by, service: get().list?.services.some((s) => s.name === holder) ?? u.service }]
+    })
   } catch (e) {
     return `Could not check the ports. ${reason(e)}`
   }
@@ -244,30 +254,108 @@ export function holderOf(use: PortUse): string {
 
 /** What is wrong with the ports of a config, or null. */
 export async function portTrouble(config: ServiceConfig): Promise<string | null> {
-  const uses = await portsInUse([...config.ports, ...(config.forward ?? []).map((f) => f.from)], config.name)
+  const uses = await portsInUse([...config.ports, ...(config.copies ?? []), ...(config.forward ?? []).map((f) => f.from)], config.name)
   if (typeof uses === 'string') return null // Stoker looks again at the start
   const [taken] = uses
   return taken ? `Port ${taken.port} is used by ${holderOf(taken)}.${taken.free ? ` ${taken.free} is free.` : ''}` : null
 }
 
 /** Offers an update if Stoker is too old for this config. Gives back why it can't be used, or null. */
-async function tooOld(config: ServiceConfig, onYes?: () => void): Promise<string | null> {
+async function tooOld(config: ServiceConfig, more: More, onYes?: () => void): Promise<string | null> {
   const { stoker } = get()
-  if (!config.title || stoker?.version !== '0.1.0') return null
+  const version = stoker?.version ?? ''
+  if (more.times > 1 && /^0\.[01]\./.test(version)) {
+    if (await askToUpdate('Only the new version runs an app several times. ', onYes)) return null
+    return `Several copies need Stoker ${stoker!.newest}.`
+  }
+  if (!config.title || version !== '0.1.0') return null
   if (await askToUpdate('Only the new version takes any name you like. ', onYes)) return null
-  return `This name needs Stoker ${stoker.newest}. The one on the device takes only small letters, digits and "-".`
+  return `This name needs Stoker ${stoker!.newest}. The one on the device takes only small letters, digits and "-".`
 }
 
-export const configFor = (s: Service) => call<ServiceConfig>({ do: 'get', name: s.name }, !s.mine)
+export const configFor = (s: Service) => callStoker<ServiceConfig>({ do: 'get', name: s.name }, !s.mine)
+
+/** What the form sets beside the config: how often the app runs, how its visitors are shared, and a name for it at home. */
+export interface More { times: number; balance: Balance; host?: string }
+export const ONCE: More = { times: 1, balance: 'turns' }
+
+/** The config as the form shows it, with the ports that Flue passes on. */
+export async function setupOf(s: Service): Promise<{ config: ServiceConfig; balance: Balance }> {
+  const [config] = await Promise.all([configFor(s), loadFlue()])
+  const f = useFlue.getState().settings
+  const ports = [...config.ports, ...(config.copies ?? [])]
+  return f ? { config: { ...config, forward: [...(config.forward ?? []), ...portsOf(f, ports)] }, balance: balanceOf(f, ports) } : { config, balance: 'turns' }
+}
+
+const portsIn = (c: ServiceConfig) => [...c.ports, ...(c.copies ?? [])]
+
+/** Finds a free port for each further copy, right after the one of the app. */
+async function withCopies(config: ServiceConfig, times: number): Promise<ServiceConfig> {
+  const have = config.copies ?? []
+  if (have.length >= times - 1) return config
+  const taken = [...have, ...(config.forward ?? []).map((f) => f.from)]
+  const near = Array.from({ length: 40 }, (_, i) => config.ports[0]! + 1 + i).filter((p) => p < 65_536 && !taken.includes(p))
+  const uses = await callStoker<PortUse[]>({ do: 'ports', ports: near, name: config.name })
+  const free = near.filter((p) => !uses.some((u) => u.port === p)).slice(0, times - 1 - have.length)
+  if (have.length + free.length < times - 1) throw { kind: 'other', message: `There are not enough free ports after ${config.ports[0]}` } satisfies SshError
+  return { ...config, copies: [...have, ...free] }
+}
+
+/** The settings of Flue once an app has these ports, copies and visitors. */
+const throughFlue = (before: ServiceConfig | null, now: ServiceConfig, more: More) => (f: FlueSettings): FlueSettings | string => {
+  const single = now.ports.length === 1
+  const old = before ? portsIn(before) : []
+  const ports = portsIn(now)
+  let next = f
+  if (before && single && before.ports.length === 1) next = moveApp(f, old, ports, more.balance)
+  else before?.ports.forEach((p, i) => { if (now.ports[i]) next = moveApp(next, [p], [now.ports[i]!], more.balance) })
+  const set = setPorts(next, now.name, [...new Set([...old, ...ports])], now.forward ?? [], (to) => (single ? ports : [to]), more.balance)
+  if (typeof set === 'string' || !more.host) return set
+  const own = set.site?.find((s) => s.host === more.host && s.app === now.name)
+  return setSite(set, own ? more.host : null, { host: more.host, app: now.name, route: [{ path: '/', to: (single ? ports : [ports[0]!]).map(addressOf), ...(more.balance !== 'turns' && { balance: more.balance }) }] })
+}
+
+/** Why the form can't go to the device as it is: Flue is missing or closed. */
+async function flueTrouble(config: ServiceConfig, before: ServiceConfig | null, more: More): Promise<string | null> {
+  const fresh = (config.forward ?? []).filter((f) => !before?.forward?.some((o) => o.from === f.from && o.to === f.to))
+  if (knowsFlue() && !hasFlue()) return fresh.length || more.host || (more.times > 1 && !(before?.copies?.length)) ? 'Add Flue first. It leads visitors to your app and shares them between its copies.' : null
+  if (hasFlue() && !useFlue.getState().settings && !(await loadFlue(true))) return 'Flue changes its settings only with your password.'
+  return null
+}
+
+/** New copies are for Flue alone. This also tells the firewall of the device about them. */
+async function closeCopies(config: ServiceConfig, before: ServiceConfig | null) {
+  const fresh = (config.copies ?? []).filter((p) => !before?.copies?.includes(p))
+  if (fresh.length && useFirewall.getState().firewall?.on) await openFor(config.name, fresh.map((port) => ({ port, open: [] })), null)
+}
 
 /** Gives back what went wrong, or null. */
-export async function saveChanges(s: Service, config: ServiceConfig, restart: boolean): Promise<string | null> {
-  const old = await tooOld(config)
+export async function saveChanges(s: Service, config: ServiceConfig, restart: boolean, more: More = ONCE): Promise<string | null> {
+  const old = await tooOld(config, more)
   if (old) return old
   try {
-    await call({ do: 'save', config }, !s.mine)
+    const before = await configFor(s)
+    const wrong = await flueTrouble(config, before, more)
+    if (wrong) return wrong
+    const full = await withCopies(config, more.times)
+    const [there, through] = [hasFlue(), throughFlue(before, full, more)]
+    if (there) {
+      const next = through(useFlue.getState().settings!)
+      if (typeof next === 'string') return next
+    }
+    const toStoker = () => callStoker({ do: 'save', config: there ? { ...full, forward: [] } : full }, !s.mine)
+    // Nobody should be sent to a copy that is gone already, or not there yet.
+    const fewer = portsIn(full).length < portsIn(before).length
+    if (!fewer) await toStoker()
+    const refusal = there ? await saveFlue(through) : null
+    if (refusal) {
+      if (!fewer) await callStoker({ do: 'save', config: before }, !s.mine)
+      return refusal
+    }
+    if (fewer) await toStoker()
+    await closeCopies(full, before)
     if (restart) await change(s, s.pid === null ? 'start' : 'restart')
-    else tell({ text: s.pid === null ? 'Saved.' : `Saved. ${titleOf(s)} takes the changes at its next start.` })
+    else tell({ text: s.pid === null || sameRun(before, full) ? 'Saved.' : `Saved. ${titleOf(s)} takes the changes at its next start.` })
     return null
   } catch (e) {
     return reason(e)
@@ -306,13 +394,16 @@ export function followLog(s: Pick<Service, 'name' | 'mine'>, onText: (text: stri
   }
 }
 
-/** The address of a port on the device, as other computers in the network reach it. */
-export function webAddress(port: number) {
+/** What other computers in the network call the device. */
+export function webHost() {
   const { device, info } = useApp.getState()
   const target = device!.address ?? device!.target
   const host = /[.:]/.test(target) ? target : `${info!.host}.local`
-  return `http://${host.includes(':') ? `[${host}]` : host}${port === 80 ? '' : `:${port}`}`
+  return host.includes(':') ? `[${host}]` : host
 }
+/** The address of a port on the device, as other computers in the network reach it. */
+export const webAddress = (port: number) => `http://${webHost()}${port === 80 ? '' : `:${port}`}`
+export const openUrl = (url: string) => void backend.openWeb(url).catch((e) => refused(e))
 export const openWeb = (port: number) => void backend.openWeb(webAddress(port)).catch((e) => refused(e))
 
 export const sizeOf = (s: Service) => onDevice(s.mine ? null : admin(), (on) => backend.folderSize(on, s.dir))
@@ -321,8 +412,10 @@ export const sizeOf = (s: Service) => onDevice(s.mine ? null : admin(), (on) => 
 
 /** Looks through files from this Mac. They then wait in `parcel`. */
 export async function takeFiles(paths: string[]) {
-  if (paths.length === 0) return
-  if (get().place.at === 'list') goTo({ at: 'new' })
+  const { place } = get()
+  // Flue gets its files from the app alone.
+  if (paths.length === 0 || (place.at === 'service' && place.name === FLUE)) return
+  if (place.at === 'list') goTo({ at: 'new' })
   set({ looking: true })
   try {
     set({ parcel: await backend.lookAtFiles(paths, get().stoker!.machine) })
@@ -334,6 +427,8 @@ export async function takeFiles(paths: string[]) {
 
 export const chooseFiles = () => chooseHere('A Node app is a whole folder. A finished program can be a single file.', takeFiles, refused)
 
+/** The step of a launch where Flue learns about the app. */
+export const THROUGH = 'Opening its address'
 export type Progress = (step: string, part: number | null) => void
 
 /** Sends files into the folder of a service, in the name of its user. Old ones with the same name go to the Trash. */
@@ -375,22 +470,33 @@ export const madeName = () => made?.config.name ?? null
 
 /** Files that were in the folder before stay, whatever happens. */
 const undo = async () => {
-  if (made) await call({ do: 'remove', name: made.config.name, files: made.emptyFolder })
+  if (made) {
+    await callStoker({ do: 'remove', name: made.config.name, files: made.emptyFolder })
+    await forgetApp(portsIn(made.config))
+  }
   made = null
 }
 
 /** Sets a service up, sends its files and starts it. Can be called again after a failure. Gives back what went wrong, or null. */
-export async function launch(config: ServiceConfig, parcel: Parcel | null, progress: Progress): Promise<string | null> {
-  const old = await tooOld(config, () => progress('Updating Stoker', null))
+export async function launch(config: ServiceConfig, parcel: Parcel | null, progress: Progress, more: More = ONCE): Promise<string | null> {
+  const old = (await flueTrouble(config, made?.config ?? null, more)) ?? (await tooOld(config, more, () => progress('Updating Stoker', null)))
   if (old) return old
   try {
+    const there = hasFlue()
     progress('Setting it up', null)
-    if (config.runner === 'node' && !(await call<{ node: string | null }>({ do: 'node', user: config.user })).node) {
+    if (config.runner === 'node' && !(await callStoker<{ node: string | null }>({ do: 'node', user: config.user })).node) {
       return 'Node is not installed on this device. Install it first, for example with "sudo apt install nodejs" in the Terminal.'
     }
     // Stoker keeps the name, user and folder of a service as they are.
     if (made && (made.config.name !== config.name || made.config.user !== config.user || (made.config.dir ?? null) !== (config.dir ?? null))) await undo()
-    const saved = await call<ServiceConfig>({ do: 'save', config, new: !made })
+    const full = await withCopies({ ...config, copies: config.copies ?? made?.config.copies?.slice(0, more.times - 1) }, more.times)
+    if (!full.copies?.length) delete full.copies
+    const change = throughFlue(made?.config ?? null, full, more)
+    if (there) {
+      const next = change(useFlue.getState().settings!)
+      if (typeof next === 'string') return next
+    }
+    const saved = await callStoker<ServiceConfig>({ do: 'save', config: there ? { ...full, forward: [] } : full, new: !made })
     if (made) made.config = saved
     else {
       made = { config: saved, parcel: null, emptyFolder: false }
@@ -401,8 +507,14 @@ export async function launch(config: ServiceConfig, parcel: Parcel | null, progr
       made.parcel = parcel
     }
     progress('Starting', null)
-    const now = await call<Service>({ do: 'restart', name: config.name })
+    const now = await callStoker<Service>({ do: 'restart', name: config.name })
     if (now.phase !== 'running') return `${now.message ?? 'Its log may say why'}.`
+    if (there) {
+      progress(THROUGH, null)
+      const refusal = await saveFlue(change)
+      if (refusal) return refusal
+    }
+    await closeCopies(full, null)
     made = null
     return null
   } catch (e) {

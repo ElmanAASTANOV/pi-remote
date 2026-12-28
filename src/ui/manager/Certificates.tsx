@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
+import { askToRemoveCertificate, knowsFlue, loadExtras, loadFlue, useFlue } from '../../flue'
 import { loadHttps, openPage, renew, setHttps, useHttps } from '../../https'
 import { deviceNow } from '../../manager'
+import type { FlueCertificate } from '../../probe/flue'
 import { daysLeft, type Certificate, type SafeAddress } from '../../probe/https'
 import { titleOf } from '../../probe/services'
 import { leaveServices, openServices, useServices } from '../../services'
@@ -8,10 +10,14 @@ import { openApp, useApp } from '../../store'
 import { Icon } from '../icons'
 import { usePageVisible } from '../Monitor'
 import { RunnerTile } from '../ServiceParts'
-import { Copy, Switch } from '../settings/parts'
+import { Switch } from '../settings/parts'
+import { AddCertificate, dayOf, Lock, Ring, SOON, Url } from './CertificateParts'
+import { HomeLocks } from './HomeLocks'
 import { Empty, Hero, Loading, useReading } from './shared'
+import { TrustDevices } from './TrustDevices'
+import { WallHints } from './Web'
 
-const SOON = 30
+const Funnel = ({ at }: { at: SafeAddress }) => <Url url={at.url}>{at.open && <em className="mg-tag bad" title="Tailscale Funnel lets everybody in">open to the internet</em>}</Url>
 
 export function Certificates() {
   const { facts, problem, ask, busy } = useHttps()
@@ -19,46 +25,58 @@ export function Certificates() {
   const host = useApp((s) => s.info!.host)
   const device = useApp((s) => s.device!.id)
   const seen = usePageVisible()
+  const flue = useFlue()
   useReading(loadHttps, 30)
   // The apps come from Stoker. If it is not there, the list stays empty.
   useEffect(() => {
     if (!seen) return
     void openServices()
+    if (knowsFlue()) void loadFlue().then((there) => { if (there) void loadExtras() })
     return leaveServices
   }, [seen, device])
 
-  const trouble = problem && <p className="sm-strip bad" role="alert"><Icon name="warning" size={16} /><span>{problem}</span></p>
-  if (!facts) return <div className="sm-page">{trouble || <Loading text="Looking for certificates…" />}</div>
+  const trouble = [problem, flue.problem].filter(Boolean).map((p) => <p key={p} className="sm-strip bad" role="alert"><Icon name="warning" size={16} /><span>{p}</span></p>)
+  if (!facts) return <div className="sm-page">{trouble.length ? trouble : <Loading text="Looking for certificates…" />}</div>
   const now = deviceNow()
-  const apps = (list?.services ?? []).flatMap((s) => s.ports.map((port) => ({ id: `${s.name}-${port}`, title: titleOf(s), runner: s.runner, port, many: s.ports.length > 1 })))
+  const running = (list?.services ?? []).filter((s) => s.name !== 'flue')
+  const apps = running.flatMap((s) => s.ports.map((port) => ({ id: `${s.name}-${port}`, title: titleOf(s), runner: s.runner, port, many: s.ports.length > 1 })))
   const others = facts.addresses.filter((a) => !apps.some((x) => x.port === a.to))
-  const late = facts.certificates.filter((c) => daysLeft(c, now) < SOON)
-  const safe = facts.addresses.length
+  // Flue renews its own in time.
+  const given = flue.certificates.filter((c) => !c.home)
+  const late = [...facts.certificates.map((c) => c.until), ...given.map((c) => c.until * 1000)].filter((until) => daysLeft({ until }, now) < SOON).length
+  const named = (flue.settings?.site ?? []).filter((s) => s.host !== '*')
+  const locked = flue.settings?.https ? named.filter((s) => s.certificate) : []
+  const safe = facts.addresses.length + locked.length
+  const all = facts.addresses.length + named.length
+  const ways = !!facts.name || !!flue.settings
   return (
     <div className="sm-page">
       {trouble}
-      <Hero tone={late.length ? 'red' : 'blue'} icon="lock"
-        title={late.length ? `${late.length === 1 ? 'One certificate ends' : `${late.length} certificates end`} soon` : safe ? <><b className="mg-count">{safe}</b> {safe === 1 ? 'address' : 'addresses'} with https</> : facts.name ? 'https for your apps' : 'Certificates on this Pi'}
-        about={facts.name ? 'With https, nobody on the way can read along, and the browser shows a lock.' : 'A web server needs one for https. Here you see how long each one lasts.'}
-        below={facts.name && <Way host={host} on={safe > 0} />} />
+      <Hero tone={late ? 'red' : 'blue'} icon="lock"
+        title={late ? `${late === 1 ? 'One certificate ends' : `${late} certificates end`} soon` : safe ? <><b className="mg-count">{safe}</b> {safe < all ? `of ${all} addresses have a lock` : safe === 1 ? 'address has a lock' : 'addresses have a lock'}</> : ways ? 'Put a lock on your addresses' : 'Locks for your addresses'}
+        about="With a lock, the browser uses https, and nobody on the way can read along."
+        below={ways && <Way host={host} on={safe > 0} />} />
 
-      {ask && (
-        <div className="sm-strip ht-ask" role="alert"><Icon name="lock" size={16} />
-          <span><b>Tailscale wants your yes first.</b> Allow https for your network on its page, then try {ask.title} again.</span>
-          <button onClick={() => openPage(ask.link)}>Open the page</button>
-          <button disabled={busy.has(ask.port)} onClick={() => void setHttps(ask.title, ask.port, true)}>Try again</button>
-        </div>
-      )}
+      {knowsFlue() && <HomeLocks />}
+      {flue.settings && locked.length > 0 && <WallHints f={flue.settings} apps={running} only={[flue.settings.https]} />}
+      {locked.some((s) => s.certificate === 'home') && <TrustDevices />}
 
       {facts.name && (
         <>
-          <div className="sm-bar"><h3>Your apps</h3><small>For your devices in Tailscale, at home and away</small></div>
+          <div className="sm-bar"><h3>At home and away</h3><small>For your own devices in Tailscale. They never warn</small></div>
+          {ask && (
+            <div className="sm-strip ht-ask" role="alert"><Icon name="lock" size={16} />
+              <span><b>Tailscale wants your yes first.</b> Allow https for your network on its page, then try {ask.title} again.</span>
+              <button onClick={() => openPage(ask.link)}>Open the page</button>
+              <button disabled={busy.has(ask.port)} onClick={() => void setHttps(ask.title, ask.port, true)}>Try again</button>
+            </div>
+          )}
           <ul className="ht-apps">
             {apps.map((a) => <AppRow key={a.id} title={a.title} runner={a.runner} port={a.port} many={a.many} safe={facts.addresses.find((x) => x.to === a.port)} busy={busy.has(a.port)} />)}
             {others.map((a) => (
               <li key={a.port} className="ht-app on">
-                <Lock on /><div><b>{a.to ? `Port ${a.to}` : 'Something else'}</b><Url at={a} /></div>
-                {a.to && <Switch on label={`https for port ${a.to}`} disabled={busy.has(a.to)} onChange={() => void setHttps(`Port ${a.to}`, a.to!, false)} />}
+                <div><b>{a.to ? `Port ${a.to}` : 'Something else'}</b><Funnel at={a} /></div>
+                <Lock on />{a.to && <Switch on label={`https for port ${a.to}`} disabled={busy.has(a.to)} onChange={() => void setHttps(`Port ${a.to}`, a.to!, false)} />}
               </li>
             ))}
             <Another ports={facts.ports} taken={[...apps.map((a) => a.port), ...others.flatMap((a) => a.to ?? [])]} />
@@ -66,10 +84,49 @@ export function Certificates() {
         </>
       )}
 
-      <div className="sm-bar"><h3>Certificates on the Pi</h3>{facts.hidden && <button className="pill" onClick={() => void loadHttps(true)}><Icon name="key" size={14} /> Show all</button>}</div>
-      {facts.certificates.length > 0 ? <ul className="ht-certs">{facts.certificates.map((c) => <Cert key={c.path} cert={c} now={now} canRenew={facts.canRenew} />)}</ul>
-        : <Empty icon="lock" title={facts.hidden ? 'Only an administrator can see them' : 'None here'} text={facts.hidden ? 'certbot keeps its certificates to itself. Show all asks for your password.' : `When a web server or certbot has a certificate on this Pi, you see here how long it lasts.${facts.name ? ' Tailscale looks after its own.' : ''}`} />}
+      <Files key={device} certificates={facts.certificates} made={flue.certificates} hidden={facts.hidden} canRenew={facts.canRenew} now={now} open={late > 0 || !ways} />
     </div>
+  )
+}
+
+/** Every certificate there is, for those who want to know. It opens by itself if one needs care. */
+function Files({ certificates, made, hidden, canRenew, now, open: first }: { certificates: Certificate[]; made: FlueCertificate[]; hidden: boolean; canRenew: boolean; now: number; open: boolean }) {
+  const [wanted, setWanted] = useState<boolean | null>(null)
+  const [adding, setAdding] = useState(false)
+  const hasFlue = useFlue((s) => !!s.settings)
+  const open = wanted ?? first
+  const count = certificates.length + made.length
+  return (
+    <section className={open ? 'ht-files open' : 'ht-files'}>
+      <button className="ht-fold" aria-expanded={open} onClick={() => setWanted(!open)}><Icon name="chevron" size={14} /><b>All certificates</b><small>{count ? `${count} on this Pi, with the day each one ends` : 'None that you may see'}</small></button>
+      {open && (
+        <>
+          {count > 0 ? <ul className="ht-certs">{made.map((c) => <Made key={`${c.home}${c.name}`} cert={c} />)}{certificates.map((c) => <Cert key={c.path} cert={c} now={now} canRenew={canRenew} />)}</ul>
+            : !hidden && <Empty icon="lock" title="None here" text="When an address gets a lock, or a web server or certbot has a certificate on this Pi, you see here how long it lasts." />}
+          {adding && <AddCertificate onClose={() => setAdding(false)} />}
+          <footer>
+            {hasFlue && !adding && <button className="pill" onClick={() => setAdding(true)}><Icon name="plus" size={13} /> Add your own</button>}
+            {hidden && <><button className="pill" onClick={() => void loadHttps(true)}><Icon name="key" size={14} /> Show those of certbot</button><small>Only an administrator can see them.</small></>}
+          </footer>
+        </>
+      )}
+    </section>
+  )
+}
+
+function Made({ cert: c }: { cert: FlueCertificate }) {
+  const [from, until] = [c.from * 1000, c.until * 1000]
+  return (
+    <li className="ht-cert">
+      <Ring from={from} until={until} />
+      <div>
+        <b title={c.hosts.join(', ')}>{c.hosts[0] ?? c.name}</b>
+        {c.hosts.length > 1 && <p>and {c.hosts.slice(1).join(', ')}</p>}
+        <p>{c.home ? 'Made by Flue' : `Added by you as ${c.name}`}</p>
+        <p>{until < deviceNow() ? 'Ended' : 'Until'} {dayOf(until)}</p>
+        <footer>{c.home ? <span className="mg-badge good"><Icon name="check" size={12} /> Flue renews it</span> : <button className="pill" onClick={() => askToRemoveCertificate(c.name)}>Remove</button>}</footer>
+      </div>
+    </li>
   )
 }
 
@@ -82,20 +139,11 @@ const Way = ({ host, on }: { host: string; on: boolean }) => (
   </div>
 )
 
-/** A lock that snaps shut. */
-const Lock = ({ on }: { on: boolean }) => (
-  <svg className={on ? 'ht-lock on' : 'ht-lock'} viewBox="0 0 24 24" aria-hidden="true"><path d="M8 11V7.500a4 4 0 0 1 8 0V11" /><rect x="5" y="11" width="14" height="9.500" rx="2.400" /><circle cx="12" cy="15.700" r="1.400" /></svg>
-)
-
-const Url = ({ at }: { at: SafeAddress }) => (
-  <p className="ht-url"><button className="link" title="Open in the browser" onClick={() => openPage(at.url)}>{at.url}</button><Copy text={at.url} />{at.open && <em className="mg-tag bad" title="Tailscale Funnel lets everybody in">open to the internet</em>}</p>
-)
-
 function AppRow({ title, runner, port, many, safe, busy }: { title: string; runner: Parameters<typeof RunnerTile>[0]['runner']; port: number; many: boolean; safe?: SafeAddress; busy: boolean }) {
   return (
     <li className={safe ? 'ht-app on' : 'ht-app'}>
       <RunnerTile runner={runner} size={34} />
-      <div><b>{title}{many && <small> port {port}</small>}</b>{safe ? <Url at={safe} /> : <p>{busy ? 'Setting it up…' : `Only http, on port ${port}`}</p>}</div>
+      <div><b>{title}{many && <small> port {port}</small>}</b>{safe ? <Funnel at={safe} /> : <p>{busy ? 'Setting it up…' : `No lock, on port ${port}`}</p>}</div>
       {busy ? <span className="spinner" /> : <Lock on={!!safe} />}
       <Switch on={!!safe} label={`https for ${title}${many ? `, port ${port}` : ''}`} disabled={busy} onChange={(on) => void setHttps(title, port, on)} />
     </li>
@@ -125,19 +173,14 @@ function Another({ ports, taken }: { ports: number[]; taken: number[] }) {
 function Cert({ cert: c, now, canRenew }: { cert: Certificate; now: number; canRenew: boolean }) {
   const busy = useHttps((s) => s.busy.has(c.certbot ?? ''))
   const left = daysLeft(c, now)
-  const part = Math.min(1, Math.max(0, (c.until - now) / Math.max(1, c.until - c.from)))
-  const tone = left < 7 ? 'bad' : left < SOON ? 'soon' : 'good'
   return (
     <li className="ht-cert">
-      <svg className={`ht-ring ${tone}`} viewBox="0 0 64 64" role="img" aria-label={left < 0 ? 'Ended' : `${left} days left`}>
-        <circle cx="32" cy="32" r="27" /><circle cx="32" cy="32" r="27" pathLength={100} strokeDasharray={`${part * 100} 100`} />
-        <text x="32" y="34">{left < 0 ? '0' : left > 999 ? '999+' : left}</text><text x="32" y="45">days</text>
-      </svg>
+      <Ring from={c.from} until={c.until} />
       <div>
         <b title={c.names.join(', ')}>{c.names[0]}</b>
         {c.names.length > 1 && <p>and {c.names.slice(1).join(', ')}</p>}
         <p>{c.by === 'itself' ? 'Signed by itself. Browsers warn about it' : `By ${c.by}`}</p>
-        <p>{left < 0 ? 'Ended' : 'Until'} {new Date(c.until).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+        <p>{left < 0 ? 'Ended' : 'Until'} {dayOf(c.until)}</p>
         <footer>
           {c.certbot && canRenew && (left < SOON ? <button className="pill" disabled={busy} onClick={() => void renew(c.certbot!)}>{busy ? <span className="spinner" /> : <Icon name="refresh" size={14} />} Renew now</button> : <span className="mg-badge good"><Icon name="check" size={12} /> certbot renews it</span>)}
           <button className="link" title={c.path} onClick={() => openApp('files', true, c.path.slice(0, c.path.lastIndexOf('/')), c.certbot ? 'root' : undefined)}>Show the file</button>

@@ -3,7 +3,7 @@
 
 use crate::config::Config;
 use crate::log::Reader;
-use crate::protocol::{Answer, Failure, Kind, List, Phase, Request, Taken};
+use crate::protocol::{Answer, Failure, Kind, List, Phase, Request, Status, Taken};
 use crate::service::{After, Service};
 use crate::system;
 use std::collections::{BTreeMap, HashSet, VecDeque};
@@ -74,9 +74,17 @@ enum Goal {
     Removed { files: bool },
 }
 
+/// Somebody who waits in the line.
+struct InLine {
+    name: String,
+    /// It runs and shall start over, which happens to one copy at a time.
+    again: bool,
+}
+
 /// The service that comes up right now. The next one starts when this one has calmed down.
 struct Turn {
     name: String,
+    again: bool,
     since: Instant,
     look: Instant,
     cpu_ms: u64,
@@ -85,7 +93,7 @@ struct Turn {
 struct Daemon {
     places: Places,
     /// Services that start one after the other, as a small Pi has only one core for all of them.
-    line: VecDeque<String>,
+    line: VecDeque<InLine>,
     turn: Option<Turn>,
     services: BTreeMap<String, Service>,
     broken: Vec<(String, String)>,
@@ -126,7 +134,7 @@ pub fn run() -> io::Result<()> {
     };
     for service in daemon.services.values_mut().filter(wanted) {
         service.line_up();
-        daemon.line.push_back(service.config.name.clone());
+        daemon.line.push_back(InLine { name: key(&service.config.name, service.copy), again: false });
     }
     daemon.take_turns(Instant::now());
     daemon.serve(&listener, signals)?;
@@ -173,17 +181,62 @@ impl Daemon {
                 if c.user.is_empty() { Err("It does not say which user to run as".into()) } else { Ok(c) }
             });
             match checked {
-                Ok(config) => drop(self.services.insert(name.into(), self.service(config))),
+                Ok(config) => {
+                    self.services.insert(name.into(), self.service(config, None));
+                    self.follow_copies(name, Instant::now());
+                }
                 Err(why) => self.broken.push((file, why)),
             }
         }
         Ok(())
     }
 
-    fn service(&self, config: Config) -> Service {
+    fn service(&self, config: Config, copy: Option<u16>) -> Service {
         let dir = config.dir.clone().unwrap_or_else(|| self.places.apps.join(&config.name));
-        let log = self.places.logs.join(format!("{}.log", config.name));
-        Service::new(config, dir, log, self.first_pause)
+        let log = self.places.logs.join(format!("{}.log", key(&config.name, copy)));
+        let mut service = Service::new(config, dir, log, self.first_pause);
+        service.copy = copy;
+        service
+    }
+
+    /// Makes the copies fit the settings: new ones start if the service runs, those that nobody wants any more end.
+    fn follow_copies(&mut self, name: &str, now: Instant) {
+        let Some(main) = self.services.get(name) else { return };
+        let (config, runs) = (main.config.clone(), main.is_alive());
+        for copy in self.copies_mut(name) {
+            copy.unwanted = !copy.copy.is_some_and(|p| config.copies.contains(&p));
+            if copy.unwanted {
+                copy.stop(After::Rest, now);
+            } else {
+                copy.config = config.for_copy(copy.copy.unwrap());
+            }
+        }
+        for port in &config.copies {
+            let key = key(name, Some(*port));
+            if !self.services.contains_key(&key) {
+                let mut copy = self.service(config.for_copy(*port), Some(*port));
+                if runs {
+                    copy.line_up();
+                    self.line.push_back(InLine { name: key.clone(), again: false });
+                }
+                self.services.insert(key, copy);
+            }
+        }
+        self.drop_unwanted();
+    }
+
+    fn copies_mut<'a>(&'a mut self, name: &'a str) -> impl Iterator<Item = &'a mut Service> {
+        self.services.values_mut().filter(move |s| s.copy.is_some() && s.config.name == name)
+    }
+
+    fn drop_unwanted(&mut self) {
+        self.services.retain(|_, s| {
+            let stays = !s.unwanted || s.is_alive();
+            if !stays {
+                s.log.remove();
+            }
+            stays
+        });
     }
 
     fn serve(&mut self, listener: &UnixListener, mut signals: File) -> io::Result<()> {
@@ -280,18 +333,24 @@ impl Daemon {
             }
             if let Some(service) = self.services.get(&turn.name).filter(|s| s.is_alive()) {
                 let used = service.cpu_ms();
-                let busy = used.saturating_sub(turn.cpu_ms) > CALM_MS;
-                if busy && now - turn.since < LONGEST_TURN {
+                let starts = turn.again && service.running_since().is_none_or(|since| since < turn.since || since.elapsed() < STARTED);
+                let busy = starts || used.saturating_sub(turn.cpu_ms) > CALM_MS;
+                if busy && (now - turn.since < LONGEST_TURN || service.phase == Phase::Stopping) {
                     (turn.look, turn.cpu_ms) = (now + LOOK, used);
                     return;
                 }
             }
+            // The new version does not run, so the copies with the old one go on serving.
+            if turn.again && !self.services.get(&turn.name).is_some_and(|s| s.running_since().is_some()) {
+                let base = turn.name.split('.').next().unwrap_or_default().to_string();
+                self.line.retain(|l| !(l.again && l.name.split('.').next() == Some(&base)));
+            }
         }
         self.turn = None;
-        while let Some(name) = self.line.pop_front() {
-            if let Some(service) = self.services.get_mut(&name).filter(|s| s.is_lined_up()) {
-                service.start();
-                self.turn = (!self.line.is_empty()).then(|| Turn { name, since: now, look: now + LOOK, cpu_ms: 0 });
+        while let Some(InLine { name, again }) = self.line.pop_front() {
+            if let Some(service) = self.services.get_mut(&name).filter(|s| if again { s.is_alive() } else { s.is_lined_up() }) {
+                if again { service.stop(After::Start, now) } else { service.start() }
+                self.turn = (!self.line.is_empty()).then(|| Turn { name, again, since: now, look: now + LOOK, cpu_ms: 0 });
                 return;
             }
         }
@@ -311,6 +370,7 @@ impl Daemon {
                 s.ended();
             }
         }
+        self.drop_unwanted();
     }
 
     /// Takes in what a client sends. False drops it.
@@ -376,7 +436,7 @@ impl Daemon {
                 Some(since) => since.elapsed() >= STARTED,
                 None => service.phase != Phase::Stopping,
             },
-            _ => !service.is_alive(),
+            _ => !service.is_alive() && (service.copy.is_some() || !self.services.values().any(|s| s.config.name == name && s.is_alive())),
         };
         if !there {
             return None;
@@ -385,7 +445,12 @@ impl Daemon {
             return Some(self.remove(name, files).map(|()| serde_json::Value::Null));
         }
         let mine = may(uid, &service.config);
-        Some(Ok(serde_json::to_value(service.status(mine)).unwrap()))
+        Some(Ok(serde_json::to_value(self.status(service, mine)).unwrap()))
+    }
+
+    fn status(&self, service: &Service, mine: bool) -> Status {
+        let copies: Vec<&Service> = self.services.values().filter(|s| service.copy.is_none() && s.copy.is_some() && !s.unwanted && s.config.name == service.config.name).collect();
+        service.status_with(&copies, mine)
     }
 
     fn act(&mut self, c: &mut Client, request: Request, now: Instant) -> Result<(), Failure> {
@@ -395,7 +460,7 @@ impl Daemon {
             Request::Node { user } => serde_json::json!({ "node": system::user_named(&user).and_then(|u| system::find_node(&u)) }),
             Request::Ports { ports, name } => serde_json::to_value(self.taken(&ports, &name)?).unwrap(),
             Request::List => {
-                let services = self.services.values().map(|s| s.status(may(uid, &s.config))).collect();
+                let services = self.services.values().filter(|s| s.copy.is_none()).map(|s| self.status(s, may(uid, &s.config))).collect();
                 let broken = if uid == own_uid() { self.broken.clone() } else { Vec::new() };
                 serde_json::to_value(List { services, broken }).unwrap()
             }
@@ -412,22 +477,47 @@ impl Daemon {
             Request::Start { name } => {
                 self.may_run()?;
                 self.owned(&name, uid)?.start();
+                let mut waiting = Vec::new();
+                for copy in self.copies_mut(&name).filter(|s| !s.is_alive()) {
+                    copy.line_up();
+                    waiting.push(InLine { name: key(&copy.config.name, copy.copy), again: false });
+                }
+                self.line.extend(waiting);
                 c.state = Talk::Waiting { name, goal: Goal::Started };
                 return Ok(());
             }
             Request::Restart { name } => {
                 self.may_run()?;
                 self.owned(&name, uid)?.stop(After::Start, now);
+                // The copies follow one by one, so that there is always somebody to answer.
+                let mut waiting = Vec::new();
+                for copy in self.copies_mut(&name) {
+                    let again = copy.is_alive();
+                    if !again {
+                        copy.line_up();
+                    }
+                    waiting.push(InLine { name: key(&copy.config.name, copy.copy), again });
+                }
+                if !waiting.is_empty() {
+                    self.line.retain(|l| !waiting.iter().any(|w| w.name == l.name));
+                    self.line.extend(waiting);
+                    self.turn = Some(Turn { name: name.clone(), again: true, since: now, look: now + LOOK, cpu_ms: 0 });
+                }
                 c.state = Talk::Waiting { name, goal: Goal::Started };
                 return Ok(());
             }
             Request::Stop { name } => {
                 self.owned(&name, uid)?.stop(After::Rest, now);
+                self.copies_mut(&name).for_each(|s| s.stop(After::Rest, now));
                 c.state = Talk::Waiting { name, goal: Goal::Stopped };
                 return Ok(());
             }
             Request::Remove { name, files } => {
+                if self.owned(&name, uid)?.copy.is_some() {
+                    return fail(Kind::Invalid, "A copy goes by changing the settings of its service");
+                }
                 self.owned(&name, uid)?.stop(After::Rest, now);
+                self.copies_mut(&name).for_each(|s| s.stop(After::Rest, now));
                 c.state = Talk::Waiting { name, goal: Goal::Removed { files } };
                 return Ok(());
             }
@@ -498,6 +588,9 @@ impl Daemon {
         if let Some(f) = config.forward.iter().find(|f| f.from < 1024 && uid != 0 && !had(f.from)) {
             return fail(Kind::Denied, format!("Only root may forward port {}", f.from));
         }
+        if config.low_ports && uid != 0 && uid != own_uid() && !before.as_ref().is_some_and(|b| b.low_ports) {
+            return fail(Kind::Denied, "Only root may let a service open ports below 1024");
+        }
         for other in self.services.values().filter(|s| s.config.name != config.name) {
             if let Some(port) = config.taken_ports().find(|p| other.config.taken_ports().any(|q| q == *p)) {
                 return fail(Kind::Exists, format!("Port {port} belongs to {}", other.config.name));
@@ -507,13 +600,17 @@ impl Daemon {
         if before.is_none() && config.dir.is_none() {
             self.make_folder(&config.name, &user).map_err(other("Can't make its folder"))?;
         }
+        if let Some(service) = self.services.get_mut(&config.name) {
+            service.change_forwards(&config.forward).map_err(|e| (Kind::Exists, e))?;
+        }
         let text = toml::to_string(&config).map_err(|e| (Kind::Other, e.to_string()))?;
         write_whole(&self.places.services.join(format!("{}.toml", config.name)), &text).map_err(other("Can't save it"))?;
         self.broken.retain(|(file, _)| *file != format!("{}.toml", config.name));
         match self.services.get_mut(&config.name) {
             Some(service) => service.config = config.clone(),
-            None => drop(self.services.insert(config.name.clone(), self.service(config.clone()))),
+            None => drop(self.services.insert(config.name.clone(), self.service(config.clone(), None))),
         }
+        self.follow_copies(&config.name, Instant::now());
         Ok(config)
     }
 
@@ -533,6 +630,8 @@ impl Daemon {
     fn remove(&mut self, name: &str, files: bool) -> Result<(), Failure> {
         let other = |e: io::Error| (Kind::Other, format!("Can't remove it: {e}"));
         fs::remove_file(self.places.services.join(format!("{name}.toml"))).or_else(|e| if e.kind() == ErrorKind::NotFound { Ok(()) } else { Err(other(e)) })?;
+        self.copies_mut(name).for_each(|s| s.unwanted = true);
+        self.drop_unwanted();
         let Some(mut service) = self.services.remove(name) else { return Ok(()) };
         service.log.remove();
         // Never a folder that somebody chose, only one that Stoker made. The name was checked when it was saved.
@@ -550,6 +649,11 @@ fn answer(c: &mut Client, result: Result<serde_json::Value, Failure>) {
     };
     c.reply = serde_json::to_vec(&answer).unwrap();
     c.reply.push(b'\n');
+}
+
+/// What a service goes by here. A copy has its port at the end, which no name of a service can have.
+fn key(name: &str, copy: Option<u16>) -> String {
+    copy.map_or(name.to_string(), |port| format!("{name}.{port}"))
 }
 
 fn own_uid() -> u32 {

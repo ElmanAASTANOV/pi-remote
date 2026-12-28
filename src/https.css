@@ -37,3 +37,25 @@
 .sm-links .ht-add { padding: 0; background: none; } .ht-add button { display: flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 10px; color: #e9d7cb; box-shadow: inset 0 0 0 1px #ffffff38; } .ht-add button:hover:not(:disabled) { color: #fff; background: #ffffff1f; } .ht-add .spinner { width: 12px; height: 12px; border-width: 1.6px; }
 
 .resting .ht-way i { animation-play-state: paused !important; }
+
+/* the addresses at home */
+.ht-item { display: grid; gap: 8px; } .ht-app .ht-name { display: flex; align-items: center; gap: 5px; color: var(--text); } .ht-name button:first-child { font-weight: 600; } .ht-name button:first-child:hover { text-decoration: underline; }
+.ht-app p > i { margin: 0 6px; font-style: normal; opacity: .6; } .ht-app.late { box-shadow: inset 0 0 0 1px #eaa436; } .ht-app.late p > span { color: #d98b16; font-weight: 550; }
+.ht-app .pill { flex: none; } .fl-drop .ht-lock { width: 32px; height: 32px; }
+
+/* which devices trust them */
+.ht-trust { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+.ht-trust article { display: flex; align-items: center; gap: 17px; padding: 16px; border-radius: 16px; background: linear-gradient(120deg, color-mix(in srgb, #eaa436 13%, var(--card)), var(--card) 70%); box-shadow: 0 0 0 .5px var(--edge), 0 8px 18px -15px #0009; transition: background .4s; }
+.ht-trust article:is(.yes, article + article) { background: linear-gradient(120deg, color-mix(in srgb, #22a596 17%, var(--card)), var(--card) 70%); }
+.ht-trust article > div { flex: 1; min-width: 0; display: grid; justify-items: start; gap: 4px; } .ht-trust b { font-weight: 620; } .ht-trust p { color: var(--dim); line-height: 1.4; } .ht-trust .sm-go, .ht-trust .pill { margin-top: 7px; }
+.ht-pic { flex: none; position: relative; width: calc(104 * var(--px)); height: calc(104 * var(--px)); display: grid; place-items: center; border-radius: 16px; color: var(--dim); background: var(--hover); }
+.ht-pic .ht-lock { position: absolute; right: 13px; bottom: 15px; width: 34px; height: 34px; padding: 5px; opacity: 1; border-radius: 50%; stroke: #fff; background: #d98b16; box-shadow: 0 0 0 3px var(--card); } .ht-pic .ht-lock circle { fill: #fff !important; } .ht-pic .ht-lock.on { background: #1f9b6c; animation: mg-pop .5s cubic-bezier(.3, 1.6, .5, 1) both; }
+.ht-code { flex: none; width: calc(132 * var(--px)); height: calc(132 * var(--px)); border-radius: 12px; background: #fff; fill: #0d2623; box-shadow: 0 0 0 .5px var(--edge); }
+.ht-trust footer { grid-column: 1 / -1; display: grid; gap: 4px; padding: 0 3px; } .ht-trust footer p { display: flex; align-items: center; gap: 6px; } .ht-trust footer span { min-width: 0; overflow-wrap: anywhere; } .ht-trust footer b { color: var(--text); font-weight: 550; user-select: text; -webkit-user-select: text; } .ht-trust footer small { color: var(--dim); }
+@container (max-width: 47em) { .ht-trust { grid-template-columns: 1fr; } }
+
+/* all certificates */
+.ht-files { display: grid; gap: 11px; } .ht-fold { display: flex; align-items: center; gap: 8px; padding: 6px 2px; text-align: left; } .ht-fold > svg { flex: none; color: var(--dim); transition: transform .2s; } .open > .ht-fold > svg { transform: rotate(90deg); } .ht-fold b { font-size: calc(14 * var(--px)); font-weight: 650; } .ht-fold small { color: var(--dim); }
+.ht-files > ul { animation: mg-page .25s ease both; } .ht-files > footer { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; } .ht-files > footer small { color: var(--dim); }
+.ht-own { animation: mg-page .25s ease both; } .ht-drop { display: grid; justify-items: center; gap: 3px; padding: 17px; border-radius: 14px; color: var(--text); border: 1.5px dashed color-mix(in srgb, #22a596 60%, transparent); background: color-mix(in srgb, #22a596 8%, transparent); } .ht-drop svg { color: #178a7c; } .ht-drop b { font-weight: 600; } .ht-drop:hover { background: color-mix(in srgb, #22a596 15%, transparent); }
+.ht-own > p { color: var(--dim); } .ht-own > p b { color: var(--text); font-weight: 600; }

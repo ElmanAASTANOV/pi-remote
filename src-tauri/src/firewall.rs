@@ -356,9 +356,12 @@ fn judge(text: &str) -> Firewall {
         let number = |v: &Value| v.as_u64().and_then(|n| u16::try_from(n).ok());
         let mut doors: Vec<Door> = s["forward"].as_array().into_iter().flatten().filter_map(|x| Some(door(number(&x["from"])?, number(&x["to"])))).collect();
         let place = format!("/system.slice/stoker.service/app-{name}");
-        let listens = listeners.iter().filter(|l| !l.inside && !hidden(l) && l.group == place).map(|l| l.port);
-        let mut ports: Vec<u16> = s["ports"].as_array().into_iter().flatten().filter_map(number).chain(listens).collect();
-        ports.retain(|p| !listeners.iter().any(|l| l.port == *p && l.inside && l.group == place) || listeners.iter().any(|l| l.port == *p && !l.inside));
+        // Copies of an app have their port at the end.
+        let its = |l: &&Listener| l.group.strip_prefix(place.as_str()).is_some_and(|rest| rest.is_empty() || rest.starts_with('.'));
+        let listens = listeners.iter().filter(|l| !l.inside && !hidden(l) && its(l)).map(|l| l.port);
+        let mut ports: Vec<u16> = s["ports"].as_array().into_iter().flatten().filter_map(number)
+            .chain(s["copies"].as_array().into_iter().flatten().filter_map(|c| number(&c["port"]))).chain(listens).collect();
+        ports.retain(|p| !listeners.iter().any(|l| l.port == *p && l.inside && its(&l)) || listeners.iter().any(|l| l.port == *p && !l.inside));
         ports.sort_unstable();
         ports.dedup();
         doors.extend(ports.into_iter().map(|p| door(p, None)));

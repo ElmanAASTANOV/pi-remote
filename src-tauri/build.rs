@@ -1,3 +1,4 @@
+use sha2::Digest;
 use std::path::Path;
 use std::process::Command;
 use std::{env, fs};
@@ -33,7 +34,40 @@ fn build_stoker() {
     println!("cargo:rustc-env=STOKER_VERSION={version}");
 }
 
+/// Flue comes finished from its own repository. Takes the two programs from src-tauri/flue, from a copy of that repository
+/// next to this one, or from its release, whichever fits the checksums that are kept here.
+fn get_flue() {
+    let kept = Path::new(env!("CARGO_MANIFEST_DIR")).join("flue");
+    for file in ["VERSION", "SHA256SUMS", "flue-arm", "flue-arm64"] {
+        println!("cargo:rerun-if-changed={}", kept.join(file).display());
+    }
+    let version = fs::read_to_string(kept.join("VERSION")).unwrap().trim().to_string();
+    let sums = fs::read_to_string(kept.join("SHA256SUMS")).unwrap();
+    let out = env::var("OUT_DIR").unwrap();
+    for name in ["flue-arm", "flue-arm64"] {
+        let sum = sums.lines().find_map(|l| l.strip_suffix(name)).unwrap_or_else(|| panic!("no checksum for {name}")).trim();
+        let fits = |file: &Path| fs::read(file).is_ok_and(|bytes| sha2::Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect::<String>() == sum);
+        let file = kept.join(name);
+        if !fits(&file) {
+            let next_door = kept.join("../../../flue/dist").join(name);
+            if fits(&next_door) {
+                fs::copy(&next_door, &file).unwrap();
+            } else {
+                let from = format!("https://github.com/ElmanAASTANOV/flue/releases/download/v{version}/{name}");
+                let _ = Command::new("curl").args(["-fsSL", "--retry", "3", "-o"]).arg(&file).arg(&from).status();
+                assert!(fits(&file), "Flue {version} is not there, or not the one this app was tested with. Run scripts/build in its repository next to this one, or look at {from}");
+            }
+        }
+        fs::copy(&file, Path::new(&out).join(name)).unwrap();
+    }
+    println!("cargo:rustc-env=FLUE_VERSION={version}");
+}
+
 fn main() {
     build_stoker();
+    // The Android app runs this file too, and has no Flue yet.
+    if Path::new(env!("CARGO_MANIFEST_DIR")).ends_with("src-tauri") {
+        get_flue();
+    }
     tauri_build::build()
 }

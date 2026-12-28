@@ -8,7 +8,7 @@ Report it privately on GitHub: [open a private report](https://github.com/ElmanA
 
 Say which version you use, what somebody could do with the problem, and how to make it happen. Leave out real passwords, keys and addresses.
 
-Repairs come with a new version of the app. A repair of Stoker also comes with the app, which then offers to update the Stoker on the Pi.
+Repairs come with a new version of the app. A repair of Stoker or [Flue](https://github.com/ElmanAASTANOV/flue) also comes with the app, which then offers to update the one on the Pi.
 
 ## What the app trusts
 
@@ -55,6 +55,14 @@ Take care when you act as root in a folder that belongs to somebody you don't tr
 - Every user of the device can see the list of all services, with their names, users, folders and ports, but not their variables or logs.
 - A port that Stoker passes on is open on all network cards, even if the service behind it listens only on the device itself. Use the firewall to limit it.
 
+## Flue
+
+- Flue runs as a user of its own, `flue`, and not as root. Its settings and keys take root to read or change.
+- For https at home, Flue makes its own certificates. The key that signs them never leaves the device.
+- Your computer trusts them only after you click the button for it and agree in the window of the system. The app refuses a certificate that is not limited to names at home, so a device that somebody took over can't use it to pose as other websites.
+- The guide for phones comes over plain http and only to private addresses. Somebody who controls your network could swap the certificate on its way, so use it at home.
+- Its own [security page](https://github.com/ElmanAASTANOV/flue/blob/main/SECURITY.md) says more.
+
 ## Firewall
 
 It is off until you turn it on. The [README](README.md#firewall) says how it works. These are its limits:
@@ -69,4 +77,5 @@ It is off until you turn it on. The [README](README.md#firewall) says how it wor
 
 - The app installs a new version only if it is signed with the project's own update key.
 - It is not signed with an Apple Developer account or checked by Apple, and the one for Windows has no certificate either. For the first download you rely on GitHub.
-- Stoker comes inside the app and reaches the device over SSH. The device downloads nothing for it.
+- Stoker and Flue come inside the app and reach the device over SSH. The device downloads nothing for them.
+- The build takes Flue from its release on GitHub, and stops if a checksum kept in this repository does not fit.

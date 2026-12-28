@@ -1,5 +1,7 @@
 /** What Stoker says about services, and the words of the form that sets one up. Names follow stoker/src/protocol.rs. */
 
+import type { Balance } from './flue'
+
 export type Phase = 'stopped' | 'running' | 'waiting' | 'stopping' | 'failed'
 export type Runner = 'node' | 'program'
 export type Restart = 'always' | 'on-failure' | 'never'
@@ -35,6 +37,25 @@ export interface Service {
   changed: boolean
   /** Whether the signed-in user may change it. */
   mine: boolean
+  /** The service itself and its copies, if it runs more than once. Stoker sends it since 0.2.0. */
+  copies?: Copy[]
+}
+
+/** One of several copies. Its log goes by `service.port`, except for the first one. */
+export interface Copy {
+  port: number
+  phase: Phase
+  pid: number | null
+  uptime_s: number | null
+  retry_in_s: number | null
+  restarts: number
+  message: string | null
+  memory: number
+  cpu_ms: number
+  disk_read: number
+  disk_write: number
+  net_in: number | null
+  net_out: number | null
 }
 
 export interface ServiceList {
@@ -57,8 +78,11 @@ export interface ServiceConfig {
   autostart: boolean
   memory_limit_mb?: number | null
   stop_seconds: number
+  /** Only on devices without Flue, which does this better. */
   forward?: Forward[]
   env?: Record<string, string>
+  /** The ports of further copies that run beside the first one. */
+  copies?: number[]
 }
 
 /** A port that is in use. `by` is the name of a service, or of another program. */
@@ -98,30 +122,49 @@ export type History = Record<string, Sample[]>
 /** Three minutes, at a reading every two seconds. */
 const MOST_SAMPLES = 90
 
-/** Adds a reading. A service that does not run has no history, and one that started again goes on with its old one. */
+type Counted = Pick<Copy, 'pid' | 'cpu_ms' | 'memory' | 'disk_read' | 'disk_write' | 'net_in' | 'net_out'>
+
+/** What a program used between two readings. */
+function sampleOf(old: Counted, now: Counted, at: number, seconds: number): Sample {
+  // Processes that a service started may end and take their share with them.
+  const each = (a: number, b: number) => Math.max(0, (b - a) / seconds)
+  const net = (a: number | null, b: number | null) => (a === null || b === null ? null : each(a, b))
+  return {
+    at: at / 1000, cpu: each(old.cpu_ms, now.cpu_ms) / 10, memory: now.memory, read: each(old.disk_read, now.disk_read), write: each(old.disk_write, now.disk_write),
+    down: net(old.net_in, now.net_in), up: net(old.net_out, now.net_out),
+  }
+}
+
+/** Under which name the history of one copy is kept. The name of the service alone stands for all of them together. */
+export const copyKey = (name: string, port: number) => `${name}.${port}`
+
+/** Adds a reading. What does not run has no history, and what started again goes on with its old one. */
 export function addReading(history: History, before: { services: Service[]; at: number } | null, now: Service[], at: number): History {
   const next: History = {}
+  const seconds = before ? (at - before.at) / 1000 : 0
+  const add = (key: string, old: Counted | undefined, is: Counted) => {
+    const samples = history[key] ?? []
+    next[key] = old && seconds > 0 ? [...samples, sampleOf(old, is, at, seconds)].slice(-MOST_SAMPLES) : samples
+  }
   for (const s of now) {
-    if (s.pid === null) continue
-    const samples = history[s.name] ?? []
-    const old = before?.services.find((o) => o.name === s.name && o.pid === s.pid)
-    const seconds = before ? (at - before.at) / 1000 : 0
-    if (!old || seconds <= 0) {
-      next[s.name] = samples
-      continue
+    const was = before?.services.find((o) => o.name === s.name)
+    // While the copies start again one by one, the others go on.
+    if (s.pid !== null || s.copies?.some((c) => c.pid !== null)) add(s.name, was?.pid === s.pid ? was : undefined, s)
+    for (const c of s.copies ?? []) {
+      const same = was?.copies?.find((o) => o.port === c.port && o.pid === c.pid)
+      if (c.pid !== null) add(copyKey(s.name, c.port), same, c)
+      // Its line has a gap there, and goes on once it runs again.
+      else if (history[copyKey(s.name, c.port)] && s.phase !== 'stopped') next[copyKey(s.name, c.port)] = history[copyKey(s.name, c.port)]!
     }
-    // Processes that a service started may end and take their share with them.
-    const each = (a: number, b: number) => Math.max(0, (b - a) / seconds)
-    const net = (a: number | null, b: number | null) => (a === null || b === null ? null : each(a, b))
-    next[s.name] = [...samples, {
-      at: at / 1000, cpu: each(old.cpu_ms, s.cpu_ms) / 10, memory: s.memory, read: each(old.disk_read, s.disk_read), write: each(old.disk_write, s.disk_write),
-      down: net(old.net_in, s.net_in), up: net(old.net_out, s.net_out),
-    }].slice(-MOST_SAMPLES)
   }
   return next
 }
 
-export const phaseText = (s: Service) =>
+/** The ports that all copies of a service listen on. A service that runs once has only its own. */
+export const copyPorts = (s: Pick<Service, 'ports' | 'copies'>) => (s.copies?.length ? s.copies.map((c) => c.port) : s.ports)
+export const MOST_COPIES = 8
+
+export const phaseText = (s: Pick<Service, 'phase' | 'retry_in_s'>) =>
   s.phase === 'waiting' ? (s.retry_in_s === null ? 'Waits for its turn' : s.retry_in_s ? `Starts again in ${s.retry_in_s} s` : 'Starts again') : { running: 'Running', stopped: 'Stopped', stopping: 'Stopping', failed: 'Failed' }[s.phase]
 
 /** The ports others can use, and the port inside if Stoker passes them on. */
@@ -159,10 +202,15 @@ export interface Draft {
   autostart: boolean
   memory: string
   stopSeconds: number
+  /** How often it runs, and the ports that further copies have already. */
+  times: number
+  copies: number[]
+  /** How visitors are shared between them. */
+  balance: Balance
 }
 
 export const newDraft = (user: string): Draft => ({
-  id: '', name: '', runner: 'node', entry: '', args: '', env: '', ports: '', forward: '', user, dir: '', restart: 'always', autostart: true, memory: '', stopSeconds: 10,
+  id: '', name: '', runner: 'node', entry: '', args: '', env: '', ports: '', forward: '', user, dir: '', restart: 'always', autostart: true, memory: '', stopSeconds: 10, times: 1, copies: [], balance: 'turns',
 })
 
 /** Splits as a shell does: spaces part words, quotes keep them together. Null if a quote stays open. */
@@ -252,20 +300,31 @@ export function configOf(d: Draft, taken: string[] = []): ServiceConfig | string
     const [from, to = ports[0]] = item.split(':').map(Number)
     if (to === undefined) return 'Fill in the port the service listens on, so traffic can be passed on to it.'
     if (!isPort(from!) || !isPort(to)) return 'A port is a number from 1 to 65535.'
-    if (ports.includes(from!)) return `Your app itself listens on port ${from}. Leave "Visitors use port" empty, then they reach it there.`
+    // The same port in and out: visitors reach the app itself, and nobody has to pass them on.
+    if (from === to && d.times === 1) continue
+    if (ports.includes(from!)) return d.times > 1 ? `Port ${from} can't be for visitors and for the first copy at once. Give the app another port.` : `Your app itself listens on port ${from}. Choose another port for visitors.`
     forward.push({ from: from!, to })
   }
+  if (d.times > 1 && ports.length !== 1) return 'Only an app with one port can run several times, as each copy gets a port of its own.'
+  const copies = d.copies.filter((p) => !ports.includes(p) && !forward.some((f) => f.from === p)).slice(0, d.times - 1)
   const memory = d.memory.trim() ? Number(d.memory) : null
   if (memory !== null && !(Number.isInteger(memory) && memory > 0)) return 'The memory limit is a whole number of MB.'
   const dir = d.dir.trim().replace(/(.)\/+$/, '$1')
   if (dir && !dir.startsWith('/')) return 'The folder needs a full path, starting with /.'
   return {
     name, title: title === name ? null : title, runner: d.runner, entry: d.entry.trim().replace(/^\.\//, ''), args, user: d.user, dir: dir || null, ports,
-    restart: d.restart, autostart: d.autostart, memory_limit_mb: memory, stop_seconds: d.stopSeconds, forward, env,
+    restart: d.restart, autostart: d.autostart, memory_limit_mb: memory, stop_seconds: d.stopSeconds, forward, env, ...(copies.length > 0 && { copies }),
   }
 }
 
-export const draftOf = (c: ServiceConfig): Draft => ({
+/** True if a running app needs no new start for the change. */
+export const sameRun = (a: ServiceConfig, b: ServiceConfig) => {
+  const run = ({ title: _, copies: _c, forward: _f, ...rest }: ServiceConfig) => JSON.stringify(Object.entries(rest).sort())
+  return run(a) === run(b)
+}
+
+export const draftOf = (c: ServiceConfig, balance: Balance = 'turns'): Draft => ({
+  times: 1 + (c.copies?.length ?? 0), copies: c.copies ?? [], balance,
   id: c.name, name: titleOf(c), runner: c.runner, entry: c.entry, args: joinWords(c.args), env: writeEnv(c.env ?? {}), ports: c.ports.join(', '),
   forward: (c.forward ?? []).map((f) => (f.to === c.ports[0] ? f.from : `${f.from}:${f.to}`)).join(', '),
   user: c.user, dir: c.dir ?? '', restart: c.restart, autostart: c.autostart, memory: c.memory_limit_mb ? String(c.memory_limit_mb) : '', stopSeconds: c.stop_seconds,

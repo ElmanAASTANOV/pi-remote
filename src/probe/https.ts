@@ -81,4 +81,4 @@ export function freePort(https: Https): number {
   const used = new Set([...https.addresses.map((a) => a.port), ...https.ports])
   return [443, 8443, 10_000, ...Array.from({ length: 90 }, (_, i) => 8444 + i)].find((p) => !used.has(p))!
 }
-export const daysLeft = (c: Certificate, now: number) => Math.floor((c.until - now) / 86_400_000)
+export const daysLeft = (c: Pick<Certificate, 'until'>, now: number) => Math.floor((c.until - now) / 86_400_000)

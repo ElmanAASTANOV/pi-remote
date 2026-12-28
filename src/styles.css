@@ -21,6 +21,8 @@
   --good: #2b7a4b;
   --chart1: #0085a1;
   --chart2: #c8602a;
+  /* For more lines than two. Tested side by side, in this order, for people who see fewer colours. */
+  --chart3: #6b4fc4; --chart4: #3f8f3a; --chart5: #c43d7d; --chart6: #a57a00; --chart7: #2f62c9; --chart8: #d0353a;
   --grid: #0000000f;
 }
 @media (prefers-color-scheme: dark) {
@@ -42,6 +44,7 @@
     --good: #7fd3a0;
     --chart1: #1fa7b8;
     --chart2: #d98445;
+    --chart3: #9a7ff0; --chart4: #5aa84f; --chart5: #e0609c; --chart6: #b99320; --chart7: #5b8def; --chart8: #e8656a;
     --grid: #ffffff14;
   }
 }
@@ -471,7 +474,7 @@ input[type=checkbox] { accent-color: var(--accent); margin: 0; }
 /* system monitor */
 .app-icon.monitor .plate { fill: #20313b; }
 .menubar button { font-variant-numeric: tabular-nums; }
-.tone1 { --c: var(--chart1); } .tone2 { --c: var(--chart2); }
+.tone1 { --c: var(--chart1); } .tone2 { --c: var(--chart2); } .tone3 { --c: var(--chart3); } .tone4 { --c: var(--chart4); } .tone5 { --c: var(--chart5); } .tone6 { --c: var(--chart6); } .tone7 { --c: var(--chart7); } .tone8 { --c: var(--chart8); }
 .split.monitor { container-type: inline-size; }
 .monitor .sidebar { width: calc(186 * var(--px)); gap: 3px; }
 .monitor .sidebar button { min-height: calc(38 * var(--px)); }

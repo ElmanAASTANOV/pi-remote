@@ -183,6 +183,9 @@ fn print_list(list: &List) {
         let memory = if s.pid.is_some() { format!("{:.1} MB", s.memory as f64 / 1048576.0) } else { "-".into() };
         let state = format!("{:?}", s.phase).to_lowercase();
         println!("{:<20} {:<9} {:<10} {:>8} {:>9} {:>8}  {}", s.name, state, s.user, s.uptime_s.map_or("-".into(), short), memory, s.restarts, ports.join(" "));
+        for c in &s.copies {
+            println!("{:<20} {:<9} {:<10} {:>8} {:>6.1} MB {:>8}  {}", format!("  {}.{}", s.name, c.port), format!("{:?}", c.phase).to_lowercase(), "", c.uptime_s.map_or("-".into(), short), c.memory as f64 / 1048576.0, c.restarts, c.port);
+        }
         if let Some(message) = &s.message {
             println!("{:<20} {message}", "");
         }

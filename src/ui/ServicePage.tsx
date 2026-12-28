@@ -1,12 +1,17 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { bytes, percent, rate } from '../format'
-import { configOf, doorsOf, draftOf, shortSpan, titleOf, type Draft, type Sample, type Service } from '../probe/services'
-import { change, chooseFiles, configFor, goTo, openWeb, portTrouble, replaceFiles, saveChanges, sizeOf, stopSending, useServices, webAddress } from '../services'
+import { addressesOf, askToRemoveFlue, knowsFlue, loadFlue, openSite, useFlue } from '../flue'
+import { FLUE, waysTo } from '../probe/flue'
+import { configOf, copyKey, copyPorts, draftOf, sameRun, shortSpan, titleOf, type Draft, type Sample, type Service } from '../probe/services'
+import { change, chooseFiles, goTo, openUrl, portTrouble, replaceFiles, saveChanges, setupOf, sizeOf, stopSending, useServices, webAddress } from '../services'
 import { loadHttps, openPage, setHttps, useHttps } from '../https'
+import { goToPage } from '../manager'
+import { FlueSign, FlueUpdate } from './FlueSign'
 import { showMenu, useApp } from '../store'
-import { Chart, type Series } from './Chart'
+import { Chart, type Series, type Tone } from './Chart'
 import { Icon } from './icons'
 import { Choice } from './Monitor'
+import { CopiesNow, toneOf } from './ServiceCopies'
 import { Cards, ParcelView, Sending } from './ServiceForm'
 import { OtherWays, Reach } from './ServiceReach'
 import { Controls, LiveLog, menuFor, openFolder, Phase, RUNNERS, RunnerTile } from './ServiceParts'
@@ -18,34 +23,53 @@ const NONE: Sample[] = []
 export function ServicePage({ service: s }: { service: Service }) {
   const [tab, setTab] = useState<'now' | 'settings'>('now')
   const { parcel, looking } = useServices()
-  const samples = useServices((x) => x.history[s.name]) ?? NONE
+  const history = useServices((x) => x.history)
+  const copies = (s.copies?.length ?? 0) > 1 ? s.copies! : []
+  // The app looks after Flue itself: its files, its updates, and its settings on the page Web.
+  const own = s.name === FLUE
+  // A copy may go while it is chosen.
+  const [picked, setPicked] = useState<number[]>([])
+  const chosen = copies.filter((c) => picked.includes(c.port)).map((c) => c.port)
+  const [logged, setLogged] = useState(0)
+  const at = Math.max(0, copies.findIndex((c) => c.port === logged))
+  // Stoker calls the first copy by the name of the service alone.
+  const log = at === 0 ? s.name : copyKey(s.name, copies[at]!.port)
+  function choose(ports: number[]) {
+    const added = ports.find((p) => !chosen.includes(p))
+    if (added) setLogged(added)
+    setPicked(ports)
+  }
+  const lines = copies.flatMap((c, i) => (chosen.includes(c.port) ? [{ name: `port ${c.port}`, tone: toneOf(i), samples: history[copyKey(s.name, c.port)] ?? NONE, on: c.pid !== null }] : []))
   return (
     <div className="sm-page one">
       <header className={`sm-hero is-${s.phase}`}>
         <div className="sm-hero-top">
           <button className="sm-dots" title="All services" aria-label="All services" onClick={() => goTo({ at: 'list' })}><Icon name="back" size={17} /></button>
-          <RunnerTile runner={s.runner} size={50} />
+          {own ? <span className="fl-tile"><FlueSign size={28} /></span> : <RunnerTile runner={s.runner} size={50} />}
           <div>
             <h2>{titleOf(s)}</h2>
-            <p><Phase service={s} />{s.uptime_s !== null && <> for {shortSpan(s.uptime_s)}</>} · {RUNNERS[s.runner].name} as {s.user}{s.restarts > 0 && ` · ${s.restarts} ${s.restarts === 1 ? 'restart' : 'restarts'}`}</p>
+            <p><Phase service={s} />{s.uptime_s !== null && <> for {shortSpan(s.uptime_s)}</>} · {RUNNERS[s.runner].name} as {s.user}{(s.copies?.length ?? 0) > 1 && ` · ${s.copies!.length} copies`}{s.restarts > 0 && ` · ${s.restarts} ${s.restarts === 1 ? 'restart' : 'restarts'}`}</p>
           </div>
           <Controls service={s} words />
-          <button className="sm-dots" title="More" aria-label="More" onClick={(e) => showMenu(e, menuFor(s).slice(-1))}><Icon name="dots" size={17} /></button>
+          <button className="sm-dots" title="More" aria-label="More" onClick={(e) => showMenu(e, own ? [{ label: 'Remove Flue from the device…', run: () => void askToRemoveFlue() }] : menuFor(s).slice(-1))}><Icon name="dots" size={17} /></button>
         </div>
         <Addresses service={s} />
       </header>
       {s.message && s.phase !== 'running' && <p className="sm-strip bad"><Icon name="warning" size={16} /><span>{s.message}</span></p>}
       {s.changed && <p className="sm-strip"><Icon name="gear" size={16} /><span>It still runs with the old settings.</span><button onClick={() => void change(s, 'restart')}>Restart now</button></p>}
+      {own && <FlueUpdate />}
       {parcel ? <NewFiles service={s} /> : (
         <>
           <div className="sm-bar">
-            <Choice label="Show" value={tab} options={[{ value: 'now', name: 'Overview' }, { value: 'settings', name: 'Settings' }]} onChange={setTab} />
+            {own ? <button className="pill" onClick={() => goToPage('web')}><Icon name="network" size={15} /> Show its addresses</button> : <Choice label="Show" value={tab} options={[{ value: 'now', name: 'Overview' }, { value: 'settings', name: 'Settings' }]} onChange={setTab} />}
             <i />
             <Size service={s} />
             <button className="pill" onClick={() => openFolder(s)}><Icon name="folder" size={15} /> Open folder</button>
-            <button className="pill" disabled={looking} onClick={chooseFiles}><Icon name="upload" size={15} /> {looking ? 'Looking…' : 'Upload new version'}</button>
+            {!own && <button className="pill" disabled={looking} onClick={chooseFiles}><Icon name="upload" size={15} /> {looking ? 'Looking…' : 'Upload new version'}</button>}
           </div>
-          {tab === 'now' ? <><Charts samples={samples} on={s.pid !== null} /><LiveLog service={s} /></> : <Settings service={s} />}
+          {tab === 'now' ? <><CopiesNow service={s} chosen={chosen} choose={choose} />
+            {lines.length ? <CopyCharts lines={lines} /> : <Charts samples={history[s.name] ?? NONE} on={s.pid !== null || copies.some((c) => c.pid !== null)} />}
+            <LiveLog key={log} service={{ name: log, mine: s.mine }} tools={copies.length > 0 && <select aria-label="Whose log" value={copies[at]!.port} onChange={(e) => setLogged(Number(e.target.value))}>{copies.map((c) => <option key={c.port} value={c.port}>port {c.port}</option>)}</select>} /></> : <Settings service={s} />}
         </>
       )}
     </div>
@@ -54,24 +78,27 @@ export function ServicePage({ service: s }: { service: Service }) {
 
 /** Where to reach it from any computer in the network. */
 function Addresses({ service: s }: { service: Service }) {
-  const doors = doorsOf(s)
+  const { flue, settings } = useFlue()
   const { facts, busy } = useHttps()
   // Asked for once per visit to a device.
   useEffect(() => { if (!useHttps.getState().facts) void loadHttps() }, [])
+  useEffect(() => { if (knowsFlue()) void loadFlue() }, [s.name])
+  const named = settings ? waysTo(settings, copyPorts(s)).some((w) => w.at === 'site' && w.site.host !== '*') : false
   return (
     <ul className="sm-links">
-      {doors.map(({ port, inside }) => {
-        const url = webAddress(port)
-        return (
-          <li key={port}>
-            <Icon name="network" size={15} />
-            <button className="url" title={s.pid === null ? 'Start the service to open it' : 'Open in the browser'} disabled={s.pid === null} onClick={() => openWeb(port)}>{url}</button>
-            <Copy text={url} />
-            {inside !== null && <small>goes to port {inside}</small>}
-            <Reach port={port} />
-          </li>
-        )
-      })}
+      {addressesOf(s, settings, webAddress).map(({ key, url, port, inside, way }) => (
+        <li key={key} className={url.startsWith('https') ? 'ht-link' : ''}>
+          <Icon name={url.startsWith('https') ? 'lock' : 'network'} size={15} />
+          <button className="url" title={s.pid === null ? 'Start the service to open it' : 'Open in the browser'} disabled={s.pid === null} onClick={() => openUrl(url)}>{url}</button>
+          <Copy text={url} />
+          {way?.at === 'site' && <button className="copy" title="Change this address" aria-label={`Change ${url}`} onClick={() => void openSite({ host: way.site.host })}><Icon name="edit" size={14} /></button>}
+          {inside !== null && <small>{(s.copies?.length ?? 0) > 1 && way ? `goes to ${s.copies!.length} copies` : `goes to port ${inside}`}</small>}
+          {(!way || way.at === 'port') && <Reach port={port} />}
+        </li>
+      ))}
+      {knowsFlue() && flue && s.ports.length > 0 && !named && (
+        <li className="ht-add"><button title="A name such as weather.local instead of a number" onClick={() => void openSite({ host: null, app: s.name })}><Icon name="network" size={14} /> Give it a web address</button></li>
+      )}
       {facts?.name && s.ports.map((port) => {
         const safe = facts.addresses.find((a) => a.to === port)
         return safe ? (
@@ -97,31 +124,71 @@ function Size({ service: s }: { service: Service }) {
   return size === null ? null : <small>{bytes(size)} of files</small>
 }
 
+/** A short history fills the chart too. It grows to two minutes. */
+function rangeOf(times: number[]) {
+  const known = (times.at(-1) ?? 0) - (times[0] ?? 0)
+  return known <= 30 ? 30 : known <= 60 ? 60 : 120
+}
+
+const Use = ({ title, about, value, note, series, times, format, atLeast }: { title: string; about?: string; value: string; note: ReactNode; series: Series[]; times: number[]; format: (n: number) => string; atLeast: number }) => (
+  <section className="sm-chart" title={about}>
+    <header><h3>{title}</h3><b>{value}</b></header>
+    <p>{note}</p>
+    <Chart label={title} series={series} times={times} range={rangeOf(times)} height={62} format={format} atLeast={atLeast} />
+  </section>
+)
+const NoNetwork = () => <section className="sm-chart"><header><h3>Network</h3><b>–</b></header><p>This device can't count it for one service.</p></section>
+const Key = ({ tone, dash = false, children }: { tone: Tone; dash?: boolean; children: ReactNode }) => <span><i className={`tone${tone}${dash ? ' dash' : ''}`} />{children}</span>
+const memoryText = (n: number) => bytes(n, 1024)
+
 function Charts({ samples, on }: { samples: Sample[]; on: boolean }) {
   const total = useApp((s) => s.info!.memory?.total)
   const last = samples.at(-1)
   const times = samples.map((s) => s.at)
-  // A short history fills the chart too. It grows to two minutes.
-  const known = (times.at(-1) ?? 0) - (times[0] ?? 0)
-  const range = known <= 30 ? 30 : known <= 60 ? 60 : 120
   const one = (name: string, of: (s: Sample) => number): Series[] => [{ name, tone: 1, values: samples.map(of) }]
   const two = (a: string, ofA: (s: Sample) => number, b: string, ofB: (s: Sample) => number): Series[] => [{ name: a, tone: 1, values: samples.map(ofA) }, { name: b, tone: 2, values: samples.map(ofB) }]
-  const card = (title: string, value: string | null, note: ReactNode, series: Series[], format: (n: number) => string, atLeast: number) => (
-    <section className="sm-chart">
-      <header><h3>{title}</h3><b>{on ? (value ?? '…') : '–'}</b></header>
-      <p>{on && last ? note : on ? 'Collecting…' : 'It does not run'}</p>
-      <Chart label={title} series={series} times={times} range={range} height={62} format={format} atLeast={atLeast} />
-    </section>
-  )
-  const key = (tone: 1 | 2, text: string) => <span><i className={`tone${tone}`} />{text}</span>
-  const counted = !last || last.down !== null
+  const card = (title: string, value: string | null, note: ReactNode, series: Series[], format: (n: number) => string, atLeast: number) =>
+    <Use title={title} value={on ? (value ?? '…') : '–'} note={on && last ? note : on ? 'Collecting…' : 'It does not run'} series={series} times={times} format={format} atLeast={atLeast} />
   return (
     <div className="sm-charts">
       {card('CPU', last ? percent(last.cpu) : null, 'of one core', one('CPU', (s) => s.cpu), percent, 5)}
-      {card('Memory', last ? bytes(last.memory, 1024) : null, total && last ? `${percent((last.memory / total) * 100)} of the Pi` : '', one('Memory', (s) => s.memory), (n) => bytes(n, 1024), 1024 ** 2)}
-      {counted ? card('Network', last ? rate(last.down! + last.up!) : null, last && <>{key(1, `${rate(last.down!)} in`)}{key(2, `${rate(last.up!)} out`)}</>, two('in', (s) => s.down ?? 0, 'out', (s) => s.up ?? 0), rate, 1000)
-        : <section className="sm-chart"><header><h3>Network</h3><b>–</b></header><p>This device can't count it for one service.</p></section>}
-      {card('Disk', last ? rate(last.read + last.write) : null, last && <>{key(1, `${rate(last.read)} read`)}{key(2, `${rate(last.write)} written`)}</>, two('read', (s) => s.read, 'written', (s) => s.write), rate, 1000)}
+      {card('Memory', last ? memoryText(last.memory) : null, total && last ? `${percent((last.memory / total) * 100)} of the Pi` : '', one('Memory', (s) => s.memory), memoryText, 1024 ** 2)}
+      {!last || last.down !== null ? card('Network', last ? rate(last.down! + last.up!) : null, last && <><Key tone={1}>{rate(last.down!)} in</Key><Key tone={2}>{rate(last.up!)} out</Key></>, two('in', (s) => s.down ?? 0, 'out', (s) => s.up ?? 0), rate, 1000) : <NoNetwork />}
+      {card('Disk', last ? rate(last.read + last.write) : null, last && <><Key tone={1}>{rate(last.read)} read</Key><Key tone={2}>{rate(last.write)} write</Key></>, two('read', (s) => s.read, 'write', (s) => s.write), rate, 1000)}
+    </div>
+  )
+}
+
+interface Line { name: string; tone: Tone; samples: Sample[]; on: boolean }
+
+/** The same for the copies that are chosen, each in its colour. One alone still shows both ways of the network and the disk. */
+function CopyCharts({ lines }: { lines: Line[] }) {
+  // All were read at the same moments, but one that started again misses some of them.
+  const times = [...new Set(lines.flatMap((l) => l.samples.map((s) => s.at)))].sort((a, b) => a - b)
+  const byTime = lines.map((l) => new Map(l.samples.map((s) => [s.at, s])))
+  const newest = byTime.map((m, i) => (lines[i]!.on ? m.get(times.at(-1)!) : undefined))
+  const some = newest.some(Boolean)
+  const alone = lines.length === 1
+  const wait = lines.some((l) => l.on) ? 'Collecting…' : alone ? 'It does not run' : 'They do not run'
+  const series = (of: (s: Sample) => number, name?: string, dash = false): Series[] =>
+    lines.map((l, i) => ({ name: name ?? l.name, tone: l.tone, dash, values: times.map((t) => { const s = byTime[i]!.get(t); return s ? of(s) : null }) }))
+  const card = (title: string, of: (s: Sample) => number, format: (n: number) => string, atLeast: number, ways?: [string, (s: Sample) => number][]) => {
+    const both = alone && ways
+    const mine = newest[0]
+    return (
+      <Use title={title} about={ways && !alone ? `${ways[0]![0]} and ${ways[1]![0]} together` : undefined} value={some ? format(newest.reduce((n, s) => n + (s ? of(s) : 0), 0)) : '–'} times={times} format={format} atLeast={atLeast}
+        series={both ? ways.flatMap(([name, way], i) => series(way, name, i === 1)) : series(of)}
+        note={!some ? wait : both ? ways.map(([name, way], i) => <Key key={name} tone={lines[0]!.tone} dash={i === 1}>{format(way(mine!))} {name}</Key>)
+          : alone ? lines[0]!.name : newest.map((s, i) => <Key key={lines[i]!.name} tone={lines[i]!.tone}>{s ? format(of(s)) : '–'}</Key>)} />
+    )
+  }
+  const counted = lines.every((l) => l.samples.every((s) => s.down !== null))
+  return (
+    <div className="sm-charts">
+      {card('CPU', (s) => s.cpu, percent, 5)}
+      {card('Memory', (s) => s.memory, memoryText, 1024 ** 2)}
+      {counted ? card('Network', (s) => s.down! + s.up!, rate, 1000, [['in', (s) => s.down!], ['out', (s) => s.up!]]) : <NoNetwork />}
+      {card('Disk', (s) => s.read + s.write, rate, 1000, [['read', (s) => s.read], ['write', (s) => s.write]])}
     </div>
   )
 }
@@ -133,7 +200,7 @@ function Settings({ service: s }: { service: Service }) {
   const [busy, setBusy] = useState(false)
   useEffect(() => {
     let current = true
-    configFor(s).then((c) => { if (current) { setDraft(draftOf(c)); setBefore(JSON.stringify(draftOf(c))) } }, (e: unknown) => current && setProblem(String((e as { message?: string }).message ?? e)))
+    setupOf(s).then(({ config, balance }) => { if (current) { const d = draftOf(config, balance); setDraft(d); setBefore(JSON.stringify(d)) } }, (e: unknown) => current && setProblem(String((e as { message?: string }).message ?? e)))
     return () => void (current = false)
     // Read once. A new list every two seconds must not undo what you type.
   }, [s.name, s.mine])
@@ -143,22 +210,30 @@ function Settings({ service: s }: { service: Service }) {
     if (typeof config === 'string') return setProblem(config)
     setBusy(true)
     // Saved for later, a port may still be in use now.
-    const refused = (restart && (await portTrouble(config))) || (await saveChanges(s, config, restart))
+    const refused = (restart && (await portTrouble(config))) || (await saveChanges(s, config, restart, { times: draft!.times, balance: draft!.balance }))
     setProblem(refused)
-    if (!refused) setBefore(JSON.stringify(draft))
+    if (!refused) {
+      // New copies have their ports now.
+      const { config: now, balance } = await setupOf(s)
+      const d = draftOf(now, balance)
+      setDraft(d)
+      setBefore(JSON.stringify(d))
+    }
     setBusy(false)
   }
   const same = JSON.stringify(draft) === before
-  const onlyName = !same && JSON.stringify({ ...draft, name: JSON.parse(before).name }) === before
+  // A new name, more copies or another way in need no new start.
+  const [old, now] = [configOf(JSON.parse(before) as Draft), configOf(draft)]
+  const live = !same && typeof old !== 'string' && typeof now !== 'string' && sameRun(old, now)
   return (
-    <form className="sm-form" onSubmit={(e) => { e.preventDefault(); void save(!onlyName) }}>
+    <form className="sm-form" onSubmit={(e) => { e.preventDefault(); void save(!live) }}>
       <Cards draft={draft} set={(part) => { setProblem(null); setDraft({ ...draft, ...part }) }} fixed entries={[]} />
       {(!same || problem) && (
         <footer className="sm-end">
           <p role="alert" className={problem ? 'bad' : ''}>{problem ?? 'You changed the settings.'}</p>
           <button type="button" className="pill" disabled={busy} onClick={() => setDraft(JSON.parse(before))}>Undo</button>
-          {!onlyName && <button type="button" className="pill" disabled={busy} onClick={() => void save(false)}>Save for later</button>}
-          <button className="sm-go" disabled={busy}>{busy ? 'Saving…' : onlyName ? 'Save' : s.pid === null ? 'Save and start' : 'Save and restart'}</button>
+          {!live && <button type="button" className="pill" disabled={busy} onClick={() => void save(false)}>Save for later</button>}
+          <button className="sm-go" disabled={busy}>{busy ? 'Saving…' : live ? 'Save' : s.pid === null ? 'Save and start' : 'Save and restart'}</button>
         </footer>
       )}
     </form>

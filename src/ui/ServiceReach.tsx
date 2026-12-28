@@ -1,7 +1,9 @@
 import { useEffect } from 'react'
 import { askToStart, flipPort, hasFirewall, loadFirewall, setOut, setPorts, useFirewall } from '../firewall'
 import { doorsIn, PLACES, placesOf, toggled, whoIn, type Firewall, type Place, type Way } from '../probe/firewall'
-import type { Service } from '../probe/services'
+import { useFlue } from '../flue'
+import { waysTo } from '../probe/flue'
+import { copyPorts, type Service } from '../probe/services'
 import { openSettings } from '../store'
 import { Icon } from './icons'
 import { PLACE_SIGNS } from './settings/FirewallParts'
@@ -14,7 +16,7 @@ export function useWall(again: unknown = null) {
   return firewall && !firewall.other ? firewall : null
 }
 
-/** Asks who may use the port of a new service, and if it may go out itself. `inner` is the port behind it, if Stoker passes visitors on. */
+/** Asks who may use the port of a new service, and if it may go out itself. `inner` is the port behind it, if something passes visitors on. */
 export function AskReach({ port, inner, open, set, out, setOut }: { port: number; inner: number | null; open: Place[]; set: (open: Place[]) => void; out: boolean; setOut: (to: boolean) => void }) {
   const f = useWall()
   if (!f) return null
@@ -59,16 +61,17 @@ export function Reach({ port }: { port: number }) {
   return <Buttons f={f} way="in" name={`Who may use port ${port}`} open={door.open} flip={(p, to) => flipPort(port, p, to)} />
 }
 
-/** Where a service may go, and a port behind a forward if others can still get to it past Stoker. */
+/** Where a service may go, and a port behind a forward if others can still get to it past the front door. */
 export function OtherWays({ service: s }: { service: Service }) {
   const f = useWall(s.pid)
   const app = f?.on && f.apps.find((a) => a.service === s.name)
+  const settings = useFlue((x) => x.settings)
   if (!app) return null
+  const behind = [...new Set([...s.forward.map((x) => x.to), ...(settings ? copyPorts(s).filter((p) => waysTo(settings, [p]).length > 0) : [])])]
+  const spare = behind.filter((p) => app.doors.some((d) => d.port === p && d.open.length > 0))
   return (
     <>
-      {s.forward.filter((x) => app.doors.some((d) => d.port === x.to && d.open.length > 0)).map((x) => (
-        <li key={x.to} className="fw-extra"><Icon name="warning" size={15} /><span>Port {x.to} is open too</span><button className="pill" onClick={() => void setPorts([{ port: x.to, open: [] }])}>Close it</button></li>
-      ))}
+      {spare.length > 0 && <li className="fw-extra"><Icon name="warning" size={15} /><span>{spare.length === 1 ? `Port ${spare[0]} is open too` : `Ports ${spare.join(', ')} are open too`}</span><button className="pill" onClick={() => void setPorts(spare.map((port) => ({ port, open: [] })))}>{spare.length === 1 ? 'Close it' : 'Close them'}</button></li>}
       {app.out && <li><Icon name="leave" size={15} /><span>May go out to</span><Buttons f={f} way="out" name="May go out to" open={app.out} flip={(p, to) => void setOut(app.group!, toggled(app.out!, p, to))} /></li>}
     </>
   )
