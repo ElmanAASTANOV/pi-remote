@@ -3,7 +3,7 @@ import { create } from 'zustand'
 import { newUpload } from './actions'
 import { backend, newWatch, toSshError, type FlueState, type HomeTrust } from './backend'
 import { chooseHere } from './choose'
-import { guard, refused } from './guard'
+import { guard, refused, THINK } from './guard'
 import { hasFirewall, loadFirewall, setPorts as setDoors, useFirewall } from './firewall'
 import { goToPage } from './manager'
 import { useMonitor } from './monitor'
@@ -566,10 +566,10 @@ export async function askToRemoveFlue() {
     'Your apps keep running.',
   ]
   const go = async (everything: boolean) => {
-    const sure = await guard({
-      title: everything ? 'Remove Flue and all it knows?' : 'Remove Flue?', button: everything ? 'Delete all of it' : 'Remove Flue', ...(everything && { type: 'delete' }),
-      points: [...points, everything ? 'Settings, certificates and API keys are gone for good.' : 'Settings and certificates stay on the device for the next time.'],
-    })
+    // What nobody can bring back asks once more.
+    const sure = everything
+      ? await guard({ title: 'Remove Flue and all it knows?', button: 'Delete all of it', type: 'delete', points: [...points, 'Settings, certificates and API keys are gone for good.'] })
+      : await askForAdmin()
     if (!sure) return
     leaveFlue()
     step('remove', 'Removing Flue')
@@ -594,8 +594,8 @@ export async function askToRemoveFlue() {
   }
   ask({
     title: 'Remove Flue from the device?',
-    text: 'You can keep its settings and certificates for later. Websites in folders and your apps stay in any case.',
-    answers: [{ label: 'Delete all of it', run: () => void go(true) }, { label: 'Remove, keep settings', run: () => void go(false) }, { label: 'Cancel' }],
+    text: `${points.join(' ')} The folders of your websites stay, and you can keep the settings and certificates for later.`,
+    answers: [{ label: 'Delete all of it', wait: THINK, run: () => void go(true) }, { label: 'Remove, keep settings', wait: THINK, run: () => void go(false) }, { label: 'Cancel' }],
   })
 }
 
