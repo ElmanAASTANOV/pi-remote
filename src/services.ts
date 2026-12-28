@@ -6,11 +6,11 @@ import { chooseHere } from './choose'
 import { joinPath } from './files'
 import { openFor, useFirewall } from './firewall'
 import { forgetApp, hasFlue, knowsFlue, loadFlue, saveFlue, useFlue } from './flue'
-import { guard } from './guard'
+import { guard, THINK } from './guard'
 import { useMonitor } from './monitor'
 import { balanceOf, FLUE, holderIn, moveApp, portsOf, setPorts, setSite, addressOf, type Balance, type FlueSettings } from './probe/flue'
 import { addReading, copyPorts, sameRun, APPS_FOLDER, folderOf, titleOf, type History, type Parcel, type PortUse, type Service, type ServiceConfig, type ServiceList } from './probe/services'
-import { ask, onDevice, openApp, tell, useApp, type Upload } from './store'
+import { ask, askForAdmin, onDevice, openApp, tell, useApp, type Upload } from './store'
 
 const TRY_AGAIN = 4000
 
@@ -145,21 +145,17 @@ export function askToRemoveStoker() {
     set({ doing: null })
     void openServices()
   }
+  // What nobody can bring back asks once more.
   const sure = async (everything: boolean) => {
-    if (await guard({
-      title: everything ? 'Remove Stoker and all apps?' : 'Remove Stoker?',
-      button: everything ? 'Delete all of it' : 'Remove Stoker',
-      ...(everything && count > 0 && { type: 'delete' }),
-      points: [
-        ...(count ? [`${count === 1 ? 'Your app stops' : `All ${count} apps stop`}, and nothing starts them again.`] : []),
-        everything ? 'Settings, logs and files of the apps are gone for good.' : 'Settings, logs and files stay on the device for later.',
-      ],
-    })) await go(everything)
+    if (everything ? await guard({
+      title: 'Remove Stoker and all apps?', button: 'Delete all of it', ...(count > 0 && { type: 'delete' }),
+      points: [...(count ? [`${count === 1 ? 'Your app stops' : `All ${count} apps stop`}, and nothing starts them again.`] : []), 'Settings, logs and files of the apps are gone for good.'],
+    }) : await askForAdmin()) await go(everything)
   }
   ask({
     title: 'Remove Stoker from the device?',
     text: `${count ? `${count === 1 ? 'The service stops' : `All ${count} services stop`}. ` : ''}You can keep the settings, logs and files of the services for later. If you delete them, they are gone for good.`,
-    answers: [{ label: 'Remove and delete all', run: () => void sure(true) }, { label: 'Remove, keep files', run: () => void sure(false) }, { label: 'Cancel' }],
+    answers: [{ label: 'Remove and delete all', wait: THINK, run: () => void sure(true) }, { label: 'Remove, keep files', wait: THINK, run: () => void sure(false) }, { label: 'Cancel' }],
   })
 }
 
