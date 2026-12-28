@@ -7,6 +7,7 @@ import { askForAdmin } from '../../src/people'
 import * as power from '../../src/power'
 import { askToDelete as deleteService } from '../../src/services'
 import { useApp } from '../../src/store'
+import * as vpn from '../../src/vpn'
 import * as wifi from '../../src/wifi'
 import { showTab } from './nav'
 
@@ -26,6 +27,7 @@ export const askToTurnBluetoothOff = slow(askToTurnOff)
 export const askToDeleteBackup = slow(deleteBackup)
 export const askToDeleteService = slow(deleteService)
 export const changeAdmin = slow(askForAdmin)
+export const askToRemoveVpn = slow(vpn.askToRemove)
 export const letIn = slow(firewall.careful)
 export const flipPort = slow(firewall.flipPort)
 export const setFresh = slow(firewall.setFresh)

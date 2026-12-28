@@ -1,31 +1,11 @@
 import { useEffect } from 'react'
-import { connected, isForeign, KINDS, type Vpn, type VpnKind, type Vpns } from '../../probe/vpn'
-import { span } from '../../format'
+import { connected, isForeign, KINDS, type Vpn, type Vpns } from '../../probe/vpn'
 import { showMenu } from '../../store'
 import { COMPUTER } from '../../system'
-import { askToRemove, connect, disconnect, loadVpns, openLink, setAuto, signIn, useVpn, type VpnChange } from '../../vpn'
-import { Icon, type IconName } from '../icons'
+import { askToRemove, connect, disconnect, loadVpns, openLink, setAuto, signIn, useVpn } from '../../vpn'
+import { canSwitch, factsOf, isOn, listOf, mainOf, missing as missingIn, sayState, sayWay, SIGNS, sorted } from '../../vpnWords'
+import { Icon } from '../icons'
 import { Copy, Page, Switch } from './parts'
-
-export const SIGNS: Record<VpnKind, IconName> = { wireguard: 'vpn', openvpn: 'vpn', tailscale: 'mesh', zerotier: 'mesh', other: 'network' }
-const DOING: Record<VpnChange, string> = { up: 'Connecting…', down: 'Disconnecting…', auto: 'Saving…', manual: 'Saving…', remove: 'Removing…', signIn: 'Asking Tailscale…' }
-
-/** How it is, in a few words. */
-export function sayState(v: Vpn, doing?: VpnChange | null): string {
-  if (doing) return DOING[doing]
-  switch (v.state) {
-    case 'on': return v.silent ? 'On, but no answer from the server yet' : 'Connected'
-    case 'starting': return 'Connecting…'
-    case 'failed': return v.kind === 'zerotier' ? 'The network was not found' : 'The last try failed'
-    case 'stopped': return 'Its service does not run'
-    case 'signIn': return 'Not signed in'
-    case 'waiting': return 'Waits until the owner of the network lets the device in'
-    case 'off': return 'Not connected'
-  }
-}
-export const isOn = (v: Vpn) => v.state === 'on' || v.state === 'starting' || v.state === 'waiting'
-/** ZeroTier has no switch of its own: the device is in the network or not. */
-export const canSwitch = (v: Vpn) => !isForeign(v) && v.kind !== 'zerotier' && v.state !== 'signIn' && v.state !== 'waiting'
 
 /** The VPNs of the device and the networks it is in. This is about the device, not about this computer. */
 export function VpnPage() {
@@ -37,8 +17,7 @@ export function VpnPage() {
     return () => clearInterval(timer)
   }, [link])
   const on = connected(vpns)
-  const own = vpns?.all.filter((v) => v.kind === 'wireguard' || v.kind === 'openvpn' || v.kind === 'other') ?? []
-  const nets = vpns?.all.filter((v) => !own.includes(v)) ?? []
+  const { own, nets } = sorted(vpns)
   return (
     <Page icon="vpn" tint="green" title="VPN"
       about={!vpns ? 'Reading…' : on.length === 0 ? 'Not connected' : `Connected to ${on.length === 1 ? on[0]!.name : `${on.length} networks`}`}
@@ -59,7 +38,7 @@ export function VpnPage() {
 /** The way from the device through the tunnel. */
 function Hero({ on }: { on: Vpn[] }) {
   const busy = useVpn((s) => s.busy)
-  const first = on.find((v) => v.all) ?? on[0]
+  const first = mainOf(on)
   const next = useVpn((s) => (busy?.what === 'up' ? s.vpns?.all.find((v) => v.id === busy.id) : undefined))
   const working = !!next
   return (
@@ -71,7 +50,7 @@ function Hero({ on }: { on: Vpn[] }) {
         <small>{next ? KINDS[next.kind] : first ? KINDS[first.kind] : 'VPN'}{!next && first?.card && <> <span className="card-name">{first.card}</span></>}</small>
         <h3>{next ? `Connecting ${next.name}…` : first ? first.name : 'Not connected'}</h3>
         {working ? <p>If this {COMPUTER} can’t reach the device any more, the device disconnects again by itself.</p>
-          : first ? <p>{first.silent ? 'It is on, but the server has not answered yet.' : first.all ? 'All that the device sends to the internet goes through it.' : 'Only what is meant for this network goes through it.'}</p>
+          : first ? <p>{sayWay(first)}</p>
             : <p>The device goes straight to the internet.</p>}
         {first && !working && (first.addresses.length > 0 || on.length > 1) && (
           <p className="chips">{first.addresses.slice(0, 1).map((a) => <span key={a}>{a}<Copy text={a} /></span>)}{on.filter((v) => v !== first).map((v) => <span key={v.id}><Icon name={SIGNS[v.kind]} size={12} /> {v.name}</span>)}</p>
@@ -87,7 +66,6 @@ function Line({ vpn: v }: { vpn: Vpn }) {
   const busy = useVpn((s) => s.busy)
   const doing = busy?.id === v.id ? busy.what : null
   const good = v.state === 'on' && !v.silent && !doing
-  const facts = [KINDS[v.kind] !== v.name && KINDS[v.kind], v.kind === 'zerotier' && v.network !== v.name ? v.network : v.kind === 'tailscale' ? v.network : null, v.server, v.heard !== null && `heard ${v.heard < 5 ? 'just now' : `${span(v.heard * 1000)} ago`}`].filter(Boolean)
   const settings = !isForeign(v) && v.state !== 'signIn'
   return (
     <li>
@@ -95,7 +73,7 @@ function Line({ vpn: v }: { vpn: Vpn }) {
       <span className="net-text">
         <b>{v.name}</b>
         <small className={good ? 'vp-good' : v.state === 'failed' || v.silent ? 'vp-bad' : undefined}>{sayState(v, doing)}{v.via && `, this ${COMPUTER} comes in here`}</small>
-        <small>{facts.join(', ')}</small>
+        <small>{factsOf(v)}</small>
       </span>
       {v.auto && <small className="tag" title="The device connects it at each start">at start</small>}
       {isForeign(v) && <small className="tag" title="Another program on the device looks after it">only to see</small>}
@@ -120,20 +98,13 @@ const SignIn = ({ link }: { link: string }) => (
   </section>
 )
 
-const PROGRAMS = [
-  { program: 'wg-quick', name: 'WireGuard', line: 'sudo apt install wireguard-tools' },
-  { program: 'openvpn', name: 'OpenVPN', line: 'sudo apt install openvpn' },
-  { program: 'tailscale', name: 'Tailscale', line: 'curl -fsSL https://tailscale.com/install.sh | sh' },
-  { program: 'zerotier-cli', name: 'ZeroTier', line: 'curl -s https://install.zerotier.com | sudo bash' },
-] as const
-
-/** What the device could do with one more program. NetworkManager does WireGuard without one. */
+/** How to get the programs the device lacks. */
 function Missing({ vpns }: { vpns: Vpns }) {
-  const missing = PROGRAMS.filter((p) => !vpns.has.includes(p.program) && !(p.program === 'wg-quick' && vpns.has.includes('nmcli')))
+  const missing = missingIn(vpns)
   if (missing.length === 0) return null
   return (
     <details className="vp-missing">
-      <summary>Use {new Intl.ListFormat('en', { type: 'disjunction' }).format(missing.map((m) => m.name))} too</summary>
+      <summary>Use {listOf(missing.map((m) => m.name))} too</summary>
       <p className="hint">The device lacks the program for {missing.length === 1 ? 'it' : 'these'}. Type the line in the Terminal:</p>
       <ul>{missing.map((m) => <li key={m.name}><b>{m.name}</b><code>{m.line}</code><Copy text={m.line} /></li>)}</ul>
     </details>

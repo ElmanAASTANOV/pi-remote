@@ -1,8 +1,11 @@
 /** All that has no place of its own at the bottom, in groups. */
 import { useMonitor } from '../../src/monitor'
+import { useMe } from '../../src/people'
+import { connected } from '../../src/probe/vpn'
 import { leaveDevice, useApp } from '../../src/store'
+import { Avatar } from '../../src/ui/Avatar'
 import type { IconName } from '../../src/ui/icons'
-import { BoardView } from '../../src/ui/BoardView'
+import { useVpn } from '../../src/vpn'
 import { askToRestart, askToShutDown } from './careful'
 import { open } from './nav'
 import { Badge, Bar, Next, Row, Scroll, type Tint } from './parts'
@@ -17,6 +20,7 @@ const GROUPS: { name: string; items: Item[] }[] = [
   { name: 'Connections', items: [
     ['wifi', 'blue', 'Wi-Fi and network', 'Networks in reach, addresses', () => open({ is: 'network' })],
     ['bluetooth', 'blue', 'Bluetooth', 'Speakers, keyboards and more', () => open({ is: 'bluetooth' })],
+    ['vpn', 'green', 'VPN', 'WireGuard, OpenVPN, Tailscale', () => open({ is: 'vpn' })],
     ['shield', 'berry', 'Firewall', 'Who may reach which port', () => open({ is: 'firewall' })],
     ['key', 'violet', 'SSH', 'Who may sign in, and how', () => open({ is: 'ssh' })],
     ['network', 'teal', 'Web addresses', 'Names and websites for your apps', () => open({ is: 'web' })],
@@ -34,14 +38,15 @@ const GROUPS: { name: string; items: Item[] }[] = [
 
 export function More() {
   const info = useApp((s) => s.info!)
+  const on = connected(useVpn((s) => s.vpns)).map((v) => v.name).join(', ')
   return (
     <>
       <Bar root title="More" />
       <Scroll>
-        <section className="card about"><span><BoardView model={info.model} /></span><div className="row-text"><b>{info.host}</b><small>{info.model ?? 'Linux device'}</small><small>{info.os}</small></div></section>
+        <Me host={info.host} />
         {GROUPS.map((g) => (
           <section key={g.name} className="group"><h2 className="head">{g.name}</h2>
-            <div className="card list">{g.items.map(([icon, tint, title, note, run]) => <Row key={title} lead={<Badge icon={icon} tint={tint} />} title={title} note={note} end={<Next />} onClick={run} />)}</div>
+            <div className="card list">{g.items.map(([icon, tint, title, note, run]) => <Row key={title} lead={<Badge icon={icon} tint={tint} />} title={title} note={title === 'VPN' && on ? `Connected to ${on}` : note} end={<Next />} onClick={run} />)}</div>
           </section>
         ))}
         <section className="group"><div className="card list">
@@ -49,7 +54,19 @@ export function More() {
           <Row lead={<Badge icon="power" tint="brick" />} title="Shut down" onClick={askToShutDown} />
           <Row lead={<Badge icon="leave" tint="slate" />} title="Other devices" note="Disconnects from this one" onClick={leaveDevice} />
         </div></section>
+        <p className="footnote">{[info.model, info.os].filter(Boolean).join(', ')}</p>
       </Scroll>
     </>
+  )
+}
+
+/** Who you are on this device. Opens the page about the users. */
+function Me({ host }: { host: string }) {
+  const { name, about, role } = useMe()
+  return (
+    <button className="card me" onClick={() => open({ is: 'users' })}>
+      <Avatar name={name} about={about} size={64} />
+      <span className="row-text"><b>{about || name}</b><small>{name}@{host}</small><small>{role}</small></span><Next />
+    </button>
   )
 }

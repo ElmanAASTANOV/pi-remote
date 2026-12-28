@@ -141,8 +141,8 @@ export async function signIn() {
 }
 export const openLink = (link: string) => void backend.openWeb(link).catch((e) => refused(e))
 
-/** Saves a VPN from a file, and connects it if asked to. Gives back what went wrong in words, or null. */
-export async function addVpn(name: string, file: VpnFile, login: { user: string; password: string }, then: boolean): Promise<string | null> {
+/** Saves a VPN from a file, and connects it if asked to. Gives back what went wrong in words, or null. Calls `saved` before it connects. */
+export async function addVpn(name: string, file: VpnFile, login: { user: string; password: string }, then: boolean, saved = () => {}): Promise<string | null> {
   const device = here()
   const nm = !!get().vpns?.has.includes('nmcli')
   const how = file.kind === 'openvpn' ? 'openvpn' : nm ? 'nm' : 'wg-quick'
@@ -155,6 +155,7 @@ export async function addVpn(name: string, file: VpnFile, login: { user: string;
   }
   if (here()?.id !== device?.id) return null
   set({ adding: false })
+  saved()
   await readAgain()
   const added = get().vpns?.all.find((v) => v.name === name && !isForeign(v))
   if (then && added) await connect(added)

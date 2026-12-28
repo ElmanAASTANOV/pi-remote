@@ -8,6 +8,7 @@ import { watchBackups } from '../../src/backup'
 import { restInBackground } from '../../src/rest'
 import { isActive, loadDevices, openDevice, refresh, useApp } from '../../src/store'
 import { Safe } from '../../src/ui/Safe'
+import { useVpn } from '../../src/vpn'
 import { loadWallpaper } from '../../src/wallpaper'
 import { App } from './App'
 import { watchBackGesture } from './nav'
@@ -24,8 +25,12 @@ document.addEventListener('visibilitychange', () => {
 
 restInBackground()
 watchBackups()
-// Android stops an app soon after the screen goes dark, and a transfer with it.
-useApp.subscribe((now, before) => { if (now.uploads.some(isActive) !== before.uploads.some(isActive)) awake(now.uploads.some(isActive)) })
+// Android stops an app soon after the screen goes dark. A transfer would stop with it, and the device would take a VPN back, since nobody says that it still answers.
+const working = () => useApp.getState().uploads.some(isActive) || useVpn.getState().busy !== null
+let lit = false
+const light = () => { if (working() !== lit) awake((lit = !lit)) }
+useApp.subscribe(light)
+useVpn.subscribe(light)
 void loadWallpaper()
 void watchBackGesture()
 void loadDevices().then(async () => {

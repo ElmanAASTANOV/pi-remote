@@ -1,6 +1,5 @@
-import { useEffect } from 'react'
 import { hasFirewall } from '../../firewall'
-import { loadPeople, usePeople } from '../../people'
+import { useMe } from '../../people'
 import { useApp, type SettingsPage } from '../../store'
 import { Avatar } from '../Avatar'
 import type { IconName } from '../icons'
@@ -74,18 +73,11 @@ export function Settings() {
 
 /** Whose desktop this is, at the top of the sidebar. Opens the page about the users. */
 function UserCard({ host, open }: { host: string; open: () => void }) {
-  const user = useApp((s) => s.info!.user)
-  const as = useApp((s) => s.as) ?? user
-  const live = useApp((s) => s.live)
-  const people = usePeople((s) => s.people)
-  useEffect(() => { if (live && !usePeople.getState().people) void loadPeople() }, [live])
-  const person = people?.all.find((p) => p.name === as)
-  const about = as === 'root' ? '' : person?.about ?? ''
-  const role = as === 'root' ? 'May do everything' : !person ? 'Account' : person.admin ? 'Administrator' : 'User'
+  const { name, about, role } = useMe()
   return (
-    <button className="user-card" title={`${as}@${host}`} onClick={open}>
-      <Avatar name={as} about={about} size={42} />
-      <span><b>{about || as}</b><small>{as}@{host}</small><small>{role}</small></span>
+    <button className="user-card" title={`${name}@${host}`} onClick={open}>
+      <Avatar name={name} about={about} size={42} />
+      <span><b>{about || name}</b><small>{name}@{host}</small><small>{role}</small></span>
     </button>
   )
 }

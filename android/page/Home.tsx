@@ -11,6 +11,9 @@ import { explain } from '../../src/ui/errors'
 import { BoardView } from '../../src/ui/BoardView'
 import { Icon, type IconName } from '../../src/ui/icons'
 import { Picture } from '../../src/ui/Wallpaper'
+import { mainOf, SIGNS } from '../../src/vpnWords'
+import { connected } from '../../src/probe/vpn'
+import { useVpn } from '../../src/vpn'
 import { Lost } from './Devices'
 import { startGlance, stopGlance, useGlance } from './glance'
 import { open, showTab } from './nav'
@@ -56,7 +59,7 @@ export function Home() {
     <Scroll className={off ? 'home is-off' : 'home'} onRefresh={refresh}>
       <div className="scene tall">
         <Picture id={wallpaper === 'own' ? 'dusk' : wallpaper} />
-        <div className="scene-top"><span className={problem || away ? 'state bad' : reading || !live ? 'state old' : 'state'} role="status"><i />{state}</span><IconButton icon="dots" label="Restart, shut down and more" onClick={powerActions} /></div>
+        <div className="scene-top"><span className={problem || away ? 'state bad' : reading || !live ? 'state old' : 'state'} role="status"><i />{state}</span><VpnSign /><IconButton icon="dots" label="Restart, shut down and more" onClick={powerActions} /></div>
         <div className="scene-board"><BoardView model={info.model} /></div>
       </div>
       <div className="over-scene">
@@ -71,6 +74,20 @@ export function Home() {
         <p className="footnote">{live ? `Read ${age(now - takenAt)}` : `From ${age(now - takenAt)}`}. Pull down to read again.</p>
       </div>
     </Scroll>
+  )
+}
+
+/** The VPN or virtual network in use. Without one there is nothing to see. */
+function VpnSign() {
+  const { vpns, busy } = useVpn()
+  const live = useApp((s) => s.live && !s.away)
+  const on = connected(vpns)
+  const first = mainOf(on)
+  if (!first || !live) return null
+  return (
+    <button className="state vpn-sign" aria-label={`VPN: ${on.map((v) => v.name).join(', ')}. Show more`} onClick={() => { buzz(8); open({ is: 'vpn' }) }}>
+      {busy?.what === 'up' || busy?.what === 'down' ? <em className="spinner small" /> : <Icon name={SIGNS[first.kind]} size={18} />}<span>{first.name}</span>{on.length > 1 && <small>+{on.length - 1}</small>}
+    </button>
   )
 }
 

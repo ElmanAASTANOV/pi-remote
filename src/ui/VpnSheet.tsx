@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { isZeroTierId, nameFrom, nameProblem, readVpnFile, type VpnFile } from '../probe/vpnFile'
 import { COMPUTER } from '../system'
 import { addVpn, joinZeroTier, useVpn } from '../vpn'
+import { carries, lacks as lacksFor, lacksDns } from '../vpnWords'
 import { Icon } from './icons'
 
 const plain = { autoComplete: 'off', autoCapitalize: 'off', autoCorrect: 'off', spellCheck: false } as const
@@ -23,8 +24,8 @@ function Add() {
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const taken = vpns?.all.map((v) => v.name) ?? []
-  const lacks = file?.kind === 'openvpn' && !vpns?.has.includes('openvpn') ? 'openvpn' : file?.kind === 'wireguard' && !vpns?.has.includes('nmcli') && !vpns?.has.includes('wg-quick') ? 'wireguard-tools' : null
-  const noDns = !!file?.dns.length && !vpns?.has.includes('nmcli') && !vpns?.has.includes('resolvconf')
+  const lacks = file && lacksFor(file, vpns)
+  const noDns = !!file && lacksDns(file, vpns)
 
   function take(text: string, from: string) {
     const read = readVpnFile(text)
@@ -89,7 +90,7 @@ function Add() {
           </>}
           <dl className="vp-says">
             <div><dt>Server</dt><dd>{file.server}</dd></div>
-            <div><dt>Carries</dt><dd>{file.all ? 'All that goes to the internet' : file.all === null ? 'What the server says' : 'Only what is meant for this network'}</dd></div>
+            <div><dt>Carries</dt><dd>{carries(file)}</dd></div>
             {file.dns.length > 0 && <div><dt>DNS</dt><dd>{file.dns.join(', ')}</dd></div>}
             <div><dt>Keys</dt><dd>They go to the device, where only root can read them</dd></div>
           </dl>

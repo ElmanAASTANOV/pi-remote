@@ -1,7 +1,7 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 import { useApp } from '../../src/store'
 import { useWifi } from '../../src/wifi'
-import { askToForgetWifi, askToRestart, askToShutDown, askToTurnBluetoothOff, joinSaved } from './careful'
+import { askToForgetWifi, askToRemoveVpn, askToRestart, askToShutDown, askToTurnBluetoothOff, joinSaved } from './careful'
 
 vi.mock('../../src/backend', async (real) => ({ ...(await real<object>()) }))
 const waits = () => Object.fromEntries((useApp.getState().question?.answers ?? []).map((a) => [a.label, a.wait ?? 0]))
@@ -23,6 +23,14 @@ test('only the Wi-Fi in use takes a pause', () => {
   expect(waits()).toEqual({ Cancel: 0, Forget: 0 })
   joinSaved(net('Old'))
   expect(waits()).toEqual({ Cancel: 0, Join: 0, 'Join and stay in any case': 10 })
+})
+
+test('removing a VPN waits, and the one the phone comes in through stays', () => {
+  const vpn = { id: 'nm:1', name: 'Berlin', kind: 'wireguard', state: 'on', via: false }
+  askToRemoveVpn(vpn as never)
+  expect(waits()).toEqual({ Cancel: 0, Remove: 10 })
+  askToRemoveVpn({ ...vpn, via: true } as never)
+  expect(waits()).toEqual({ OK: 0 })
 })
 
 test('a question that was open before stays as it is', () => {
