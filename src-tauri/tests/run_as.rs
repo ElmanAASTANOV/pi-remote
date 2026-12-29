@@ -90,4 +90,12 @@ fn saving_as_root_keeps_the_old_version() {
     assert_eq!((entry.owner.as_str(), entry.mode.as_str()), ("root", "644"));
     b.ssh.trash(&root, "/etc", &[name]).unwrap();
     assert_eq!(on_pi(&b, "\nsudo -n stat -c '%U %a' /var/backups/pi-remote", &[]), "root 700");
+    // Notes can't break the system, and Tasks saves after each change, so they leave no copies behind.
+    let notes = format!("pi-remote-test-{}.md", std::process::id());
+    b.ssh.new_file(&root, "/root", &notes).unwrap();
+    let path = format!("/root/{notes}");
+    let first = b.ssh.read_text(&root, &path).unwrap();
+    assert_eq!(b.ssh.write_text(&root, &path, "- [ ] one\n", &first.version, false).unwrap().backup, None);
+    assert_eq!(b.ssh.read_text(&root, &path).unwrap().text, "- [ ] one\n");
+    b.ssh.trash(&root, "/root", &[notes]).unwrap();
 }

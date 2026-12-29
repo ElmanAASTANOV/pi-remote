@@ -177,6 +177,18 @@ It also works with other Linux machines you reach over SSH. Debian and systems m
       Open a backup like a folder. Put one file or folder back where it was, or save it to your Mac.
     </td>
   </tr>
+  <tr>
+    <td valign="top">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/tasks-dark.webp"><img src="site/img/tasks-light.webp" alt="Three columns with cards, each with a title, a description and a name"></picture>
+      <h3>Tasks</h3>
+      What is left to do, in three columns. Drag a task from one to the next and give it to somebody. All of it is in <a href="#tasks">one Markdown file</a> on the Pi.
+    </td>
+    <td valign="top">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/apps-dark.webp"><img src="site/img/apps-light.webp" alt="The six apps on dark glass over the desktop, with the Dock below"></picture>
+      <h3>Apps and the Dock</h3>
+      See all apps at once and choose which stay in the Dock, and in which order. Drag them in, along and out, as on a Mac.
+    </td>
+  </tr>
 </table>
 
 There is more: a calendar and the date and time of the Pi, restart and shut down from the menu at the top left, a processor that runs up to 5% faster, a terminal with tabs, windows side by side, a Dock that hides, and your own wallpaper. [Use it](#use-it) says where to find each.
@@ -289,6 +301,9 @@ The page is [`site/index.html`](site/index.html), with its styles in [`site/styl
 | Move icons on the desktop | Drag them where you like, one or several. Your Mac remembers the places for each device. To undo it, right-click and choose "Line up by name" |
 | Put two windows side by side | Drag a window by its title bar to the left or right edge. That half lights up, and the window fills it when you let go. Drag it away to get its old size back |
 | Let a window fill the screen | The green button, or a double-click on the title bar. The same again undoes it |
+| Open an app that is not in the Dock | Click Apps at the left end of the Dock, then the app. Or type the first letters of its name and press Enter |
+| Keep an app in the Dock, or take it out | Drag it from Apps into the Dock, or out of the Dock. Or right-click it and choose "Keep in Dock" or "Remove from Dock". An app that is open shows there in any case |
+| Change the order of the Dock | Drag the apps. Apps stays at the left and the Trash at the right |
 | Choose when the Dock hides | Settings, Appearance, Dock: never, while a window fills the screen or half of it, or whenever you don't use it. Move the pointer to the bottom edge to bring it back |
 | Open a folder that belongs to somebody else | Click "Open as anna" (or root) in the window. "Back to pi" ends it |
 | See on the desktop what the device does | Settings, Appearance, Volcano. Smoke, sparks and a red sky: the processor works and gets hot. Lava: it has been busy for half a minute. The lake is memory, and runs over when memory is full. The river is what the disk writes, and the open dam what it reads. Wind close by is a download, wind far away an upload |
@@ -342,7 +357,37 @@ The page is [`site/index.html`](site/index.html), with its styles in [`site/styl
 | Choose who may sign in over SSH, and manage their keys | Settings, SSH, People. The switch lets a user in or keeps them out. Click the user for keys, password and more |
 | Turn on I²C, SPI, 1-Wire or the serial port, or switch a pin | Settings, Hardware |
 | Format, divide, enlarge or eject a disk | Settings, Storage, "Manage…" on the disk |
+| Write down a task | Open Tasks in Apps, then "New task". Give it a title, and a description, state and name if you like |
+| Change, move or delete a task | Click it. Or drag it to another column, click its ring when it is done, or right-click it |
+| Start a new task file, or keep it in another place | Tasks, the path at the bottom left. "New empty file" leaves the old one where it is |
 | Move around in the process list | Arrow keys. Left and Right close and open a branch, Cmd-Backspace asks to end it |
+
+## Tasks
+
+Tasks keeps everything in one Markdown file on the Pi. Nothing new runs there. The first time, Tasks offers to create `Tasks.md` in your home folder. "Change" chooses another folder or name, or a file that you have.
+
+```markdown
+# Tasks
+
+## To do
+
+- [ ] Put a fan on the Pi @lena
+  It reaches 71 °C when Motorhaus is busy.
+
+## In progress
+
+- [ ] Weather station in the garden @"Anna Maria"
+
+## Done
+
+- [x] Turn on the firewall @pi
+```
+
+- You can change the file by hand or with a script. Tasks reads it again when its window comes to the front. Lines it does not understand stay in the file.
+- If the file changed since Tasks read it, Tasks reads it again and makes your change on top, so nobody's work is lost.
+- If the Pi can't be reached, your changes wait and Tasks says so. The app asks before it quits or leaves the Pi with changes that are not saved.
+- Your computer remembers which file you chose, for each user of each Pi. If you rename or move the file in Files, Tasks follows.
+- Tasks is not in the Android app yet.
 
 ## Service Manager and Stoker
 
@@ -616,7 +661,10 @@ Their WireGuard, Tailscale and ZeroTier are made up as well. A WireGuard file wh
 - `src/clipboard.ts` and `src/carry.ts`: copy, cut and paste, and dragging inside the app
 - `src/pins.ts`: the favourites
 - `src/places.ts`: where the icons on the desktop lie
-- `src/dock.ts`: when the Dock hides and comes back
+- `src/dock.ts`: when the Dock hides and comes back, and which apps stay in it. `src/ui/DockApps.tsx` shows and moves them
+- `src/launcher.ts` and `src/ui/Launcher.tsx`: the view of all apps
+- `src/lift.ts`: carries icons and cards with the pointer, and lets the others slide
+- `src/tasks.ts` and `src/ui/Task*.tsx`: the app Tasks. `src/probe/tickets.ts` reads and writes its file, `src/taskPlace.ts` remembers where that is
 - `src/ui/Window.tsx`: moves and resizes windows, and fills a half of the screen with them
 - `src/firewall.ts` and `src/ui/settings/Firewall*.tsx`: the firewall page. `src-tauri/src/firewall.rs` makes the rules, `firewall.sh` puts them in place on the device
 - `src/textSize.ts`: the five text sizes. The styles count in `--px`, which is one pixel at normal size
@@ -631,7 +679,7 @@ Their WireGuard, Tailscale and ZeroTier are made up as well. A WireGuard file wh
 - The editor opens text files up to 2 MB. If a file changed on the device since you opened it, saving asks first.
 - Everything runs over one SSH connection. A device allows 10 sessions on it, and the app needs 2, plus one for each terminal, live list or log you can see. A second connection opens only for a fourth terminal, or if the first one is full. Large uploads and Wi-Fi changes get one of their own.
 - File actions run as your own user, until you click "Act as root" or "Open as anna". Then that one window uses `sudo` on the device. If the device asks for your password, the app keeps it in memory until you disconnect.
-- Saving as root asks first and keeps the old version in `/var/backups/pi-remote` on the device.
+- Saving as root asks first and keeps the old version in `/var/backups/pi-remote` on the device. Markdown files are the exception, because Tasks saves one after each change.
 - The desktop shows `~/Desktop` on the device. The app creates that folder when you first put something there.
 - An upload never overwrites. It asks, and Replace moves the old item to the Trash. A stopped upload leaves nothing behind.
 - A download never overwrites either: a file whose name is taken gets a number, as in Finder. A Mac can't keep two names that differ only in capital letters, such as `a.txt` and `A.txt`, so only the first one arrives, and the app says which are missing.

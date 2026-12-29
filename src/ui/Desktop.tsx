@@ -5,21 +5,23 @@ import { TRASH } from '../files'
 import { useTrash } from '../folders'
 import { age } from '../format'
 import { openMonitor, useMonitor } from '../monitor'
-import { frontWindow, openApp, openFromDock, ownWindows, refresh, showMenu, useApp, type AppName } from '../store'
-import { newTab } from '../tabs'
+import { frontWindow, openApp, refresh, showMenu, useApp } from '../store'
 import { Carry } from './Carry'
 import { ClockMenu } from './Clock'
 import { Away, DeviceMenu } from './DeviceMenu'
 import { DesktopItems } from './DesktopItems'
+import { DockApps } from './DockApps'
 import { Editor } from './Editor'
 import { explain } from './errors'
 import { Files } from './Files'
-import { APPS, AppIcon, Icon, TrashIcon } from './icons'
+import { APPS, Icon, TrashIcon } from './icons'
+import { Launcher } from './Launcher'
 import { Monitor } from './Monitor'
 import { Toast, Uploads } from './Notices'
 import { Services } from './Services'
 import { Safe } from './Safe'
 import { Settings } from './settings/Settings'
+import { Tasks } from './Tasks'
 import { Terminal } from './Terminal'
 import { UserMenu } from './UserMenu'
 import { VpnMenu } from './VpnMenu'
@@ -55,12 +57,14 @@ export function Desktop() {
             {w.app === 'monitor' && <Monitor win={w} active={w.id === front?.id} />}
             {w.app === 'settings' && <Settings />}
             {w.app === 'services' && <Services win={w} />}
+            {w.app === 'tasks' && <Tasks win={w} active={w.id === front?.id} />}
             {w.app === 'terminal' && <Terminal win={w} active={w.id === front?.id} />}
           </Safe>
         </Window>
       ))}
       <Uploads />
       <div className="stack"><Banner /><Toast /></div>
+      <Launcher />
       <Dock />
       <Carry />
       <Away />
@@ -118,19 +122,7 @@ function Dock() {
   const openTrash = () => openApp('files', false, TRASH)
   return (
     <nav ref={ref} className={tucked ? 'dock tucked' : 'dock'} aria-label="Apps">
-      {(Object.keys(APPS) as AppName[]).map((app) => {
-        const open = ownWindows(windows, app)
-        if (app === 'editor' && !open.length) return null // opened from Files, so only shown while in use
-        return (
-          <button key={app} aria-label={APPS[app].title}
-            onClick={() => openFromDock(app)}
-            onContextMenu={app === 'files' || app === 'terminal' ? (e) => showMenu(e, [{ label: 'New window', run: () => openApp(app, true) }, ...(app === 'terminal' ? [{ label: 'New tab', run: newTab }] : [])]) : undefined}>
-            <span className="tip">{APPS[app].title}</span>
-            <AppIcon app={app} />
-            <span className={open.length ? 'dot on' : 'dot'} />
-          </button>
-        )
-      })}
+      <DockApps />
       <hr />
       <button aria-label={inTrash ? `Trash, ${inTrash} ${inTrash === 1 ? 'item' : 'items'}` : 'Trash, empty'} data-trash onClick={openTrash}
         onContextMenu={(e) => showMenu(e, [{ label: 'Open', run: openTrash }, null, { label: 'Empty Trash…', disabled: !inTrash, run: () => askToEmpty(null, inTrash, as) }])}>

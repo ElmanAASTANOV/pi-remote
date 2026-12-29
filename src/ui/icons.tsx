@@ -128,6 +128,7 @@ export const WifiIcon = ({ signal, size = 16 }: { signal: number; size?: number 
 export const APPS: Record<AppName, { title: string }> = {
   files: { title: 'Files' },
   monitor: { title: 'System Monitor' },
+  tasks: { title: 'Tasks' },
   editor: { title: 'Text Editor' },
   settings: { title: 'Settings' },
   services: { title: 'Service Manager' },
@@ -150,6 +151,12 @@ export function AppIcon({ app }: { app: AppName }) {
           <path d="M12 38h8l5-15 8 24 6-17 4 8h9" stroke="#5fd0d6" strokeWidth="4" />
         </g>
       )}
+      {app === 'tasks' && (
+        <g>
+          <g fill="#fff"><rect x="12" y="14" width="11.5" height="30" rx="3.6" opacity=".5" /><rect x="26.2" y="14" width="11.500" height="21" rx="3.600" opacity=".75" /><rect x="40.500" y="14" width="11.500" height="13" rx="3.600" /></g>
+          <circle cx="43" cy="43" r="10.500" fill="#37b679" stroke="#fff" strokeWidth="2.600" /><path d="m38.200 43.300 3.400 3.400 6.200-7" fill="none" stroke="#fff" strokeWidth="3.200" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+      )}
       {app === 'settings' && (
         <g stroke="#fff" strokeWidth="4" strokeLinecap="round">
           <path d="M15 21h34M15 32h34M15 43h34" opacity=".55" />
@@ -170,6 +177,15 @@ export function AppIcon({ app }: { app: AppName }) {
     </svg>
   )
 }
+
+/** All apps in one place: a search field and what it finds. */
+export const AppsIcon = () => (
+  <svg className="app-icon all-apps" viewBox="0 0 64 64" aria-hidden="true">
+    <rect className="plate" x="3" y="3" width="58" height="58" rx="14" />
+    <rect x="12" y="13" width="40" height="11" rx="5.500" fill="#a3a8ae" /><g fill="none" stroke="#fff" strokeWidth="1.700" strokeLinecap="round"><circle cx="18.500" cy="18" r="2.600" /><path d="m20.500 20 1.800 1.800" /></g>
+    {['#f59a3e', '#ec4f8b', '#33ba84', '#b48af0', '#5aaef2', '#a3a8ae'].map((c, i) => <rect key={c} x={13 + (i % 3) * 14} y={i < 3 ? 28 : 41} width="10" height="10" rx="2.800" fill={c} />)}
+  </svg>
+)
 
 /** A bin as in the Mac's own Dock, with paper in it when it holds something. */
 export function TrashIcon({ full }: { full: boolean }) {

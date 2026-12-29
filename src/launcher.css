@@ -1,0 +1,26 @@
+/* All apps on dark glass in the middle of the screen, in light and dark, so that white letters read well on whatever is behind. Everything here starts with la-. */
+.app-icon.all-apps .plate { fill: #f7f8fa; }
+.launcher { --text: #fff; --edge: #ffffff2b; --accent: #8fd6db; color: var(--text); position: absolute; z-index: 3990; inset: var(--menu-bar) 0 96px; margin: auto; width: min(calc(680 * var(--px)), 100% - 48px); height: min(calc(446 * var(--px)), 100% - 32px); display: flex; flex-direction: column; border-radius: 30px; overflow: hidden; background: linear-gradient(#0d151d3d, #0d151d5c); backdrop-filter: blur(11px) brightness(.56) saturate(1.5); -webkit-backdrop-filter: blur(11px) brightness(.56) saturate(1.5); box-shadow: 0 0 0 .5px var(--edge), inset 0 0 0 1px #ffffff30, 0 30px 90px #0007; transform-origin: 50% 118%; animation: la-rise .3s cubic-bezier(.22, 1.12, .4, 1); }
+@keyframes la-rise { from { opacity: 0; transform: scale(.62); } }
+.la-find { flex: none; display: flex; align-items: center; gap: 13px; margin: 0 24px; padding: 13px 2px 11px; border-bottom: 1px solid var(--edge); color: color-mix(in srgb, var(--text) 70%, transparent); }
+.la-find input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none; font-size: calc(25 * var(--px)); letter-spacing: -.01em; color: var(--text); user-select: text; -webkit-user-select: text; }
+.la-find input::placeholder { color: color-mix(in srgb, var(--text) 62%, transparent); }
+.la-all { flex: 1; min-height: 0; overflow: hidden auto; padding: 0 24px 18px; }
+.la-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(170 * var(--px)), 1fr)); gap: 6px 0; padding: 18px 0; }
+.la-grid button { min-width: 0; display: grid; justify-items: center; align-content: start; gap: 9px; padding: 11px 4px 10px; border-radius: 18px; animation: la-in .3s cubic-bezier(.3, 1.4, .5, 1) backwards; }
+@keyframes la-in { from { opacity: 0; transform: translateY(14px) scale(.85); } }
+.la-grid .app-icon { width: calc(104 * var(--px)); height: calc(104 * var(--px)); margin: calc(-3 * var(--px)) 0; filter: drop-shadow(0 4px 6px #0003); }
+.la-grid button > :first-child { transition: transform .18s cubic-bezier(.3, 1.6, .5, 1); } .la-grid button:is(:hover, :focus-visible) > :first-child { transform: scale(1.07); } .la-grid button:active > :first-child { transform: scale(.95); }
+.la-grid span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(14 * var(--px)); font-weight: 550; text-shadow: 0 1px 3px #0009; }
+.la-grid :is(.first, button:focus-visible) { background: color-mix(in srgb, var(--text) 11%, transparent); outline: 0; }
+.la-none { padding: 90px 0; text-align: center; font-size: calc(15 * var(--px)); overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .launcher, .la-grid button { animation: none; } }
+
+/* an app on its way into the Dock, or out of it */
+.dock-gap { width: 52px; height: 58px; }
+.dock-ghost { position: fixed; z-index: 8000; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+.dock-ghost .app-icon { position: absolute; width: 60px; height: 60px; left: -30px; top: -30px; filter: drop-shadow(0 12px 18px #0006); transition: opacity .16s, scale .16s; }
+.dock-ghost.out .app-icon { opacity: .6; scale: .88; }
+.dock-ghost .tip { left: 0; bottom: 42px; transform: translateX(-50%); opacity: 1; }
+/* one label at a time */
+body:has(.dock-ghost, .menu) .dock .tip { opacity: 0 !important; }

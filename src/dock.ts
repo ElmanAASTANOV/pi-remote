@@ -1,7 +1,8 @@
 /** When the Dock is on screen. A Dock that hides comes back when the pointer goes to the bottom edge. */
 import { useEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
-import { useApp } from './store'
+import { useLauncher } from './launcher'
+import { useApp, type AppName } from './store'
 
 export type DockMode = 'always' | 'full' | 'auto'
 export const DOCK_MODES: { id: DockMode; name: string; about: string }[] = [
@@ -18,6 +19,32 @@ export function chooseDock(mode: DockMode) {
   localStorage.setItem(KEY, mode)
   useDockMode.setState({ mode })
 }
+
+// ---- which apps stay in it, and in which order. Apps is always at the left, as the way to all others, and the Trash at the right.
+
+const KEPT = 'dockOrder'
+/** The Text Editor needs a file to open, so it is only there while it is open. */
+export const canStay = (app: AppName) => app !== 'editor'
+
+function loadKept(): AppName[] {
+  try {
+    const all = JSON.parse(localStorage.getItem(KEPT) ?? 'null')
+    if (Array.isArray(all)) return all
+  } catch { /* the usual ones, then */ }
+  return ['files', 'monitor', 'settings', 'services', 'terminal']
+}
+export const useKept = create<{ apps: AppName[] }>(() => ({ apps: loadKept() }))
+
+/** `at` is its place among the others. Null takes it out of the Dock. */
+export function keepInDock(app: AppName, at: number | null) {
+  const others = useKept.getState().apps.filter((a) => a !== app)
+  const apps = at === null ? others : others.toSpliced(at, 0, app)
+  useKept.setState({ apps })
+  localStorage.setItem(KEPT, JSON.stringify(apps))
+}
+
+/** The app that somebody carries, and its place in the Dock if let go now. */
+export const useCarried = create<{ app: AppName | null; at: number | null; /** It leaves the Dock if let go now. */ out: boolean; /** The one that was just put into its place, so it is there already. */ landed: AppName | null }>(() => ({ app: null, at: null, out: false, landed: null }))
 
 /** How close to the bottom edge the pointer has to come, and for how long, so that passing by does not count. */
 const EDGE = 8
@@ -43,7 +70,7 @@ export function useTucked() {
     let at = { x: -1, y: -1 }
     // A pointer that rests at the edge sends no moves, even once the Dock has come up around it.
     const waits = () => { const box = dock.getBoundingClientRect(); return at.y >= innerHeight - EDGE && at.x >= box.left && at.x <= box.right }
-    const inUse = () => over || byKeys || waits() || !!useApp.getState().menu
+    const inUse = () => over || byKeys || waits() || !!useApp.getState().menu || useLauncher.getState().open || !!useCarried.getState().app
     const leaveIn = (time: number) => {
       clearTimeout(leave)
       leave = setTimeout(() => (inUse() ? leaveIn(LINGER) : setAway(true)), time)

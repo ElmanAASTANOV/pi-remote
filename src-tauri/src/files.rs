@@ -175,8 +175,9 @@ sum=$(sha256sum < "$f") || exit
 old=
 [ "$4" = force ] || [ "${sum%% *}" = "$3" ] || exit 18
 sync -- "$tmp" || exit
-# Changing files as root can stop the system from working, so keep the old version.
-if [ "$(id -u)" = 0 ]; then
+# Changing files as root can stop the system from working, so keep the old version. Notes can't, and Tasks saves often.
+case $f in *.md) notes=yes ;; *) notes= ;; esac
+if [ "$(id -u)" = 0 ] && [ -z "$notes" ]; then
   old="/var/backups/pi-remote/${f##*/}.$(date +%Y%m%d-%H%M%S)"
   mkdir -p -- /var/backups/pi-remote && cp -p -- "$f" "$old" || exit
 fi

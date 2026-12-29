@@ -5,10 +5,11 @@ import { backend, toSshError, type Device, type HostKey, type Snapshot, type Ssh
 import { joinPath, TRASH } from './files'
 import { forgetFolders, keepEmpty, listingsAreOld, readFolder, readTrash } from './folders'
 import { readDevice, type DeviceInfo } from './probe/read'
+import { tasksRenamed } from './taskPlace'
 import { menuBar, useTextSize } from './textSize'
 import { forgetAnswers } from './waiting'
 
-export type AppName = 'files' | 'monitor' | 'settings' | 'services' | 'terminal' | 'editor'
+export type AppName = 'files' | 'monitor' | 'tasks' | 'settings' | 'services' | 'terminal' | 'editor'
 export type SettingsPage = 'about' | 'network' | 'bluetooth' | 'vpn' | 'firewall' | 'ssh' | 'hardware' | 'storage' | 'backup' | 'users' | 'time' | 'look' | 'updates'
 
 export interface Win {
@@ -98,6 +99,8 @@ interface State {
   /** This user's home folder on the device, once we know it. */
   home: string | null
   uploads: Upload[]
+  /** True while a change in Tasks is not on the device yet. */
+  tasksWait: boolean
   settingsPage: SettingsPage
   /** Goes up when files may have changed, so open file lists read again. */
   filesVersion: number
@@ -112,7 +115,7 @@ interface State {
 
 const closed = {
   device: null, info: null, takenAt: 0, live: false, reading: false, error: null, hostKey: null, login: null,
-  windows: [], as: null, switching: null, home: null, uploads: [], notice: null, menu: null, password: null, away: null,
+  windows: [], as: null, switching: null, home: null, uploads: [], tasksWait: false, notice: null, menu: null, password: null, away: null,
 }
 export const useApp = create<State>(() => ({ devices: null, listError: null, filesVersion: 0, question: null, settingsPage: 'about', ...closed }))
 const { getState: get, setState: set } = useApp
@@ -368,8 +371,8 @@ export function filesChanged() {
 }
 
 export const isActive = (u: Upload) => u.state === 'waiting' || u.state === 'running'
-const unsavedNames = (s: State) => s.windows.filter((w) => w.unsaved).map((w) => fileName(w.path!))
-const isBusy = (s: State) => s.windows.some((w) => w.unsaved) || s.uploads.some(isActive)
+const unsavedNames = (s: State) => [...s.windows.filter((w) => w.unsaved).map((w) => fileName(w.path!)), ...(s.tasksWait ? ['Tasks'] : [])]
+const isBusy = (s: State) => s.tasksWait || s.windows.some((w) => w.unsaved) || s.uploads.some(isActive)
 
 /** What is gone for good if the user leaves the device now. */
 export const losses = (s: State): string[] => {
@@ -417,7 +420,7 @@ useApp.subscribe((now, before) => {
 // ---- windows ----
 
 let nextWindow = 1
-const SIZES: Record<AppName, [number, number]> = { files: [1040, 620], monitor: [1120, 680], editor: [720, 500], settings: [880, 680], services: [1060, 700], terminal: [760, 470] }
+const SIZES: Record<AppName, [number, number]> = { files: [1040, 620], monitor: [1120, 680], editor: [720, 500], settings: [880, 680], services: [1060, 700], tasks: [1000, 640], terminal: [760, 470] }
 
 // A higher menu bar must not cover the top of a window, the only part to drag it by.
 useTextSize.subscribe(() => set(({ windows }) => ({ windows: windows.map((w) => (w.y < menuBar() ? { ...w, y: menuBar() } : w)) })))
@@ -486,7 +489,11 @@ export function requestClose(id: number) {
 
 /** Keeps open editors on their file after it, or a folder above it, gets a new name. */
 export function pathRenamed(from: string, to: string) {
-  if (get().device) pinsRenamed(get().device!.id, from, to)
+  const { device, as, home } = get()
+  if (device) {
+    pinsRenamed(device.id, from, to)
+    tasksRenamed(device.id, as, home, from, to)
+  }
   set({
     windows: get().windows.map((w) =>
       w.path === from || w.path?.startsWith(`${from}/`) ? { ...w, path: to + w.path.slice(from.length) } : w,
