@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { backend, toSshError } from './backend'
 import { adopt, changeFlue, closeSite, folderTrouble, leadsOf, leftBehind, loadExtras, lookOnPi, nameOf, offerDoors, publish, saveFlue, useFlue, type AppLead, type SiteAsk } from './flue'
-import { balanceOf, fullHost, hostTrouble, isHomeName, leadTo, opensNothing, setSite, shortHost, urlOf, websiteName, WEBSITES, type Balance, type FlueRoute, type FlueSettings, type FlueSite, type Pages } from './probe/flue'
+import { balanceOf, countsFor, fullHost, hostTrouble, isDomain, isHomeName, leadTo, opensNothing, setSite, shortHost, urlOf, websiteName, WEBSITES, type Balance, type FlueRoute, type FlueSettings, type FlueSite, type Pages } from './probe/flue'
 import { titleOf, type Service } from './probe/services'
 import { webHost } from './services'
 import { ask, tell } from './store'
@@ -16,7 +16,8 @@ export const FRESH = '/new'
 export const last = (path: string) => path.slice(path.lastIndexOf('/') + 1)
 export interface Wrong { at: 'files' | 'name' | 'more'; text: string }
 
-export function useSite(f: FlueSettings, asked: SiteAsk, apps: Service[]) {
+/** `showNames` opens the page with the names at home, where there is one. */
+export function useSite(f: FlueSettings, asked: SiteAsk, apps: Service[], showNames?: () => void) {
   const [site] = useState(() => (asked.host === null ? null : (f.site?.find((s) => s.host === asked.host) ?? null)))
   const certificates = useFlue((s) => s.certificates).filter((c) => !c.home)
   const root: FlueRoute | undefined = site?.route?.find((r) => r.path === '/')
@@ -31,6 +32,8 @@ export function useSite(f: FlueSettings, asked: SiteAsk, apps: Service[]) {
   }
   const [host, setHost] = useState(() => (site ? shortHost(site.host) : asked.folder ? offer(shortHost(last(asked.folder)), { folder: asked.folder }) : offer(start?.s.name ?? '', { ports: start?.ports })))
   const [typed, setTyped] = useState(!!site)
+  /** The name is a domain on the internet, and not one that only works at home. */
+  const [real, setReal] = useState(!!site && site.host !== '*' && !isHomeName(site.host))
   const [certificate, setCertificate] = useState(site?.certificate ?? (site || !f.https ? '' : 'home'))
   const [pages, setPages] = useState<Pages | null>(null)
   const [looking, setLooking] = useState(false)
@@ -82,10 +85,11 @@ export function useSite(f: FlueSettings, asked: SiteAsk, apps: Service[]) {
   const listed = useFlue((s) => s.websites)
   const links = useFlue((s) => s.links)
   const websites = [...new Set([...(f.site ?? []).flatMap((s) => s.files ?? []), ...listed, ...(chosen ? [chosen] : [])])].sort()
-  const name = fullHost(host)
-  // Without a name yet, it is one at home, as the ending behind the field says.
-  const home = !name || isHomeName(name)
-  const safe = name === '*' || (certificate === 'home' && !home) ? '' : certificate
+  const name = real ? host.trim().toLowerCase() : fullHost(host)
+  const home = name !== '*' && !real
+  /** A certificate of one's own for a domain. Flue makes only those for names at home. */
+  const fit = certificates.find((c) => countsFor(c, name))?.name ?? ''
+  const safe = name === '*' ? '' : certificate === 'home' && !home ? fit : certificate
   const url = urlOf(f, { host: name || 'name.local', certificate: safe }, webHost())
   const whole = f.site?.find((s) => s.host === '*')
   // The device's own name is free, or this address has it already.
@@ -140,6 +144,20 @@ export function useSite(f: FlueSettings, asked: SiteAsk, apps: Service[]) {
     setTyped(true)
     setWrong(null)
     setHost(text)
+    const is = isDomain(text)
+    if (is !== null && text !== '*') setReal(is)
+  }
+  /** From a name at home to a domain and back. What somebody typed stays where it can. */
+  function where(to: boolean) {
+    if (to === real) return
+    setWrong(null)
+    setTyped(true)
+    setReal(to)
+    if (host === '*') setHost('')
+    else if (!to) setHost(host.split('.')[0]!)
+    else if (isHomeName(host)) setHost(shortHost(host))
+    // One that was meant for home does not fit any more, and the other way round.
+    if (certificate) setCertificate('home')
   }
   /** The settings as they would be with this folder. */
   function build(folder: string): FlueSite {
@@ -183,7 +201,7 @@ export function useSite(f: FlueSettings, asked: SiteAsk, apps: Service[]) {
       }
       return
     }
-    if (no('name', hostTrouble(name))) return
+    if (no('name', real && name && !name.includes('.') ? 'Type the whole domain, such as photos.example.com.' : hostTrouble(name))) return
     if (holder && !opens) return void no('name', `${nameOf(name)} is there already. Choose another name.`)
     if (!web && [limit, size].some((t) => t.trim() && !number(t))) { setMore(true); return void no('more', 'The limits are whole numbers.') }
     if (!web && health.trim() && !health.startsWith('/')) { setMore(true); return void no('more', 'The page that says the app is fine starts with /, such as /health.') }
@@ -221,13 +239,13 @@ export function useSite(f: FlueSettings, asked: SiteAsk, apps: Service[]) {
     } finally {
       setBusy(null)
     }
-    const back = left && before ? { action: { label: 'Undo', run: () => void changeFlue((x) => setSite(x, name, before)) } } : {}
+    const back = left && before ? { action: { label: 'Undo', run: () => void changeFlue((x) => setSite(x, name, before)) } } : showNames && !site && home ? { action: { label: 'Show in Local names', run: showNames } } : {}
     tell({ ...back, text: !opens ? (site ? `${url} is changed.` : `${url} is ready. Connect it to a website or app next.`) : web && pages && chosen && site?.files === chosen ? `The new version of ${url} is online.` : `${url} ${web ? 'shows your website' : `opens ${lead ? titleOf(lead.s) : 'the app'}`} now.` })
     closeSite()
   }
 
   const hint = name === '*' ? 'For everybody who types the name or the number of the Pi, and for all names without an address of their own.'
-    : home ? 'Works on every phone and computer at home, without any setup there.' : 'Works if you own this name and it leads to your Pi.'
+    : home ? 'Works on every phone and computer at home, without any setup there.' : 'Works from everywhere once this domain is yours and leads to your home.'
   const online = (folder: string) => (f.site ?? []).filter((s) => s.files === folder).map((s) => nameOf(s.host))
   const names = ({ ports }: AppLead) => (f.site ?? []).filter((s) => !s.files && opensThis(s, { ports })).map((s) => nameOf(s.host))
   const offered = pages ? shortHost(pages.name) : last(folder).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
@@ -241,7 +259,7 @@ export function useSite(f: FlueSettings, asked: SiteAsk, apps: Service[]) {
   const button = holds && !same ? 'Move it here' : site && !pages ? 'Save' : spare && !name ? 'Add website' : web && pages ? 'Put it online' : web || lead ? 'Connect' : 'Create address'
   return {
     site, root, leads, lead, to, pick, web, chosen, at, websites, links, online, names, first, spare, moving, setMoving,
-    host, name, type, typed, home, safe, url, mayBeAll, holds, idle, same, hint, offered, free,
+    host, name, type, typed, home, real, where, fit, safe, url, mayBeAll, holds, idle, same, hint, offered, free,
     certificates, setCertificate, pages, take, looking, onPi, fromPi, folder, setFolder, usePi, copy, otherFolder, single, setSingle,
     more, setMore, balance, setBalance, key, setKey, cache, setCache, limit, setLimit: typing(setLimit), size, setSize: typing(setSize), health, setHealth: typing(setHealth),
     wrong, busy, save, button,

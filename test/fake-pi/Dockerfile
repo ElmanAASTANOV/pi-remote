@@ -4,7 +4,7 @@ FROM ${BASE}
 ARG SUDO=yes
 RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends \
       systemd systemd-sysv dbus openssh-server cron sudo iproute2 nftables procps logrotate \
-      bluez python3-dbus python3-gi openvpn openssl \
+      bluez python3-dbus python3-gi openvpn openssl avahi-daemon avahi-utils iputils-ping \
     && rm -rf /var/lib/apt/lists/*
 RUN useradd -m -s /bin/bash pi && useradd -m -s /bin/bash anna \
     && if [ "$SUDO" = yes ]; then echo 'pi ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/010_pi; \

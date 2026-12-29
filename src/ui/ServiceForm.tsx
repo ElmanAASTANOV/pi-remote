@@ -4,11 +4,13 @@ import { addFlue, knowsFlue, openSite, unlock, useFlue } from '../flue'
 import { bytes } from '../format'
 import { loadPeople, usePeople } from '../people'
 import { placesOf, whoIn, type Place } from '../probe/firewall'
-import { hostTrouble, urlOf } from '../probe/flue'
+import { hostTrouble, isDomain, urlOf } from '../probe/flue'
 import { APPS_FOLDER, configOf, idFor, movePort, newDraft, readEnv, writeEnv, type Draft, type Parcel, type Runner } from '../probe/services'
 import { chooseFiles, goTo, holderOf, installStoker, launch, leaveForm, madeName, portTrouble, openUrl, stopSending, THROUGH, useServices, webAddress, webHost } from '../services'
 import { useWayIn } from '../reach'
 import { useApp } from '../store'
+import { Choice } from './Monitor'
+import { homeOrDomain } from './manager/Where'
 import { Icon } from './icons'
 import { Copies } from './ServiceCopies'
 import { boxed, Wires, type Wire } from './FlueWires'
@@ -217,6 +219,8 @@ export function NewService() {
   const [held, setHeld] = useState(true)
   // Whoever comes from a new web address may have typed its name already.
   const [host, setHost] = useState(() => { const { place } = useServices.getState(); return (place.at === 'new' && place.host) || null })
+  /** The web address is a domain on the internet. */
+  const [real, setReal] = useState(() => isDomain(host ?? '') === true)
   const flue = useFlue()
   const f = flue.settings
   const wall = useWall()
@@ -294,7 +298,14 @@ export function NewService() {
           {parcel && <section className="sm-card"><ParcelView parcel={parcel} runner={draft.runner}><button type="button" className="pill" disabled={looking} onClick={chooseFiles}>{looking ? 'Looking…' : 'Choose others'}</button></ParcelView></section>}
           {isWebsite && <div className="fl-need"><FlueSign size={24} /><p><b>This looks like a website</b><small>Plain pages need no program. Flue shows them by itself.</small></p><button type="button" className="sm-go fl-go" onClick={() => { const { paths, name } = parcel!; leaveForm(); void openSite({ host: null, website: true, paths, name }) }}>Put it online</button></div>}
           <Cards draft={draft} set={change} entries={parcel?.entries ?? []} needsFolder={onPi} host={host?.trim().toLowerCase()}>
-            {f && <Row name="Web address" hint="Optional. Works on every phone and computer at home"><span className="fl-give"><input className="sm-field" value={host ?? ''} placeholder={`${idFor(draft.name || 'my-app')}.local`} onChange={(e) => { setProblem(null); setHost(e.target.value) }} {...plain} />{!host && draft.name && <button type="button" className="pill" onClick={() => setHost(`${idFor(draft.name)}.local`)}>Use this</button>}</span></Row>}
+            {f && (
+              <Row name="Web address" hint={real ? 'Optional. After the launch you see what is still open' : 'Optional. Works on every phone and computer at home'}>
+                <div className="nm-give">
+                <Choice label="Where should it work?" value={real ? 'domain' : 'home'} options={[...homeOrDomain]} onChange={(v) => { setProblem(null); setReal(v === 'domain'); setHost(null) }} />
+                <span className="fl-give"><input className="sm-field" aria-label="Web address" value={host ?? ''} placeholder={real ? `${idFor(draft.name || 'my-app')}.example.com` : `${idFor(draft.name || 'my-app')}.local`} onChange={(e) => { setProblem(null); setHost(e.target.value); const is = isDomain(e.target.value); if (is !== null) setReal(is) }} {...plain} />{!host && !real && draft.name && <button type="button" className="pill" onClick={() => setHost(`${idFor(draft.name)}.local`)}>Use this</button>}</span>
+                </div>
+              </Row>
+            )}
             <AskReach port={outside < 65536 ? outside : 0} inner={own && own !== outside ? own : null} open={open} set={setOpen} out={out} setOut={setOut} />
           </Cards>
           <footer className="sm-end">
@@ -307,7 +318,7 @@ export function NewService() {
 
       {step === 2 && run && (
         <div className="sm-launch">
-          {run.state === 'done' ? <Done draft={draft} id={id} url={f && host ? urlOf(f, { host: host.trim().toLowerCase() }, webHost()) : null} who={!wall?.on ? null : held ? whoIn(open, placesOf(wall)) : 'The firewall could not be changed. Open the port in Settings, Firewall'} /> : (
+          {run.state === 'done' ? <Done draft={draft} id={id} url={f && host ? urlOf(f, { host: host.trim().toLowerCase() }, webHost()) : null} domain={f && host && real ? host.trim().toLowerCase() : null} who={!wall?.on ? null : held ? whoIn(open, placesOf(wall)) : 'The firewall could not be changed. Open the port in Settings, Firewall'} /> : (
             <section className="sm-card">
               <div className="sm-launch-top"><RunnerTile runner={draft.runner} size={46} /><h3>{busy ? `Launching ${draft.name}` : `${draft.name} does not run yet`}</h3></div>
               {run.state === 'busy' ? (
@@ -332,7 +343,7 @@ export function NewService() {
   )
 }
 
-function Done({ draft, id, url, who }: { draft: Draft; id: string; url: string | null; who: string | null }) {
+function Done({ draft, id, url, who, domain }: { draft: Draft; id: string; url: string | null; who: string | null; /** Its address is a domain, which has to lead here first. */ domain: string | null }) {
   const port = parseInt(draft.forward) || parseInt(draft.ports)
   const address = url ?? webAddress(port)
   return (
@@ -343,7 +354,7 @@ function Done({ draft, id, url, who }: { draft: Draft; id: string; url: string |
       {port > 0 && <p className="sm-address"><Icon name="network" size={15} /><code>{address}</code><Copy text={address} /></p>}
       {port > 0 && who && <p className="fw-say"><Icon name="shield" size={15} />{who}.</p>}
       <div className="sm-launch-end">
-        {port > 0 && <button className="pill" onClick={() => openUrl(address)}>Open in the browser</button>}
+        {domain ? <button className="pill" onClick={() => void openSite({ host: domain })}>See what the domain needs</button> : port > 0 && <button className="pill" onClick={() => openUrl(address)}>Open in the browser</button>}
         <button className="sm-go" autoFocus onClick={() => goTo({ at: 'service', name: id })}>Show the service</button>
       </div>
     </section>

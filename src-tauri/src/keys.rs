@@ -73,10 +73,10 @@ impl Ssh {
         Ok(self.resolve_all(device, "identityfile")?.iter().map(|f| expand_home(f)).collect())
     }
 
-    /// The device answers on another port from now on. It is still the same device, so the key this Mac trusts counts there too.
-    pub(crate) fn trust_on_port(&self, device: &Device, port: u16) -> Result<(), SshError> {
+    /// The device answers at another port or name from now on. It is still the same device, so the key this Mac trusts counts there too.
+    pub(crate) fn trust_at(&self, device: &Device, now: &Device) -> Result<(), SshError> {
         let Some((old, file)) = self.known_as(device)? else { return Ok(()) };
-        let new = self.known_as(&Device { port: Some(port), ..device.clone() })?.map(|(name, _)| name).unwrap_or_default();
+        let new = self.known_as(now)?.map(|(name, _)| name).unwrap_or_default();
         let known = |name: &str| {
             let mut find = program("ssh-keygen");
             find.args(["-F", name, "-f"]).arg(&file);

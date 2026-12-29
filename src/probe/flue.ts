@@ -102,6 +102,15 @@ export function fullHost(typed: string): string {
   return name && name !== '*' && !name.includes('.') ? `${name}.local` : name
 }
 
+/** Whether somebody types a name at home or a domain. Null while it could still become both, as "photos.lo" does. */
+export function isDomain(typed: string): boolean | null {
+  const name = typed.trim().toLowerCase()
+  if (isHomeName(name)) return false
+  const at = name.indexOf('.')
+  if (at < 0) return null
+  return HOME.some((end) => end.startsWith(name.slice(name.lastIndexOf('.')))) ? null : true
+}
+
 /** A website on this computer, before it goes to the device. See look_at_site in src-tauri/src/parcel.rs. */
 export interface Pages {
   paths: string[]
@@ -225,6 +234,15 @@ export function setSite(f: FlueSettings, old: string | null, site: FlueSite): Fl
 export const countsFor = (c: Pick<FlueCertificate, 'hosts'>, host: string) => c.hosts.some((h) => h === host || (h.startsWith('*.') && host.slice(host.indexOf('.')) === h.slice(1)))
 /** An address may be there before what it opens. */
 export const opensNothing = (s: FlueSite) => !s.files && !s.route?.length
+/**
+ * Whether a browser that goes to this name gets something to see. A site for the very name counts before the one for all names.
+ * Without the password, Flue does not say which sites are websites. Then the answer may be null.
+ */
+export function answersTo(f: FlueSettings, name: string, locked = false): boolean | null {
+  const site = sites(f).find((s) => s.host === name) ?? sites(f).find((s) => s.host.startsWith('*.') && name.endsWith(s.host.slice(1))) ?? wholePort(f)
+  if (site && locked && opensNothing(site)) return null
+  return site ? !opensNothing(site) : forwards(f).some((x) => x.port === 80)
+}
 /** The address alone. */
 export const alone = ({ host, certificate }: FlueSite): FlueSite => ({ host, ...(certificate && { certificate }) })
 

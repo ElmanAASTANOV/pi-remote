@@ -23,7 +23,7 @@ export interface Around {
   makeFolder(path: string, owner: string): void
 }
 
-export type DemoFlue = Required<Pick<Backend, 'flueState' | 'flueInstall' | 'flueUninstall' | 'flueCall' | 'flueWatch' | 'fluePublish' | 'flueFolder' | 'flueAdopt' | 'flueWebsites' | 'lookAtSite' | 'homeTrust' | 'setHomeTrust'>> & { ports(): number[]; portHolder(what: string): Promise<string>; stopFlueWatch(watch: number): void }
+export type DemoFlue = Required<Pick<Backend, 'flueState' | 'flueInstall' | 'flueUninstall' | 'flueCall' | 'flueWatch' | 'fluePublish' | 'flueFolder' | 'flueAdopt' | 'flueWebsites' | 'lookAtSite' | 'homeTrust' | 'setHomeTrust'>> & { ports(): number[]; names(): string[]; portHolder(what: string): Promise<string>; stopFlueWatch(watch: number): void }
 
 const ASKED = [['GET', '/'], ['GET', '/api/plants'], ['GET', '/photos/fern.jpg'], ['GET', '/api/sensors'], ['POST', '/api/water'], ['GET', '/api/plants/7'], ['GET', '/style.css'], ['GET', '/photos/monstera-window.jpg'], ['PUT', '/api/plants/7/schedule']] as const
 
@@ -57,6 +57,8 @@ export function demoFlue(around: Around): DemoFlue {
       { host: 'bell.local', app: 'door-bell', route: [{ path: '/', to: [addressOf(9001)], api_key: true, requests_per_minute: 60 }] },
       { host: 'holiday.local', certificate: 'home', files: `${WEBSITES}/holiday` },
     ]
+    // With ?names=quiet nothing answers at the Pi's own name.
+    if (new URLSearchParams(location.search).get('names') === 'quiet') settings.site.shift()
     websites.add(`${WEBSITES}/holiday`)
     keys = [{ name: 'Kitchen tablet', created: now() - 12 * DAY }]
     made.set('plants.local', now() - 40 * DAY)
@@ -158,6 +160,7 @@ export function demoFlue(around: Around): DemoFlue {
       await wait(1400)
       return (trusted = on ? 'yes' : 'no')
     },
+    names: () => (state.version && settings.names ? (settings.site ?? []).map((s) => s.host).filter((h) => h.endsWith('.local')) : []),
     ports: () => (state.version ? [settings.http, settings.https, ...(settings.forward ?? []).map((f) => f.port)].filter(Boolean) : []),
     stopFlueWatch: (watch) => stops.get(watch)?.(),
     async portHolder(what) {

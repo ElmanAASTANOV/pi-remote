@@ -299,6 +299,9 @@ The page is [`site/index.html`](site/index.html), with its styles in [`site/styl
 | Name, pause, change or delete a job | Service Manager, Scheduled. The switch in its row pauses it, and "Edit" opens the same form |
 | See the cron jobs of the system | Service Manager, Scheduled, the switch "System cron jobs". It shows only if there are any |
 | Read and save the logs of the Pi | Service Manager, Logs |
+| Give the Pi, a printer or a camera a name at home | Service Manager, Local names, "New name". Without an address, the name leads to the Pi |
+| Change the name of the Pi | Service Manager, Local names, the pen next to its name |
+| Put an app on the internet under your own domain | Service Manager, Web, "New address", "On the internet". "Check now" shows what is still open |
 | Give an app an https address | Service Manager, Certificates. The Pi needs Tailscale for it |
 | Sign in with a key, turn off passwords, change the SSH port | Settings, SSH |
 | Get in from a phone or Wi-Fi that hangs after signing in | Settings, SSH, "Works on every Wi-Fi" |
@@ -400,12 +403,21 @@ The page Web of Service Manager gives apps and websites an address such as `phot
 - **https:** Flue makes and renews the certificates for names at home. A browser warns about them until the device trusts Flue once. On the page Certificates, one button does this on a Mac or Windows computer. For a phone, scan the code there, and a page shows each step. The Android app opens that page itself.
 - The app adds a certificate to your computer only if it is limited to names at home, such as those that end in `.local`. "Stop trusting…" takes it away again.
 - The switch next to an address turns `http://` into `https://`, also called TLS. Next to it, "Encrypted" or "Not encrypted" says how it is now.
-- For a name on the internet, bring your own certificate.
+- For a name on the internet, bring your own certificate. "Check now" looks if the domain leads to your home, if the firewall of the Pi lets visitors in, and if a certificate fits, and shows what to type in at your router. To learn the address of your home on the internet, the Pi asks `1.1.1.1` of Cloudflare, and only when you click. From home, the app can't always tell if visitors get in. Then it says so.
 - An address can ask for a key, and limit how often a visitor may ask.
 - Flue needs port 80. If Stoker passes it on for one of your apps, it moves to Flue and the app keeps running. If another program has it, the app names it and asks: stop it, or let Flue use 8080 and 8443. It never offers to stop SSH, the network or containers.
 - "My apps" shows what Flue itself uses, under "Behind your apps".
 - When the app brings a newer Flue, it offers to update the one on the Pi. The new one takes over the open ports, so visitors still get answers. This works from Flue 0.1.2 on. If the new one does not start, the old one comes back.
 - "Remove Flue from the device…" is in the menu with the three dots on the page Web. It asks whether to keep settings and certificates. Your apps and the folders of your websites stay in any case.
+
+### Local names
+
+The page Local names of Service Manager shows every name that ends in `.local` and where it leads. It asks for each name from your computer, so a check mark means that the name works there. This page is not in the Android app yet.
+
+- **The name of the Pi:** the pen changes it, in `/etc/hostname`, `/etc/hosts` and Avahi, the program that tells your home the name. If your computer comes in by the old name, the app saves the new one. If it can't find the Pi under the new name, the Pi takes the old one back after 30 seconds.
+- **Names you add** lead to the Pi or to another device. Before you add one, the Pi asks at home if somebody has it. A name may lead to the Pi before anything listens there. If an app on the page Web takes the name later, it leads to that app.
+- These names work while the Pi is on. Another device needs an address that stays the same, which you set at your router. A name for the Pi itself goes along when the router gives the Pi a new address.
+- With the first name, the Pi installs `avahi-utils` (320 KB) and starts the service `pi-remote-names`. The names are in `/etc/pi-remote/names`. When you delete the last one, the service goes too, and `avahi-utils` stays.
 
 ### The other pages
 

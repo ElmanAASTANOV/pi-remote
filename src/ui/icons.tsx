@@ -8,6 +8,7 @@ const line = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLin
 const PATHS = {
   board: <><rect x="2.5" y="5" width="15" height="10" rx="2" /><rect x="6" y="8" width="4" height="4" rx=".6" /><path d="M5 5V3.8M8 5V3.8M11 5V3.8M14 5V3.8M13.5 9h1.5M13.5 11.5h1.5" /></>,
   network: <><circle cx="10" cy="10" r="7.2" /><path d="M2.8 10h14.4M10 2.8c4 4.2 4 10.2 0 14.4M10 2.8c-4 4.2-4 10.2 0 14.4" /></>,
+  tag: <><path d="M3.500 4.900v4.300a2 2 0 0 0 .6 1.400l6.100 6.100a1.900 1.900 0 0 0 2.700 0l4-4a1.900 1.900 0 0 0 0-2.700L10.800 3.900a2 2 0 0 0-1.400-.6H5.100a1.600 1.600 0 0 0-1.600 1.600z" /><path d="M7.200 7v.1" strokeWidth={2.4} /></>,
   storage: <><rect x="3" y="3.5" width="14" height="13" rx="2.2" /><path d="M3 11.5h14M13.5 14h.5" /></>,
   wifi: <><path d="M3 8.2a10.2 10.2 0 0 1 14 0M5.6 11a6.4 6.4 0 0 1 8.8 0" /><path d="M8.2 13.7a2.7 2.7 0 0 1 3.6 0" /></>,
   cable: <path d="M7 3.5v4M13 3.5v4M5 7.5h10V11a5 5 0 0 1-10 0zM10 16v1.5" />,

@@ -40,6 +40,7 @@ use ssh::{ErrorKind, HostKey, Settings, Snapshot, Ssh, SshError};
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::Write;
+use std::net::ToSocketAddrs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -646,6 +647,27 @@ async fn tool(app: State<'_, App>, id: String, run_as: Option<String>, name: Str
     on_device(app, id, run_as, move |ssh, d| ssh.tool(d, &name, &args, input.as_deref().unwrap_or_default())).await
 }
 
+/// What this computer finds under a name, asked the way every program here asks. Names at home come from the network itself.
+#[tauri::command]
+async fn find_name(name: String) -> Result<Found, SshError> {
+    if name.len() > 253 || !name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_')) {
+        return Err(SshError::other("That is not a name"));
+    }
+    blocking(move || {
+        let since = std::time::Instant::now();
+        let mut addresses: Vec<String> = (name.as_str(), 0).to_socket_addrs().map(|all| all.filter(|a| a.is_ipv4()).map(|a| a.ip().to_string()).collect()).unwrap_or_default();
+        addresses.dedup();
+        Found { addresses, millis: since.elapsed().as_millis() as u64 }
+    })
+    .await
+}
+
+#[derive(serde::Serialize)]
+struct Found {
+    addresses: Vec<String>,
+    millis: u64,
+}
+
 /// The keys of this Mac. With `make` it first gets one.
 #[tauri::command]
 async fn mac_keys(app: State<'_, App>, id: String, make: bool) -> Result<keys::MacKeys, SshError> {
@@ -1211,7 +1233,7 @@ pub fn run() {
             auto_open, report, list_folder, new_file, new_folder, rename, move_items, copy_items, peek, set_mode, read_text, write_text,
             set_unsaved, quit, trash, delete_forever, list_trash, put_back, empty_trash, upload, stop_upload,
             bluetooth, search_bluetooth, change_bluetooth, pair_bluetooth, show_bluetooth, tell_watch, watch, stop_watch, process_details, process_log, end_processes, wifi, wifi_details, wifi_password, edit_wifi, save_wifi, set_wifi_password, change_wifi, join_wifi,
-            users, add_user, set_user_password, set_admin, delete_user, time_facts, set_time_zone, set_auto_time, set_clock, power, came_back, firewall, set_firewall, tool, watch_tool, mac_keys, save_text, home_trust, set_home_trust, speed, try_speed, test_speed, settle_speed, space, give_password, screen_started, save_wallpaper, load_wallpaper,
+            users, add_user, set_user_password, set_admin, delete_user, time_facts, set_time_zone, set_auto_time, set_clock, power, came_back, firewall, set_firewall, tool, watch_tool, find_name, mac_keys, save_text, home_trust, set_home_trust, speed, try_speed, test_speed, settle_speed, space, give_password, screen_started, save_wallpaper, load_wallpaper,
             look, set_look, stoker_state, stoker_install, stoker_uninstall, stoker_call, stoker_watch, stoker_logs, flue_state, flue_install, flue_uninstall, flue_call, flue_watch, flue_publish, flue_folder, flue_adopt, flue_websites, look_at_site, folder_size, open_web, look_at_files, choose_files, choose_folder, download, show_in_finder, drag_out, dragged_out, backups, set_backup_plan, back_up, backup_folder, save_from_backup, put_back_from_backup, delete_backup,
             update::app_version, update::look_for_update, update::install_update, update::restart_app
         ])

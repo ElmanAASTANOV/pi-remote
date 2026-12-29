@@ -452,3 +452,102 @@ fn puts_https_before_an_app() {
         assert!(all.contains("@cert /etc/letsencrypt/live/pi.example.org/fullchain.pem") && all.contains("notAfter=") && all.contains("DNS:pi.example.org"), "{all}");
     }, "https");
 }
+
+#[test]
+fn gives_out_names_at_home() {
+    both(|pi| {
+        pi.until("[ -e /run/avahi-daemon/pid ]");
+        // All stand-ins share one network, so each needs names of its own.
+        let host = pi.sh("hostname");
+        let (nas, mine, by_hand) = (format!("nas-{host}.local"), format!("mine-{host}.local"), format!("hand-{host}.local"));
+        let ip = pi.sh("ip -4 -o addr show dev eth0 | sed -n 's/.* inet \\([0-9.]*\\).*/\\1/p'");
+        let set = |old: &str, new: &str, ip: &str| pi.tool(&pi.root, "name-set", &[old, new, ip], "");
+        let ask = |name: &str| pi.tool(&pi.me, "name-ask", &[name], "").unwrap().trim().to_string();
+        let facts = || pi.tool(&pi.me, "names-facts", &[], "").unwrap();
+        let first = facts();
+        assert!(first.contains(&format!("@own {host}\n@avahi on\n@called {host}.local\n")) && first.contains(&format!("@way {ip} ")) && first.contains("@more yes") && !first.contains("@name"), "{first}");
+        assert!(first.contains("@web no"), "{first}");
+        assert_eq!(ask(&nas), "");
+        assert_eq!(pi.tool(&pi.me, "name-set", &["", &nas, "10.9.8.7"], "").unwrap_err().kind, ErrorKind::Denied);
+
+        // The first name brings the program along. A device without internet says so, and nothing has changed.
+        pi.sh("mv /usr/bin/avahi-publish /usr/bin/kept; printf '#!/bin/sh\\necho \"E: No network here\"; exit 100\\n' > /usr/local/bin/apt-get; chmod 755 /usr/local/bin/apt-get");
+        assert!(facts().contains("@more no"));
+        let e = set("", &nas, "10.9.8.7").unwrap_err();
+        assert!(e.message.contains("E: No network here"), "{e:?}");
+        assert_eq!(pi.sh("ls /etc/pi-remote/names /etc/systemd/system/pi-remote-names.service 2>/dev/null || true"), "");
+        pi.sh("printf '#!/bin/sh\\n[ \"$1\" != update ] || exit 0\\nmv /usr/bin/kept /usr/bin/avahi-publish\\n' > /usr/local/bin/apt-get");
+        set("", &nas, "10.9.8.7").unwrap();
+        assert_eq!(ask(&nas), "10.9.8.7");
+        // More than one for the same device, and one for the Pi itself, though nothing listens there.
+        set("", &mine, &ip).unwrap();
+        assert_eq!((ask(&nas), ask(&mine)), ("10.9.8.7".into(), ip.clone()));
+        let all = facts();
+        assert!(all.contains(&format!("@name 10.9.8.7 {nas}\n")) && all.contains(&format!("@name {ip} {mine}\n")) && all.contains("@down 10.9.8.7") && all.contains(&format!("@up {ip}")), "{all}");
+        assert!(set("", &nas, "10.9.8.8").unwrap_err().message.contains("already"));
+        assert!(set("", &format!("{host}.local"), "10.9.8.8").unwrap_err().message.contains("itself"));
+        assert_eq!((ask(&nas), ask(&mine)), ("10.9.8.7".into(), ip.clone()), "what was there stays");
+
+        // Names somebody wrote into Avahi's list can move and go. The rest of that list stays.
+        pi.sh(&format!("printf '# mine\\n10.9.8.1 {by_hand} other-{host}.local # both\\n' > /etc/avahi/hosts; systemctl reload avahi-daemon"));
+        assert!(facts().contains(&format!("@name 10.9.8.1 {by_hand} other-{host}.local")));
+        set(&by_hand, &by_hand, "10.9.8.2").unwrap();
+        assert_eq!(ask(&by_hand), "10.9.8.2");
+        assert_eq!(pi.sh("cat /etc/avahi/hosts"), format!("# mine\n10.9.8.1 other-{host}.local"));
+
+        // The router gives the Pi another address. Its own names go along, the others stay.
+        let other = format!("{}.{}", ip.rsplit_once('.').unwrap().0, 200 + ip.rsplit('.').next().unwrap().parse::<u32>().unwrap() % 50);
+        pi.sh(&format!("ip addr add {other}/16 dev eth0; ip addr del {ip}/16 dev eth0; ip addr show dev eth0 | grep -q ' {other}/' || ip addr add {other}/16 dev eth0"));
+        pi.until(&format!("busctl --system call org.freedesktop.Avahi / org.freedesktop.Avahi.Server ResolveHostName iisiu -- -1 0 {mine} 0 0 2>/dev/null | grep -qF '\"{other}\"'"));
+        pi.sh(&format!("ip addr add {ip}/16 dev eth0; ip addr del {other}/16 dev eth0; ip addr show dev eth0 | grep -q ' {ip}/' || ip addr add {ip}/16 dev eth0"));
+        pi.until(&format!("busctl --system call org.freedesktop.Avahi / org.freedesktop.Avahi.Server ResolveHostName iisiu -- -1 0 {mine} 0 0 2>/dev/null | grep -qF '\"{ip}\"'"));
+
+        // After the last one is gone, nothing of it is left.
+        for name in [&mine, &by_hand, &nas] {
+            set(name, "", "").unwrap();
+        }
+        std::thread::sleep(Duration::from_secs(2)); // others may remember a name for one more second
+        assert_eq!(ask(&nas), "");
+        assert_eq!(pi.sh("ls /etc/pi-remote/names /usr/local/lib/pi-remote/names /etc/systemd/system/pi-remote-names.service 2>/dev/null; pgrep avahi-publish || true"), "");
+
+        let near = pi.tool(&pi.me, "names-near", &[], "").unwrap();
+        assert!(near.lines().all(|l| l.starts_with("@near ")), "{near}");
+        // Where a domain leads, with a made-up internet.
+        pi.sh("echo '203.0.113.9 photos.example.com' >> /etc/hosts; printf '#!/bin/sh\\ncase \"$*\" in *trace*) printf \"fl=1\\\\nip=203.0.113.9\\\\n\" ;; *) echo same ;; esac\\n' > /usr/local/bin/curl; chmod 755 /usr/local/bin/curl");
+        assert_eq!(pi.tool(&pi.me, "domain-look", &["photos.example.com", "80", "443"], "").unwrap(), "@leads 203.0.113.9\n@home 203.0.113.9\n@back yes\n");
+    }, "names");
+}
+
+#[test]
+fn renames_the_device_and_comes_back_if_nobody_finds_it() {
+    both(|pi| {
+        pi.until("[ -e /run/avahi-daemon/pid ]");
+        // The device under its name, over a way that knows all names but one.
+        let config = std::fs::read_to_string(pi.b.dir.join("config")).unwrap();
+        let old = pi.sh("umount /etc/hostname; hostname | tee /etc/hostname"); // Docker holds on to this file
+        let (fresh, lost) = (format!("new-{old}"), format!("lost-{old}"));
+        let port = config.split("Host spare\n").nth(1).unwrap().lines().find_map(|l| l.trim().strip_prefix("Port ")).unwrap().to_string();
+        let named = config.replacen("Host spare\n", &format!("Host spare\n  ProxyCommand sh -c '[ %h != {lost}.local ] && exec nc 127.0.0.1 {port}'\n"), 1).replacen("HostName 127.0.0.1", &format!("HostName {old}.local"), 1);
+        std::fs::write(pi.b.dir.join("config"), named).unwrap();
+        // It has the same key as before, now under its name.
+        let known = pi.b.dir.join("known_hosts");
+        let keys = std::fs::read_to_string(&known).unwrap().replace("[127.0.0.1]", &format!("[{old}.local]"));
+        std::fs::write(&known, keys).unwrap();
+        let me = pi.b.device("spare");
+        let root = Device { run_as: pi.root.run_as.clone(), ..me.clone() };
+        assert_eq!(pi.b.ssh.settings(&me).unwrap().address, format!("{old}.local"));
+
+        assert!(pi.tool(&root, "host-name", &["somebody", &fresh], "").unwrap_err().message.contains(&old));
+        pi.tool(&root, "host-name", &[&old, &fresh], "").unwrap();
+        assert_eq!(pi.sh("hostname; cat /etc/hostname"), format!("{fresh}\n{fresh}"));
+        assert!(pi.sh("cat /etc/hosts").contains(&fresh));
+        // The key of the device counts under the new name too.
+        let now = Device { address: Some(format!("{fresh}.local")), ..me.clone() };
+        assert!(pi.tool(&now, "names-facts", &[], "").unwrap().contains(&format!("@own {fresh}\n")));
+        let e = pi.tool(&Device { run_as: pi.root.run_as.clone(), ..now.clone() }, "host-name", &[&fresh, &lost], "").unwrap_err();
+        assert!(e.message.contains("took the change back"), "{e:?}");
+        assert_eq!(pi.sh("hostname; cat /etc/hostname"), format!("{fresh}\n{fresh}"));
+        assert!(!pi.sh("cat /etc/hosts").contains(&lost));
+        assert_eq!(pi.sh("systemctl list-units --no-legend 'pi-remote-trial-*' | wc -l"), "0");
+    }, "rename");
+}

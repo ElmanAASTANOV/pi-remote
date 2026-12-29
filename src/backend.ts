@@ -171,6 +171,10 @@ export type ToolName =
   | 'hw-facts' | 'hw-set' | 'pins' | 'pin-set'
   | 'ssh-facts' | 'ssh-port' | 'ssh-set' | 'ssh-marks' | 'ssh-user' | 'ssh-power' | 'ssh-key' | 'ssh-key-remove'
   | 'vpn-facts' | 'vpn' | 'vpn-add' | 'vpn-remove' | 'vpn-signin'
+  | 'names-facts' | 'names-near' | 'name-ask' | 'name-set' | 'host-name' | 'domain-look'
+
+/** What this computer finds under a name. No addresses mean that nobody answers. */
+export interface FoundName { addresses: string[]; millis: number }
 
 /** The SSH keys of this Mac, only their public halves. */
 export interface MacKeys {
@@ -473,6 +477,8 @@ export interface Backend {
   flueWebsites?(id: string): Promise<FlueWebsite[]>
   /** Makes a website of a folder on the device. It stays there, or comes over as a copy. Gives back its place among the websites. */
   flueAdopt?(on: Target, path: string, copy: boolean): Promise<string>
+  /** Looks a name up as every program on this computer does. */
+  findName?(name: string): Promise<FoundName>
   /** Whether this computer trusts the certificate that vouches for the addresses of a device at home. "byHand" where every browser has a list of its own. */
   homeTrust?(pem: string): Promise<HomeTrust>
   /** The system asks for a yes or a password first. Gives back how it is afterwards. */
@@ -652,6 +658,7 @@ async function tauri(): Promise<Backend> {
     setAdmin: (on, name, admin) => invoke('set_admin', { ...at(on), name, admin }),
     deleteUser: (on, name, withFiles, endPrograms) => invoke('delete_user', { ...at(on), name, withFiles, endPrograms }),
     space: (on, path) => invoke('space', { ...at(on), path }),
+    findName: (name) => invoke('find_name', { name }),
     tool: (on, name, args, input) => invoke('tool', { ...at(on), name, args, input: input ?? null }),
     watchTool(on, watch, name, args, onText) {
       const text = new Channel<string>()
