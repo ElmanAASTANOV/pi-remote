@@ -549,6 +549,24 @@ pub async fn tool(app: State<'_, App>, id: String, run_as: Option<String>, name:
     on_device(app, id, run_as, move |ssh, d| ssh.tool(d, &name, &args, input.as_deref().unwrap_or_default())).await
 }
 
+/// What this phone finds under a name. Names at home come from the network itself.
+#[tauri::command]
+pub async fn find_name(name: String) -> Result<Found, SshError> {
+    if name.len() > 253 || !name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_')) {
+        return Err(SshError::other("That is not a name"));
+    }
+    let since = std::time::Instant::now();
+    let mut addresses: Vec<String> = crate::find::addresses(&name, 0).await.unwrap_or_default().iter().filter(|a| a.is_ipv4()).map(|a| a.ip().to_string()).collect();
+    addresses.dedup();
+    Ok(Found { addresses, millis: since.elapsed().as_millis() as u64 })
+}
+
+#[derive(serde::Serialize)]
+pub struct Found {
+    addresses: Vec<String>,
+    millis: u64,
+}
+
 /// For a device whose answers get lost on the way. See `loses_answers` in ssh.rs.
 #[tauri::command]
 pub async fn stop_marks(app: State<'_, App>, id: String, run_as: Option<String>) -> Result<(), SshError> {

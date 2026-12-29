@@ -16,6 +16,7 @@
 import type { Backend, Device, DragEvent, Entry, Look, Snapshot, SshError, Target, TrashItem } from './backend'
 import { demoBluetooth } from './demoBluetooth'
 import { demoFirewall } from './demoFirewall'
+import { demoNames } from './demoNames'
 import { demoMonitor } from './demoMonitor'
 import { demoPeople } from './demoPeople'
 import { demoBackups } from './demoBackup'
@@ -40,7 +41,7 @@ const update = query.get('update')
 const ping = Number(query.get('ping') ?? 0)
 const snapshot = (age: number): Snapshot => ({ text: time.fresh(text), takenAt: Date.now() - age, elapsedMs: 640 })
 const devices: Device[] = [
-  { id: 'saved:1', name: 'Pi Zero 2', target: 'raspberrypi.local', user: 'pi', port: null, source: 'saved' },
+  { id: 'saved:1', name: 'Pi Zero 2', target: 'pi-zero.local', user: 'pi', port: null, source: 'saved' },
   { id: 'config:attic', name: 'attic', target: 'attic', user: null, port: null, source: 'config' },
 ]
 
@@ -168,6 +169,9 @@ const backups = demoBackups(
 )
 
 const { stop: stopTool, ...tools } = demoTools(() => passwordGiven)
+const names = demoNames((on) => (on.as !== 'root' ? ['denied', 'Only an administrator may do this'] : passwordGiven ? null : ['needsPassword', 'The device asks for your password first']), () => services.names(), (name) => {
+  text = text.replace(/(==pi:demo== hostname\n)\S+/, (_, head) => head + name)
+}, () => services.apps().some((a) => a.doors.some((d) => d.port === 80)))
 
 /** Changes a crontab in the made-up device, as cron.sh does on a real one. */
 function editCron([who, file, old, line, oldName, name]: string[]) {
@@ -212,7 +216,8 @@ const PROGRAMS = new Set(['/usr/bin/python3', '/bin/sh', '/bin/bash', '/usr/bin/
 const answers: Backend = {
   ...tools,
   ...backups,
-  tool: (on, name, args, input) => (name === 'cron-check' ? wait(450).then(() => checkFiles(on, input)) : name === 'cron' ? wait(400).then(() => editCron(args)) : name === 'port-holder' ? services.portHolder(args[0]!) : tools.tool(on, name, args, input)),
+  tool: (on, name, args, input) => (name === 'cron-check' ? wait(450).then(() => checkFiles(on, input)) : name === 'cron' ? wait(400).then(() => editCron(args)) : name === 'port-holder' ? services.portHolder(args[0]!) : names.tool(on, name, args, input).then((t) => t ?? tools.tool(on, name, args, input))),
+  findName: names.findName,
   async trash(on, folder, names) {
     await check(on, folder, 'change')
     const moved = [], failed = []

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { addPaces, alone, balanceOf, countsFor, dropApp, fullHost, holderIn, hostTrouble, leadTo, moveApp, nextVisitor, OPENING, paceText, portsOf, setPorts, setSite, shortHost, shownBy, urlOf, visitorsOf, waysTo, websiteName, type Balance, type FlueSettings, type FlueStatus } from './flue'
+import { addPaces, alone, answersTo, balanceOf, countsFor, dropApp, fullHost, holderIn, hostTrouble, leadTo, moveApp, nextVisitor, OPENING, paceText, portsOf, setPorts, setSite, shortHost, shownBy, urlOf, visitorsOf, waysTo, websiteName, type Balance, type FlueSettings, type FlueStatus } from './flue'
 
 const empty: FlueSettings = { threads: 1, max_connections: 128, cache_mb: 6, http: 80, https: 443, names: true, log_requests: false }
 const one = (to: number) => [to]
@@ -139,4 +139,14 @@ test('a certificate counts for its own names', () => {
   const c = { hosts: ['example.com', '*.example.com'] }
   expect(['example.com', 'www.example.com'].every((h) => countsFor(c, h))).toBe(true)
   expect(['a.b.example.com', 'badexample.com', 'com', 'photos.local'].some((h) => countsFor(c, h))).toBe(false)
+})
+
+test('knows at which names something answers', () => {
+  const to = ['127.0.0.1:3000']
+  const f = { site: [{ host: 'plants.local', route: [{ path: '/', to }] }, { host: 'idle.local' }, { host: '*.home.local', files: '/srv/a' }] } as unknown as FlueSettings
+  expect(['plants.local', 'idle.local', 'pi.local', 'x.home.local'].map((n) => answersTo(f, n))).toEqual([true, false, false, true])
+  const all = { site: [...f.site!, { host: '*', route: [{ path: '/', to }] }] } as unknown as FlueSettings
+  expect(['idle.local', 'pi.local'].map((n) => answersTo(all, n))).toEqual([false, true])
+  expect(answersTo(f, 'idle.local', true)).toBeNull()
+  expect(answersTo({ forward: [{ port: 80, to }] } as unknown as FlueSettings, 'pi.local')).toBe(true)
 })

@@ -59,10 +59,10 @@ impl Ssh {
         file.write_all(text.as_bytes()).map_err(|e| failed(&e))
     }
 
-    /// The device answers on another port from now on. It is still the same device, so the key this phone trusts counts there too.
-    pub(crate) fn trust_on_port(&self, device: &Device, port: u16) -> Result<(), SshError> {
+    /// The device answers at another port or name from now on. It is still the same device, so the key this phone trusts counts there too.
+    pub(crate) fn trust_at(&self, device: &Device, now: &Device) -> Result<(), SshError> {
         let failed = |e: &dyn std::fmt::Display| SshError::other(format!("Could not save the key of the device: {e}"));
-        let (old, new) = (self.place_of(device), self.place_of(&Device { port: Some(port), ..device.clone() }));
+        let (old, new) = (self.place_of(device), self.place_of(now));
         let known = |name: &str| known_host_keys_path(name, 22, &old.known).map_err(|e| failed(&e));
         let host = new.known_as();
         if host == old.known_as() || !known(&host)?.is_empty() {

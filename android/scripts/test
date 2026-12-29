@@ -1,13 +1,13 @@
 #!/bin/sh
 # Runs the tests of the desktop app against the SSH of the phone, in parts side by side. Needs the stand-in Pis: `pnpm fake-pi`.
 #
-# Left out are three that look at the system's `ssh`, which the phone does not have: its command line and process, the way it
-# takes a command as input, and hosts on the way to a device. tests/phone.rs covers signing in instead.
+# Left out are four that look at the system's `ssh`, which the phone does not have: its command line and process, the way it
+# takes a command as input, and other ways to a device (two of them). tests/phone.rs covers signing in instead.
 cd "$(dirname "$0")/.."
 LOGS="$(mktemp -d)"
 trap 'rm -rf "$LOGS"' EXIT
 ../scripts/with-rust cargo test --no-run || exit
-part() { ../scripts/with-rust cargo test --no-fail-fast "$@" -- --skip half_a_command_never_runs --skip a_host_on_the_way --skip signs_in_with_a_password_for_every_connection; }
+part() { ../scripts/with-rust cargo test --no-fail-fast "$@" -- --skip half_a_command_never_runs --skip a_host_on_the_way --skip renames_the_device --skip signs_in_with_a_password_for_every_connection; }
 set -- "lib phone fake_pi login far_away backup" "files run_as trash_and_upload monitor clock download bluetooth power" "stoker speed wifi_and_users" "tools flue vpn" "firewall"
 # Each part starts stand-in Pis of its own. The four cores of GitHub's computers are too slow for all at once, and some tests look at the time.
 [ "$(getconf _NPROCESSORS_ONLN)" -ge 8 ] || set -- "$*"

@@ -106,6 +106,7 @@ const KNOWN: [RegExp, Known][] = [
   [/^pihole-FTL$/, { is: 'Blocks ads in your network', loss: 'Devices that use it may lose the internet.' }],
   [/^cups/, { is: 'Runs printers', loss: 'Nobody can print over this Pi.' }],
   [/^(getty|serial-getty)@/, { is: 'Sign-in on a screen or serial cable' }],
+  [/^pi-remote-names$/, { is: 'Gives out the names you added at home', loss: 'Nobody at home finds these names any more.' }],
   [/^pi-remote-firewall$/, { is: 'Puts the firewall back at each start', loss: 'All ports are open after the next start.' }],
   [/^(apt-daily|apt-daily-upgrade|unattended-upgrades)$/, { is: 'Gets updates for the system' }],
 ]

@@ -49,6 +49,14 @@ enum Is {
     Vpn,
     /// A new VPN, whose name is also that of its network card
     VpnName,
+    /// `pi-zero`: what a device calls itself
+    Host,
+    /// `photos.local`
+    HomeName,
+    /// `photos.example.com`
+    Domain,
+    /// `192.168.1.8`
+    Address,
     /// The same, or nothing
     Maybe(&'static Is),
 }
@@ -88,6 +96,11 @@ impl Is {
                 _ => false,
             },
             VpnName => value.len() <= 15 && made_of("_-") && value.starts_with(|c: char| c.is_ascii_alphanumeric()),
+            Host => value.len() <= 63 && value.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-') && !value.is_empty() && !value.starts_with('-') && !value.ends_with('-'),
+            // Somebody may have put names with more parts into the list by hand. Those can still go.
+            HomeName => value.ends_with(".local") && Domain.fits(value),
+            Domain => value.len() <= 253 && value.contains('.') && value.strip_prefix("*.").unwrap_or(value).split('.').all(|part| Host.fits(&part.replace('_', "a"))),
+            Address => value.parse::<std::net::Ipv4Addr>().is_ok(),
             Maybe(is) => value.is_empty() || is.fits(value),
         }
     }
@@ -139,6 +152,12 @@ const TOOLS: &[(&str, &str, &[Is])] = &[
     ("vpn-add", include_str!("tools/vpn-add.sh"), &[OneOf(&["nm", "wg-quick", "openvpn"]), VpnName]),
     ("vpn-remove", include_str!("tools/vpn-remove.sh"), &[Vpn]),
     ("vpn-signin", include_str!("tools/vpn-signin.sh"), &[]),
+    ("names-facts", include_str!("tools/names-facts.sh"), &[]),
+    ("names-near", include_str!("tools/names-near.sh"), &[]),
+    ("name-ask", include_str!("tools/name-ask.sh"), &[HomeName]),
+    ("name-set", include_str!("tools/name-set.sh"), &[Maybe(&HomeName), Maybe(&HomeName), Maybe(&Address)]),
+    ("host-name", include_str!("tools/host-name.sh"), &[Line, Host]),
+    ("domain-look", include_str!("tools/domain-look.sh"), &[Domain, Number, Number]),
 ];
 
 /// Without these, this Mac may no longer reach the device.
@@ -146,7 +165,7 @@ const WAY_IN: &[&str] = &["ssh", "sshd", "NetworkManager", "wpa_supplicant", "dh
 
 /// `stop` of the network cuts this Mac off. Turning it off only counts from the next start, so a trial would prove nothing.
 fn needs_trial(name: &str, args: &[String]) -> bool {
-    if matches!(name, "ssh-port" | "ssh-set" | "ssh-marks" | "ssh-user") {
+    if matches!(name, "ssh-port" | "ssh-set" | "ssh-marks" | "ssh-user" | "host-name") {
         return true;
     }
     let [what, unit] = args else { return false };
@@ -180,6 +199,13 @@ impl Ssh {
         match (name, args) {
             ("ssh-port", [_, port]) => {
                 reach.port = port.parse().ok();
+                if let Some((known, _)) = self.known_as(device)? {
+                    options = vec!["-o".to_string(), format!("HostKeyAlias={known}")];
+                }
+            }
+            // Those who come by the name of the device have to find it under the new one.
+            ("host-name", [old, new]) if self.settings(device)?.address.eq_ignore_ascii_case(&format!("{old}.local")) => {
+                reach.address = Some(format!("{new}.local"));
                 if let Some((known, _)) = self.known_as(device)? {
                     options = vec!["-o".to_string(), format!("HostKeyAlias={known}")];
                 }
@@ -234,7 +260,7 @@ impl Ssh {
 
     /// The change holds. What this Mac has to remember about it.
     fn after(&self, device: &Device, reach: &Device) -> Result<(), SshError> {
-        reach.port.filter(|_| reach.port != device.port).map_or(Ok(()), |port| self.trust_on_port(device, port))
+        if (reach.port, &reach.address) == (device.port, &device.address) { Ok(()) } else { self.trust_at(device, reach) }
     }
 
     /// Keeps a change that is on trial if this Mac still gets in. If not, the device goes back to how it was.
@@ -316,6 +342,14 @@ mod tests {
         for bad in ["", "-x", "a b", "sixteen-letters-", "../x", "a.b"] {
             assert!(!ok("vpn-add", &["nm", bad]), "{bad}");
         }
+        assert!(ok("host-name", &["Old Name", "pi-zero-2"]) && ok("name-set", &["", "nas.local", "192.168.1.8"]) && ok("name-set", &["a.b.local", "", ""]) && ok("domain-look", &["*.example.co.uk", "80", "443"]));
+        for bad in ["", "Pi", "pi zero", "-pi", "pi-", "pi.local", "pi;reboot", "$(x)", "pi'", &"a".repeat(64)] {
+            assert!(!ok("host-name", &["old", bad]), "{bad}");
+            assert!(!ok("name-ask", &[&format!("{bad}.local ")]), "{bad}");
+        }
+        for (name, ip) in [("nas", "192.168.1.8"), ("nas.lan", "192.168.1.8"), (".local", "192.168.1.8"), ("nas.local", "192.168.1"), ("nas.local", "192.168.1.8 x"), ("nas.local", "::1"), ("n as.local", "192.168.1.8")] {
+            assert!(!ok("name-set", &["", name, ip]), "{name} {ip}");
+        }
         assert!(ok("ssh-port", &["port", "65535"]) && ok("ssh-key-remove", &["remove", "SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU"]));
         for bad in ["0", "022", "65536", "+22", "", "2 2"] {
             assert!(!ok("ssh-port", &["port", bad]), "{bad}");
@@ -329,6 +363,6 @@ mod tests {
         assert!(!trial("off", "ssh.service") && !trial("start", "ssh.service") && !trial("stop", "cups.service"));
         let vpn = |what: &str| needs_trial("vpn", &[what.into(), "tailscale".into()]);
         assert!(vpn("up") && vpn("down") && !vpn("auto") && !needs_trial("vpn-remove", &["tailscale".into()]));
-        assert!(needs_trial("ssh-port", &["port".into(), "2200".into()]) && needs_trial("ssh-set", &["root".into(), "no".into()]) && needs_trial("ssh-marks", &["marks".into(), "off".into()]) && !needs_trial("ssh-power", &["off".into()]));
+        assert!(needs_trial("ssh-port", &["port".into(), "2200".into()]) && needs_trial("host-name", &["a".into(), "b".into()]) && needs_trial("ssh-set", &["root".into(), "no".into()]) && needs_trial("ssh-marks", &["marks".into(), "off".into()]) && !needs_trial("ssh-power", &["off".into()]));
     }
 }

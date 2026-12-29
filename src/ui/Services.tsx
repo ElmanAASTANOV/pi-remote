@@ -16,6 +16,7 @@ import { NewService } from './ServiceForm'
 import { ServicePage } from './ServicePage'
 import { Controls, isOn, menuFor, Phase, RUNNERS, RunnerTile, USES, type Use } from './ServiceParts'
 import { Certificates } from './manager/Certificates'
+import { LocalNames } from './manager/LocalNames'
 import { Logs } from './manager/Logs'
 import { Scheduled } from './manager/Scheduled'
 import { Startup } from './manager/Startup'
@@ -29,6 +30,7 @@ takers.set('service', (paths) => void takeFiles(paths))
 const PAGES: { id: ManagerPage; name: string; icon: IconName; tint: Tint }[] = [
   { id: 'apps', name: 'My apps', icon: 'program', tint: 'orange' },
   { id: 'web', name: 'Web', icon: 'network', tint: 'mint' },
+  { id: 'names', name: 'Local names', icon: 'tag', tint: 'berry' },
   { id: 'units', name: 'System services', icon: 'gear', tint: 'slate' },
   { id: 'jobs', name: 'Scheduled', icon: 'clock', tint: 'indigo' },
   { id: 'startup', name: 'At startup', icon: 'power', tint: 'green' },
@@ -50,7 +52,7 @@ export function Services({ win }: { win: Win }) {
       <nav className="sidebar mg-side" aria-label="Pages">
         {PAGES.map((p) => <button key={p.id} aria-current={p.id === page ? 'page' : undefined} title={p.name} onClick={() => goToPage(p.id)}><Tile icon={p.icon} tint={p.tint} /><span>{p.name}</span>{marks[p.id] ? <em title={`${marks[p.id]} failed`}>{marks[p.id]}</em> : null}</button>)}
       </nav>
-      {page === 'apps' ? <Apps win={win} /> : <div className="sm mg-main" key={page} {...(page === 'web' && ready && { 'data-take': 'web', 'data-hint': 'Drop to put a website online' })}>{page === 'web' ? <Web /> : page === 'units' ? <SystemServices /> : page === 'jobs' ? <Scheduled /> : page === 'startup' ? <Startup /> : page === 'certs' ? <Certificates /> : <Logs />}</div>}
+      {page === 'apps' ? <Apps win={win} /> : <div className="sm mg-main" key={page} {...(page === 'web' && ready && { 'data-take': 'web', 'data-hint': 'Drop to put a website online' })}>{page === 'web' ? <Web /> : page === 'names' ? <LocalNames /> : page === 'units' ? <SystemServices /> : page === 'jobs' ? <Scheduled /> : page === 'startup' ? <Startup /> : page === 'certs' ? <Certificates /> : <Logs />}</div>}
       {sheet && settings && <SiteSheet key={JSON.stringify(sheet)} f={settings} asked={sheet} apps={apps} />}
     </div>
   )

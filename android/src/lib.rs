@@ -81,7 +81,7 @@ pub fn run() {
             commands::flue_state, commands::flue_install, commands::flue_uninstall, commands::flue_call, commands::flue_watch,
             commands::flue_publish, commands::flue_folder, commands::flue_adopt, commands::flue_websites, commands::look_at_site,
             commands::bluetooth, commands::search_bluetooth, commands::change_bluetooth, commands::pair_bluetooth, commands::show_bluetooth,
-            commands::tell_watch, commands::tool, commands::stop_marks, commands::mac_keys, commands::watch_tool, commands::stop_watch, commands::process_details,
+            commands::tell_watch, commands::tool, commands::find_name, commands::stop_marks, commands::mac_keys, commands::watch_tool, commands::stop_watch, commands::process_details,
             commands::process_log, commands::end_processes, commands::wifi, commands::save_wifi, commands::wifi_details, commands::wifi_password,
             commands::edit_wifi, commands::set_wifi_password, commands::change_wifi, commands::join_wifi, commands::users, commands::add_user,
             commands::set_user_password, commands::set_admin, commands::delete_user, commands::time_facts, commands::set_time_zone,
