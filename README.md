@@ -81,6 +81,18 @@ It also works with other Linux machines you reach over SSH. Debian and systems m
   </tr>
   <tr>
     <td valign="top">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/web-dark.webp"><img src="site/img/web-light.webp" alt="Addresses on the left, with arrows to the apps and websites they open"></picture>
+      <h3>Web addresses</h3>
+      Give an app or a website a name at home, or a domain of your own, and pull its arrow to something else at any time. <a href="#web-addresses-and-flue">Flue</a>, a small web server on the Pi, does the work.
+    </td>
+    <td valign="top">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/names-dark.webp"><img src="site/img/names-light.webp" alt="Each name at home, with an arrow to the Pi, an app or another device"></picture>
+      <h3>Local names</h3>
+      Every name at home and where it leads. Rename the Pi, or call the printer <code>printer.local</code>. <a href="#local-names">The Pi asks first</a> if somebody uses the name.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
       <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/system-dark.webp"><img src="site/img/system-light.webp" alt="The list of system services, one of which failed"></picture>
       <h3>System services</h3>
       Everything systemd runs, in plain words. Start, stop or restart it, see why it failed, and choose what starts with the Pi.
