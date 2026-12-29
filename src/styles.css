@@ -244,7 +244,7 @@ button:active { filter: brightness(.93); }
 /* the strip under it belongs to it, so it stays while the pointer rests at the edge */
 .dock::before { content: ''; position: absolute; inset: 100% 0 auto; height: 16px; }
 .dock.tucked { transform: translate(-50%, calc(100% + 40px)); transition: transform .26s cubic-bezier(.5, 0, .8, .4); }
-.dock button { position: relative; display: grid; justify-items: center; gap: 2px; border-radius: 12px; }
+.dock button { position: relative; flex: none; min-width: 0; display: grid; justify-items: center; justify-content: center; gap: 2px; border-radius: 12px; }
 .dock hr { width: 1px; margin: 4px 2px 10px; border: 0; background: var(--edge); }
 .dock .app-icon { width: 52px; height: 52px; transition: transform .14s ease-out; filter: drop-shadow(0 2px 3px #0003); }
 .dock button:hover .app-icon { transform: translateY(-5px) scale(1.08); }

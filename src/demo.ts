@@ -49,11 +49,36 @@ interface Node extends Omit<Entry, 'name' | 'usable' | 'size' | 'filled'> { text
 const node = (kind: Entry['kind'], text = '', mode = kind === 'folder' ? '755' : '644', owner = 'pi', target: string | null = null): Node => ({
   kind, text, mode, owner, group: owner, target, targetKind: target ? 'folder' : null, modified: Date.now() - text.length * 3600_000,
 })
+const TASKS = `# Tasks
+
+## To do
+
+- [ ] Put a fan on the Pi @lena
+  It reaches 71 °C when Motorhaus is busy. A 30 mm fan on 5 V is enough.
+- [ ] Back up the photos
+- [ ] Try the new camera @pi
+  The cable has to face the board.
+  Then look at the picture in Files.
+
+## In progress
+
+- [ ] Move File Sync to the USB disk @pi
+  Stop the app first, then move the folder and start it again.
+- [ ] Weather station in the garden @lena
+  Sensor on pin 4.
+
+## Done
+
+- [x] Give door-bell its own name @pi
+- [x] Turn on the firewall @pi
+  SSH only from home and Tailscale.
+`
 /** More to look at: every kind of file, on two disks and with many dates. */
 function madeUp(): [string, Node][] {
   const file = (path: string, size: number, days: number, text = '\0', mode = '644', owner = 'pi'): [string, Node] => [path, { ...node('file', text, mode, owner), size, modified: Date.now() - days * 86_400_000 - 3_000_000 }]
   const folder = (path: string, days: number, owner = 'pi'): [string, Node] => [path, { ...node('folder', '', '755', owner), modified: Date.now() - days * 86_400_000 }]
   return [
+    ...(query.get('tasks') === 'none' ? [] : [file('/home/pi/Tasks.md', TASKS.length, 0, TASKS)]),
     folder('/home/pi/Desktop', 0), folder('/home/pi/Documents', 3), folder('/home/pi/Downloads', 0), folder('/home/pi/Music', 40), folder('/home/pi/weather', 1), folder('/home/pi/.config', 60), folder('/home/pi/empty folder', 12),
     folder('/home/pi/Desktop/Holiday', 6), file('/home/pi/Desktop/Holiday/beach.jpg', 2_840_000, 6), file('/home/pi/Desktop/shopping.txt', 41, 0, 'Milk\nBread\nA longer cable for the camera\n'), folder('/home/pi/Desktop/To sort', 2),
     file('/home/pi/.config/user-dirs.dirs', 633, 60, 'XDG_DESKTOP_DIR="$HOME/Desktop"\n'),
@@ -406,9 +431,11 @@ const answers: Backend = {
   },
   async writeText(on, path, text, version, force) {
     await wait(60)
-    const item = disk.get(path)!
+    const item = disk.get(path)
+    if (!item) return failWith('missing', 'It is no longer there')
+    if (!mine(on, path)) return denied()
     if (item.text !== version && !force) return failWith('changed', 'The file changed on the device since you opened it')
-    Object.assign(item, { text, modified: Date.now() })
+    Object.assign(item, { text, size: undefined, modified: Date.now() })
     return { version: text, backup: on.as === 'root' ? `/var/backups/pi-remote/${path.slice(path.lastIndexOf('/') + 1)}.20261224-103800` : null }
   },
   async givePassword(_on, password) {
