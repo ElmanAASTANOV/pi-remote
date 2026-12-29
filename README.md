@@ -271,6 +271,9 @@ The page is [`site/index.html`](site/index.html), with its styles in [`site/styl
 | Pair headphones, a keyboard or another Bluetooth device | Settings, Bluetooth. Put the device in pairing mode, then click "Search" and "Pair…" |
 | Pair a phone from the phone | Settings, Bluetooth, "Let a phone find it". Then choose the device in the phone's Bluetooth settings and compare the code. The device hides again after three minutes |
 | Connect, rename or forget a Bluetooth device | Settings, Bluetooth. Click the device |
+| Connect the device to a VPN, or see which one it uses | Settings, VPN. The menu bar shows the one in use, and its panel has the same switches. On the phone it is under More, VPN, and Home shows the one in use |
+| Add a VPN | Settings, VPN, "Add VPN…". Choose the WireGuard or OpenVPN file you got, or type the number of a ZeroTier network |
+| Let the device connect a VPN at each start | Settings, VPN. Connect it, then choose "Connect at each start" in the "…" menu next to it |
 | Choose who may use a port | Settings, Firewall. Turn it on, click an app, and open or close it for your home network, Tailscale and the internet. Tailscale only shows up if the Pi has it |
 | Choose where an app may go by itself | Settings, Firewall. Click the app, then "Out". This works for services of Service Manager and of systemd |
 | Open a port that no app in the list has | Settings, Firewall, "New rule" |
@@ -502,9 +505,9 @@ It puts the key and its password into `~/.tauri/pi-remote-android.p12` and `~/.t
 | Command | What it checks |
 |---|---|
 | `pnpm check` | Types |
-| `pnpm test` | Reading the device's answers, the System Monitor's sums and process tree, Wi-Fi, Bluetooth, users, disks, kinds, order and groups of files, favourites, the folder map, changes that wait for the device, cron schedules, permissions, line ends |
+| `pnpm test` | Reading the device's answers, the System Monitor's sums and process tree, Wi-Fi, Bluetooth, VPNs and their files, users, disks, kinds, order and groups of files, favourites, the folder map, changes that wait for the device, cron schedules, permissions, line ends |
 | `PI_REMOTE_VM=2250 pnpm test:ssh --test firewall -- --ignored` | Where apps may go, and a restart with the firewall on. Docker can't do that, so it takes a machine of its own, such as Debian in QEMU, with its SSH on this port of the Mac. Everything on it may get lost |
-| `pnpm fake-pi`, then `pnpm test:ssh` | SSH, host keys, signing in with a password, the terminal, file actions, copies to another disk, Trash, uploads, downloads, backups, acting as others, live readings, logs, ending processes, Wi-Fi, users, date and time, restarting, Bluetooth, the processor speed, the firewall, Stoker and Flue, against the mock Pis. `far_away` puts a line with 400 ms delay in between and counts the trips. It empties the Trash on `fake-pi` |
+| `pnpm fake-pi`, then `pnpm test:ssh` | SSH, host keys, signing in with a password, the terminal, file actions, copies to another disk, Trash, uploads, downloads, backups, acting as others, live readings, logs, ending processes, Wi-Fi, users, date and time, restarting, Bluetooth, VPNs, the processor speed, the firewall, Stoker and Flue, against the mock Pis. `far_away` puts a line with 400 ms delay in between and counts the trips. It empties the Trash on `fake-pi` |
 | `pnpm --dir android test:ssh` | The same against the SSH client of the phone app, and that it gets through a network that loses answers |
 | `scripts/test-stoker` | Stoker, the program in `stoker/` that keeps services running, on the running `fake-pi` |
 | `PI_REMOTE_OPEN=fake-pi pnpm try` | Opens that device at once and prints the timings |
@@ -522,6 +525,8 @@ Their Wi-Fi is a script that plays along: "Neighbour" takes any password with "r
 
 Their Bluetooth is a stand-in for BlueZ, the Bluetooth service of Linux: it hears a few made-up devices, and a made-up phone asks to pair when the mock is visible. The programs that talk to it, `bluetoothctl` and `busctl`, are the real ones. The new processor speed is only a number in a file there.
 
+Their WireGuard, Tailscale and ZeroTier are made up as well. A WireGuard file whose server is `cut.example.com` cuts the Mac off, so the device disconnects by itself, and one with `gone.example.com` never connects. OpenVPN is the real one, and its test starts a server next to it.
+
 ## Where things are
 
 - `src-tauri/src/probe.sh`: the script that runs on the device at connect
@@ -538,6 +543,7 @@ Their Bluetooth is a stand-in for BlueZ, the Bluetooth service of Linux: it hear
 - `src-tauri/src/wifi.rs`: reads, saves and joins Wi-Fi networks
 - `src-tauri/src/users.rs`: the accounts on the device
 - `src-tauri/src/bluetooth.rs`: finds, pairs and connects Bluetooth devices
+- `src/vpn.ts`, `src/vpnWords.ts`, `src/probe/vpn.ts` and `src/ui/settings/VpnPage.tsx`: the VPNs. The page of the phone is `android/page/Vpn.tsx`. `src/probe/vpnFile.ts` reads the files, and `src-tauri/src/tools/vpn*.sh` do the work on the device
 - `src-tauri/src/speed.rs`: tries, tests and keeps a new processor speed
 - `src-tauri/src/clock.rs`: the date, time and time zone of the device
 - `src-tauri/src/power.rs`: restarts the device or turns it off, and tells when it is back
@@ -600,6 +606,9 @@ Their Bluetooth is a stand-in for BlueZ, the Bluetooth service of Linux: it hear
 - Counting what takes up the space reads the size of every file on the main disk once, with low priority. The result stays until you disconnect or click "Count again".
 - The time in the menu bar is the device's own. If its clock differs from your Mac's by more than half a minute, the panel behind it says so. Most Pis have no clock that goes on without power, so leave "Set from the internet" on if the device is online. After a change of the time zone the app starts cron again. Other programs may need a restart to follow.
 - Bluetooth needs BlueZ 5 on the device, which Raspberry Pi OS has. The device is hidden from others until you let a phone find it. Then the app shows who wants to pair and asks you. For headphones and speakers, the Pi also needs a program that plays sound over Bluetooth, such as PipeWire. Bluetooth that you turn off stays off after a restart.
+- The VPN page is about the device and not about your Mac. It works with WireGuard, OpenVPN, Tailscale and ZeroTier. Other tunnels show up too, but only to see. The device needs the program for each, and the page shows the line that installs it. WireGuard needs none if the device uses NetworkManager.
+- Connecting or disconnecting a VPN runs on trial. If your Mac can't reach the device any more, the device takes it back by itself within a minute. On a phone, keep the app open meanwhile: Android may pause it in the background, and then the device takes the change back too. The VPN through which your Mac comes in can't be turned off here. "Connect at each start" can only be chosen while the VPN is connected, because the app then knows that you still get in.
+- From a WireGuard or OpenVPN file the app takes only the settings for the connection. It leaves out commands that the file would run on the device, and tells you which. The app does not use DNS servers that an OpenVPN server sends.
 - The processor speed goes up by 5% at most, needs root, and is for Raspberry Pis only. The app does not touch the voltage. It says no if the device is too warm, if its power is weak, or if somebody set the speed by hand. The new speed first runs on trial: the Pi restarts with it once, and the app tests it for 20 seconds under full load. Only if all goes well does the app write it to `config.txt`. If the Pi hangs on trial, unplug it and plug it in again, and it starts at its old speed. To go back, move the slider to Normal and click "Restart at normal speed".
 - The app asks GitHub for the number of the newest version when it starts, and every 12 hours while it is open. You can turn this off in Settings, App updates. It installs only files signed with its own key. A new version runs after a restart of the app. Since the app is not signed with an Apple Developer account, your Mac may ask again if Pi Remote may use the keychain and the local network.
 - An SD card's maker and date come from the card itself. Cheap copies may lie.

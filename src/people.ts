@@ -1,4 +1,5 @@
 /** The accounts on the device: who there is, and adding, changing and deleting them. */
+import { useEffect } from 'react'
 import { create } from 'zustand'
 import { backend, toSshError } from './backend'
 import { guard } from './guard'
@@ -112,4 +113,16 @@ export function askToDelete(person: Person, endPrograms = false, withFiles?: boo
     text: `You can keep the files in ${person.home}. If you delete them too, they are gone for good.`,
     answers: [{ label: 'Delete user and files', run: () => void sure(true) }, { label: 'Delete user, keep files', run: () => void sure(false) }, { label: 'Cancel' }],
   })
+}
+
+/** Whoever uses the device now, for the card at the top of the settings. */
+export function useMe() {
+  const user = useApp((s) => s.info!.user)
+  const name = useApp((s) => s.as) ?? user
+  const live = useApp((s) => s.live)
+  const people = usePeople((s) => s.people)
+  useEffect(() => { if (live && !get().people) void loadPeople() }, [live])
+  const person = people?.all.find((p) => p.name === name)
+  if (name === 'root') return { name, about: '', role: 'May do everything' }
+  return { name, about: person?.about ?? '', role: !person ? 'Account' : person.admin ? 'Administrator' : 'User' }
 }

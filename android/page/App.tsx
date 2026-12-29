@@ -29,6 +29,7 @@ import { SitePage } from './Site'
 import { Notes, Sheets } from './Sheets'
 import { TerminalPage } from './Terminal'
 import { RequestsPage } from './Requests'
+import { VpnPage } from './Vpn'
 import { WebPage } from './Web'
 
 const TABS: [Tab, string, IconName | null][] = [['home', 'Home', 'home'], ['files', 'Files', 'folder'], ['services', 'Services', 'heart'], ['terminal', 'Terminal', null], ['more', 'More', 'icons']]
@@ -44,6 +45,7 @@ function show(page: Page): ReactNode {
     case 'trash': return <TrashPage />
     case 'network': return <NetworkPage />
     case 'bluetooth': return <BluetoothPage />
+    case 'vpn': return <VpnPage />
     case 'firewall': return <FirewallPage />
     case 'ssh': return <SshPage />
     case 'users': return <UsersPage />

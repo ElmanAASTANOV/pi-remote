@@ -170,6 +170,7 @@ export type ToolName =
   | 'disk-facts' | 'disk'
   | 'hw-facts' | 'hw-set' | 'pins' | 'pin-set'
   | 'ssh-facts' | 'ssh-port' | 'ssh-set' | 'ssh-marks' | 'ssh-user' | 'ssh-power' | 'ssh-key' | 'ssh-key-remove'
+  | 'vpn-facts' | 'vpn' | 'vpn-add' | 'vpn-remove' | 'vpn-signin'
 
 /** The SSH keys of this Mac, only their public halves. */
 export interface MacKeys {

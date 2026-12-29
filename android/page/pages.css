@@ -9,6 +9,7 @@
 .scene-words { position: absolute; left: 22px; bottom: 52px; display: flex; align-items: center; gap: 12px; color: #fff; } .scene-words h1 { font-size: 32px; letter-spacing: -.02em; }
 .over-scene { position: relative; z-index: 1; margin: -28px -16px 0; padding: 22px 16px 0; border-radius: 28px 28px 0 0; background: var(--window); }
 .state { min-height: 36px; padding: 0 14px 0 12px; border-radius: 18px; display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; background: color-mix(in srgb, var(--card) 88%, transparent); } .state i { width: 9px; height: 9px; border-radius: 50%; background: var(--good); } .state.old i { background: var(--warn); animation: breathe 1.4s infinite; } .state.bad { color: var(--bad); } .state.bad i { background: var(--bad); }
+.vpn-sign { position: relative; max-width: 45%; margin: 0 auto 0 8px; } .vpn-sign::after { content: ""; position: absolute; inset: -6px 0; } .vpn-sign svg { flex: none; color: var(--good); } .vpn-sign > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .vpn-sign .spinner { margin: 0; }
 /* It lags behind while you scroll, so the cards seem to slide over it. */
 @supports (animation-timeline: scroll()) { @media (prefers-reduced-motion: no-preference) { .scene .wallpaper, .scene-board { animation: lag linear both; animation-timeline: scroll(nearest); animation-range: 0 260px; } @keyframes lag { to { transform: translateY(90px); } } } }
 .sky-top { stop-color: var(--s1); } .sky-mid { stop-color: var(--s2); } .sky-low { stop-color: var(--s3); } .sun { fill: var(--sun); }
@@ -64,7 +65,7 @@
 .restart-strip { animation: page-side .45s var(--ease); } .card .dot { transition: background .5s, box-shadow .5s; }
 .turns .nothing > span svg { animation: spin 2.4s cubic-bezier(.5, 0, .3, 1) infinite; }
 .home .card { margin-top: 14px; padding-bottom: 8px; }
-.about { display: flex; align-items: center; gap: 8px; padding: 10px 18px 10px 8px; } .about > span { flex: none; width: 120px; } .about img { width: 100%; animation: none; filter: none; }
+.me { width: 100%; margin-bottom: 14px; padding: 14px 16px; display: flex; align-items: center; gap: 15px; text-align: left; } .me:active { background: var(--press); } .me b { font-size: 21px; }
 
 /* files */
 .crumbs { flex: none; display: flex; align-items: center; gap: 4px; padding: 0 0 8px 14px; } .places-button { flex: none; min-height: 48px; padding: 0 16px 0 13px; border-radius: 24px; display: flex; align-items: center; gap: 7px; background: var(--soft); font-weight: 550; }

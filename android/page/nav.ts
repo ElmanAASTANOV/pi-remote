@@ -15,7 +15,7 @@ export type Page =
   | { is: 'folder'; path: string; as: string | null }
   | { is: 'file'; folder: string; entry: Entry; as: string | null }
   | { is: 'trash' }
-  | { is: 'network' } | { is: 'bluetooth' } | { is: 'firewall' } | { is: 'ssh' } | { is: 'users' } | { is: 'time' } | { is: 'zones' } | { is: 'hardware' } | { is: 'https' } | { is: 'storage' }
+  | { is: 'network' } | { is: 'bluetooth' } | { is: 'vpn' } | { is: 'firewall' } | { is: 'ssh' } | { is: 'users' } | { is: 'time' } | { is: 'zones' } | { is: 'hardware' } | { is: 'https' } | { is: 'storage' }
   | { is: 'person'; name: string }
   | { is: 'disk'; name: string }
   /** Without a time, all backups. With one, a folder in it. */
@@ -150,7 +150,7 @@ useManager.subscribe(({ page }) => {
   if (get().stacks[get().tab].at(-1)?.is !== is) open({ is })
 })
 
-const SETTINGS: Partial<Record<SettingsPage, Page>> = { network: { is: 'network' }, bluetooth: { is: 'bluetooth' }, firewall: { is: 'firewall' }, ssh: { is: 'ssh' }, hardware: { is: 'hardware' }, storage: { is: 'storage' }, backup: { is: 'backup' }, users: { is: 'users' }, time: { is: 'time' }, look: { is: 'look' } }
+const SETTINGS: Partial<Record<SettingsPage, Page>> = { network: { is: 'network' }, bluetooth: { is: 'bluetooth' }, vpn: { is: 'vpn' }, firewall: { is: 'firewall' }, ssh: { is: 'ssh' }, hardware: { is: 'hardware' }, storage: { is: 'storage' }, backup: { is: 'backup' }, users: { is: 'users' }, time: { is: 'time' }, look: { is: 'look' } }
 openWindows((app, path, as) => {
   const { place } = useServices.getState()
   if (app === 'services') place.at === 'service' ? open({ is: 'service', name: place.name }, 'services') : showTab('services')

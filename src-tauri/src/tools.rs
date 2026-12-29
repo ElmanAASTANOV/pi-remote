@@ -18,6 +18,7 @@ const COMMON: &str = include_str!("tools/common.sh");
 const SETTLE: &str = concat!(include_str!("tools/common.sh"), include_str!("tools/settle.sh"));
 const DISKS: &str = include_str!("tools/disk-common.sh");
 const HARDWARE: &str = include_str!("tools/hw-common.sh");
+const VPNS: &str = include_str!("tools/vpn-common.sh");
 const MOST_INPUT: usize = 256 * 1024;
 
 /// What a value may be.
@@ -44,6 +45,10 @@ enum Is {
     Label,
     /// `SHA256:…` of an SSH key
     Print,
+    /// `nm:<uuid>`, `unit:<service>`, `tailscale` or `zerotier:<network>`
+    Vpn,
+    /// A new VPN, whose name is also that of its network card
+    VpnName,
     /// The same, or nothing
     Maybe(&'static Is),
 }
@@ -73,6 +78,16 @@ impl Is {
             Big => !value.is_empty() && value.len() <= 14 && value.chars().all(|c| c.is_ascii_digit()),
             Label => value.len() <= 11 && made_of("_-") && value.starts_with(|c: char| c.is_ascii_alphanumeric()),
             Print => value.strip_prefix("SHA256:").is_some_and(|p| p.len() == 43 && p.chars().all(|c| c.is_ascii_alphanumeric() || c == '+' || c == '/')),
+            Vpn => match value.split_once(':') {
+                None => value == "tailscale",
+                Some(("nm", uuid)) => uuid.len() == 36 && uuid.chars().all(|c| c.is_ascii_hexdigit() || c == '-'),
+                Some(("zerotier", network)) => network.len() == 16 && network.chars().all(|c| c.is_ascii_hexdigit()),
+                Some(("unit", name)) => name.strip_suffix(".service").and_then(|n| n.split_once('@')).is_some_and(|(kind, n)| {
+                    matches!(kind, "wg-quick" | "openvpn-client" | "openvpn") && !n.is_empty() && n.len() <= 100 && !n.starts_with(['-', '.']) && n.chars().all(|c| c.is_ascii_alphanumeric() || "_=+.-".contains(c))
+                }),
+                _ => false,
+            },
+            VpnName => value.len() <= 15 && made_of("_-") && value.starts_with(|c: char| c.is_ascii_alphanumeric()),
             Maybe(is) => value.is_empty() || is.fits(value),
         }
     }
@@ -118,6 +133,11 @@ const TOOLS: &[(&str, &str, &[Is])] = &[
     ("ssh-power", include_str!("tools/ssh-power.sh"), &[OneOf(&["pause", "off", "on"])]),
     ("ssh-key", include_str!("tools/ssh-key.sh"), &[OneOf(&["add"])]),
     ("ssh-key-remove", include_str!("tools/ssh-key.sh"), &[OneOf(&["remove"]), Print]),
+    ("vpn-facts", include_str!("tools/vpn-facts.sh"), &[]),
+    ("vpn", include_str!("tools/vpn.sh"), &[OneOf(&["up", "down", "auto", "manual"]), Vpn]),
+    ("vpn-add", include_str!("tools/vpn-add.sh"), &[OneOf(&["nm", "wg-quick", "openvpn"]), VpnName]),
+    ("vpn-remove", include_str!("tools/vpn-remove.sh"), &[Vpn]),
+    ("vpn-signin", include_str!("tools/vpn-signin.sh"), &[]),
 ];
 
 /// Without these, this Mac may no longer reach the device.
@@ -129,6 +149,9 @@ fn needs_trial(name: &str, args: &[String]) -> bool {
         return true;
     }
     let [what, unit] = args else { return false };
+    if name == "vpn" {
+        return matches!(what.as_str(), "up" | "down");
+    }
     let unit = unit.trim_end_matches(".service").split('@').next().unwrap_or_default();
     name == "unit" && matches!(what.as_str(), "stop" | "restart" | "kill") && WAY_IN.contains(&unit)
 }
@@ -141,7 +164,7 @@ fn find(name: &str, args: &[String]) -> Result<String, SshError> {
     if let Some((_, value)) = takes.iter().zip(args).find(|(is, value)| !is.fits(value)) {
         return Err(SshError::other(format!("The device can't take “{}” here", value.chars().take(60).collect::<String>())));
     }
-    Ok([COMMON, match name { "hw-facts" | "hw-set" => HARDWARE, "disk" | "disk-facts" => DISKS, _ => "" }, script].concat())
+    Ok([COMMON, match name { "hw-facts" | "hw-set" => HARDWARE, "disk" | "disk-facts" => DISKS, "vpn" | "vpn-facts" | "vpn-add" | "vpn-remove" => VPNS, _ => "" }, script].concat())
 }
 
 impl Ssh {
@@ -281,6 +304,17 @@ mod tests {
         for (name, label) in [("/dev/sda", "a"), ("../sda", "a"), ("", "a"), ("sda 1", "a"), ("sda1", "-L"), ("sda1", "a b"), ("sda1", "much-too-long")] {
             assert!(!disk(name, label), "{name} {label}");
         }
+        let uuid = "11111111-2222-4333-8444-555555555555";
+        for good in ["tailscale", &format!("nm:{uuid}"), "zerotier:8056c2e21c000001", "unit:wg-quick@wg0.service", "unit:openvpn-client@my.home.service"] {
+            assert!(ok("vpn", &["up", good]), "{good}");
+        }
+        for bad in ["", "nm:", "nm:1; reboot", "zerotier:8056", "unit:ssh.service", "unit:wg-quick@../x.service", "unit:wg-quick@.service", "unit:wg-quick@$(x).service", "tailscale0", "tailscale:"] {
+            assert!(!ok("vpn", &["up", bad]), "{bad}");
+        }
+        assert!(ok("vpn-add", &["nm", "Berlin-1"]));
+        for bad in ["", "-x", "a b", "sixteen-letters-", "../x", "a.b"] {
+            assert!(!ok("vpn-add", &["nm", bad]), "{bad}");
+        }
         assert!(ok("ssh-port", &["port", "65535"]) && ok("ssh-key-remove", &["remove", "SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU"]));
         for bad in ["0", "022", "65536", "+22", "", "2 2"] {
             assert!(!ok("ssh-port", &["port", bad]), "{bad}");
@@ -292,6 +326,8 @@ mod tests {
         let trial = |what: &str, unit: &str| needs_trial("unit", &[what.into(), unit.into()]);
         assert!(trial("stop", "NetworkManager.service") && trial("restart", "ssh.service") && trial("kill", "wpa_supplicant@wlan0.service"));
         assert!(!trial("off", "ssh.service") && !trial("start", "ssh.service") && !trial("stop", "cups.service"));
+        let vpn = |what: &str| needs_trial("vpn", &[what.into(), "tailscale".into()]);
+        assert!(vpn("up") && vpn("down") && !vpn("auto") && !needs_trial("vpn-remove", &["tailscale".into()]));
         assert!(needs_trial("ssh-port", &["port".into(), "2200".into()]) && needs_trial("ssh-set", &["root".into(), "no".into()]) && needs_trial("ssh-marks", &["marks".into(), "off".into()]) && !needs_trial("ssh-power", &["off".into()]));
     }
 }

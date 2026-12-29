@@ -1,6 +1,7 @@
 import { hasFirewall } from '../../firewall'
+import { useMe } from '../../people'
 import { useApp, type SettingsPage } from '../../store'
-import { BoardView } from '../BoardView'
+import { Avatar } from '../Avatar'
 import type { IconName } from '../icons'
 import { About } from './About'
 import { BackupPage } from './BackupPage'
@@ -15,6 +16,7 @@ import { StoragePage } from './StoragePage'
 import { TimePage } from './TimePage'
 import { UpdatesPage } from './UpdatesPage'
 import { UsersPage } from './UsersPage'
+import { VpnPage } from './VpnPage'
 
 export function Settings() {
   const info = useApp((s) => s.info)!
@@ -24,6 +26,7 @@ export function Settings() {
       { id: 'about', name: 'About', icon: 'board', tint: 'teal', shown: true },
       { id: 'network', name: 'Network', icon: 'network', tint: 'blue', shown: info.network !== null },
       { id: 'bluetooth', name: 'Bluetooth', icon: 'bluetooth', tint: 'indigo', shown: true },
+      { id: 'vpn', name: 'VPN', icon: 'vpn', tint: 'green', shown: true },
       { id: 'storage', name: 'Storage', icon: 'storage', tint: 'amber', shown: info.volumes.length + info.disks.length > 0 },
       { id: 'hardware', name: 'Hardware', icon: 'cpu', tint: 'lime', shown: true },
       { id: 'firewall', name: 'Firewall', icon: 'shield', tint: 'brick', shown: hasFirewall() },
@@ -42,11 +45,7 @@ export function Settings() {
   return (
     <div className="split settings">
       <nav className="sidebar">
-        <button className="device-card" aria-label={`About ${info.host}`} onClick={() => show('about')}>
-          <BoardView model={info.model} />
-          <b>{info.host}</b>
-          <small>{info.model?.replace(/^Raspberry /, '').replace(/ Rev .*/, '') ?? info.os}</small>
-        </button>
+        <UserCard host={info.host} open={() => show('users')} />
         {groups.map((group, i) => (
           <div key={i}>
             {group.filter((p) => p.shown).map((p) => (
@@ -58,6 +57,7 @@ export function Settings() {
       {current === 'about' && <About info={info} />}
       {current === 'network' && <NetworkPage network={info.network!} host={info.host} />}
       {current === 'bluetooth' && <BluetoothPage />}
+      {current === 'vpn' && <VpnPage />}
       {current === 'storage' && <StoragePage info={info} />}
       {current === 'backup' && <BackupPage />}
       {current === 'hardware' && <HardwarePage />}
@@ -68,5 +68,16 @@ export function Settings() {
       {current === 'look' && <LookPage />}
       {current === 'updates' && <UpdatesPage />}
     </div>
+  )
+}
+
+/** Whose desktop this is, at the top of the sidebar. Opens the page about the users. */
+function UserCard({ host, open }: { host: string; open: () => void }) {
+  const { name, about, role } = useMe()
+  return (
+    <button className="user-card" title={`${name}@${host}`} onClick={open}>
+      <Avatar name={name} about={about} size={42} />
+      <span><b>{about || name}</b><small>{name}@{host}</small><small>{role}</small></span>
+    </button>
   )
 }

@@ -10,6 +10,7 @@ import { UpdateCard } from './UpdateCard'
 import { Wallpaper } from './Wallpaper'
 import { BluetoothSheet } from './BluetoothSheet'
 import { FirewallSheet } from './FirewallSheet'
+import { VpnSheet } from './VpnSheet'
 import { WifiSheet } from './WifiSheet'
 
 export function App() {
@@ -23,6 +24,7 @@ export function App() {
       <LoginSheet />
       <WifiSheet />
       <BluetoothSheet />
+      <VpnSheet />
       <FirewallSheet />
       <PasswordSheet />
       <QuestionSheet />

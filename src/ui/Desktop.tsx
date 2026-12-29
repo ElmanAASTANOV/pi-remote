@@ -22,6 +22,7 @@ import { Safe } from './Safe'
 import { Settings } from './settings/Settings'
 import { Terminal } from './Terminal'
 import { UserMenu } from './UserMenu'
+import { VpnMenu } from './VpnMenu'
 import { Waiting } from './Waiting'
 import { WifiMenu } from './WifiMenu'
 import { HalfOffer, Window } from './Window'
@@ -88,6 +89,7 @@ function MenuBar({ title }: { title: string }) {
         {state} <Icon name="refresh" size={13} />
       </button>
       {heat !== null && <button title="Open the System Monitor" onClick={() => openMonitor('cpu')}>{Math.round(heat)} °C</button>}
+      <VpnMenu />
       <WifiMenu />
       <UserMenu />
       <ClockMenu at={clock} clock={info.clock} />
