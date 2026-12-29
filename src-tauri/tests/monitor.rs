@@ -72,6 +72,41 @@ fn streams_readings_and_leaves_nothing_running() {
     assert_eq!(b.ssh.watch(&root(&old, None), &Job::default(), 1, |_| {}).unwrap_err().kind, ErrorKind::NeedsPassword);
 }
 
+/// The wallpaper asks all the time, so it must ask for little. The other tests run scripts like it, so this looks for its
+/// first line.
+#[test]
+fn tells_the_wallpaper_how_it_is() {
+    let b = Bench::new("pulse");
+    for name in ["fake-pi", "fake-pi-old"] {
+        let pi = b.trusted(name);
+        let (job, (say, heard)) = (Job::default(), mpsc::channel());
+        let (all, below) = std::thread::scope(|s| {
+            let watching = s.spawn(|| b.ssh.watch_tool(&pi, &job, "pulse", &["1".into()], move |t| drop(say.send(t))));
+            let mut all = String::new();
+            while all.matches("@end\n").count() < 3 {
+                match heard.recv_timeout(Duration::from_secs(8)) {
+                    Ok(more) => all += &more,
+                    Err(_) => break, // the checks below tell what is missing, once the stream has ended
+                }
+            }
+            let below = b.ssh.script(&pi, "\nps -o comm= --ppid \"$(pgrep -f '[w]allpaper Volcano')\"", &[], b"").unwrap();
+            job.stop();
+            assert_eq!(watching.join().unwrap().unwrap_err().kind, ErrorKind::Stopped);
+            (all, String::from_utf8_lossy(&below.stdout).trim().to_string())
+        });
+        assert_eq!(below, "sleep", "nothing else runs");
+        let last = all.split("@end\n").nth(2).unwrap_or_else(|| panic!("three readings, not {all}"));
+        assert!(part(last, "cpu")[0].starts_with("cpu ") && part(last, "time").len() == 1, "{last}");
+        assert!(part(last, "mem")[0].starts_with("MemTotal:") && part(last, "mem").last().unwrap().starts_with("SwapFree:"), "{last}");
+        assert!(part(last, "net").iter().any(|l| l.trim().starts_with("eth0:")), "{last}");
+        assert!(part(last, "disk").iter().all(|l| l.split_whitespace().count() > 12 && !l.contains(" loop")), "{last}");
+        assert!(!all.contains("sh:"), "{all}");
+        std::thread::sleep(Duration::from_millis(1500));
+        let left = b.ssh.script(&pi, "\nps -eo pid,ppid,etime,args | grep '[w]allpaper Volcano'", &[], b"").unwrap();
+        assert!(left.stdout.is_empty(), "stays behind on {name}: {}", String::from_utf8_lossy(&left.stdout));
+    }
+}
+
 /// To check a password takes a Pi Zero two seconds of its only core.
 #[test]
 fn checks_the_password_once() {

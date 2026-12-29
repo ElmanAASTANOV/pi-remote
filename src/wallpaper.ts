@@ -11,7 +11,10 @@ export const BUILT_IN = [
   { id: 'plain', name: 'Plain' },
 ] as const
 
-export type WallpaperId = (typeof BUILT_IN)[number]['id'] | 'own'
+/** The one that shows what the device does, see volcano.ts. Not in the list above, which the phone app shares. */
+export const LIVING = 'volcano'
+
+export type WallpaperId = (typeof BUILT_IN)[number]['id'] | typeof LIVING | 'own'
 
 const KEY = 'wallpaper'
 const MAX_SIDE = 3200
@@ -31,7 +34,7 @@ export function chooseWallpaper(id: WallpaperId) {
 
 export async function loadWallpaper() {
   const id = localStorage.getItem(KEY)
-  const known = id === 'own' || BUILT_IN.some((w) => w.id === id)
+  const known = id === 'own' || id === LIVING || BUILT_IN.some((w) => w.id === id)
   if (known) useWallpaper.setState({ id: id as WallpaperId })
   await backend.loadWallpaper().then(showOwn, () => id === 'own' && useWallpaper.setState({ id: 'dusk' }))
 }

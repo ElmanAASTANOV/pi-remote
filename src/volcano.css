@@ -1,0 +1,87 @@
+/* The wallpaper Volcano. volcano.ts sets how strong each part is, from 0 to 1, and moves the animations, which stand still by themselves. */
+.volcano {
+  --cpu: .3; --heat: .55; --lava: .75; --read: .8; --write: .7; --down: .35; --up: 0; --mem: .6; --swap: 0; /* for the small picture */
+  --s1: #7fb0bd; --s2: #e6d3b4; --s3: #f2b48a; --sun: #fdf1d6; --h1: #a3ac8a; --h2: #7d9a7c; --h3: #548069; --h4: #1f4f49; --trees: #3f6b57;
+  --farthest: #d9b9a0; --far: #c2a08f; --cone: #8b6c70; --shade: #735a64; --sunny: #a98380; --sand: #dfc79b; --bed: #c9b184;
+  --water1: #8cc6cb; --water2: #358ea3; --foam: #fff; --stone: #c9c2b4; --stone-dark: #a59d90; --stone-light: #e3ddd0; --rib: #3c4a50;
+  --floor: #36625a; --rock: #4d5f5b; --rock2: #6d7f78; --lit: #4a5a60; --smoke: #6d666b; --cloud: #fff7ea; --leaf: #b8602c;
+  transition: filter 1.5s;
+}
+@media (prefers-color-scheme: dark) {
+  .volcano {
+    --s1: #0b1626; --s2: #26334f; --s3: #5f4d5e; --sun: #f1e3c6; --h1: #30474a; --h2: #29433f; --h3: #1d3631; --h4: #0c211f; --trees: #152a26;
+    --farthest: #414a63; --far: #353d52; --cone: #3d3547; --shade: #2f2939; --sunny: #4c4256; --sand: #5d5546; --bed: #4d4739;
+    --water1: #3a6f86; --water2: #174660; --foam: #d5e8ee; --stone: #666c7a; --stone-dark: #4b505e; --stone-light: #828997; --rib: #161d27;
+    --floor: #122a27; --rock: #19252a; --rock2: #26353a; --lit: #ffd27a; --smoke: #8d8794; --cloud: #55607a; --leaf: #b98a4a;
+  }
+}
+/* no device, so nothing to show */
+.volcano.vo-gone { filter: saturate(.55); }
+.volcano * { animation-play-state: paused !important; }
+
+/* the volcano: processor and heat */
+.vo-farthest { fill: var(--farthest); } .vo-far { fill: var(--far); } .vo-cone { fill: var(--cone); } .vo-shade { fill: var(--shade); } .vo-sunny { fill: var(--sunny); }
+.vo-red { opacity: calc(var(--heat) * .75); }
+.vo-glow { opacity: calc(.05 + var(--heat) * .95); }
+.vo-smoke { transform-origin: 640px 344px; transform: scale(calc(.55 + var(--cpu) * .95)); opacity: calc(.32 + var(--cpu) * .6); }
+.vo-smoke circle { fill: var(--smoke); transform-box: fill-box; transform-origin: center; animation: vo-rise 9s linear infinite; }
+@keyframes vo-rise { 0% { transform: translate(0, 10px) scale(.5); opacity: 0; } 12% { opacity: .75; } 100% { transform: translate(calc(var(--up) * 200px + var(--dx) * 1px), -270px) scale(3.1); opacity: 0; } }
+.vo-sparks { opacity: clamp(0, (var(--cpu) - .55) * 3.6, 1); }
+.vo-sparks circle { fill: #ffb54d; animation: vo-spark 1.9s infinite; }
+@keyframes vo-spark {
+  0% { transform: none; opacity: 1; animation-timing-function: cubic-bezier(.15, .6, .5, 1); }
+  42% { transform: translate(calc(var(--dx) * .55px + var(--up) * 25px), calc(var(--high) * -1px)); opacity: 1; animation-timing-function: cubic-bezier(.5, 0, .85, .45); }
+  100% { transform: translate(calc(var(--dx) * 1px + var(--up) * 70px), 150px); opacity: 0; }
+}
+.vo-lava { fill: none; stroke: #c8371b; stroke-linecap: round; stroke-linejoin: round; opacity: clamp(0, var(--lava) * 8, 1); }
+.vo-lava path { stroke-dasharray: 1px 1.2px; stroke-dashoffset: calc((1 - var(--lava) * var(--long)) * 1px); }
+.vo-lava .vo-hot { stroke: #ffa23c; }
+.vo-pool { fill: #ff8a34; opacity: clamp(0, var(--heat) * 1.2 - .15 + var(--lava), 1); }
+.vo-fire { fill: #ffb54d; transform-origin: 640px 350px; transform: scaleY(var(--lava)); opacity: clamp(0, var(--lava) * 20, 1); }
+
+/* the river and the dam: write and read */
+.vo-in { --water: var(--write); } .vo-out { --water: var(--read); } .vo-over { --water: .85; }
+.vo-water1 { stop-color: var(--water1); } .vo-water2 { stop-color: var(--water2); }
+.vo-bed { fill: var(--bed); } .vo-full { opacity: clamp(0, var(--water) * 1.8, 1); }
+.vo-flow { fill: none; stroke: var(--foam); stroke-linecap: round; opacity: calc(var(--water) * .95); animation: vo-flow 6s linear infinite; }
+@keyframes vo-flow { to { stroke-dashoffset: -240px; } }
+.vo-rapids { fill: var(--foam); opacity: clamp(0, (var(--write) - .4) * 1.8, .95); }
+.vo-spray { fill: var(--foam); opacity: clamp(0, var(--read) * 1.3 - .1, 1); }
+.vo-rapids ellipse, .vo-spray ellipse { transform-box: fill-box; transform-origin: center; animation: vo-bubble .8s ease-in-out infinite alternate; }
+@keyframes vo-bubble { from { transform: scale(.6); } to { transform: scale(1.15); } }
+.vo-wall1 { stop-color: var(--stone-dark); } .vo-wall2 { stop-color: var(--stone); } .vo-wall3 { stop-color: var(--stone-light); }
+.vo-stone { fill: var(--stone); } .vo-dark { fill: var(--stone-dark); } .vo-light { fill: var(--stone-light); } .vo-lit { fill: var(--lit); }
+.vo-floor { fill: var(--floor); } .vo-rock { fill: var(--rock); } .vo-rock2 { fill: var(--rock2); }
+.vo-joints { fill: none; stroke: var(--stone-dark); stroke-width: 1.6; opacity: .55; }
+.vo-edge { fill: none; stroke: var(--stone-light); stroke-width: 6; stroke-linejoin: round; }
+.vo-gate { fill: var(--stone-dark); transform: translateY(calc(var(--read) * -27px)); } .vo-ribs { fill: var(--rib); opacity: .35; }
+.vo-jet { transform-box: fill-box; transform-origin: 50% 0; transform: scaleY(clamp(0, var(--read) * 3, 1)); opacity: clamp(0, var(--read) * 5, 1); }
+
+/* the lake: memory, and swap when it runs over */
+.vo-sand { fill: var(--sand); }
+.vo-lake { transform-origin: 376px 935px; transform: scale(calc(.55 + var(--mem) * .42 + var(--swap) * .04), calc(.6 + var(--mem) * .38 + var(--swap) * .05)); }
+.vo-shine { fill: none; stroke: var(--foam); stroke-width: 4; stroke-linecap: round; opacity: .4; animation: vo-shine 5s ease-in-out infinite alternate; }
+.vo-mirror { fill: none; stroke: #ff9a4a; stroke-width: 7; stroke-linecap: round; opacity: clamp(0, var(--heat) * .55 + var(--lava) * .6 - .1, .95); animation: vo-shine 2.6s ease-in-out infinite alternate; }
+@keyframes vo-shine { from { transform: translateX(-24px); } to { transform: translateX(24px); } }
+.vo-over { opacity: clamp(0, var(--swap) * 2.4, .9); }
+.vo-flood { fill: var(--water2); opacity: clamp(0, var(--swap) * 2.2, 1); }
+.vo-flood ellipse { transform-box: fill-box; transform-origin: center; transform: scale(calc(.35 + var(--swap) * .75)); }
+
+/* the wind: download close by, upload far away */
+.vo-cloud { fill: var(--cloud); opacity: .72; animation: vo-drift 95s linear infinite; }
+@keyframes vo-drift { from { transform: translateX(-420px); } to { transform: translateX(1900px); } }
+.volcano { --wind: .04; } .vo-near { --wind: var(--down); } .vo-away { --wind: var(--up); }
+.vo-tree { transform-origin: 0 0; animation: vo-sway 3.4s ease-in-out infinite alternate; }
+@keyframes vo-sway { from { transform: skewX(calc(var(--wind) * -26deg - .8deg)); } to { transform: skewX(calc(var(--wind) * -13deg + .8deg)); } }
+.vo-gust { fill: none; stroke: var(--foam); stroke-width: 6; stroke-linecap: round; stroke-dasharray: .42px 1.8px; opacity: clamp(0, (var(--wind) - .12) * 1.5, .85); animation: vo-gust 3.2s linear infinite; }
+@keyframes vo-gust { from { stroke-dashoffset: .45px; } to { stroke-dashoffset: -1.05px; } }
+.vo-leaves { fill: var(--leaf); opacity: clamp(0, (var(--wind) - .12) * 3, 1); }
+.vo-near .vo-leaf { animation: vo-come 5s cubic-bezier(.5, .1, .9, .6) infinite; }
+.vo-away .vo-leaf { animation: vo-leave 5s cubic-bezier(.15, .5, .6, .95) infinite; }
+@keyframes vo-come { 0% { transform: translate(900px, 760px) scale(.2); opacity: 0; } 15% { opacity: 1; } 100% { transform: translate(calc(var(--x) * 1px), calc(var(--y) * 1px)) scale(2.7); opacity: 1; } }
+@keyframes vo-leave { 0% { transform: translate(calc(var(--x) * 1px), calc(var(--y) * 1px)); opacity: 0; } 12% { opacity: 1; } 85% { opacity: 1; } 100% { transform: translate(1010px, 585px) scale(.1); opacity: 0; } }
+.vo-leaf path { transform-box: fill-box; transform-origin: center; animation: vo-turn 1.7s ease-in-out infinite alternate; }
+@keyframes vo-turn { from { transform: translateY(-26px) rotate(-60deg); } to { transform: translateY(26px) rotate(130deg); } }
+
+/* Things in the air can't stand still. */
+@media (prefers-reduced-motion: reduce) { .volcano :is(.vo-leaves, .vo-gust, .vo-sparks) { opacity: 0; } }

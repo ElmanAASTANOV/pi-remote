@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { backend, toSshError, type Look } from '../../backend'
 import { chooseDock, DOCK_MODES, useDockMode, type DockMode } from '../../dock'
 import { chooseTextSize, TEXT_SIZES, useTextSize } from '../../textSize'
-import { BUILT_IN, chooseWallpaper, useOwnPicture, useWallpaper } from '../../wallpaper'
+import { BUILT_IN, chooseWallpaper, LIVING, useOwnPicture, useWallpaper } from '../../wallpaper'
 import { Icon } from '../icons'
+import { Volcano } from '../Volcano'
 import { Picture } from '../Wallpaper'
 import { Page } from './parts'
 import { COMPUTER } from '../../system'
@@ -128,6 +129,7 @@ function Wallpapers() {
         {BUILT_IN.map((w) => (
           <button key={w.id} role="radio" aria-checked={id === w.id} onClick={() => chooseWallpaper(w.id)}><Picture id={w.id} small />{w.name}</button>
         ))}
+        <button role="radio" aria-checked={id === LIVING} title="Shows what the device does right now" onClick={() => chooseWallpaper(LIVING)}><Volcano small />Volcano</button>
         {ownUrl && <button role="radio" aria-checked={id === 'own'} onClick={() => chooseWallpaper('own')}><img className="thumb" src={ownUrl} alt="" draggable={false} />Your picture</button>}
         <button className="add-picture" aria-label={ownUrl ? 'Choose another picture' : 'Add your picture'} onClick={() => input.current!.click()}><span className="thumb"><Icon name="plus" size={24} /></span>{ownUrl ? 'Another picture…' : 'Add your picture…'}</button>
       </div>
@@ -139,6 +141,7 @@ function Wallpapers() {
           if (file) useOwnPicture(file).catch((err) => setProblem(err instanceof Error ? err.message : toSshError(err).message))
         }} />
       {problem && <p className="problem" role="alert">{problem}</p>}
+      {id === LIVING && <p className="hint">Volcano shows what the device does right now. It stands still while you use another app.</p>}
       <p className="hint">The app keeps its own copy of a picture you choose on this {COMPUTER}.</p>
     </>
   )
