@@ -3,6 +3,20 @@
 <p align="center">A desktop for your Raspberry Pi, on your computer, over SSH. And an app for your phone.</p>
 
 <p align="center">
+  <a href="https://github.com/ElmanAASTANOV/pi-remote/releases/latest"><img src="https://img.shields.io/github/v/release/ElmanAASTANOV/pi-remote?label=release&amp;color=blue" alt="Newest release"></a>
+  <a href="https://github.com/ElmanAASTANOV/pi-remote/actions/workflows/checks.yml"><img src="https://img.shields.io/github/actions/workflow/status/ElmanAASTANOV/pi-remote/checks.yml?event=pull_request&amp;label=CI" alt="Checks of the newest pull request"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/ElmanAASTANOV/pi-remote?color=blue" alt="License"></a>
+</p>
+<p align="center">
+  <sub>Downloads of all releases</sub><br>
+  <a href="#install-it"><img src="https://img.shields.io/github/downloads/ElmanAASTANOV/pi-remote/Pi-Remote.dmg?displayAssetName=false&amp;label=macOS&amp;color=blue&amp;logo=apple&amp;logoColor=white" alt="macOS downloads of all releases"></a>
+  <a href="#linux-and-windows"><img src="https://img.shields.io/github/downloads/ElmanAASTANOV/pi-remote/Pi-Remote.AppImage?displayAssetName=false&amp;label=Linux%20AppImage&amp;color=blue&amp;logo=linux&amp;logoColor=white" alt="Linux AppImage downloads of all releases"></a>
+  <a href="#linux-and-windows"><img src="https://img.shields.io/github/downloads/ElmanAASTANOV/pi-remote/Pi-Remote.deb?displayAssetName=false&amp;label=Linux%20deb&amp;color=blue&amp;logo=debian&amp;logoColor=white" alt="Linux deb downloads of all releases"></a>
+  <a href="#linux-and-windows"><img src="https://img.shields.io/github/downloads/ElmanAASTANOV/pi-remote/Pi-Remote-Setup.exe?displayAssetName=false&amp;label=Windows&amp;color=blue" alt="Windows downloads of all releases"></a>
+  <a href="#android"><img src="https://img.shields.io/github/downloads/ElmanAASTANOV/pi-remote/Pi-Remote.apk?displayAssetName=false&amp;label=Android&amp;color=blue&amp;logo=android&amp;logoColor=white" alt="Android downloads of all releases"></a>
+</p>
+
+<p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="site/img/hero-dark.webp">
     <img src="site/img/hero-light.webp" width="920" alt="The desktop of a Pi with the System Monitor, Files and a Terminal open">
@@ -168,6 +182,14 @@ It also works with other Linux machines you reach over SSH. Debian and systems m
 There is more: a calendar and the date and time of the Pi, restart and shut down from the menu at the top left, a processor that runs up to 5% faster, a terminal with tabs, windows side by side, a Dock that hides, and your own wallpaper. [Use it](#use-it) says where to find each.
 
 ## Install it
+
+| For | Needs | File | Downloads, newest release |
+| --- | --- | --- | --- |
+| [macOS](#install-it) | Mac with an Apple chip | [`Pi-Remote.dmg`](https://github.com/ElmanAASTANOV/pi-remote/releases/latest/download/Pi-Remote.dmg) | ![macOS downloads of the newest release](https://img.shields.io/github/downloads/ElmanAASTANOV/pi-remote/latest/Pi-Remote.dmg?displayAssetName=false&label=downloads&color=blue) |
+| [Linux AppImage](#linux-and-windows) | Ubuntu 22.04, Debian 12 or newer, 64-bit Intel or AMD | [`Pi-Remote.AppImage`](https://github.com/ElmanAASTANOV/pi-remote/releases/latest/download/Pi-Remote.AppImage) | ![Linux AppImage downloads of the newest release](https://img.shields.io/github/downloads/ElmanAASTANOV/pi-remote/latest/Pi-Remote.AppImage?displayAssetName=false&label=downloads&color=blue) |
+| [Linux deb](#linux-and-windows) | Debian and Ubuntu, 64-bit Intel or AMD | [`Pi-Remote.deb`](https://github.com/ElmanAASTANOV/pi-remote/releases/latest/download/Pi-Remote.deb) | ![Linux deb downloads of the newest release](https://img.shields.io/github/downloads/ElmanAASTANOV/pi-remote/latest/Pi-Remote.deb?displayAssetName=false&label=downloads&color=blue) |
+| [Windows](#linux-and-windows) | Windows 10 or 11, 64-bit Intel or AMD. Not tried on a real PC yet | [`Pi-Remote-Setup.exe`](https://github.com/ElmanAASTANOV/pi-remote/releases/latest/download/Pi-Remote-Setup.exe) | ![Windows downloads of the newest release](https://img.shields.io/github/downloads/ElmanAASTANOV/pi-remote/latest/Pi-Remote-Setup.exe?displayAssetName=false&label=downloads&color=blue) |
+| [Android](#android) | Android 10 or newer, 64-bit ARM | [`Pi-Remote.apk`](https://github.com/ElmanAASTANOV/pi-remote/releases/latest/download/Pi-Remote.apk) | ![Android downloads of the newest release](https://img.shields.io/github/downloads/ElmanAASTANOV/pi-remote/latest/Pi-Remote.apk?displayAssetName=false&label=downloads&color=blue) |
 
 You need a Mac with an Apple chip and SSH access to the device. Download `Pi-Remote.dmg` from the [newest release](https://github.com/ElmanAASTANOV/pi-remote/releases/latest), or build it yourself with [Node.js](https://nodejs.org), [pnpm](https://pnpm.io) and [Rust](https://rustup.rs) with rustup.
 
