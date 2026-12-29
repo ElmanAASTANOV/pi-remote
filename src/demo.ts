@@ -10,6 +10,7 @@
  * ?vpn=none has no VPN, =on starts connected, =cut cuts the Mac off, =via comes in over Tailscale, =signin has to sign in there, =silent gets no answer,
  * ?macbuttons leaves room for the Mac's window buttons, which the website draws,
  * ?clock=wrong gives the device a clock that is late and set by hand,
+ * ?busy=<how> is what the wallpaper Volcano shows: =rest, =download, =backup, =cpu (lava comes after 30 seconds), =memory or =all,
  * ?login makes the device want a password to sign in, ?password one for sudo (both are "raspberry"), ?model=<name> gives it another model (empty for a PC).
  */
 import type { Backend, Device, DragEvent, Entry, Look, Snapshot, SshError, Target, TrashItem } from './backend'
@@ -19,6 +20,7 @@ import { demoMonitor } from './demoMonitor'
 import { demoPeople } from './demoPeople'
 import { demoBackups } from './demoBackup'
 import { demoServices } from './demoServices'
+import { demoPulse } from './demoPulse'
 import { demoSpeed } from './demoSpeed'
 import { demoTools } from './demoTools'
 import { demoTime } from './demoTime'
@@ -148,7 +150,7 @@ const helper = (on: Target, path: string) => {
 }
 const under = (path: string) => [...disk].filter(([p]) => p === path || p.startsWith(`${path}/`))
 
-const monitor = demoMonitor(() => passwordGiven)
+const monitor = demoMonitor(() => passwordGiven, query.has('busy') ? demoPulse(query.get('busy')!) : undefined)
 const services = demoServices(() => passwordGiven, (path, owner) => {
   for (let at = path.indexOf('/', 1); at > 0; at = path.indexOf('/', at + 1)) if (!disk.has(path.slice(0, at))) disk.set(path.slice(0, at), node('folder', '', '755', 'root'))
   if (!disk.has(path)) disk.set(path, node('folder', '', '750', owner))
@@ -410,6 +412,8 @@ const answers: Backend = {
     passwordGiven = true
   },
   ...monitor,
+  // Volcano reads less than the System Monitor, and in the same words.
+  watchTool: (on, watch, name, args, onText) => (name === 'pulse' ? monitor.watchPulse(watch, Number(args[0]), onText) : tools.watchTool(on, watch, name, args, onText)),
   ...services,
   stopWatch: (watch) => {
     if (stopTool(watch)) return

@@ -27,7 +27,7 @@ const START = 90000
 const cores = 4
 const failWith = (kind: SshError['kind'], message: string) => Promise.reject({ kind, message } satisfies SshError)
 
-export function demoMonitor(mayBeRoot: () => boolean): Pick<Backend, 'watch' | 'stopWatch' | 'processDetails' | 'processLog' | 'endProcesses'> {
+export function demoMonitor(mayBeRoot: () => boolean, pulse?: (seconds: number) => string): Pick<Backend, 'watch' | 'stopWatch' | 'processDetails' | 'processLog' | 'endProcesses'> & { watchPulse(watch: number, seconds: number, onText: (text: string) => void): Promise<void> } {
   const stops = new Map<number, () => void>()
   const quick = new URLSearchParams(location.search).has('quick') // 10 readings a second, to fill the charts
   let up = 273840
@@ -103,6 +103,15 @@ export function demoMonitor(mayBeRoot: () => boolean): Pick<Backend, 'watch' | '
     return `${lines.join('\n')}\n@end\n`
   }
 
+  /** Sends readings until stopWatch, the second one soon, as on a real device. */
+  const send = (watch: number, seconds: number, onReading: (text: string) => void, make: (step: number) => string) =>
+    new Promise<void>((_, fail) => {
+      onReading(make(seconds))
+      const soon = setTimeout(() => onReading(make(1)), 1000)
+      const timer = setInterval(() => onReading(make(seconds)), seconds * 1000)
+      stops.set(watch, () => { clearTimeout(soon); clearInterval(timer); fail({ kind: 'stopped', message: 'You stopped it' }) })
+    })
+
   const find = (process: string) => list.find((p) => process === `${p.pid}:${START + p.pid}`)
   return {
     watch: (on, watch, seconds, onReading) =>
@@ -116,6 +125,7 @@ export function demoMonitor(mayBeRoot: () => boolean): Pick<Backend, 'watch' | '
           fail({ kind: 'stopped', message: 'You stopped it' })
         })
       }),
+    watchPulse: (watch, seconds, onText) => send(watch, seconds, onText, pulse ?? ((step) => reading(false, step))),
     stopWatch: (watch) => stops.get(watch)?.(),
     async processDetails(_on, process) {
       const p = find(process)
