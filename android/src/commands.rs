@@ -8,6 +8,7 @@ use crate::phone::{self, Phone};
 use crate::monitor::Ended;
 use crate::parcel::{self, Parcel};
 use crate::ssh::{self, ErrorKind, HostKey, Settings, Snapshot, Ssh, SshError};
+use crate::store::{self, Store};
 use crate::terminal::{Event, Terminals};
 use crate::trash::{self, Failure, TrashItem, TrashResult, Trashed};
 use crate::upload::Job;
@@ -26,6 +27,7 @@ const LEAVING: &str = "leaving";
 
 pub struct App {
     ssh: Arc<Ssh>,
+    pub(crate) store: Arc<Store>,
     data: PathBuf,
     cache: PathBuf,
     phone: Phone,
@@ -380,8 +382,51 @@ pub async fn stoker_state(app: State<'_, App>, id: String) -> Result<stoker::Sta
 }
 
 #[tauri::command]
-pub async fn stoker_install(app: State<'_, App>, id: String, run_as: Option<String>) -> Result<stoker::State, SshError> {
-    on_device(app, id, run_as, |ssh, d| ssh.stoker_install(d)).await
+pub async fn store_list(app: State<'_, App>, fresh: bool) -> Result<store::Shown, String> {
+    let store = Arc::clone(&app.store);
+    blocking(move || store.list(fresh)).await.map_err(|e| e.message)?
+}
+
+/// What the device has from the Store.
+#[tauri::command]
+pub async fn store_there(app: State<'_, App>, id: String) -> Result<String, SshError> {
+    on_device(app, id, None, |ssh, d| ssh.store_text(d)).await
+}
+
+/// What Flue needs to know before it starts for the first time.
+#[derive(serde::Deserialize)]
+pub struct FlueWish {
+    http: u16,
+    https: u16,
+    moves: Vec<serde_json::Value>,
+}
+
+/// Counts as an upload, so that stop_upload ends it too.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn store_get(app: State<'_, App>, id: String, run_as: Option<String>, upload: u32, name: String, flue: Option<FlueWish>, steps: Channel<store::Step>) -> Result<(), SshError> {
+    let job = Arc::new(Job::default());
+    app.uploads.lock().unwrap().insert(upload, Arc::clone(&job));
+    let store = Arc::clone(&app.store);
+    let result = on_device(app.clone(), id, run_as, move |ssh, d| {
+        let finish = |root: &Device, program: &store::Staged| flue.as_ref().map_or(Ok(()), |f| ssh.flue_take(root, program, f.http, f.https, &f.moves));
+        store.get(ssh, d, &job, &name, flue.is_some().then_some(&finish), &|step| drop(steps.send(step)))
+    })
+    .await;
+    app.uploads.lock().unwrap().remove(&upload);
+    result
+}
+
+#[tauri::command]
+pub async fn store_remove(app: State<'_, App>, id: String, run_as: Option<String>, name: String) -> Result<(), SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.store_remove(d, &name)).await
+}
+
+/// Gets the window of an app ready for closed.rs.
+#[tauri::command]
+pub async fn app_window(app: State<'_, App>, id: String, name: String, sum: String) -> Result<(), SshError> {
+    let store = Arc::clone(&app.store);
+    on_device(app, id, None, move |ssh, d| store.open(ssh, d, &name, &sum)).await
 }
 
 #[tauri::command]
@@ -412,11 +457,6 @@ pub async fn stoker_logs(app: State<'_, App>, id: String, run_as: Option<String>
 #[tauri::command]
 pub async fn flue_state(app: State<'_, App>, id: String) -> Result<flue::State, SshError> {
     on_device(app, id, None, |ssh, d| ssh.flue_state(d)).await
-}
-
-#[tauri::command]
-pub async fn flue_install(app: State<'_, App>, id: String, run_as: Option<String>, http: u16, https: u16, moves: Vec<serde_json::Value>) -> Result<flue::State, SshError> {
-    on_device(app, id, run_as, move |ssh, d| ssh.flue_install(d, http, https, &moves)).await
 }
 
 #[tauri::command]
@@ -1034,6 +1074,7 @@ impl App {
         let _ = fs::remove_dir_all(cache.join(LEAVING));
         Ok(App {
             ssh: Arc::new(Ssh::new(None, data.join("ssh"))?),
+            store: Arc::new(Store::new(data.join("store"), store::ADDRESS, store::KEY, Box::new(phone.clone()))),
             keychain: Keychain::new(phone.clone(), data.join("passwords.json")),
             phone,
             cache,

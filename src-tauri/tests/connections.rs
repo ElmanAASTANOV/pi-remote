@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::{docker, Bench, Spare};
+use common::{docker, Bench, Programs, Spare};
 use pi_remote::devices::{Device, RunAs};
 use pi_remote::process::Child;
 use pi_remote::ssh::{ErrorKind, How, SshError, Use};

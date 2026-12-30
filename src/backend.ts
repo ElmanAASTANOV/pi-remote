@@ -1,10 +1,11 @@
 /** Everything the screen asks of the Mac side. The demo version answers with made-up data. */
+import { titleOfApp, type StoreApp } from './apps'
 import type { ByHand } from './probe/address'
 import type { Firewall, FirewallRules } from './probe/firewall'
 import type { FlueLook, FlueSettings, FlueStatus, Pages } from './probe/flue'
 import type { Parcel, ServiceConfig, ServiceList } from './probe/services'
 import { track } from './waiting'
-import { SYSTEM, isMac } from './system'
+import { BOX, SYSTEM, isMac } from './system'
 
 export interface Device {
   id: string
@@ -293,14 +294,20 @@ export type JoinEnd = { end: 'joined' | 'wrongPassword' | 'outOfReach' | 'return
 export interface FlueState {
   /** Null if Flue is not there. */
   version: string | null
-  /** The app carries a newer one. */
-  old: boolean
-  newest: string
   /** Its settings are there, maybe from an earlier one. */
   kept: boolean
   /** Which address leads to which app. Everybody on the device may know that, unlike the rest of the settings. */
   addresses?: FlueSettings | null
 }
+
+export interface StoreRequest {
+  upload: number
+  name: string
+  /** For Flue the first time. `moves` are the settings of the services whose ports Stoker lets go of, right before Flue starts. */
+  flue: { http: number; https: number; moves: ServiceConfig[] } | null
+}
+/** How far it is, from 0 to 1. */
+export type StoreStep = { step: 'download' | 'send'; part: number } | { step: 'setup' }
 
 /** What the device says about Stoker, the program that keeps services running. */
 export interface StokerState {
@@ -311,10 +318,6 @@ export interface StokerState {
   running: boolean
   /** Why Stoker can't run on this device, if so. */
   problem: string | null
-  /** True if the app carries a newer one. */
-  old: boolean
-  /** The version the app carries. */
-  newest: string
 }
 
 /** Files dragged over the app from Finder. x and y are where the pointer is on the page. */
@@ -451,8 +454,15 @@ export interface Backend {
   /** Stops an upload, a download or a copy. */
   stopUpload(upload: number): void
   stokerState(id: string): Promise<StokerState>
-  /** Also brings an older one up to date. Services that run start again, the others stay as they are. */
-  stokerInstall(on: Target): Promise<StokerState>
+  /** All apps there are. Asks GitHub only if `fresh`, or if nobody asked since the start. */
+  storeList(fresh: boolean): Promise<{ apps: StoreApp[]; /** Why this is the list from the last time, if so. */ problem: string | null }>
+  /** What the device has from the Store, for probe/there.ts. */
+  storeThere(id: string): Promise<string>
+  /** Gets an app, or a newer version of it, onto the device. stopUpload stops it. Fails with "exists" and changes nothing if another program has one of the ports of Flue. */
+  storeGet(on: Target, request: StoreRequest, onStep: (step: StoreStep) => void): Promise<void>
+  storeRemove(on: Target, name: string): Promise<void>
+  /** Gets the window of an app ready. Gives back the address of its page. */
+  appWindow(id: string, name: string, sum: string): Promise<string>
   stokerUninstall(on: Target, everything: boolean): Promise<void>
   /** One request, as in stoker/src/protocol.rs. */
   stokerCall(on: Target, request: object): Promise<unknown>
@@ -462,9 +472,6 @@ export interface Backend {
   stokerLogs(on: Target, watch: number, name: string, onText: (text: string) => void): Promise<void>
   /** What the device says about Flue, the web server in front of the apps. */
   flueState?(id: string): Promise<FlueState>
-  /** Adds it, or brings it up to date. Fails with "exists" and changes nothing if another program has one of the ports. */
-  /** `moves` are the settings of the services whose ports Stoker lets go of, right before Flue starts. */
-  flueInstall?(on: Target, http: number, https: number, moves: ServiceConfig[]): Promise<FlueState>
   /** With `everything`, its settings, certificates and keys go too. */
   flueUninstall?(on: Target, everything: boolean): Promise<void>
   /** One command of Flue, such as "settings". Gives back what it prints. */
@@ -674,7 +681,18 @@ async function tauri(): Promise<Backend> {
     },
     stopUpload: (upload) => void invoke('stop_upload', { upload }),
     stokerState: (id) => invoke('stoker_state', { id }),
-    stokerInstall: (on) => invoke('stoker_install', at(on)),
+    storeList: (fresh) => invoke('store_list', { fresh }),
+    storeThere: (id) => invoke('store_there', { id }),
+    storeGet(on, request, onStep) {
+      const steps = new Channel<StoreStep>()
+      steps.onmessage = onStep
+      return invoke('store_get', { ...at(on), ...request, steps })
+    },
+    storeRemove: (on, name) => invoke('store_remove', { ...at(on), name }),
+    async appWindow(id, name, sum) {
+      await invoke('app_window', { id, name, sum })
+      return `${BOX}/${sum}/index.html`
+    },
     stokerUninstall: (on, everything) => invoke('stoker_uninstall', { ...at(on), everything }),
     stokerCall: (on, request) => invoke('stoker_call', { ...at(on), request }),
     stokerWatch(id, watch, seconds, onList) {
@@ -688,7 +706,6 @@ async function tauri(): Promise<Backend> {
       return invoke('stoker_logs', { ...at(on), watch, name, text })
     },
     flueState: (id) => invoke('flue_state', { id }),
-    flueInstall: (on, http, https, moves) => invoke('flue_install', { ...at(on), http, https, moves }),
     flueUninstall: (on, everything) => invoke('flue_uninstall', { ...at(on), everything }),
     flueCall: (on, args, input) => invoke('flue_call', { ...at(on), args, input }),
     fluePublish(on, request, onProgress) {
@@ -814,10 +831,10 @@ function counted(b: Backend): Backend {
     setUserPassword: (...all) => track('Changing the password', false, b.setUserPassword(...all)),
     setAdmin: (...all) => track('Changing rights', false, b.setAdmin(...all)),
     stokerState: (id) => track('Looking for Stoker', true, b.stokerState(id)),
-    stokerInstall: (on) => track('Installing Stoker', false, b.stokerInstall(on)),
+    storeGet: (on, request, ...rest) => track(`Installing ${titleOfApp(request.name)}`, false, b.storeGet(on, request, ...rest)),
+    storeRemove: (on, name) => track(`Deleting ${titleOfApp(name)}`, false, b.storeRemove(on, name)),
     stokerUninstall: (...all) => track('Removing Stoker', false, b.stokerUninstall(...all)),
     stokerCall: (...all) => track('Asking Stoker', false, b.stokerCall(...all)),
-    ...(b.flueInstall && { flueInstall: (...all) => track('Setting up Flue', false, b.flueInstall!(...all)) }),
     ...(b.flueUninstall && { flueUninstall: (...all) => track('Removing Flue', false, b.flueUninstall!(...all)) }),
     ...(b.flueCall && { flueCall: (...all) => track('Asking Flue', false, b.flueCall!(...all)) }),
     deleteUser: (on, name, ...rest) => track(`Deleting ${name}`, false, b.deleteUser(on, name, ...rest)),

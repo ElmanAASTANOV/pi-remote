@@ -28,7 +28,7 @@ pub fn plugin<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
 
 /// Takes the network away from the whole web view, once at the start. Pi Remote needs none there: all it gets comes through
 /// Rust. While developing, the page itself comes over the network, so then this does nothing.
-#[cfg(target_os = "macos")]
+#[cfg(all(target_os = "macos", not(phone)))]
 pub fn shut(window: &tauri::WebviewWindow) {
     use objc2::{class, msg_send, rc::Retained, runtime::AnyObject};
     use objc2_foundation::{ns_string, NSError};
@@ -69,7 +69,7 @@ extern "system" fn Java_dev_piremote_closed_Closed_done(_env: *mut std::ffi::c_v
 }
 
 /// All goes to a proxy that nobody runs. Port 9 throws everything away.
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(phone)))]
 pub fn shut(window: &tauri::WebviewWindow) {
     use webkit2gtk::{NetworkProxyMode, NetworkProxySettings, WebContextExt, WebViewExt, WebsiteDataManagerExt};
     if tauri::is_dev() {
@@ -84,8 +84,8 @@ pub fn shut(window: &tauri::WebviewWindow) {
     });
 }
 
-/// On Windows, `prepare` did it already.
-#[cfg(windows)]
+/// On Windows, `prepare` did it already. And the tests of the phone run on a computer, without a page.
+#[cfg(any(windows, all(phone, not(target_os = "android"))))]
 pub fn shut(_window: &tauri::WebviewWindow) {
     SHUT.store(true, Ordering::Relaxed);
 }

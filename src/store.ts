@@ -5,11 +5,12 @@ import { backend, toSshError, type Device, type HostKey, type Snapshot, type Ssh
 import { joinPath, TRASH } from './files'
 import { forgetFolders, keepEmpty, listingsAreOld, readFolder, readTrash } from './folders'
 import { readDevice, type DeviceInfo } from './probe/read'
-import { tasksRenamed } from './taskPlace'
+import { appFilesRenamed } from './appFiles'
+import { isBuiltIn, sizeOfApp, titleOfApp, type AppName } from './apps'
 import { menuBar, useTextSize } from './textSize'
 import { forgetAnswers } from './waiting'
 
-export type AppName = 'files' | 'monitor' | 'tasks' | 'settings' | 'services' | 'terminal' | 'editor'
+export type { AppName } from './apps'
 export type SettingsPage = 'about' | 'network' | 'bluetooth' | 'vpn' | 'firewall' | 'ssh' | 'hardware' | 'storage' | 'backup' | 'users' | 'time' | 'look' | 'updates'
 
 export interface Win {
@@ -92,6 +93,8 @@ interface State {
   login: { user: string | null; refused: boolean } | null
   /** Back to front. The last one is in front. */
   windows: Win[]
+  /** Closed windows of apps from the Store that still save something. Nobody sees them. */
+  leaving: Win[]
   /** The user the desktop belongs to right now. Null for the one who signed in. */
   as: string | null
   /** Who we are switching to, while the device has not answered. */
@@ -99,8 +102,6 @@ interface State {
   /** This user's home folder on the device, once we know it. */
   home: string | null
   uploads: Upload[]
-  /** True while a change in Tasks is not on the device yet. */
-  tasksWait: boolean
   settingsPage: SettingsPage
   /** Goes up when files may have changed, so open file lists read again. */
   filesVersion: number
@@ -115,7 +116,7 @@ interface State {
 
 const closed = {
   device: null, info: null, takenAt: 0, live: false, reading: false, error: null, hostKey: null, login: null,
-  windows: [], as: null, switching: null, home: null, uploads: [], tasksWait: false, notice: null, menu: null, password: null, away: null,
+  windows: [], leaving: [], as: null, switching: null, home: null, uploads: [], notice: null, menu: null, password: null, away: null,
 }
 export const useApp = create<State>(() => ({ devices: null, listError: null, filesVersion: 0, question: null, settingsPage: 'about', ...closed }))
 const { getState: get, setState: set } = useApp
@@ -388,8 +389,8 @@ export function filesChanged() {
 }
 
 export const isActive = (u: Upload) => u.state === 'waiting' || u.state === 'running'
-const unsavedNames = (s: State) => [...s.windows.filter((w) => w.unsaved).map((w) => fileName(w.path!)), ...(s.tasksWait ? ['Tasks'] : [])]
-const isBusy = (s: State) => s.tasksWait || s.windows.some((w) => w.unsaved) || s.uploads.some(isActive)
+const unsavedNames = (s: State) => [...new Set([...s.windows, ...s.leaving].filter((w) => w.unsaved).map((w) => (w.path ? fileName(w.path) : titleOfApp(w.app))))]
+const isBusy = (s: State) => [...s.windows, ...s.leaving].some((w) => w.unsaved) || s.uploads.some(isActive)
 
 /** What is gone for good if the user leaves the device now. */
 export const losses = (s: State): string[] => {
@@ -437,7 +438,6 @@ useApp.subscribe((now, before) => {
 // ---- windows ----
 
 let nextWindow = 1
-const SIZES: Record<AppName, [number, number]> = { files: [1040, 620], monitor: [1120, 680], editor: [720, 500], settings: [880, 680], services: [1060, 700], tasks: [1000, 640], terminal: [760, 470] }
 
 // A higher menu bar must not cover the top of a window, the only part to drag it by.
 useTextSize.subscribe(() => set(({ windows }) => ({ windows: windows.map((w) => (w.y < menuBar() ? { ...w, y: menuBar() } : w)) })))
@@ -447,8 +447,8 @@ export const ownWindows = (windows: Win[], app: AppName) => windows.filter((w) =
 
 /** What a click in the dock does: open the app, bring it to the front, or step through its windows. */
 export function openFromDock(app: AppName) {
-  const { windows } = get()
-  const own = ownWindows(windows, app)
+  const { windows, as } = get()
+  const own = ownWindows(windows, app).filter((w) => isBuiltIn(app) || w.as === as)
   if (own.length === 0) return openApp(app, true)
   const inFront = own.includes(frontWindow(windows)!)
   focusWindow((inFront ? (own.find((w) => w.minimized) ?? own[0]!) : own.at(-1)!).id)
@@ -457,10 +457,10 @@ export function openFromDock(app: AppName) {
 /** A new window belongs to the user the desktop belongs to, unless told otherwise. */
 export function openApp(app: AppName, another = false, path: string | null = null, as: string | null = get().as) {
   const { windows } = get()
-  const open = windows.findLast((w) => w.app === app && ((w.path === path && w.as === as) || path === null))
+  const open = windows.findLast((w) => w.app === app && ((w.path === path && w.as === as) || (path === null && isBuiltIn(app))))
   if (open && !another) return focusWindow(open.id)
   const larger = Math.max(1, useTextSize.getState().scale)
-  const [w, h] = SIZES[app].map((side) => Math.round(side * larger)) as [number, number]
+  const [w, h] = sizeOfApp(app).map((side) => Math.round(side * larger)) as [number, number]
   const width = Math.min(w, innerWidth - 40)
   const height = Math.min(h, innerHeight - menuBar() - 118)
   const step = (windows.length % 6) * 28
@@ -481,9 +481,11 @@ export function focusWindow(id: number) {
   set({ windows: [...windows.filter((w) => w !== win), { ...win, minimized: false }] })
 }
 
-export const changeWindow = (id: number, change: Partial<Win>) =>
-  set({ windows: get().windows.map((w) => (w.id === id ? { ...w, ...change } : w)) })
-export const closeWindow = (id: number) => set({ windows: get().windows.filter((w) => w.id !== id) })
+export const changeWindow = (id: number, change: Partial<Win>) => {
+  const all = (some: Win[]) => (some.some((w) => w.id === id) ? some.map((w) => (w.id === id ? { ...w, ...change } : w)) : some)
+  set((s) => ({ windows: all(s.windows), leaving: all(s.leaving) }))
+}
+export const closeWindow = (id: number) => set((s) => ({ windows: s.windows.filter((w) => w.id !== id), leaving: s.leaving.filter((w) => w.id !== id) }))
 
 /** Editors with a way to save, so a question can offer it. */
 export const savers = new Map<number, () => Promise<boolean>>()
@@ -492,6 +494,8 @@ export const savers = new Map<number, () => Promise<boolean>>()
 export function requestClose(id: number) {
   const win = get().windows.find((w) => w.id === id)
   if (!win?.unsaved) return closeWindow(id)
+  // An app from the Store saves by itself. Its window goes, and what is inside stays until that is done. See box.ts.
+  if (!isBuiltIn(win.app)) return set((s) => ({ windows: s.windows.filter((w) => w !== win), leaving: [...s.leaving, win] }))
   focusWindow(id)
   ask({
     title: `Save the changes in ${fileName(win.path!)}?`,
@@ -509,7 +513,7 @@ export function pathRenamed(from: string, to: string) {
   const { device, as, home } = get()
   if (device) {
     pinsRenamed(device.id, from, to)
-    tasksRenamed(device.id, as, home, from, to)
+    appFilesRenamed(device.id, as, home, from, to)
   }
   set({
     windows: get().windows.map((w) =>

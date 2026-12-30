@@ -90,5 +90,11 @@ else
 fi
 s timers
 has systemctl && systemctl list-timers --all --no-pager --output=json 2>/dev/null
+s apps
+# The same lines as THERE in store.rs, so that knowing the apps takes no request of its own.
+echo "@machine $(uname -m)"
+for f in /usr/local/lib/pi-remote/apps/*/app.json; do [ -f "$f" ] && head -c 60000 -- "$f" && echo; done
+p=/usr/local/bin/stoker; [ -x $p ] && echo "@stoker $($p version 2>/dev/null)"
+p=/var/lib/stoker/apps/flue/flue; [ -x $p ] && echo "@flue $($p version 2>/dev/null)"
 s end
 } </dev/null 2>/dev/null

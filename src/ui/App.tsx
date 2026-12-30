@@ -3,6 +3,7 @@ import { Desktop } from './Desktop'
 import { DevicePicker } from './DevicePicker'
 import { Menu } from './Menu'
 import { LoginSheet, PasswordSheet } from './PasswordSheet'
+import { PickSheet } from './PickSheet'
 import { GuardSheet } from './GuardSheet'
 import { QuestionSheet } from './QuestionSheet'
 import { TrustSheet } from './TrustSheet'
@@ -26,6 +27,7 @@ export function App() {
       <BluetoothSheet />
       <VpnSheet />
       <FirewallSheet />
+      <PickSheet />
       <PasswordSheet />
       <QuestionSheet />
       <GuardSheet />

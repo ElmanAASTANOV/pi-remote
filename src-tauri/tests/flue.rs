@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::{Bench, Spare};
+use common::{Bench, Programs, Spare};
 use pi_remote::devices::{Device, RunAs};
 use pi_remote::ssh::ErrorKind;
 use pi_remote::upload::Job;
@@ -22,7 +22,7 @@ fn whole_way(b: &Bench, pi: &Device, root: &Device) {
     let first_line = |port: u16| run(pi, &format!("bash -c 'exec 3<>/dev/tcp/127.0.0.1/{port} && printf \"GET / HTTP/1.0\\r\\n\\r\\n\" >&3 && read -r -t 5 l <&3 && echo \"$l\"' 2>/dev/null"));
 
     let fresh = b.ssh.flue_state(pi).unwrap();
-    assert!(fresh.version.is_none() && !fresh.old && !fresh.kept);
+    assert!(fresh.version.is_none() && !fresh.kept);
     assert!(b.ssh.flue_install(root, 80, 443, &[]).unwrap_err().message.contains("Stoker"));
     b.ssh.stoker_install(root).unwrap();
 
@@ -35,7 +35,7 @@ fn whole_way(b: &Bench, pi: &Device, root: &Device) {
     let mut app = json!({"name": "shell", "runner": "program", "entry": "x", "ports": [22], "forward": [{"from": 80, "to": 22}]});
     b.ssh.stoker_call(root, &json!({"do": "save", "config": app, "new": true})).unwrap();
     let there = b.ssh.flue_install(root, 80, 443, &[]).unwrap();
-    assert!(there.version.is_some() && !there.old && there.kept, "{there:?}");
+    assert!(there.version.is_some() && there.kept, "{there:?}");
     let list = b.ssh.stoker_call(pi, &json!({"do": "list"})).unwrap();
     let flue = &list["services"][0];
     assert_eq!((&flue["name"], &flue["phase"], &flue["user"], &flue["mine"]), (&json!("flue"), &json!("running"), &json!("flue"), &json!(false)), "{flue}");

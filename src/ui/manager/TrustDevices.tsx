@@ -5,13 +5,14 @@ import { COMPUTER } from '../../system'
 import { Code } from '../Code'
 import { FlueUpdate } from '../FlueSign'
 import { Icon } from '../icons'
+import { useUpdateOf } from '../../shop'
 import { Copy } from '../settings/parts'
 import { Lock } from './CertificateParts'
 
 /** Browsers know nothing of a certificate made at home until somebody tells them. One button for this computer, one code for all others. */
 export function TrustDevices() {
   const trust = useFlue((s) => s.trust)
-  const old = useFlue((s) => s.flue?.old)
+  const old = useUpdateOf('flue')
   const device = useApp((s) => s.device!.id)
   const host = useApp((s) => s.info!.host)
   const [asking, setAsking] = useState(false)

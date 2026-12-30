@@ -5,7 +5,7 @@
 
 mod common;
 
-use common::{docker, Bench, Spare};
+use common::{docker, Bench, Programs, Spare};
 use pi_remote::devices::{Device, RunAs};
 use pi_remote::firewall::{Fresh, Kind, Out, Place, Port, Rule, Rules};
 use pi_remote::ssh::ErrorKind;
@@ -264,8 +264,7 @@ fn limits_where_apps_go() {
     on("[ ! -x /usr/local/lib/pi-remote/firewall ] || /usr/local/lib/pi-remote/firewall stop; rm -rf /etc/pi-remote; ip netns list | cut -d' ' -f1 | while read -r n; do ip netns pids $n | xargs -r kill; ip netns delete $n; done; ip link delete lan0; ip link delete wan0; ip link delete tailscale0; true");
     neighbours();
 
-    let stoker = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../stoker/target/aarch64-unknown-linux-musl/release/stoker");
-    b.ssh.stoker_put(&root, &std::fs::read(stoker).unwrap()).unwrap();
+    b.ssh.stoker_install(&root).unwrap();
     let call = |request: serde_json::Value| b.ssh.stoker_call(&root, &request);
     for (name, port) in [("bell", 7001), ("other", 7002)] {
         let _ = call(json!({"do": "stop", "name": name}));

@@ -7,6 +7,7 @@
  * ?bluetooth=off starts with Bluetooth off, =none, =disabled, =program or =stopped without it,
  * ?speed=hangs gives a processor that does not take a new speed, =fails one that miscounts then, =hot or =hand one that must not get one,
  * ?firewall=on starts with the firewall on, =home without Tailscale, =ufw with another one in charge, =fails refuses new rules,
+ * ?apps=none has no app from the Store yet, =old an older Tasks, ?store=offline can't reach the Store,
  * ?vpn=none has no VPN, =on starts connected, =cut cuts the Mac off, =via comes in over Tailscale, =signin has to sign in there, =silent gets no answer,
  * ?macbuttons leaves room for the Mac's window buttons, which the website draws,
  * ?clock=wrong gives the device a clock that is late and set by hand,
@@ -25,6 +26,7 @@ import { demoBackups } from './demoBackup'
 import { demoServices } from './demoServices'
 import { demoPulse } from './demoPulse'
 import { demoSpeed } from './demoSpeed'
+import { demoStore } from './demoStore'
 import { demoTools } from './demoTools'
 import { demoTime } from './demoTime'
 import { NAMED } from './probe/cron'
@@ -190,6 +192,15 @@ const services = demoServices(() => passwordGiven, (path, owner) => {
   for (let at = path.indexOf('/', 1); at > 0; at = path.indexOf('/', at + 1)) if (!disk.has(path.slice(0, at))) disk.set(path.slice(0, at), node('folder', '', '755', 'root'))
   if (!disk.has(path)) disk.set(path, node('folder', '', '750', owner))
 }, (upload) => stopped.has(upload))
+
+const store = demoStore({
+  mayBeRoot: async (as) => { if (as && query.has('password') && !passwordGiven) throw { kind: 'needsPassword', message: 'The device wants your password' } },
+  stopped: (upload) => stopped.has(upload),
+  programs: async () => ({ stoker: (await services.stokerState('')).version, flue: (await services.flueState('')).version }),
+  take: services.take,
+})
+/** The device tells of its apps in the same breath as of all else. */
+const withApps = async (s: Snapshot): Promise<Snapshot> => ({ ...s, text: `${s.text}\n${s.text.slice(0, s.text.indexOf(' '))} apps\n${await store.storeThere('')}` })
 
 /** What the made-up backups hold: all as it was at the start. */
 const before = new Map(disk)
@@ -457,6 +468,7 @@ const answers: Backend = {
   // Volcano reads less than the System Monitor, and in the same words.
   watchTool: (on, watch, name, args, onText) => (name === 'pulse' ? monitor.watchPulse(watch, Number(args[0]), onText) : tools.watchTool(on, watch, name, args, onText)),
   ...services,
+  ...store,
   stopWatch: (watch) => {
     if (stopTool(watch)) return
     if (stopBluetooth(watch)) return
@@ -505,12 +517,12 @@ const answers: Backend = {
     else if (password === '') kept.delete(id)
   },
   removeDevice: async (id) => void devices.splice(devices.findIndex((d) => d.id === id), 1),
-  savedSnapshot: async () => (query.has('saved') ? snapshot(2 * 3600_000) : null),
+  savedSnapshot: async () => (query.has('saved') ? withApps(snapshot(2 * 3600_000)) : null),
   async readDevice() {
     await wait(query.has('slow') ? 3000 : 400)
     if (fail) throw { kind: fail, message: `ssh: made-up ${fail} error` }
     if (query.has('login') && login !== 'raspberry') throw { kind: login === null ? 'needsLogin' : 'wrongPassword', message: 'pi@raspberrypi.local: Permission denied (publickey,password).' }
-    return snapshot(0)
+    return withApps(snapshot(0))
   },
   signInWith: async (id, password, remember) => {
     login = password
@@ -535,7 +547,7 @@ const answers: Backend = {
   },
   onMenu: () => {},
   onMacButtons: (handler) => handler(query.has('macbuttons')),
-  appVersion: async () => '0.1.0',
+  appVersion: async () => '0.20.0',
   async lookForUpdate() {
     await wait(700)
     if (update === 'offline') throw 'GitHub did not answer. Check if this Mac is online, then try again.'
@@ -550,7 +562,7 @@ const answers: Backend = {
 }
 
 /** What the device itself answers. All else the Mac does without asking it. */
-const FAR = ['readDevice', 'listFolder', 'newFile', 'newFolder', 'rename', 'moveItems', 'copyItems', 'peek', 'tool', 'macKeys', 'setMode', 'readText', 'writeText', 'trash', 'deleteForever', 'listTrash', 'putBack', 'emptyTrash', 'givePassword', 'openShell', 'upload', 'processDetails', 'processLog', 'endProcesses', 'download', 'backUp', 'putBackFromBackup', 'wifi', 'wifiDetails', 'wifiPassword', 'editWifi', 'saveWifi', 'setWifiPassword', 'changeWifi', 'joinWifi', 'users', 'addUser', 'setUserPassword', 'setAdmin', 'deleteUser', 'bluetooth', 'changeBluetooth', 'speed', 'testSpeed', 'settleSpeed', 'timeFacts', 'setTimeZone', 'setAutoTime', 'setClock', 'power', 'space', 'stokerState', 'stokerInstall', 'stokerUninstall', 'stokerCall', 'folderSize'] as const
+const FAR = ['readDevice', 'listFolder', 'newFile', 'newFolder', 'rename', 'moveItems', 'copyItems', 'peek', 'tool', 'macKeys', 'setMode', 'readText', 'writeText', 'trash', 'deleteForever', 'listTrash', 'putBack', 'emptyTrash', 'givePassword', 'openShell', 'upload', 'processDetails', 'processLog', 'endProcesses', 'download', 'backUp', 'putBackFromBackup', 'wifi', 'wifiDetails', 'wifiPassword', 'editWifi', 'saveWifi', 'setWifiPassword', 'changeWifi', 'joinWifi', 'users', 'addUser', 'setUserPassword', 'setAdmin', 'deleteUser', 'bluetooth', 'changeBluetooth', 'speed', 'testSpeed', 'settleSpeed', 'timeFacts', 'setTimeZone', 'setAutoTime', 'setClock', 'power', 'space', 'stokerState', 'storeThere', 'storeRemove', 'stokerUninstall', 'stokerCall', 'folderSize'] as const
 
 export const demo: Backend = ping
   ? { ...answers, ...Object.fromEntries(FAR.map((name) => [name, async (...all: unknown[]) => { await wait(ping); return (answers[name] as (...all: unknown[]) => unknown)(...all) }])) }

@@ -1,6 +1,8 @@
 import { shortName } from './command'
 import { describeSchedule, nextRun, parseCrontab } from './cron'
+import type { There } from '../apps'
 import { splitSections, type Section } from './sections'
+import { readThere } from './there'
 
 export interface NetworkCard {
   name: string
@@ -94,6 +96,8 @@ export interface DeviceInfo {
   /** False when the device would not let this user read other users' crontabs. */
   sawOtherUsers: boolean
   sawTimers: boolean
+  /** What it has from the Store. Null in copies saved by older versions of the app. */
+  there: There | null
 }
 
 type Json = any // what `ip`, `lsblk` and `systemctl` print. Every use below allows for missing fields.
@@ -133,6 +137,7 @@ export function readDevice(text: string): DeviceInfo {
     network: readNetwork(body('addr'), body('route'), body('dns'), body('wifi')),
     volumes: readVolumes(body('df')),
     disks: readDisks(body('lsblk'), body('cards')),
+    there: sections.some((s) => s.name === 'apps') ? readThere(body('apps')) : null,
     jobs: byNextRun([...readCron(sections, clock, body('user')), ...readTimers(timers)]),
     sawOtherUsers: body('cron-others') === 'allowed',
     sawTimers: Array.isArray(timers),

@@ -496,9 +496,9 @@ mod tests {
         let v7 = Kind::Linux { bits: 32, machine: ARM, arm: Some(7) };
         assert!(misfit(&v7, "armv6l").unwrap().contains("ARMv7"));
         assert!(misfit(&v7, "armv7l").is_none() && misfit(&v7, "aarch64").is_none());
-        // A real one: the Stoker the app carries for the first Pi.
-        let stoker = include_bytes!(concat!(env!("OUT_DIR"), "/stoker-arm"));
-        assert_eq!(arm_generation(stoker), Some(6));
-        assert_eq!(arm_generation(&stoker[..5000]), None, "a torn file is no reason to crash");
+        // A real one, which does nothing: rustc --target arm-unknown-linux-musleabihf
+        let program = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/../src-tauri/tests/programs/armv6"));
+        assert_eq!(arm_generation(program), Some(6));
+        assert_eq!(arm_generation(&program[..200]), None, "a torn file is no reason to crash");
     }
 }

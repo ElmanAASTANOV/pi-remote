@@ -13,6 +13,7 @@ import { daysLeft } from './probe/https'
 import { copyPorts, idFor, titleOf, type Service, type ServiceConfig } from './probe/services'
 import { callStoker, configFor, goTo, installStoker, useServices, webHost } from './services'
 import { COMPUTER } from './system'
+import { bring, lookAtStore, programGone, updateOf } from './shop'
 import { ask, askForAdmin, onDevice, tell, useApp, type Upload } from './store'
 
 const TRY_AGAIN = 4000
@@ -69,7 +70,6 @@ export const hasFlue = () => !!get().flue?.version
 useApp.subscribe((now, before) => {
   if (now.device?.id === before.device?.id) return
   leaveFlue()
-  offered = false
   home = null
   set(NOTHING)
 })
@@ -102,7 +102,6 @@ export async function loadFlue(asking = false): Promise<boolean> {
     const state = await backend.flueState!(device.id)
     if (here() !== device) return false
     set({ flue: state, problem: null })
-    offerUpdate(state)
     if (!state.version) {
       set({ settings: null, status: null, locked: false })
       return false
@@ -137,7 +136,6 @@ export async function loadExtras() {
 
 let watching: number | null = null
 /** The app offers an update once per visit. After that, the buttons do. */
-let offered = false
 let retry: ReturnType<typeof setTimeout> | undefined
 
 /** Follows what Flue does, until leaveFlue. The same request brings the settings first. */
@@ -150,7 +148,6 @@ export async function openFlue() {
     const state = await backend.flueState!(device.id)
     if (watching !== mine) return
     set({ flue: state, problem: null })
-    offerUpdate(state)
     if (!state.version) return set({ settings: null, status: null, locked: false })
     await backend.flueWatch!({ id: device.id, as: admin() }, mine, useMonitor.getState().every, (status) => {
       if (watching !== mine) return
@@ -392,7 +389,7 @@ export async function addFlue(http = 80, https = 443, show = true): Promise<void
   step('install', 'Looking at the device')
   try {
     const { stoker } = useServices.getState()
-    if (!stoker?.version || !stoker.running || stoker.old) {
+    if (!stoker?.version || !stoker.running || updateOf('stoker')) {
       step('install', stoker?.version ? 'Updating Stoker' : 'Adding Stoker')
       if (!(await installStoker())) return set({ doing: null, problem: useServices.getState().problem ?? 'Flue needs Stoker, which could not be set up.' })
     }
@@ -402,8 +399,10 @@ export async function addFlue(http = 80, https = 443, show = true): Promise<void
     const moves: ServiceConfig[] = []
     for (const s of before) moves.push(await callStoker<ServiceConfig>({ do: 'get', name: s.name }, !s.mine))
     step('install', 'Sending Flue')
-    const state = await onDevice(admin(), (on) => backend.flueInstall!(on, http, safe, moves))
-    set({ flue: state })
+    const { id } = here()!
+    await lookAtStore()
+    await bring('flue', { http, https: safe, moves })
+    set({ flue: await backend.flueState!(id) })
     const answers = await loadFlue(true)
     const lost: string[] = []
     for (const [i, s] of before.entries()) {
@@ -487,23 +486,14 @@ async function takeOver(s: Service, config: ServiceConfig): Promise<boolean> {
   return !wrong
 }
 
-/** Stoker comes first if both are old, as only one question fits on the screen. */
-function offerUpdate({ old, version, newest }: FlueState) {
-  if (!old || offered || get().doing || useApp.getState().question || useServices.getState().stoker?.old) return
-  offered = true
-  ask({
-    title: `Update Flue from ${version} to ${newest}?`,
-    text: 'The app sends the new version to the device, and it takes over from the old one. Your addresses, websites and keys stay. If it does not start, the old one comes back.',
-    answers: [{ label: 'Not now' }, { label: 'Update', run: () => void updateFlue() }],
-  })
-}
-
 export async function updateFlue() {
   if (get().doing) return
   const followed = watching !== null
   step('install', 'Updating Flue')
   try {
-    const state = await onDevice(admin(), (on) => backend.flueInstall!(on, 80, 443, []))
+    const { id } = here()!
+    await bring('flue', { http: 80, https: 443, moves: [] })
+    const state = await backend.flueState!(id)
     set({ flue: state, doing: null })
     tell({ text: `Flue is up to date (${state.version}).` })
   } catch (e) {
@@ -583,7 +573,8 @@ export async function askToRemoveFlue() {
       }
       const old = get().flue!
       home = null
-      set({ ...NOTHING, flue: { ...old, version: null, old: false, kept: !everything } })
+      programGone('flue')
+      set({ ...NOTHING, flue: { ...old, version: null, kept: !everything } })
       tell(lost.length ? { bad: true, text: `Flue is gone, but Stoker could not take the ports of ${lost.join(' and ')} back.` } : { text: 'Flue is gone from the device.' })
       if (closed.length) offerToOpen(closed)
     } catch (e) {

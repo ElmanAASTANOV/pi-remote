@@ -1,6 +1,7 @@
 pub mod backup;
 pub mod bluetooth;
 pub mod clock;
+pub mod closed;
 pub mod copying;
 pub mod devices;
 pub mod download;
@@ -26,6 +27,7 @@ pub mod shells;
 pub mod speed;
 pub mod ssh;
 pub mod stoker;
+pub mod store;
 pub mod system;
 pub mod terminal;
 pub mod tools;
@@ -35,6 +37,7 @@ pub mod unpack;
 pub mod update;
 pub mod upload;
 pub mod users;
+pub mod web;
 pub mod wifi;
 
 use devices::{Device, RunAs, Source};
@@ -43,6 +46,7 @@ use keychain::Keychain;
 use monitor::Ended;
 use parcel::Parcel;
 use ssh::{ErrorKind, HostKey, Settings, Snapshot, Ssh, SshError};
+use store::Store;
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::Write;
@@ -75,6 +79,7 @@ struct App {
     ssh_config: PathBuf,
     ssh_dir: PathBuf,
     data: PathBuf,
+    store: Arc<Store>,
     /// Keys shown to the user and waiting for a yes.
     offered_keys: Mutex<HashMap<String, HostKey>>,
     connected: Mutex<HashMap<String, Device>>,
@@ -439,8 +444,51 @@ async fn stoker_state(app: State<'_, App>, id: String) -> Result<stoker::State, 
 }
 
 #[tauri::command]
-async fn stoker_install(app: State<'_, App>, id: String, run_as: Option<String>) -> Result<stoker::State, SshError> {
-    on_device(app, id, run_as, |ssh, d| ssh.stoker_install(d)).await
+async fn store_list(app: State<'_, App>, fresh: bool) -> Result<store::Shown, String> {
+    let store = Arc::clone(&app.store);
+    blocking(move || store.list(fresh)).await.map_err(|e| e.message)?
+}
+
+/// What the device has from the Store.
+#[tauri::command]
+async fn store_there(app: State<'_, App>, id: String) -> Result<String, SshError> {
+    on_device(app, id, None, |ssh, d| ssh.store_text(d)).await
+}
+
+/// What Flue needs to know before it starts for the first time.
+#[derive(serde::Deserialize)]
+struct FlueWish {
+    http: u16,
+    https: u16,
+    moves: Vec<serde_json::Value>,
+}
+
+/// Counts as an upload, so that stop_upload ends it too.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+async fn store_get(app: State<'_, App>, id: String, run_as: Option<String>, upload: u32, name: String, flue: Option<FlueWish>, steps: Channel<store::Step>) -> Result<(), SshError> {
+    let job = Arc::new(Job::default());
+    app.uploads.lock().unwrap().insert(upload, Arc::clone(&job));
+    let store = Arc::clone(&app.store);
+    let result = on_device(app.clone(), id, run_as, move |ssh, d| {
+        let finish = |root: &Device, program: &store::Staged| flue.as_ref().map_or(Ok(()), |f| ssh.flue_take(root, program, f.http, f.https, &f.moves));
+        store.get(ssh, d, &job, &name, flue.is_some().then_some(&finish), &|step| drop(steps.send(step)))
+    })
+    .await;
+    app.uploads.lock().unwrap().remove(&upload);
+    result
+}
+
+#[tauri::command]
+async fn store_remove(app: State<'_, App>, id: String, run_as: Option<String>, name: String) -> Result<(), SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.store_remove(d, &name)).await
+}
+
+/// Gets the window of an app ready for closed.rs.
+#[tauri::command]
+async fn app_window(app: State<'_, App>, id: String, name: String, sum: String) -> Result<(), SshError> {
+    let store = Arc::clone(&app.store);
+    on_device(app, id, None, move |ssh, d| store.open(ssh, d, &name, &sum)).await
 }
 
 #[tauri::command]
@@ -471,11 +519,6 @@ async fn stoker_logs(app: State<'_, App>, id: String, run_as: Option<String>, wa
 #[tauri::command]
 async fn flue_state(app: State<'_, App>, id: String) -> Result<flue::State, SshError> {
     on_device(app, id, None, |ssh, d| ssh.flue_state(d)).await
-}
-
-#[tauri::command]
-async fn flue_install(app: State<'_, App>, id: String, run_as: Option<String>, http: u16, https: u16, moves: Vec<serde_json::Value>) -> Result<flue::State, SshError> {
-    on_device(app, id, run_as, move |ssh, d| ssh.flue_install(d, http, https, &moves)).await
 }
 
 #[tauri::command]
@@ -1180,6 +1223,12 @@ fn menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
         .build()
 }
 
+/// While developing, `PI_REMOTE_STORE` and `PI_REMOTE_STORE_KEY` name another Store, such as one on this computer.
+fn store(data: &Path) -> Store {
+    let other = |name: &str, usual: &str| std::env::var(name).ok().filter(|_| cfg!(debug_assertions)).unwrap_or_else(|| usual.into());
+    Store::new(data.join("store"), &other("PI_REMOTE_STORE", store::ADDRESS), &other("PI_REMOTE_STORE_KEY", store::KEY), Box::new(web::Net::new()))
+}
+
 pub fn run() {
     let builder = tauri::Builder::default();
     // macOS may end the process that draws the page, for example to free memory. Without this, the window stays empty.
@@ -1188,7 +1237,14 @@ pub fn run() {
     let builder = builder.menu(menu).on_web_content_process_terminate(|page| drop(page.reload()));
     #[cfg(not(target_os = "macos"))]
     let builder = builder.plugin(tauri_plugin_dialog::init());
+    let mut context = tauri::generate_context!();
+    closed::prepare(&mut context);
     builder
+        .plugin(closed::plugin())
+        .register_uri_scheme_protocol(closed::SCHEME, |context, request| {
+            let store = Arc::clone(&context.app_handle().state::<App>().store);
+            closed::answer(request.uri().path(), |path| store.window_file(path))
+        })
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(update::Found::default())
         .on_menu_event(|app, event| {
@@ -1217,6 +1273,7 @@ pub fn run() {
                 ssh_config: test_config.clone().unwrap_or_else(|| ssh_dir.join("config")),
                 ssh: Arc::new(Ssh::new(test_config, sockets)?),
                 ssh_dir,
+                store: Arc::new(store(&data)),
                 data,
                 offered_keys: Mutex::default(),
                 connected: Mutex::default(),
@@ -1230,6 +1287,7 @@ pub fn run() {
                 stale: Mutex::default(),
                 unsaved: AtomicBool::new(false),
             });
+            tauri_app.get_webview_window("main").iter().for_each(closed::shut);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -1239,10 +1297,10 @@ pub fn run() {
             set_unsaved, quit, trash, delete_forever, list_trash, put_back, empty_trash, upload, stop_upload,
             bluetooth, search_bluetooth, change_bluetooth, pair_bluetooth, show_bluetooth, tell_watch, watch, stop_watch, process_details, process_log, end_processes, wifi, wifi_details, wifi_password, edit_wifi, save_wifi, set_wifi_password, change_wifi, join_wifi,
             users, add_user, set_user_password, set_admin, delete_user, time_facts, set_time_zone, set_auto_time, set_clock, power, came_back, firewall, set_firewall, tool, watch_tool, find_name, mac_keys, save_text, home_trust, set_home_trust, speed, try_speed, test_speed, settle_speed, space, give_password, screen_started, save_wallpaper, load_wallpaper,
-            look, set_look, stoker_state, stoker_install, stoker_uninstall, stoker_call, stoker_watch, stoker_logs, flue_state, flue_install, flue_uninstall, flue_call, flue_watch, flue_publish, flue_folder, flue_adopt, flue_websites, look_at_site, folder_size, open_web, look_at_files, choose_files, choose_folder, download, show_in_finder, drag_out, dragged_out, backups, set_backup_plan, back_up, backup_folder, save_from_backup, put_back_from_backup, delete_backup,
+            look, set_look, store_list, store_there, store_get, store_remove, app_window, stoker_state, stoker_uninstall, stoker_call, stoker_watch, stoker_logs, flue_state, flue_uninstall, flue_call, flue_watch, flue_publish, flue_folder, flue_adopt, flue_websites, look_at_site, folder_size, open_web, look_at_files, choose_files, choose_folder, download, show_in_finder, drag_out, dragged_out, backups, set_backup_plan, back_up, backup_folder, save_from_backup, put_back_from_backup, delete_backup,
             update::app_version, update::look_for_update, update::install_update, update::restart_app
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("the app could not start")
         .run(|handle, event| {
             if let RunEvent::Exit = event {

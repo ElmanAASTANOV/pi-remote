@@ -3,9 +3,9 @@
  * ui/Volcano.tsx, ui/Harbour.tsx, ui/Station.tsx and ui/Board.tsx.
  */
 import { create } from 'zustand'
-import { backend, newWatch, toSshError } from './backend'
 import { useMonitor } from './monitor'
-import { observe, type Observed } from './probe/monitor'
+import type { Observed } from './probe/monitor'
+import { followPulse } from './pulse'
 import { isResting } from './rest'
 import { useApp, type Win } from './store'
 
@@ -74,45 +74,8 @@ export const useSeen = create<{ seen: { levels: Levels; degrees: number | null }
 
 // ---- what the device says
 
-const EVERY = 5
-const TRY_AGAIN = 15_000
 /** What covers the picture on a phone often goes away again soon. Until then it reads on, as a new start costs the device more. */
 const SOON = 10_000
-/** Enough to know if the processor was busy for long. */
-const KEEP = 20
-
-/** Tells about the device until the function it gives back is called. */
-function follow(device: string, onSeen: (now: Observed) => void): () => void {
-  let over = false
-  let watch = 0
-  let retry: ReturnType<typeof setTimeout> | undefined
-  const start = () => {
-    let text = ''
-    let seen: Observed | null = null
-    const mine = (watch = newWatch())
-    backend.watchTool({ id: device, as: null }, mine, 'pulse', [String(EVERY)], (more) => {
-      if (over) return backend.stopWatch(mine) // it may have been too early the first time
-      text += more
-      const ends = text.lastIndexOf('@end\n')
-      if (ends < 0) return
-      for (const reading of text.slice(0, ends).split('@end\n')) {
-        const now = observe(seen, reading)
-        seen = { ...now, samples: now.samples.slice(-KEEP) }
-      }
-      text = text.slice(ends + 5)
-      onSeen(seen!)
-    }).catch((e) => {
-      if (!over && toSshError(e).kind !== 'stopped') retry = setTimeout(start, TRY_AGAIN)
-    })
-  }
-  start()
-  return () => {
-    over = true
-    clearTimeout(retry)
-    backend.stopWatch(watch)
-  }
-}
-
 // ---- the drawing
 
 /**
@@ -233,7 +196,7 @@ export function bringToLife(svg: SVGSVGElement, paces: Paces, onDegrees?: OnDegr
     const wanted = covered && may !== following ? null : may
     if (wanted !== following) {
       stop?.()
-      stop = wanted ? follow(wanted, hear) : null
+      stop = wanted ? followPulse(wanted, hear) : null
       following = wanted
     }
     if (covered && following) ending ??= setTimeout(end, SOON)
@@ -244,7 +207,7 @@ export function bringToLife(svg: SVGSVGElement, paces: Paces, onDegrees?: OnDegr
   check()
   const ends = [useApp.subscribe(check), useMonitor.subscribe(check), useCovered.subscribe(check), useSeen.subscribe(look)]
   const listen = (on: EventTarget, name: string) => { on.addEventListener(name, check); ends.push(() => on.removeEventListener(name, check)) }
-  listen(document, 'visibilitychange'); listen(window, 'focus'); listen(window, 'blur'); listen(calm, 'change')
+  listen(document, 'visibilitychange'); listen(window, 'resting'); listen(calm, 'change')
   return () => {
     ends.forEach((e) => e())
     clearTimeout(ending)

@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import { askToEmpty } from '../actions'
+import { isBuiltIn, titleOfApp } from '../apps'
 import { useTucked } from '../dock'
 import { TRASH } from '../files'
 import { useTrash } from '../folders'
 import { age } from '../format'
 import { openMonitor, useMonitor } from '../monitor'
 import { frontWindow, openApp, refresh, showMenu, useApp } from '../store'
+import { AppWindow } from './AppWindow'
 import { Carry } from './Carry'
 import { ClockMenu } from './Clock'
 import { Away, DeviceMenu } from './DeviceMenu'
@@ -14,14 +16,14 @@ import { DockApps } from './DockApps'
 import { Editor } from './Editor'
 import { explain } from './errors'
 import { Files } from './Files'
-import { APPS, Icon, TrashIcon } from './icons'
+import { Icon, TrashIcon } from './icons'
 import { Launcher } from './Launcher'
 import { Monitor } from './Monitor'
 import { Toast, Uploads } from './Notices'
 import { Services } from './Services'
 import { Safe } from './Safe'
 import { Settings } from './settings/Settings'
-import { Tasks } from './Tasks'
+import { Store } from './Store'
 import { Terminal } from './Terminal'
 import { UserMenu } from './UserMenu'
 import { VpnMenu } from './VpnMenu'
@@ -43,21 +45,23 @@ export function Desktop() {
   const windows = useApp((s) => s.windows)
   const front = frontWindow(windows)
   // A fixed order in the page, so raising a window never restarts what is inside it.
-  const stable = [...windows].sort((a, b) => a.id - b.id)
+  const leaving = useApp((s) => s.leaving)
+  const stable = [...windows, ...leaving].sort((a, b) => a.id - b.id)
   return (
     <div className="desktop">
-      <MenuBar title={front ? APPS[front.app].title : 'Desktop'} />
+      <MenuBar title={front ? titleOfApp(front.app) : 'Desktop'} />
       <DesktopItems />
       <HalfOffer order={windows.length} />
       {stable.map((w) => (
-        <Window key={w.id} win={w} order={windows.indexOf(w)} active={w.id === front?.id}>
-          <Safe name={APPS[w.app].title}>
+        <Window key={w.id} win={w} order={windows.indexOf(w)} active={w.id === front?.id} gone={leaving.includes(w)}>
+          <Safe name={titleOfApp(w.app)}>
             {w.app === 'files' && <Files win={w} active={w.id === front?.id} />}
             {w.app === 'editor' && <Editor win={w} active={w.id === front?.id} />}
             {w.app === 'monitor' && <Monitor active={w.id === front?.id} />}
             {w.app === 'settings' && <Settings />}
             {w.app === 'services' && <Services />}
-            {w.app === 'tasks' && <Tasks win={w} active={w.id === front?.id} />}
+            {w.app === 'store' && <Store />}
+            {!isBuiltIn(w.app) && <AppWindow win={w} active={w.id === front?.id} />}
             {w.app === 'terminal' && <Terminal win={w} active={w.id === front?.id} />}
           </Safe>
         </Window>

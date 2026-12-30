@@ -8,3 +8,4 @@ test/fake-pi/.run/
 test-results/
 .DS_Store
 src-tauri/flue/flue-arm*
+test/store/

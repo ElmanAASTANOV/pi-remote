@@ -16,7 +16,15 @@ export function itemFor(e: Press, inTerminal: boolean): string | null {
   return ITEMS[e.key.toLowerCase()] ?? null
 }
 
+let act: (item: string) => void = () => {}
+/** From the window of an app of the Store. That one may not end Pi Remote. On a Mac the menu bar hears these keys itself. */
+export function pressFromFrame(e: Press) {
+  const item = itemFor(e, false)
+  if (!isMac && item && item !== 'quit') act(item)
+}
+
 export function watchShortcuts(run: (item: string) => void) {
+  act = run
   if (isMac) return
   // Before anything on the page sees it. The web view would read F5 or Ctrl-R as "load the page again".
   window.addEventListener('keydown', (e) => {
