@@ -32,7 +32,7 @@ import { watchDrags } from './drag'
 import { APPS } from './ui/icons'
 import { Safe } from './ui/Safe'
 import { restInBackground } from './rest'
-import { frontWindow, lastSession, loadDevices, openApp, openDevice, quit, refresh, requestClose, savers, switchUser, useApp } from './store'
+import { comeBack, frontWindow, lastSession, loadDevices, openApp, openDevice, quit, refresh, requestClose, savers, switchUser, useApp } from './store'
 import { watchShortcuts } from './shortcuts'
 import { closeTab, newTab } from './tabs'
 import { loadTextSize } from './textSize'
@@ -60,10 +60,7 @@ backend.onMenu(onMenu)
 watchShortcuts(onMenu)
 
 // Come back to fresh values, without asking the device anything while the app is in the background.
-window.addEventListener('focus', () => {
-  const { live, takenAt } = useApp.getState()
-  if (live && Date.now() - takenAt > 30_000) void refresh()
-})
+window.addEventListener('focus', () => comeBack())
 
 // The browser's own right-click menu offers Reload and the like. Keep it only where it helps: in text boxes.
 window.addEventListener('contextmenu', (e) => {

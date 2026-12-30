@@ -94,7 +94,7 @@ fn tells_the_wallpaper_how_it_is() {
             assert_eq!(watching.join().unwrap().unwrap_err().kind, ErrorKind::Stopped);
             (all, String::from_utf8_lossy(&below.stdout).trim().to_string())
         });
-        assert_eq!(below, "sleep", "nothing else runs");
+        assert_eq!(below, "timeout", "nothing runs but the wait");
         let last = all.split("@end\n").nth(2).unwrap_or_else(|| panic!("three readings, not {all}"));
         assert!(part(last, "cpu")[0].starts_with("cpu ") && part(last, "time").len() == 1, "{last}");
         assert!(part(last, "mem")[0].starts_with("MemTotal:") && part(last, "mem").last().unwrap().starts_with("SwapFree:"), "{last}");

@@ -1,6 +1,6 @@
 //! What the first page shows of a device, again and again: how busy the processor is, memory, storage and heat. The System
-//! Monitor reads far more for this. Here the shell reads three small files by itself, and the only program that starts in
-//! each round is `sleep`, so that a Zero does not notice.
+//! Monitor reads far more for this. Here the shell reads three small files by itself, and the only thing that starts in
+//! each round is the wait, so that a Zero does not notice.
 
 use crate::devices::Device;
 use crate::ssh::{Ssh, SshError};
@@ -21,7 +21,8 @@ while :; do
   if [ $((n % $2)) = 0 ]; then disk=$(df -Pk / 2>/dev/null | { read -r l; read -r l a used free l; echo "$used $free"; }); fi
   echo "$cpu|$total|$available|$heat|$disk" || exit
   n=$((n + 1))
-  if [ $n = 1 ]; then sleep 1; else sleep "$1"; fi
+  # Waits for the end of the input meanwhile. Then nobody reads any more, and the session is free for others at once.
+  if [ $n = 1 ]; then t=1; else t=$1; fi; timeout --foreground "$t" cat > /dev/null && exit
 done
 "#;
 /// Seconds between two looks at the storage, which changes slowly and takes a program to read.

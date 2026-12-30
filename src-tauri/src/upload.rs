@@ -7,13 +7,13 @@
 use crate::devices::Device;
 use crate::files::{check_path, error_for, DENY};
 use crate::pack::Packing;
-use crate::ssh::{fnv1a, now_ms, sudo_error, ErrorKind, Ssh, SshError};
+use crate::process::{Child, ChildStdin, ExitStatus};
+use crate::ssh::{fnv1a, now_ms, sudo_error, ErrorKind, Ssh, SshError, Use};
 use crate::system::COMPUTER;
 use crate::trash::{encode, full_path, trash_name, TO_TRASH};
 use std::collections::HashSet;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -64,7 +64,7 @@ rmdir -- "$d/.pi-remote-upload-${u:?}" 2>/dev/null
 exit 0
 "#;
 
-/// Up to this many bytes go over the shared connection. Opening another one would take longer than sending them.
+/// Up to this many bytes go like a click. Opening the connection for files would take longer than sending them.
 const SMALL: u64 = 256 * 1024;
 
 const CLEAN_UP: &str = r#"
@@ -101,9 +101,9 @@ impl Job {
         Ok(())
     }
 
-    pub(crate) fn add(&self, child: Child) -> usize {
+    pub(crate) fn add(&self, child: impl Into<Child>) -> usize {
         let mut children = self.children.lock().unwrap();
-        children.push(child);
+        children.push(child.into());
         children.len() - 1
     }
 
@@ -204,11 +204,9 @@ impl Ssh {
         let line = Self::script_line(device, &format!("{DENY}{RECEIVE}"), &args);
         job.check()?;
         let (receive, start) = if total <= SMALL {
-            self.start(device, &line, true)?
+            self.start(device, &line, Use::Click)?
         } else {
-            let mut command = self.own_connection(device, &[]);
-            command.arg(line).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::piped());
-            (command.spawn().map_err(cannot_start)?, Vec::new())
+            self.transfer(device, job, &line)?
         };
         let receiver = job.add(receive);
         let (to, mut receive_says) = job.with(receiver, |c| (c.stdin.take().unwrap(), c.stderr.take().unwrap()));

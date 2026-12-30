@@ -9,7 +9,7 @@ import { leaveServices, openServices, openUrl, useServices, webAddress } from '.
 import { openApp, useApp } from '../../store'
 import { Icon } from '../icons'
 import { Scheme } from '../Scheme'
-import { usePageVisible } from '../Monitor'
+import { useSeen } from '../Monitor'
 import { RunnerTile } from '../ServiceParts'
 import { Switch } from '../settings/parts'
 import { AddCertificate, Locked, Ring, Url } from './CertificateParts'
@@ -25,7 +25,7 @@ export function Certificates() {
   const list = useServices((s) => s.list)
   const host = useApp((s) => s.info!.host)
   const device = useApp((s) => s.device!.id)
-  const seen = usePageVisible()
+  const seen = useSeen('services')
   const flue = useFlue()
   useReading(loadHttps, 30)
   // The apps come from Stoker. If it is not there, the list stays empty.

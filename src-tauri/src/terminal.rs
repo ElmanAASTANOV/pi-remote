@@ -1,11 +1,16 @@
-//! Shells on the device, each in its own pseudo terminal on this computer.
+//! Shells on the device. With the system's `ssh`, each has a pseudo terminal of its own on this computer. Those over the
+//! client inside the app are in shells.rs.
 
+use crate::process::Opened;
+use crate::seats::Seat;
+use crate::shells;
 use crate::ssh::{ErrorKind, SshError};
 use crate::system;
 use portable_pty::{native_pty_system, Child, ChildKiller, CommandBuilder, MasterPty, PtySize};
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::fs;
+use std::future::Future;
 use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -17,10 +22,10 @@ const TRIES: u64 = 4;
 /// sshd turns a connection away at once. Whatever ends later than this was something else, also on a slow line.
 const TURNED_AWAY_WITHIN: Duration = Duration::from_secs(20);
 
-pub enum Event {
-    Data(Vec<u8>),
-    Closed(u32),
-}
+pub use crate::shells::Event;
+
+/// Marks the number of a shell in shells.rs.
+const OWN: u32 = 1 << 31;
 
 /// One ssh in its terminal.
 struct Line {
@@ -39,9 +44,17 @@ struct Shell {
 }
 
 /// What a shell takes to start, also a second time.
-struct Start {
+pub struct Start(By);
+
+enum By {
+    System(System),
+    Own(shells::Start),
+}
+
+struct System {
     args: Vec<String>,
     env: Vec<(&'static str, OsString)>,
+    _seat: Seat,
 }
 
 /// What ssh itself has to say. It goes to a file and not to the terminal, where it would mix with what the device sends.
@@ -51,6 +64,7 @@ struct Notes(PathBuf);
 pub struct Terminals {
     next: AtomicU32,
     shells: Arc<Mutex<HashMap<u32, Shell>>>,
+    own: shells::Terminals,
 }
 
 fn size(cols: u16, rows: u16) -> PtySize {
@@ -94,6 +108,16 @@ impl Drop for Notes {
 }
 
 impl Start {
+    pub(crate) fn system(args: Vec<String>, env: Vec<(&'static str, OsString)>, seat: Seat) -> Self {
+        Start(By::System(System { args, env, _seat: seat }))
+    }
+
+    pub(crate) fn own(open: impl Future<Output = Result<Opened, String>> + Send + 'static, line: Option<String>, seat: Seat) -> Self {
+        Start(By::Own(shells::Start::new(open, line, Some(seat))))
+    }
+}
+
+impl System {
     fn run(&self, size: PtySize) -> anyhow::Result<(Line, Box<dyn Read + Send>, Box<dyn Child + Send + Sync>, Notes)> {
         let notes = Notes::new()?;
         let pair = native_pty_system().openpty(size)?;
@@ -155,15 +179,11 @@ fn follow(shells: &Arc<Mutex<HashMap<u32, Shell>>>, id: u32, mut reader: Box<dyn
 }
 
 impl Terminals {
-    pub fn open(
-        &self,
-        args: Vec<String>,
-        env: Vec<(&'static str, OsString)>,
-        cols: u16,
-        rows: u16,
-        on_event: impl Fn(Event) + Send + 'static,
-    ) -> Result<u32, String> {
-        let start = Start { args, env };
+    pub fn open(&self, start: Start, cols: u16, rows: u16, on_event: impl Fn(Event) + Send + 'static) -> Result<u32, String> {
+        let start = match start.0 {
+            By::System(start) => start,
+            By::Own(start) => return self.own.open(start, cols, rows, on_event).map(|id| id | OWN),
+        };
         let (line, mut reader, mut child, mut notes) = start.run(size(cols, rows)).map_err(|e| format!("Can't open a terminal: {e}"))?;
         let id = self.next.fetch_add(1, Ordering::Relaxed);
         self.shells.lock().unwrap().insert(id, Shell { line: Some(line), size: size(cols, rows), early: Some(Vec::new()) });
@@ -207,10 +227,13 @@ impl Terminals {
     }
 
     pub fn count(&self) -> usize {
-        self.shells.lock().unwrap().len()
+        self.shells.lock().unwrap().len() + self.own.count()
     }
 
     pub fn write(&self, id: u32, data: &[u8]) -> Result<(), String> {
+        if id & OWN != 0 {
+            return self.own.write(id & !OWN, data);
+        }
         let closed = || "This terminal is closed".to_string();
         let mut shells = self.shells.lock().unwrap();
         let shell = shells.get_mut(&id).ok_or_else(closed)?;
@@ -224,6 +247,9 @@ impl Terminals {
     }
 
     pub fn resize(&self, id: u32, cols: u16, rows: u16) {
+        if id & OWN != 0 {
+            return self.own.resize(id & !OWN, cols, rows);
+        }
         if let Some(shell) = self.shells.lock().unwrap().get_mut(&id) {
             shell.size = size(cols, rows);
             if let Some(line) = &shell.line {
@@ -233,11 +259,15 @@ impl Terminals {
     }
 
     pub fn close_all(&self) {
+        self.own.close_all();
         let shells = std::mem::take(&mut *self.shells.lock().unwrap());
         shells.into_values().filter_map(|shell| shell.line).for_each(|mut line| drop(line.killer.kill()));
     }
 
     pub fn close(&self, id: u32) {
+        if id & OWN != 0 {
+            return self.own.close(id & !OWN);
+        }
         let shell = self.shells.lock().unwrap().remove(&id);
         if let Some(mut line) = shell.and_then(|shell| shell.line) {
             let _ = line.killer.kill();

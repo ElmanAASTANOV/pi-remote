@@ -7,11 +7,11 @@ import { copyPorts, shortSpan, titleOf, type Sample, type Service } from '../pro
 import { askToRemoveStoker, chooseFiles, goTo, installStoker, leaveServices, openServices, openUrl, takeFiles, useServices, webAddress } from '../services'
 import { goToPage, useManager, type ManagerPage } from '../manager'
 import { useMonitor } from '../monitor'
-import { openApp, showMenu, useApp, type Win } from '../store'
+import { openApp, showMenu, useApp } from '../store'
 import { Past, Spark } from './Chart'
 import { FlueSign, FlueUpdate } from './FlueSign'
 import { AppIcon, Icon, type IconName } from './icons'
-import { Choice, PaceBar, usePageVisible } from './Monitor'
+import { Choice, PaceBar, useSeen } from './Monitor'
 import { NewService } from './ServiceForm'
 import { ServicePage } from './ServicePage'
 import { Controls, isOn, menuFor, Phase, RUNNERS, RunnerTile, USES, type Use } from './ServiceParts'
@@ -38,7 +38,7 @@ const PAGES: { id: ManagerPage; name: string; icon: IconName; tint: Tint }[] = [
   { id: 'logs', name: 'Logs', icon: 'log', tint: 'teal' },
 ]
 
-export function Services({ win }: { win: Win }) {
+export function Services() {
   const page = useManager((s) => s.page)
   const { sheet, settings } = useFlue()
   const ready = !!settings
@@ -52,16 +52,16 @@ export function Services({ win }: { win: Win }) {
       <nav className="sidebar mg-side" aria-label="Pages">
         {PAGES.map((p) => <button key={p.id} aria-current={p.id === page ? 'page' : undefined} title={p.name} onClick={() => goToPage(p.id)}><Tile icon={p.icon} tint={p.tint} /><span>{p.name}</span>{marks[p.id] ? <em title={`${marks[p.id]} failed`}>{marks[p.id]}</em> : null}</button>)}
       </nav>
-      {page === 'apps' ? <Apps win={win} /> : <div className="sm mg-main" key={page} {...(page === 'web' && ready && { 'data-take': 'web', 'data-hint': 'Drop to put a website online' })}>{page === 'web' ? <Web /> : page === 'names' ? <LocalNames /> : page === 'units' ? <SystemServices /> : page === 'jobs' ? <Scheduled /> : page === 'startup' ? <Startup /> : page === 'certs' ? <Certificates /> : <Logs />}</div>}
+      {page === 'apps' ? <Apps /> : <div className="sm mg-main" key={page} {...(page === 'web' && ready && { 'data-take': 'web', 'data-hint': 'Drop to put a website online' })}>{page === 'web' ? <Web /> : page === 'names' ? <LocalNames /> : page === 'units' ? <SystemServices /> : page === 'jobs' ? <Scheduled /> : page === 'startup' ? <Startup /> : page === 'certs' ? <Certificates /> : <Logs />}</div>}
       {sheet && settings && <SiteSheet key={JSON.stringify(sheet)} f={settings} asked={sheet} apps={apps} />}
     </div>
   )
 }
 
-function Apps({ win }: { win: Win }) {
+function Apps() {
   const { stoker, doing, list, problem, place } = useServices()
   const device = useApp((s) => s.device!.id)
-  const watching = usePageVisible() && !win.minimized
+  const watching = useSeen('services')
   const every = useMonitor((s) => s.every)
   const readAt = useServices((s) => s.readAt)
   useEffect(() => {

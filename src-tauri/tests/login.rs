@@ -4,7 +4,7 @@ mod common;
 
 use common::Bench;
 use pi_remote::devices::Device;
-use pi_remote::ssh::ErrorKind;
+use pi_remote::ssh::{ErrorKind, How};
 use pi_remote::terminal::{Event, Terminals};
 use pi_remote::upload::Job;
 use std::fs;
@@ -50,23 +50,27 @@ fn signs_in_with_a_password_for_every_connection() {
     b.ssh.delete_forever(&pi, &home, &[name]).unwrap();
     assert_eq!(sent.unwrap().size, 3_000_000);
 
-    // So does a shell, once a few are open.
+    // So does a shell, once a few are open. The first five share the first one.
     let terminals = Terminals::default();
+    for _ in 0..5 {
+        terminals.open(b.ssh.shell(&pi, None).unwrap(), 80, 24, |_| {}).unwrap();
+    }
     let (send, receive) = mpsc::channel();
-    let id = terminals.open(b.ssh.shell_args(&pi, None, false), b.ssh.logins.env(&pi.id), 80, 24, move |e| drop(send.send(e))).unwrap();
+    let id = terminals.open(b.ssh.shell(&pi, None).unwrap(), 80, 24, move |e| drop(send.send(e))).unwrap();
     terminals.write(id, b"echo $((6*7))-ok; exit\n").unwrap();
     let mut seen = String::new();
     while let Event::Data(bytes) = receive.recv_timeout(Duration::from_secs(15)).expect("the shell did not end") {
         seen += &String::from_utf8_lossy(&bytes);
     }
     assert!(seen.contains("42-ok"), "{seen}");
+    terminals.close_all();
 
     // Other programs can read command lines and environments. Don't print them here, they hold other people's secrets.
     let all = Command::new("/bin/ps").args(if cfg!(target_os = "macos") { ["-axEww", "-o", "command="] } else { ["axeww", "-o", "args="] }).output().unwrap();
     let all = String::from_utf8_lossy(&all.stdout).into_owned();
     let place = b.dir.display().to_string();
     let ours: Vec<&str> = all.lines().filter(|l| l.contains("ssh") && l.contains(&place)).collect();
-    assert!(!ours.is_empty() && !ours.iter().any(|l| l.contains(PASSWORD)), "the password shows in the process list");
+    assert!((!ours.is_empty() || b.ssh.how == How::Own) && !ours.iter().any(|l| l.contains(PASSWORD)), "the password shows in the process list");
 
     b.ssh.disconnect(&pi);
     assert!(b.ssh.logins.forget(&pi.id));
@@ -101,7 +105,7 @@ fn a_host_on_the_way_never_gets_the_password() {
     without_key(&b);
     add_target(&key);
     // On the shared connection, ssh keeps to itself why the first host refused.
-    assert_eq!(b.ssh.probe(&behind).unwrap_err().kind, if b.ssh.shares { ErrorKind::Dropped } else { ErrorKind::Auth });
+    assert_eq!(b.ssh.probe(&behind).unwrap_err().kind, if b.ssh.how == How::Shared { ErrorKind::Dropped } else { ErrorKind::Auth });
 }
 
 /// Somebody typed other settings over those of the SSH config. The key and known hosts of the config still count.

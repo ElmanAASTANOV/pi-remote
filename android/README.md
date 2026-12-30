@@ -26,7 +26,7 @@ pnpm install && cd android && pnpm install
 
 ## How it works
 
-- An Android phone has no `ssh`, so the app brings a client: [russh](https://github.com/Eugeny/russh). `src/link.rs` makes one connection, and `src/ssh.rs` offers what the file of the same name in the desktop app does. `src/process.rs` lets a command on the device look like a program of the phone, so most files of the desktop app compile unchanged. `build.rs` changes a few lines in four of them.
+- An Android phone has no `ssh`, so the app brings a client: [russh](https://github.com/Eugeny/russh). The desktop app uses the same one on Windows, so it is in `src-tauri/src/`: `link.rs` makes one connection, `own.rs` shares it, and `process.rs` lets a command on the device look like a program of the phone. `src/ssh.rs` offers what the file of the same name in the desktop app does, so most files of the desktop app compile unchanged. `build.rs` changes a few lines in three of them.
 - `page/` has the pages. They use the stores and the parsers of the desktop app. `page/system.ts` takes the place of `src/system.ts`.
 - `gen/android` is the Android project that Tauri made, with our changes in it. `PhonePlugin.kt` does what only Android can: keep secrets, ask for a fingerprint, pick files and save to Downloads.
 - `src/glance.rs` reads the four numbers of the first page with one small script that keeps running, so a reading takes no new connection. It stops as soon as the page is out of sight.

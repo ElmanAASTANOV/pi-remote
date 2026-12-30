@@ -1,8 +1,7 @@
-//! Shells on the device. Each is a session with a terminal at the far end.
+//! Shells on the device over the client inside the app. Each is a session with a terminal at the far end.
 
 use crate::process::{runtime, Opened};
-use crate::ssh::{quote, Ssh};
-use crate::devices::Device;
+use crate::seats::Seat;
 use russh::ChannelMsg;
 use std::collections::HashMap;
 use std::future::Future;
@@ -20,6 +19,14 @@ pub enum Event {
 pub struct Start {
     open: Pin<Box<dyn Future<Output = Result<Opened, String>> + Send>>,
     line: Option<String>,
+    _seat: Option<Seat>,
+}
+
+impl Start {
+    /// With a command line, that runs in the terminal in place of the usual shell.
+    pub(crate) fn new(open: impl Future<Output = Result<Opened, String>> + Send + 'static, line: Option<String>, seat: Option<Seat>) -> Self {
+        Start { open: Box::pin(open), line, _seat: seat }
+    }
 }
 
 struct Shell {
@@ -35,20 +42,12 @@ pub struct Terminals {
     shells: Arc<Mutex<HashMap<u32, Shell>>>,
 }
 
-impl Ssh {
-    /// For an interactive shell, on the shared connection or on one of its own. For another user, sudo itself asks for the
-    /// password there if it wants one.
-    pub fn shell_args(&self, device: &Device, user: Option<&str>, shared: bool) -> Start {
-        Start { open: Box::pin(self.open(device, !shared || !self.shares)), line: user.map(|u| format!("sudo -i -u {}", quote(u))) }
-    }
-}
-
 fn size(cols: u16, rows: u16) -> (u32, u32) {
     (cols.max(2).into(), rows.max(1).into())
 }
 
 impl Terminals {
-    pub fn open(&self, start: Start, _env: Vec<(&'static str, std::ffi::OsString)>, cols: u16, rows: u16, on_event: impl Fn(Event) + Send + 'static) -> Result<u32, String> {
+    pub fn open(&self, start: Start, cols: u16, rows: u16, on_event: impl Fn(Event) + Send + 'static) -> Result<u32, String> {
         let id = self.next.fetch_add(1, Ordering::Relaxed);
         let (typed, mut keys) = mpsc::unbounded_channel::<Vec<u8>>();
         let (new_size, mut sizes) = watch::channel(size(cols, rows));
@@ -58,9 +57,10 @@ impl Terminals {
         let on_event = Mutex::new(on_event); // only one thread at a time may use it
         let on_event = move |event| on_event.lock().unwrap()(event);
         runtime().spawn(async move {
+            let Start { open, line, _seat } = start;
             let run = async {
                 let (session, own) = tokio::select! {
-                    opened = start.open => opened?,
+                    opened = open => opened?,
                     () = close.notified() => return Ok(0),
                 };
                 let (channel, ending) = session.parts();
@@ -68,7 +68,7 @@ impl Terminals {
                 let (cols, rows) = *sizes.borrow_and_update();
                 let lost = |e: russh::Error| e.to_string();
                 to.request_pty(false, "xterm-256color", cols, rows, 0, 0, &[]).await.map_err(lost)?;
-                match start.line {
+                match line {
                     Some(line) => to.exec(false, line).await.map_err(lost)?,
                     None => to.request_shell(false).await.map_err(lost)?,
                 }

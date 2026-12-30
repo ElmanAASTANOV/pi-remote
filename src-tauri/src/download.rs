@@ -4,7 +4,7 @@
 
 use crate::devices::Device;
 use crate::files::{check_name, check_path, error_for, DENY};
-use crate::ssh::{fnv1a, now_ms, sudo_error, ErrorKind, Ssh, SshError};
+use crate::ssh::{fnv1a, now_ms, sudo_error, ErrorKind, Ssh, SshError, Use};
 use crate::system::{can_keep, mode_of, private_folder, set_mode, COMPUTER};
 use crate::unpack::{Unpacked, Unpacking};
 use crate::upload::{read_all, Job};
@@ -12,7 +12,6 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::{ErrorKind as Io, Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 /// $1 folder, then the names. Prints the size of all of it and a line end, then the packed files. It lets all other
@@ -203,11 +202,9 @@ impl Ssh {
         let line = Self::script_line(device, &format!("{DENY}{SEND}"), &args);
         job.check()?;
         let (send, start) = if small {
-            self.start(device, &line, true)?
+            self.start(device, &line, Use::Click)?
         } else {
-            let mut command = self.own_connection(device, &[]);
-            command.arg(line).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
-            (command.spawn().map_err(failed)?, Vec::new())
+            self.transfer(device, job, &line)?
         };
         let sender = job.add(send);
         let (mut from, mut send_says, input) = job.with(sender, |c| (c.stdout.take().unwrap(), c.stderr.take().unwrap(), c.stdin.take()));

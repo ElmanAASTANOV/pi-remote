@@ -14,7 +14,7 @@ import { Past, Spark } from '../Chart'
 import { Icon, type IconName } from '../icons'
 import { GOOD_FOR, Scene } from '../FlueScene'
 import { FlueSign, FlueUpdate } from '../FlueSign'
-import { PaceBar, usePageVisible } from '../Monitor'
+import { PaceBar, useSeen } from '../Monitor'
 import { RunnerTile } from '../ServiceParts'
 import { useWall } from '../ServiceReach'
 import { Copy } from '../settings/parts'
@@ -32,7 +32,7 @@ export function Web() {
   const { flue, settings, locked, doing, problem, status, readAt } = useFlue()
   const every = useMonitor((s) => s.every)
   const device = useApp((s) => s.device!.id)
-  const seen = usePageVisible()
+  const seen = useSeen('services')
   useEffect(() => {
     if (!seen) return
     void openFlue()

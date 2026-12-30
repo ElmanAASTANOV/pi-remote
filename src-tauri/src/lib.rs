@@ -11,12 +11,18 @@ pub mod firewall;
 pub mod flue;
 pub mod keychain;
 pub mod keys;
+mod find;
+mod link;
 pub mod login;
 pub mod monitor;
 pub mod moving;
+mod own;
 pub mod pack;
 pub mod parcel;
 pub mod power;
+pub mod process;
+mod seats;
+pub mod shells;
 pub mod speed;
 pub mod ssh;
 pub mod stoker;
@@ -306,12 +312,11 @@ async fn disconnect(app: State<'_, App>, id: String) -> Result<(), SshError> {
 }
 
 #[tauri::command]
-fn terminal_open(app: State<App>, id: String, run_as: Option<String>, cols: u16, rows: u16, events: Channel<InvokeResponseBody>) -> Result<u32, String> {
+async fn terminal_open(app: State<'_, App>, id: String, run_as: Option<String>, cols: u16, rows: u16, events: Channel<InvokeResponseBody>) -> Result<u32, String> {
     let device = app.device(&id).map_err(|e| e.message)?;
-    // A connection takes 10 sessions. The first terminals share it, more of them get their own, so files stay quick.
-    let shared = app.terminals.count() < 3;
-    let args = app.ssh.shell_args(&device, run_as.as_deref(), shared);
-    app.terminals.open(args, app.ssh.logins.env(&id), cols, rows, move |event| {
+    let ssh = Arc::clone(&app.ssh);
+    let start = blocking(move || ssh.shell(&device, run_as.as_deref())).await.and_then(|start| start).map_err(|e| e.message)?;
+    app.terminals.open(start, cols, rows, move |event| {
         let _ = events.send(match event {
             Event::Data(bytes) => InvokeResponseBody::Raw(bytes),
             Event::Closed(code) => InvokeResponseBody::Json(format!("{{\"closed\":{code}}}")),

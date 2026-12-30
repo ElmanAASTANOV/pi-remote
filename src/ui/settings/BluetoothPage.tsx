@@ -3,6 +3,7 @@ import { bars, isNamed, KINDS, nearness, type Adapter, type Bluetooth, type BtDe
 import { askToForget, askToTurnOff, change, hide, loadBluetooth, show, startPairing, startSearch, stopSearch, useBluetooth } from '../../bluetooth'
 import { showMenu } from '../../store'
 import { Bars, Icon, type IconName } from '../icons'
+import { useSeen } from '../Monitor'
 import { Copy, Page, State, Switch } from './parts'
 
 export const SIGNS: Record<Kind, IconName> = {
@@ -21,12 +22,14 @@ const LACKS: Record<Lack, { title: string; text: string }> = {
 /** The Bluetooth of the device: its radio, what it is paired with, and what is near it. */
 export function BluetoothPage() {
   const { bluetooth: b, searching, problem, busy } = useBluetooth()
+  const seen = useSeen('settings')
   useEffect(() => {
+    if (!seen) return
     void loadBluetooth()
     // Headphones come and go by themselves. During a search the news comes anyway.
-    const timer = setInterval(() => { if (!document.hidden && !useBluetooth.getState().searching) void loadBluetooth() }, 10_000)
+    const timer = setInterval(() => { if (!useBluetooth.getState().searching) void loadBluetooth() }, 10_000)
     return () => { clearInterval(timer); stopSearch() }
-  }, [])
+  }, [seen])
   const on = b?.adapter?.on ?? false
   const turning = busy[''] === 'rename' ? undefined : busy['']
   const mine = b?.devices.filter((d) => d.paired) ?? []

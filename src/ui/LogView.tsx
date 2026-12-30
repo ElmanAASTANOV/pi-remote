@@ -3,6 +3,7 @@ import { toSshError } from '../backend'
 import { detailsOf, logOf, useMonitor } from '../monitor'
 import { logSources, readDetails, type Details, type Process } from '../probe/monitor'
 import { Icon } from './icons'
+import { useSeen } from './Monitor'
 
 export const CODES = /\u001b\[[0-9;?]*[A-Za-z]/g // colours meant for a terminal
 export const kindOf = (line: string) => (/\b(error|fatal|fail(ed|ure)?|panic|critical|exception)\b/i.test(line) ? 'bad' : /\bwarn(ing)?\b/i.test(line) ? 'warn' : undefined)
@@ -16,6 +17,7 @@ export function LogView({ process: p }: { process: Process }) {
   const [words, setWords] = useState('')
   const [live, setLive] = useState(true)
   const every = useMonitor((s) => s.every)
+  const seen = useSeen('monitor')
   const box = useRef<HTMLDivElement>(null)
   const atEnd = useRef(true)
 
@@ -31,7 +33,7 @@ export function LogView({ process: p }: { process: Process }) {
   const kind = source?.kind
 
   useEffect(() => {
-    if (!kind || !name) return
+    if (!kind || !name || !seen) return
     let current = true
     let timer: ReturnType<typeof setTimeout> | undefined
     const read = () =>
@@ -43,7 +45,7 @@ export function LogView({ process: p }: { process: Process }) {
       current = false
       clearTimeout(timer)
     }
-  }, [kind, name, live, every])
+  }, [kind, name, live, every, seen])
   useEffect(() => {
     setText(null)
     atEnd.current = true

@@ -13,15 +13,22 @@ shared! {
     devices = "../../src-tauri/src/devices.rs",
     download = "../../src-tauri/src/download.rs",
     files = "../../src-tauri/src/files.rs",
+    find = "../../src-tauri/src/find.rs",
     firewall = "../../src-tauri/src/firewall.rs",
     flue = "../../src-tauri/src/flue.rs",
+    link = "../../src-tauri/src/link.rs",
     monitor = "../../src-tauri/src/monitor.rs",
     moving = "../../src-tauri/src/moving.rs",
+    own = "../../src-tauri/src/own.rs",
     power = "../../src-tauri/src/power.rs",
+    process = "../../src-tauri/src/process.rs",
+    seats = "../../src-tauri/src/seats.rs",
     speed = "../../src-tauri/src/speed.rs",
     stoker = "../../src-tauri/src/stoker.rs",
+    terminal = "../../src-tauri/src/shells.rs",
     tools = "../../src-tauri/src/tools.rs",
     trash = "../../src-tauri/src/trash.rs",
+    upload = "../../src-tauri/src/upload.rs",
     users = "../../src-tauri/src/users.rs",
     wifi = "../../src-tauri/src/wifi.rs",
 }
@@ -30,20 +37,17 @@ shared! {
 macro_rules! adapted {
     ($($name:ident,)*) => { $(pub mod $name { include!(concat!(env!("OUT_DIR"), "/", stringify!($name), ".rs")); })* };
 }
-adapted! { pack, parcel, unpack, upload, }
+adapted! { pack, parcel, unpack, }
 
+pub mod command;
 pub mod commands;
-mod find;
 pub mod glance;
 pub mod keychain;
 pub mod keys;
-mod link;
 pub mod login;
 pub mod phone;
-pub mod process;
 pub mod ssh;
 pub mod system;
-pub mod terminal;
 
 use std::fs;
 use std::io::Write;

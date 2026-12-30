@@ -132,7 +132,11 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends libayatana-appindicator3-dev librsvg2-dev libwebkit2gtk-4.1-dev
       - run: test/fake-pi/up.sh
       - run: scripts/tell-why cargo test --manifest-path src-tauri/Cargo.toml --test '*'
-      - name: The same without a shared connection, as on Windows
+      - name: The same with the SSH client inside the app, as on Windows
+        env:
+          PI_REMOTE_TEST_OWN: 1
+        run: scripts/tell-why cargo test --manifest-path src-tauri/Cargo.toml --test backup --test connections --test download --test fake_pi --test far_away --test files --test login --test monitor --test power --test run_as --test tools --test trash_and_upload --test vpn --test wifi_and_users
+      - name: The same without a shared connection, as on Windows behind another host
         env:
           PI_REMOTE_TEST_APART: 1
         run: scripts/tell-why cargo test --manifest-path src-tauri/Cargo.toml --test backup --test download --test fake_pi --test files --test login --test monitor --test power --test run_as --test tools --test trash_and_upload --test vpn --test wifi_and_users

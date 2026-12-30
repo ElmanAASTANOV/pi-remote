@@ -237,6 +237,23 @@ export function refresh() {
   return read(visit)
 }
 
+/** After this long the whole device is worth reading again. */
+const OLD = 10 * 60_000
+let cameBack = 0
+
+/**
+ * Somebody looks at the app again. Files may have changed, and a list costs little. The full reading, with the VPNs after
+ * it, keeps the only core of a Zero busy for seconds, so it waits until the last one is old.
+ */
+export function comeBack(now = Date.now()) {
+  const { live, takenAt, away } = get()
+  if (!live || away) return
+  if (now - takenAt > OLD) return void refresh()
+  if (now - Math.max(takenAt, cameBack) <= 30_000) return
+  cameBack = now
+  filesChanged()
+}
+
 /** Always asks, because every window closes. */
 export function leaveDevice() {
   const { info, device, windows } = get()

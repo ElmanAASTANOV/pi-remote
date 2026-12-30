@@ -4,7 +4,7 @@ import { askToRestart } from '../../power'
 import { HEADER, isFree, meaningOf, pinCount, WAY_PINS, type Hardware, type PinState, type WayName } from '../../probe/hardware'
 import { useApp } from '../../store'
 import { Icon, type IconName } from '../icons'
-import { Choice, usePageVisible } from '../Monitor'
+import { Choice, useSeen } from '../Monitor'
 import { Page, Switch, Tile, type Tint } from './parts'
 
 const SIGNS: Record<WayName, [IconName, Tint]> = {
@@ -58,9 +58,7 @@ function Pins({ near }: { near: WayName | null }) {
   const { pins, pinProblem, mayswitch } = useHardware()
   const [chosen, setChosen] = useState<number | null>(null)
   const [over, setOver] = useState<number | null>(null)
-  const visible = usePageVisible()
-  const open = useApp((s) => s.windows.some((w) => w.app === 'settings' && !w.minimized))
-  const seen = visible && open
+  const seen = useSeen('settings')
   useEffect(() => (seen ? followPins() : undefined), [seen])
   const model = useApp((s) => s.info!.model)
   const count = pinCount(model)
