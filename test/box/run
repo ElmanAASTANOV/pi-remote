@@ -1,0 +1,8 @@
+#!/bin/sh
+# Tries to break out of the box, first with the box left open to prove that the test notices, then closed.
+set -eu
+cd "$(dirname "$0")"
+cargo build --quiet
+show=${DISPLAY:+} ; [ "$(uname)" != Linux ] || [ -n "${DISPLAY:-}" ] || show="xvfb-run -a"
+BOX_OPEN=1 $show target/debug/box-test
+$show target/debug/box-test

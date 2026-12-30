@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import dev.piremote.closed.Closed
 
 /**
  * The page reaches below the bars of Android and keeps clear of them by itself. Not every web view tells a page how high
@@ -37,6 +38,7 @@ class MainActivity : TauriActivity() {
   override fun onWebViewCreate(webView: WebView) {
     super.onWebViewCreate(webView)
     page = webView
+    Closed.shut()
   }
 
   /** Light signs in both bars over a dark page. The page knows best, since it can look other than the phone. */

@@ -1,0 +1,11 @@
+{
+  "productName": "Box test",
+  "version": "0.1.0",
+  "identifier": "dev.piremote.boxtest",
+  "build": { "frontendDist": "page" },
+  "app": {
+    "windows": [{ "label": "main", "title": "Box test", "width": 500, "height": 300 }],
+    "security": { "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src ipc: http://ipc.localhost; frame-src box: http://box.localhost" }
+  },
+  "bundle": { "active": true, "icon": ["../../src-tauri/icons/32x32.png", "../../src-tauri/icons/icon.png", "../../src-tauri/icons/icon.ico"] }
+}
