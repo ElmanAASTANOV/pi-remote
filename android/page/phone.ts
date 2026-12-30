@@ -48,6 +48,56 @@ function demoGlance(seconds: number, onLine: (line: string) => void) {
   return { stop: () => clearTimeout(timer), ended: new Promise<void>(() => {}) }
 }
 
+// ---- new versions of this app, see src/update.rs
+
+export interface Newer { version: string; notes: string; /** In bytes, if GitHub says so. */ size: number | null }
+export interface UpdateFacts {
+  /** The version that is here already and waits to be installed. */
+  here: string | null
+  /** The phone is on mobile data, or on a Wi-Fi that counts what you use. */
+  costsData: boolean
+  /** Built on a computer to try it out, so nothing from GitHub can take its place. */
+  tryout: boolean
+  /** Android can install without a question. */
+  quiet: boolean
+}
+/** In the demo: ?update has one, =fails can't install it, =offline can't ask, =allow needs a permission first, =mobile costs data, =tryout is a copy from a computer. */
+const DEMO_UPDATE = DEMO ? new URLSearchParams(location.search).get('update') : null
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
+let demoHere: string | null = null
+let demoAllowed = false
+
+export async function newestVersion(): Promise<Newer | null> {
+  if (!DEMO) return call('newest_version')
+  await wait(700)
+  if (DEMO_UPDATE === 'offline') throw 'GitHub did not answer. Check if this phone is online, then try again.'
+  return DEMO_UPDATE === null ? null : { version: '0.2.0', notes: 'A home screen with apps of its own\nGroups: drag one app onto another\nA control panel, a pull away from anywhere\nThe app updates itself', size: 17_942_952 }
+}
+export async function updateFacts(): Promise<UpdateFacts> {
+  return DEMO ? { here: demoHere, costsData: DEMO_UPDATE === 'mobile', tryout: DEMO_UPDATE === 'tryout', quiet: true } : call('update_facts')
+}
+/** `onPart` gets how much of it is here, from 0 to 1. At 1, the phone looks who made it. */
+export async function fetchVersion(version: string, onPart: (part: number) => void): Promise<void> {
+  if (!DEMO) {
+    const { Channel } = await import('@tauri-apps/api/core')
+    const part = new Channel<number>()
+    part.onmessage = onPart
+    return call('fetch_version', { version, part })
+  }
+  for (let i = 1; i <= 25; i++) { await wait(90); onPart(i / 25) }
+  await wait(900)
+  if (DEMO_UPDATE === 'fails') throw 'The download is not signed with the key of this app, so it was not installed.'
+  demoHere = version
+}
+/** If all goes well, the app ends here. Else somebody said "no", Android wants to "ask" first, or the user has to "allow" it in the settings. */
+export async function placeVersion(asks: boolean): Promise<'done' | 'no' | 'ask' | 'allow'> {
+  if (!DEMO) return call('place_version', { asks })
+  await wait(1200)
+  return DEMO_UPDATE === 'allow' && !demoAllowed ? 'allow' : 'done'
+}
+/** Opens the page of the phone where the user allows it, and tells if they did. */
+export const allowInstalls = (): Promise<boolean> => (DEMO ? wait(500).then(() => (demoAllowed = true)) : call('allow_installs'))
+
 const CHECK = 'owner-check'
 export const checksOwner = () => localStorage.getItem(CHECK) !== 'off'
 /** Turning it off takes the owner too. */

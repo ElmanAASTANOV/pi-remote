@@ -269,7 +269,7 @@ From version 0.9.0 on, each release has `Pi-Remote.apk` for phones with Android 
 - Hold an app to move it. Drop it on another app to make a group. In an open group, hold an app and drag it out, or tap "Take out".
 - What can do harm says what stops, and waits 10 seconds before you can confirm it, such as restarting, stopping a service, or turning off Wi-Fi, Bluetooth, the firewall or SSH. What can cut you off takes a long press after that. Then the app asks for your fingerprint or the code of the phone. You can turn the fingerprint off under Settings, "Look and safety".
 - If you turn off Wi-Fi and the phone can't reach the Pi any more, the Pi turns it on again after 60 seconds.
-- The app does not look for new versions. To update it, install the newer APK over it. Devices, passwords and backups stay.
+- The app looks for new versions on GitHub, and tells you in the control panel. Settings, App updates installs one: the app closes, and you open it again. Devices, passwords and backups stay. The first time, your phone may want you to allow it.
 - Some Wi-Fi loses the answers of newer systems, and then the app says "Your network loses its answers". Tap "Fix it". This adds one line to the SSH settings of the Pi, and the Pi takes it back if it does not help. The same switch is on the SSH page of both apps: "Works on every Wi-Fi".
 
 [android/README.md](android/README.md) says how to build it.
@@ -664,7 +664,7 @@ Their WireGuard, Tailscale and ZeroTier are made up as well. A WireGuard file wh
 - `src/probe/`: turns the script's answer into values
 - `src/board/`: the 3D models of the boards. `boards.ts` says which part sits where, `render.ts` draws them
 - `src/folders.ts` and `changes.ts`: what the app shows before the device has answered
-- `src/update.ts` and `src-tauri/src/update.rs`: look for a new version of the app and install it
+- `src/update.ts` and `src-tauri/src/update.rs`: look for a new version of the app and install it. The phone has its own: `android/page/versions.ts`, `android/src/update.rs` and `Updater.kt`
 - `.github/workflows/release.yml`: publishes one, with the scripts next to `scripts/release`
 - `.github/workflows/checks.yml`: for every pull request, looks for known security problems in the packages, then tests, then builds for the Mac, Linux, Windows and Android. `scripts/changed-parts` says which of that a change needs
 - `src/ui/Files.tsx` and `src/ui/files/`: the Files window, its views and its sidebar. `src/kinds.ts` tells what a file is from its name, `src/arrange.ts` sorts and groups
@@ -716,7 +716,7 @@ Their WireGuard, Tailscale and ZeroTier are made up as well. A WireGuard file wh
 - Connecting or disconnecting a VPN runs on trial. If your Mac can't reach the device any more, the device takes it back by itself within a minute. On a phone, keep the app open meanwhile: Android may pause it in the background, and then the device takes the change back too. The VPN through which your Mac comes in can't be turned off here. "Connect at each start" can only be chosen while the VPN is connected, because the app then knows that you still get in.
 - From a WireGuard or OpenVPN file the app takes only the settings for the connection. It leaves out commands that the file would run on the device, and tells you which. The app does not use DNS servers that an OpenVPN server sends.
 - The processor speed goes up by 5% at most, needs root, and is for Raspberry Pis only. The app does not touch the voltage. It says no if the device is too warm, if its power is weak, or if somebody set the speed by hand. The new speed first runs on trial: the Pi restarts with it once, and the app tests it for 20 seconds under full load. Only if all goes well does the app write it to `config.txt`. If the Pi hangs on trial, unplug it and plug it in again, and it starts at its old speed. To go back, move the slider to Normal and click "Restart at normal speed".
-- The app asks GitHub for the number of the newest version when it starts, and every 12 hours while it is open. You can turn this off in Settings, App updates. It installs only files signed with its own key. A new version runs after a restart of the app. Since the app is not signed with an Apple Developer account, your Mac may ask again if Pi Remote may use the keychain and the local network.
+- The app asks GitHub for the number of the newest version when it starts, and every 12 hours while it is open. You can turn this off in Settings, App updates. It installs only files signed with its own key. A new version runs after a restart of the app. The Android app does the same, and Android itself also refuses a file with another key. It downloads over mobile data only if you say so. Since the app is not signed with an Apple Developer account, your Mac may ask again if Pi Remote may use the keychain and the local network.
 - An SD card's maker and date come from the card itself. Cheap copies may lie.
 - Quitting from the Dock's menu does not ask about unsaved text. Cmd-Q and the red button do.
 - The last values read are kept in `~/Library/Application Support/dev.piremote.desktop`, readable only by you. They include cron lines, so a password written in a cron job would be in there too.

@@ -33,6 +33,7 @@ pnpm install && cd android && pnpm install
 - `page/move.ts` moves things. The styles always say where something ends up, so nothing gets stuck half way. The moving wallpapers rest meanwhile, and as long as something covers them.
 - `gen/android` is the Android project that Tauri made, with our changes in it. `PhonePlugin.kt` does what only Android can: keep secrets, ask for a fingerprint, pick files and save to Downloads.
 - `src/glance.rs` reads the four numbers of the home screen with one small script that keeps running, so a reading takes no new connection. It stops as soon as the page is out of sight.
+- `page/versions.ts` decides when a new version gets in, `src/update.rs` asks GitHub which one is the newest, and `Updater.kt` downloads it, checks its key and hands it to Android. From Android 12 on this needs no question, unless the phone wants one.
 - `page/careful.ts` makes it hard to turn off what matters: `page/GraveSheet.tsx` says what stops, waits ten seconds, and asks for a long press where you could lose the device.
 - Passwords and the key of the phone are encrypted with a key from the Android Keystore.
 
@@ -44,4 +45,4 @@ The app notices this: if the first answer is missing for 5 seconds, it runs the 
 
 ## The key of the releases
 
-Android installs an update only if the same key signed it. `scripts/new-key` makes that key once and gives it to GitHub, see [Publish a new version](../README.md#publish-a-new-version). An app you built yourself has another signature, so remove it before you install one from a release. That also removes its devices, passwords and backups.
+Android installs an update only if the same key signed it. `scripts/new-key` makes that key once and gives it to GitHub, see [Publish a new version](../README.md#publish-a-new-version). An app you built yourself has another signature, so remove it before you install one from a release. That also removes its devices, passwords and backups. Such an app says so under App updates, and gets nothing from GitHub.

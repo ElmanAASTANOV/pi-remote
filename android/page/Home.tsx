@@ -22,6 +22,7 @@ import { open, openApp } from './nav'
 import { losesAnswers } from './phone'
 import { COLUMNS, DOCK, groupOf, isGroup, PLACES, usePlaces, type Item } from './places'
 import { useList } from './Services'
+import { useNews } from './versions'
 import { useHomeTouch } from './touch'
 import { isDarkWall, Wall } from './Wall'
 
@@ -165,7 +166,7 @@ const cell = (place: number): CSSProperties => ({ gridArea: `${place >= DOCK ? 5
 
 /** What needs a look, by app. */
 function useCounts(): Partial<Record<AppId, number>> {
-  return { services: useTrouble() }
+  return { services: useTrouble(), settings: useNews() ? 1 : 0 }
 }
 
 function Icons() {

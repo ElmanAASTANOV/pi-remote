@@ -37,6 +37,7 @@ import { TerminalPage } from './Terminal'
 import { TimePage, ZonesPage } from './Time'
 import { LogsPage, UnitPage, UnitsPage } from './Units'
 import { VpnPage } from './Vpn'
+import { AllowSheet, UpdatesPage } from './Updates'
 import { isDarkWall } from './Wall'
 import { WebPage } from './Web'
 
@@ -73,6 +74,7 @@ function show(page: Page): ReactNode {
     case 'cron': return <CronForm />
     case 'look': return <LookPage />
     case 'wallpaper': return <WallpaperPage />
+    case 'updates': return <UpdatesPage />
     case 'new-service': return <NewServicePage />
     case 'service-settings': return <ServiceSettings name={page.name} />
     case 'new-version': return <NewVersion name={page.name} />
@@ -98,6 +100,7 @@ export function App() {
       <Notes />
       <ActionSheet />
       <Sheets />
+      <AllowSheet />
     </>
   )
 }

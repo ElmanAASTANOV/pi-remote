@@ -17,6 +17,7 @@ import { showFind } from './layers'
 import { open, type Page } from './nav'
 import { Badge, Bar, IconButton, Next, Row, Scroll, type Tint } from './parts'
 import { useLook } from './theme'
+import { useNews, useUpdates } from './versions'
 
 type Item = [IconName, Tint, title: string, note: string, Page]
 
@@ -29,6 +30,8 @@ export function SettingsHome() {
   const picture = useWallpaper((s) => s.id)
   const { look, dark } = useLook()
   const me = useMe()
+  const newer = useNews()
+  const version = useUpdates((s) => s.version)
   const disk = info.volumes.find((v) => v.mount === '/') ?? info.volumes[0]
   const used = bluetooth?.devices.filter((d) => d.connected).length ?? 0
   const address = info.network?.cards.find((c) => c.up && c.ipv4.length && c.kind !== 'other')?.ipv4[0]?.replace(/\/.*/, '')
@@ -51,6 +54,7 @@ export function SettingsHome() {
     [
       ['picture', 'violet', 'Wallpaper', [...LIVING, ...BUILT_IN].find((w) => w.id === picture)?.name ?? 'Your picture', { is: 'wallpaper' }],
       ['halfMoon', 'slate', 'Look and safety', `${look === 'auto' ? 'As the phone' : dark ? 'Dark' : 'Light'}, and your fingerprint`, { is: 'look' }],
+      ['download', 'green', 'App updates', newer ? `${newer.version} is out` : version ? `You have ${version}` : 'New versions of Pi Remote', { is: 'updates' }],
     ],
   ]
   return (

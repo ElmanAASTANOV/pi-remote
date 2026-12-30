@@ -16,6 +16,7 @@ import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import android.provider.Settings
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -26,6 +27,7 @@ import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
+import app.tauri.plugin.Channel
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSArray
 import app.tauri.plugin.JSObject
@@ -56,12 +58,19 @@ class DarkArgs { var dark: Boolean = false }
 class AwakeArgs { var on: Boolean = false }
 
 @InvokeArg
+class FetchArgs { var address: String = ""; var version: String = ""; lateinit var part: Channel }
+
+@InvokeArg
+class PlaceArgs { var asks: Boolean = false }
+
+@InvokeArg
 class PathArgs { var paths: Array<String> = arrayOf() }
 
 /** The other half of src/phone.rs. */
 @TauriPlugin
 class PhonePlugin(private val activity: Activity) : Plugin(activity) {
   private val files get() = activity.contentResolver
+  private val updater = Updater(activity)
 
   /** Off the main thread, so the screen never freezes. */
   private fun work(invoke: Invoke, what: () -> JSObject) {
@@ -167,6 +176,72 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
       val board = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
       invoke.resolve(answer(board.primaryClip?.getItemAt(0)?.coerceToText(activity)?.toString() ?: ""))
     }
+  }
+
+  // ---- new versions of this app, see Updater.kt
+
+  @Command
+  fun webText(invoke: Invoke) {
+    val address = invoke.parseArgs(TextArgs::class.java).text
+    work(invoke) { answer(online { updater.text(address) }) }
+  }
+
+  @Command
+  fun updateFacts(invoke: Invoke) = work(invoke) {
+    JSObject().apply {
+      put("here", updater.here())
+      put("costsData", updater.costsData())
+      put("tryout", updater.isTryout())
+      put("quiet", Build.VERSION.SDK_INT >= 31)
+    }
+  }
+
+  @Command
+  fun webSize(invoke: Invoke) {
+    val address = invoke.parseArgs(TextArgs::class.java).text
+    work(invoke) { JSObject().apply { put("bytes", online { updater.size(address) }) } }
+  }
+
+  @Command
+  fun fetchVersion(invoke: Invoke) {
+    val args = invoke.parseArgs(FetchArgs::class.java)
+    work(invoke) {
+      online { updater.fetch(args.address, args.version) { args.part.send(JSObject().apply { put("part", it) }) } }
+      JSObject()
+    }
+  }
+
+  /** What Java says about a lost network is for nobody to read. */
+  private fun <T> online(what: () -> T): T = try {
+    what()
+  } catch (e: IOException) {
+    throw if (e.javaClass == IOException::class.java) e else IOException("GitHub did not answer. Check if this phone is online, then try again.")
+  }
+
+  @Command
+  fun placeVersion(invoke: Invoke) {
+    val asks = invoke.parseArgs(PlaceArgs::class.java).asks
+    thread {
+      try {
+        updater.place(asks) { what, wrong -> if (wrong) invoke.reject(what) else invoke.resolve(answer(what)) }
+      } catch (e: Exception) {
+        invoke.reject(e.message ?: e.toString())
+      }
+    }
+  }
+
+  @Command
+  fun allowInstalls(invoke: Invoke) {
+    try {
+      startActivityForResult(invoke, Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${activity.packageName}")), "allowed")
+    } catch (e: Exception) {
+      invoke.reject("This phone has no such page. Look for “Install unknown apps” in its settings.")
+    }
+  }
+
+  @ActivityCallback
+  fun allowed(invoke: Invoke, @Suppress("UNUSED_PARAMETER") result: ActivityResult) {
+    invoke.resolve(JSObject().apply { put("allowed", activity.packageManager.canRequestPackageInstalls()) })
   }
 
   // ---- files of the phone, which come as addresses and not as paths, so they are copied first

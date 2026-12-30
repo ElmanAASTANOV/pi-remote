@@ -20,6 +20,7 @@ import { App } from './App'
 import { watchBackGesture } from './nav'
 import { awake, keepClearOfBars } from './phone'
 import { watchLook } from './theme'
+import { startUpdates, useUpdates } from './versions'
 
 keepClearOfBars()
 watchLook()
@@ -35,11 +36,13 @@ document.addEventListener('visibilitychange', () => {
 restInBackground()
 watchBackups()
 // Android stops an app soon after the screen goes dark. A transfer would stop with it, and the device would take a VPN back, since nobody says that it still answers.
-const working = () => useApp.getState().uploads.some(isActive) || useVpn.getState().busy !== null
+const working = () => useApp.getState().uploads.some(isActive) || useVpn.getState().busy !== null || useUpdates.getState().step === 'loading'
 let lit = false
 const light = () => { if (working() !== lit) awake((lit = !lit)) }
 useApp.subscribe(light)
 useVpn.subscribe(light)
+useUpdates.subscribe(light)
+void startUpdates()
 void loadWallpaper()
 void watchBackGesture()
 void loadDevices().then(async () => {

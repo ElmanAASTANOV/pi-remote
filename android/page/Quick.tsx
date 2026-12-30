@@ -22,6 +22,7 @@ import { move, OUT, SPRING, whileMoving } from './move'
 import { open, openApp, useBack, type Page } from './nav'
 import { IconButton, showActions, usePress } from './parts'
 import { chooseLook, useLook } from './theme'
+import { useNews, useUpdates } from './versions'
 
 export function powerActions() {
   const { info, device } = useApp.getState()
@@ -231,6 +232,8 @@ export function useNotices(): Note[] {
   const disk = useGlance((s) => s.now?.disk)
   const list = useServices((s) => s.list?.services)
   const monitor = (page: 'cpu' | 'storage') => () => { useMonitor.setState({ page, log: null }); openApp('monitor') }
+  const update = useNews()
+  const ready = useUpdates((s) => s.step === 'ready')
   const notes: Note[] = []
   if (power?.weakNow || power?.weakBefore) notes.push({ key: 'power', icon: 'warning', tone: power.weakNow ? 'bad' : 'warn', title: 'Weak power supply', text: power.weakNow ? 'It gives too little right now' : 'It gave too little since the last start', does: 'Show', run: monitor('cpu') })
   if (heat !== null && heat >= 78) notes.push({ key: 'heat', icon: 'heat', tone: 'bad', title: `${Math.round(heat)} °C`, text: 'It slows itself down at 80', does: 'Show', run: monitor('cpu') })
@@ -239,6 +242,7 @@ export function useNotices(): Note[] {
     if (s.phase === 'failed' || s.phase === 'waiting') notes.push({ key: `bad:${s.name}`, icon: 'heart', tone: 'bad', title: titleOf(s), text: s.message ?? (s.phase === 'failed' ? 'It stopped by itself' : 'It starts again soon'), does: 'Look', run: () => open({ is: 'service', name: s.name }) })
     else if (s.changed && s.phase === 'running') notes.push({ key: `old:${s.name}`, icon: 'refresh', tone: 'accent', title: titleOf(s), text: 'Runs with its old settings', does: 'Restart', run: () => void change(s, 'restart') })
   }
+  if (update) notes.push({ key: 'update', icon: 'download', tone: 'accent', title: `Pi Remote ${update.version} is out`, text: ready ? 'It is here and waits for your yes' : 'A new version of this app', does: 'Show', run: () => open({ is: 'updates' }) })
   return notes
 }
 function Notices() {

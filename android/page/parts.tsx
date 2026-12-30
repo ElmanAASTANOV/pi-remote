@@ -28,10 +28,10 @@ export function HomeButton() {
 }
 
 /** The strip at the top of a page. The first page of an app leads to the home screen, all others back. */
-export function Bar({ title, note, children }: { title: ReactNode; note?: ReactNode; children?: ReactNode }) {
+export function Bar({ title, note, onBack = back, children }: { title: ReactNode; note?: ReactNode; /** For a page that no app holds. */ onBack?: (() => void) | undefined; children?: ReactNode }) {
   return (
     <header className="bar">
-      {useContext(IsFirst) ? <HomeButton /> : <IconButton icon="back" label="Back" className="round" onClick={back} />}
+      {useContext(IsFirst) ? <HomeButton /> : <IconButton icon="back" label="Back" className="round" onClick={onBack} />}
       <div className="bar-title"><h1>{title}</h1>{note && <small>{note}</small>}</div>
       {children}
     </header>
