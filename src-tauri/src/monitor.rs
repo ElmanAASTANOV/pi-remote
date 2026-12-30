@@ -7,45 +7,59 @@ use crate::upload::{read_all, Job};
 use serde::Serialize;
 use std::io::{Read, Write};
 
-// Runs until its input ends. It starts few programs per round, because
-// each start costs a Zero about a millisecond. src/probe/monitor.ts reads the lines. Names, ports and folders change
-// seldom and cost more, so they come only every $2 rounds. So do the questions to the GPU, since each is a program of
-// its own. What never changes comes once, with the second round, so that the first one is quick.
+// Runs until its input ends. It starts few programs per round, because each start costs a Zero some milliseconds.
+// src/probe/monitor.ts reads the lines.
+//
+// $1 is the seconds between two readings, and $2 the page that is open: o(verview), c(pu), g(pu), m(emory), s(torage),
+// n(etwork) or p(rocesses). A letter and a line end on the input change the page. All pages get the totals and what each
+// process uses, since the sidebar shows them and its charts must have no gaps. The rest comes only for the page that shows
+// it, and what changes seldom comes only now and then. What never changes comes once, with the second round, so that the
+// first one is quick.
 const WATCH: &str = r#"
 echo "@start $$ $(getconf CLK_TCK 2>/dev/null || echo 100) $(getconf PAGESIZE 2>/dev/null || echo 4096)"
 vc=$(command -v vcgencmd)
 for stats in /sys/bus/platform/drivers/v3d/*/gpu_stats; do [ -r "$stats" ] || stats=; done
 say() { name=$1; shift; echo "$name $(vcgencmd "$@" 2>/dev/null | head -n 1)"; }
-n=0
+every=$1; page=$2
+n=0 # rounds so far
+m=0 # rounds since the page opened
+# Whether something that comes every so many seconds is due. All is due when a page opens.
+due() { [ $((m % ($1 > every ? $1 / every : 1))) = 0 ]; }
+on() { case $1 in *$page*) ;; *) return 1 ;; esac; }
 while :; do
+  case $page in [ocgmsn]) ;; *) page=p ;; esac
+  echo "@page $page"
   echo @time; read -r l < /proc/uptime; echo "$l"
   echo @load; read -r l < /proc/loadavg; echo "$l"
   echo @temp; for f in /sys/class/thermal/thermal_zone*; do
     [ -r "$f/temp" ] && read -r l < "$f/temp" 2>/dev/null && read -r t < "$f/type" && echo "$l $t"; done
-  [ -d /sys/class/thermal/thermal_zone0 ] || { command -v vcgencmd >/dev/null && vcgencmd measure_temp 2>/dev/null; }
+  [ -d /sys/class/thermal/thermal_zone0 ] || { [ "$vc" ] && vcgencmd measure_temp 2>/dev/null; }
   echo @clock; for f in /sys/devices/system/cpu/cpu[0-9]*; do
     [ -r "$f/cpufreq/scaling_cur_freq" ] && read -r l < "$f/cpufreq/scaling_cur_freq" && echo "${f##*/cpu} $l"; done
   [ "$stats" ] && echo @gpustats && cat "$stats" 2>/dev/null
-  echo @cpu; grep '^cpu' /proc/stat
-  echo @mem; cat /proc/meminfo
-  echo @net; cat /proc/net/dev
-  echo @disk; cat /proc/diskstats 2>/dev/null
-  echo @procs; cat /proc/[0-9]*/stat 2>/dev/null
-  echo @io; grep -H -e '^read_bytes' -e '^write_bytes' /proc/[0-9]*/io 2>/dev/null
-  echo @sockets; ss -Htinp 2>/dev/null
-  if [ $((n % $2)) = 0 ]; then
-    echo @names; LC_ALL=C.UTF-8 ps -ewwo pid=,user:32=,args= 2>/dev/null
-    echo @ports; ss -Htulnp 2>/dev/null
+  # One program for all of these. It puts a line such as "==> /proc/meminfo <==" before each file.
+  head -v -n 100000 /proc/stat /proc/meminfo /proc/net/dev /proc/diskstats /proc/[0-9]*/stat 2>/dev/null
+  if on sp; then echo; echo @io; grep -H -e '^read_bytes' -e '^write_bytes' /proc/[0-9]*/io 2>/dev/null; fi
+  # A rate needs two readings, so the overview gets the first two at once.
+  if on np || { on o && { [ $m = 1 ] || due 10; }; }; then echo @sockets; ss -Htinp 2>/dev/null; fi
+  if due 30 || { on p && due 10; }; then echo @names; LC_ALL=C.UTF-8 ps -ewwo pid=,user:32=,args= 2>/dev/null; fi
+  if on np && due 10; then echo @ports; ss -Htulnp 2>/dev/null; fi
+  if on p && due 10; then
     echo @places; find /proc/[0-9]*/cwd -maxdepth 0 -printf '%h %l\n' 2>/dev/null
-    echo @df; df -PTk 2>/dev/null
-    echo @power; command -v vcgencmd >/dev/null && vcgencmd get_throttled 2>/dev/null
-    if [ "$vc" ]; then
+    echo @units; grep -H -e '^0:' -e name=systemd /proc/[0-9]*/cgroup 2>/dev/null
+  fi
+  if { on s && due 10; } || { on o && due 30; }; then echo @df; df -PTk 2>/dev/null; fi
+  if [ "$vc" ]; then
+    if on oc && due 10; then echo @power; vcgencmd get_throttled 2>/dev/null; fi
+    if on g && due 6; then
       echo @gpu; for c in core v3d h264 isp; do echo "$c $(vcgencmd measure_clock $c 2>/dev/null)"; done
-      echo "volts $(vcgencmd measure_volts core 2>/dev/null)"; fi
+      echo "volts $(vcgencmd measure_volts core 2>/dev/null)"
+    elif due 10; then echo @gpu; echo "v3d $(vcgencmd measure_clock v3d 2>/dev/null)"; fi
+  fi
+  if on g && due 30; then
     [ -x /sys/kernel/debug/dri ] && echo @pictures && cat /sys/kernel/debug/dri/[0-9]/bo_stats 2>/dev/null
     echo @screens; for s in /sys/class/drm/card*-*; do
-      [ -r "$s/status" ] && read -r l < "$s/status" && { m=; read -r m < "$s/modes"; echo "${s##*/} $l $m"; }; done 2>/dev/null
-    echo @units; grep -H -e '^0:' -e name=systemd /proc/[0-9]*/cgroup 2>/dev/null
+      [ -r "$s/status" ] && read -r l < "$s/status" && { x=; read -r x < "$s/modes"; echo "${s##*/} $l $x"; }; done 2>/dev/null
   fi
   if [ $n = 1 ]; then
     echo @chip; f=/sys/devices/system/cpu/cpu0/cpufreq
@@ -59,14 +73,17 @@ while :; do
     cat /sys/kernel/debug/dri/[0-9]/v3d_ident 2>/dev/null
   fi
   echo @end || exit
-  n=$((n + 1))
+  n=$((n + 1)); m=$((m + 1))
   # Rates need two readings, so the second one comes soon.
-  # Waits for the end of the input meanwhile. Then nobody reads any more, and the session is free for others at once.
-  if [ $n = 1 ]; then t=1; else t=$1; fi; timeout --foreground "$t" cat > /dev/null && exit
+  if [ $m = 1 ]; then t=1; else t=$every; fi
+  # Waits for another page meanwhile. The end of the input means that nobody reads any more. Then the session is free for
+  # others at once.
+  while p=$(timeout --foreground "$t" head -c 2); do
+    [ "$p" ] || exit
+    page=$p; m=0; t=1
+  done
 done
 "#;
-/// Seconds between two readings of what changes seldom.
-const SELDOM: u32 = 6;
 
 // A process number may be given to a new process later. The start time tells them apart.
 // After the last ")" in stat come the state and, as the 20th value, the start time.
@@ -144,12 +161,13 @@ fn check(processes: &[String]) -> Result<(), SshError> {
 }
 
 impl Ssh {
-    /// Sends readings until `job` is stopped or the connection breaks.
-    pub fn watch(&self, device: &Device, job: &Job, seconds: u32, on_reading: impl Fn(String)) -> Result<(), SshError> {
+    /// Sends readings until `job` is stopped or the connection breaks. `page` is the letter of the page that is open, and
+    /// `job.say` changes it. Any other letter gets everything.
+    pub fn watch(&self, device: &Device, job: &Job, seconds: u32, page: &str, on_reading: impl Fn(String)) -> Result<(), SshError> {
         let seconds = seconds.max(1);
         const END_OF_READING: &[u8] = b"\n@end\n";
         let mut waiting: Vec<u8> = Vec::new();
-        self.stream(device, job, WATCH, &[&seconds.to_string(), &(SELDOM / seconds).max(1).to_string()], |bytes| {
+        self.stream(device, job, WATCH, &[&seconds.to_string(), page], |bytes| {
             let mut seen = waiting.len().saturating_sub(END_OF_READING.len());
             waiting.extend_from_slice(bytes);
             while let Some(at) = waiting[seen..].windows(END_OF_READING.len()).position(|w| w == END_OF_READING) {

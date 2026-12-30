@@ -339,7 +339,7 @@ The page is [`site/index.html`](site/index.html), with its styles in [`site/styl
 | See CPU, memory, storage, network and temperature | Open System Monitor in the Dock, or click the temperature in the menu bar |
 | See the frequency of CPU, GPU and RAM | System Monitor, Overview. Click one for more, such as the GPU's cores, voltage, screens and video formats |
 | See which process uses a port or folder | System Monitor, Processes. Search for the port, folder or name |
-| Choose how often live numbers come in | "Refresh every" at the top of the System Monitor, "My apps" and Web: 1 to 30 seconds. One choice counts for all of them |
+| Choose how often live numbers come in | "Refresh every" at the top of the System Monitor, "My apps" and Web: 1 to 30 seconds. One choice counts for all of them. Local names, System services, Scheduled, At startup and Certificates change seldom, so each has a choice of its own: 10 seconds to 5 minutes. The round arrow next to it reads at once |
 | End a process or read its log | Click it, then Quit or Show log. A right-click also offers to end its subprocesses |
 | Keep an app of yours running on the Pi | Open Service Manager in the Dock, then drop the app's files on it |
 | See what each service uses, or its log | Service Manager. Click a service for charts, log and settings |
@@ -697,7 +697,7 @@ Their WireGuard, Tailscale and ZeroTier are made up as well. A WireGuard file wh
 - Your Mac sorts, groups and searches files, and makes the previews. The device only lists the folder and sends the file you look at, up to 25 MB for a picture and the first 32 KB of a text. The search looks at the names in the open folder only. Your Mac keeps the favourites, for each device.
 - Files copied in the Mac's Finder can't be pasted with Cmd-V yet. Drag them in instead.
 - On a slow line the app shows a change at once, marks it as sent, and takes it back with a message if the device refuses. The menu bar says what it waits for. Typing in the Terminal still shows up only after one trip there and back.
-- The System Monitor reads every 2 seconds unless you choose otherwise, and only while its window is open and visible. It asks as root if `sudo` needs no password. If not, it shows what your user may see and offers "Show everything".
+- The System Monitor reads every 2 seconds unless you choose otherwise, and only while its window is open and visible. It reads what the open page shows, and the totals for the sidebar. So another page takes a second to fill, and its rates one more. New programs may show their short name for up to 30 seconds on all pages but Processes. It asks as root if `sudo` needs no password. If not, it shows what your user may see and offers "Show everything".
 - The model in the Overview comes from the name the device gives itself. A device without one, such as a PC, shows as a server. The models are simplified, not exact copies.
 - A Raspberry Pi has one temperature sensor for all cores. For a process, 100% CPU means one full core.
 - The GPU of a Raspberry Pi 1 to 3 and Zero does not count how busy it is, so the app shows only its frequency. A Pi 4 and later count it. The user needs to be in the group `video` to ask the GPU, which the first user of Raspberry Pi OS is. The device often does not tell the frequency of its RAM. Then the app shows the normal one of the model.

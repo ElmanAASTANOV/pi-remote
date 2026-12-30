@@ -113,7 +113,10 @@ interface Raw {
   cpuTicks: Map<string, number>
   disks: Map<string, [number, number]>
   cards: Map<string, [number, number]>
+  /** When these two were read, since only some pages need them. 0 for never. */
+  ioAt: number
   io: Map<number, [number, number]>
+  socketsAt: number
   sockets: Map<string, [number, number]>
   queues: Queues
 }
@@ -122,13 +125,22 @@ interface Raw {
 const MAX_SAMPLES = 610
 const MAX_PAST = 60
 
-/** Splits a reading into its parts. A part starts with a line "@name" and maybe more words. */
+/** The files that `head -v` names, by the part they belong to. */
+const FILES: Record<string, string> = { stat: 'cpu', meminfo: 'mem', 'net/dev': 'net', diskstats: 'disk' }
+
+/** Splits a reading into its parts. A part starts with a line "@name" and maybe more words, or with the name of a file. */
 function parts(text: string): Map<string, string[]> {
   const found = new Map<string, string[]>()
   let lines: string[] = []
   for (const line of text.split('\n')) {
     const start = /^@([a-z]+)( .*)?$/.exec(line)
+    const file = /^==> \/proc\/(\S+) <==$/.exec(line)?.[1]
     if (start) found.set(start[1]!, (lines = start[2] ? [start[2].trim()] : []))
+    else if (file) {
+      const name = FILES[file] ?? 'procs'
+      lines = found.get(name) ?? []
+      found.set(name, lines)
+    }
     else if (line) lines.push(line)
   }
   return found
@@ -187,10 +199,15 @@ export function observe(before: Observed | null, text: string): Observed {
   // After a break, or when the device started again, the old counters mean nothing.
   const passed = before ? uptime - before.raw.uptime : 0
   const old = before && passed > 0 && passed < 60 ? before : null
-  const perSecond = (now: number, then: number | undefined) => (old && then !== undefined ? Math.max(0, now - then) / passed : 0)
+  const over = (seconds: number) => (now: number, then: number | undefined) => (old && seconds > 0 && then !== undefined ? Math.max(0, now - then) / seconds : 0)
+  const perSecond = over(passed)
+  // These two do not come with each reading. Until they do, the last ones count.
+  const [hasIo, hasSockets] = [part.has('io'), part.has('sockets')]
+  const ioPerSecond = over(old?.raw.ioAt ? uptime - old.raw.ioAt : 0)
+  const socketsPerSecond = over(old?.raw.socketsAt ? uptime - old.raw.socketsAt : 0)
 
   // ---- processor
-  const cpu = lines('cpu').map((l) => numbers(l.replace(/^cpu\S*/, '')).slice(0, 8))
+  const cpu = lines('cpu').filter((l) => l.startsWith('cpu')).map((l) => numbers(l.replace(/^cpu\S*/, '')).slice(0, 8))
   const busy = cpu.map((now, i) => {
     const then = old?.raw.cpu[i]
     const change = then ? now.map((n, k) => Math.max(0, n - then[k]!)) : now
@@ -247,8 +264,8 @@ export function observe(before: Observed | null, text: string): Observed {
     sockets.set(key, [got, sent])
     // One that is new since the last reading moved all its bytes since then.
     const then = old ? (old.raw.sockets.get(key) ?? [0, 0]) : undefined
-    const down = perSecond(got, then?.[0])
-    const up = perSecond(sent, then?.[1])
+    const down = socketsPerSecond(got, then?.[0])
+    const up = socketsPerSecond(sent, then?.[1])
     // Parent and child often share a connection. The child does the work, and it has the higher number.
     const pids = pidsIn(l)
     const pid = pids.length ? Math.max(...pids) : null
@@ -268,7 +285,6 @@ export function observe(before: Observed | null, text: string): Observed {
     pair[m[2] === 'read' ? 0 : 1] = Number(m[3])
     io.set(Number(m[1]), pair)
   }
-  const fresh = part.has('names')
   const names = new Map<number, { user: string; command: string }>()
   for (const l of lines('names')) {
     const m = /^\s*(\d+) (\S+) *(.*)$/.exec(l)
@@ -323,10 +339,10 @@ export function observe(before: Observed | null, text: string): Observed {
       name: kernel ? short : nameOf(command, short), command: command || short,
       user: said?.user ?? was?.user ?? null, state: f[0]!, threads: Number(f[17]),
       cpu: load, memory: size,
-      read: moved ? perSecond(moved[0], movedBefore?.[0]) : null, write: moved ? perSecond(moved[1], movedBefore?.[1]) : null,
-      down: net?.[0] ?? 0, up: net?.[1] ?? 0,
-      ports: (fresh ? ports.get(pid) : was?.ports)?.toSorted((a, b) => a.number - b.number) ?? [],
-      folder: (fresh ? folders.get(pid) : was?.folder) || null,
+      ...(hasIo ? { read: moved ? ioPerSecond(moved[0], movedBefore?.[0]) : null, write: moved ? ioPerSecond(moved[1], movedBefore?.[1]) : null } : { read: was?.read ?? null, write: was?.write ?? null }),
+      ...(hasSockets ? { down: net?.[0] ?? 0, up: net?.[1] ?? 0 } : { down: was?.down ?? 0, up: was?.up ?? 0 }),
+      ports: (part.has('ports') ? ports.get(pid) : was?.ports)?.toSorted((a, b) => a.number - b.number) ?? [],
+      folder: (part.has('places') ? folders.get(pid) : was?.folder) || null,
       ...(units.has(pid) ? serviceOf(units.get(pid)!) : { service: was?.service ?? null, container: was?.container ?? null }),
       kind: pid === 1 ? 'init' : kernel ? 'kernel' : 'normal',
       past: { cpu: [...(was?.past.cpu ?? []), load].slice(-MAX_PAST), memory: [...(was?.past.memory ?? []), size].slice(-MAX_PAST) },
@@ -346,8 +362,10 @@ export function observe(before: Observed | null, text: string): Observed {
   const heat = sensors.find((s) => /cpu|soc|pkg/.test(s.name)) ?? sensors[0]
   const clocks = lines('clock').map(numbers).sort((a, b) => a[0]! - b[0]!).map((c) => c[1]! / 1000)
   const queues = readQueues(lines('gpustats'))
+  const said = readGpu(lines('gpu'))
   const gpu: Gpu = {
-    ...(part.has('gpu') ? readGpu(lines('gpu')) : { clocks: before?.gpu.clocks ?? {}, volts: before?.gpu.volts ?? null }),
+    // Most pages get only the speed of the 3D part.
+    clocks: { ...before?.gpu.clocks, ...said.clocks }, volts: said.volts ?? before?.gpu.volts ?? null,
     ...busyWith(queues, old?.raw.queues),
     used: part.has('pictures') ? readUsed(lines('pictures')) : (before?.gpu.used ?? null),
     screens: part.has('screens') ? readScreens(lines('screens')) : (before?.gpu.screens ?? []),
@@ -361,7 +379,7 @@ export function observe(before: Observed | null, text: string): Observed {
   return {
     // The first reading has nothing to compare with, so it makes no point in the charts.
     samples: old ? [...old.samples, sample].slice(-MAX_SAMPLES) : [],
-    processes, connections: connections.sort((a, b) => b.down + b.up - a.down - a.up),
+    processes, connections: hasSockets ? connections.sort((a, b) => b.down + b.up - a.down - a.up) : (old?.connections ?? []),
     split: busy[0] ?? { programs: 0, system: 0, waiting: 0 },
     load: numbers(lines('load')[0] ?? '').slice(0, 3),
     clocks, gpu, chip: part.has('chip') ? readChip(lines('chip')) : (before?.chip ?? null), sharedMemory: mem.get('CmaTotal') ?? 0,
@@ -369,7 +387,11 @@ export function observe(before: Observed | null, text: string): Observed {
     volumes: part.has('df') ? readVolumes(lines('df').join('\n')) : (before?.volumes ?? []),
     power: part.has('power') ? readPower(lines('power').join('')) : (before?.power ?? null),
     uptime, threads: sum(processes.map((p) => p.threads)),
-    raw: { self, ticks, page, uptime, cpu, cpuTicks, disks, cards, io, sockets, queues },
+    raw: {
+      self, ticks, page, uptime, cpu, cpuTicks, disks, cards, queues,
+      ...(hasIo || !old ? { io, ioAt: hasIo ? uptime : 0 } : { io: old.raw.io, ioAt: old.raw.ioAt }),
+      ...(hasSockets || !old ? { sockets, socketsAt: hasSockets ? uptime : 0 } : { sockets: old.raw.sockets, socketsAt: old.raw.socketsAt }),
+    },
   }
 }
 

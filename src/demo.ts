@@ -465,6 +465,7 @@ const answers: Backend = {
   ...demoPeople(query.has('password'), () => passwordGiven),
   ...time,
   ...bluetooth,
+  tellWatch: async (watch, text) => { if (!monitor.tell(watch, text)) await bluetooth.tellWatch(watch, text) },
   ...speed.answers,
   // The app itself can't do this yet, so the demo on the website shows it only when asked to.
   ...demoFirewall(() => passwordGiven, services.apps),

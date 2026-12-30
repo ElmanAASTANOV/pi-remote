@@ -24,11 +24,16 @@ const list: Fake[] = [
   { pid: 3109, parent: 3105, name: 'rsync', user: 'pi', args: 'rsync -a /home/pi/photos/ /mnt/disk/photos/', load: 22, pages: 2100, folder: '/home/pi', write: 900000 },
 ]
 const START = 90000
+/** The parts that only some pages get, by their letters. See src-tauri/src/monitor.rs. */
+const FOR: Record<string, string> = { io: 'sp', sockets: 'onp', ports: 'np', places: 'p', units: 'p', df: 'so', power: 'oc', pictures: 'g', screens: 'g' }
+const only = (page: string, text: string) =>
+  `@page ${page}\n${text.split(/^(?=@)/m).filter((part) => (FOR[/^@(\w+)/.exec(part)?.[1] ?? ''] ?? page).includes(page)).join('')}`
 const cores = 4
 const failWith = (kind: SshError['kind'], message: string) => Promise.reject({ kind, message } satisfies SshError)
 
-export function demoMonitor(mayBeRoot: () => boolean, pulse?: (seconds: number) => string): Pick<Backend, 'watch' | 'stopWatch' | 'processDetails' | 'processLog' | 'endProcesses'> & { watchPulse(watch: number, seconds: number, onText: (text: string) => void): Promise<void> } {
+export function demoMonitor(mayBeRoot: () => boolean, pulse?: (seconds: number) => string): Pick<Backend, 'watch' | 'stopWatch' | 'processDetails' | 'processLog' | 'endProcesses'> & { tell(watch: number, page: string): boolean; watchPulse(watch: number, seconds: number, onText: (text: string) => void): Promise<void> } {
   const stops = new Map<number, () => void>()
+  const tells = new Map<number, (page: string) => void>()
   const quick = new URLSearchParams(location.search).has('quick') // 10 readings a second, to fill the charts
   let up = 273840
   // ?model=Raspberry Pi 5 shows a GPU that counts its work.
@@ -114,19 +119,32 @@ export function demoMonitor(mayBeRoot: () => boolean, pulse?: (seconds: number) 
 
   const find = (process: string) => list.find((p) => process === `${p.pid}:${START + p.pid}`)
   return {
-    watch: (on, watch, seconds, onReading) =>
+    watch: (on, watch, seconds, first, onReading) =>
       new Promise((_, fail) => {
         if (on.as && !mayBeRoot()) return fail({ kind: 'needsPassword', message: 'The device asks for your password first' })
-        const send = () => onReading(reading(on.as === 'root', seconds))
+        let page = first
+        const send = (step = seconds) => onReading(only(page, reading(on.as === 'root', step)))
         send()
-        const timer = setInterval(send, quick ? 100 : seconds * 1000)
+        const timer = setInterval(() => send(), quick ? 100 : seconds * 1000)
+        let soon: ReturnType<typeof setTimeout> | undefined
+        tells.set(watch, (next) => {
+          page = next
+          clearTimeout(soon)
+          soon = setTimeout(() => { round = 0; send(1); soon = setTimeout(() => send(1), 1000) }, 1000)
+        })
         stops.set(watch, () => {
           clearInterval(timer)
+          clearTimeout(soon)
+          tells.delete(watch)
           fail({ kind: 'stopped', message: 'You stopped it' })
         })
       }),
     watchPulse: (watch, seconds, onText) => send(watch, seconds, onText, pulse ?? ((step) => reading(false, step))),
     stopWatch: (watch) => stops.get(watch)?.(),
+    tell(watch, page) {
+      tells.get(watch)?.(page)
+      return tells.has(watch)
+    },
     async processDetails(_on, process) {
       const p = find(process)
       if (!p) return failWith('missing', 'It has already ended')

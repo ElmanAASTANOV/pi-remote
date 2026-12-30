@@ -24,7 +24,7 @@ export function Scheduled() {
   // The form takes the place of the list. Back in the list, it is where it was.
   const scrolled = useRef(0)
   const page = useCallback((el: HTMLDivElement | null) => { if (el) el.scrollTop = scrolled.current }, [])
-  useReading(readAllTasks, 15)
+  const pace = useReading('jobs', readAllTasks)
   const now = info.clock.now + (useNow(5_000) - takenAt)
   if (form) return <JobForm {...form} close={() => setForm(null)} />
 
@@ -44,28 +44,31 @@ export function Scheduled() {
     localStorage.setItem(SYSTEM_JOBS, on ? 'yes' : 'no')
   }
   return (
-    <div className="sm-page mg-jobs" ref={page} onScroll={(e) => (scrolled.current = e.currentTarget.scrollTop)}>
-      <div className="mg-stay">
-        <Trouble />
-        <Hero tone="indigo" icon="clock" title={first ? <>Next job in <b className="mg-count">{span(Math.max(0, first.next! - now))}</b></> : 'Let the Pi do it for you'}
-          about={first ? `${first.title}, at ${deviceTime(first.next!, info.clock, { hour: '2-digit', minute: '2-digit' })}` : 'A job runs by itself at the time you choose.'}
-          below={<Day mine={mine} cron={cron} now={now} />}>
-          <button className="sm-go mg-light" onClick={() => setForm({})}><Icon name="plus" size={15} /> New job</button>
-        </Hero>
+    <>
+      {pace}
+      <div className="sm-page mg-jobs" ref={page} onScroll={(e) => (scrolled.current = e.currentTarget.scrollTop)}>
+        <div className="mg-stay">
+          <Trouble />
+          <Hero tone="indigo" icon="clock" title={first ? <>Next job in <b className="mg-count">{span(Math.max(0, first.next! - now))}</b></> : 'Let the Pi do it for you'}
+            about={first ? `${first.title}, at ${deviceTime(first.next!, info.clock, { hour: '2-digit', minute: '2-digit' })}` : 'A job runs by itself at the time you choose.'}
+            below={<Day mine={mine} cron={cron} now={now} />}>
+            <button className="sm-go mg-light" onClick={() => setForm({})}><Icon name="plus" size={15} /> New job</button>
+          </Hero>
+        </div>
+        {!tasks ? <Loading text="Reading the jobs…" /> : (
+          <>
+            <div className="sm-bar">
+              <h3>Your jobs{bad > 0 && <span className="mg-tag bad">{bad} failed</span>}</h3>
+              {ofSystem > 0 && <label className="mg-system"><span>System cron jobs ({ofSystem})</span><Switch on={system} label="Show system cron jobs" onChange={showSystem} /></label>}
+            </div>
+            {jobs.length === 0 ? <Empty icon="clock" title="No jobs yet" text="Copy files at night, water the plants, restart a camera: write the command and choose a time."><button className="sm-go" onClick={() => setForm({})}>Make the first one</button></Empty>
+              : <ul className="mg-list">{jobs.map((j) => j.row)}</ul>}
+            {!info.sawOtherUsers && <p className="hint">Jobs of other users don’t show here, because the Pi asks for a password to read them.</p>}
+            {timers.length > 0 && <Timers timers={timers} now={now} />}
+          </>
+        )}
       </div>
-      {!tasks ? <Loading text="Reading the jobs…" /> : (
-        <>
-          <div className="sm-bar">
-            <h3>Your jobs{bad > 0 && <span className="mg-tag bad">{bad} failed</span>}</h3>
-            {ofSystem > 0 && <label className="mg-system"><span>System cron jobs ({ofSystem})</span><Switch on={system} label="Show system cron jobs" onChange={showSystem} /></label>}
-          </div>
-          {jobs.length === 0 ? <Empty icon="clock" title="No jobs yet" text="Copy files at night, water the plants, restart a camera: write the command and choose a time."><button className="sm-go" onClick={() => setForm({})}>Make the first one</button></Empty>
-            : <ul className="mg-list">{jobs.map((j) => j.row)}</ul>}
-          {!info.sawOtherUsers && <p className="hint">Jobs of other users don’t show here, because the Pi asks for a password to read them.</p>}
-          {timers.length > 0 && <Timers timers={timers} now={now} />}
-        </>
-      )}
-    </div>
+    </>
   )
 }
 

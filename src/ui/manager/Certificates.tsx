@@ -27,7 +27,7 @@ export function Certificates() {
   const device = useApp((s) => s.device!.id)
   const seen = useSeen('services')
   const flue = useFlue()
-  useReading(loadHttps, 30)
+  const pace = useReading('certs', loadHttps)
   // The apps come from Stoker. If it is not there, the list stays empty.
   useEffect(() => {
     if (!seen) return
@@ -37,7 +37,7 @@ export function Certificates() {
   }, [seen, device])
 
   const trouble = [problem, flue.problem].filter(Boolean).map((p) => <p key={p} className="sm-strip bad" role="alert"><Icon name="warning" size={16} /><span>{p}</span></p>)
-  if (!facts) return <div className="sm-page">{trouble.length ? trouble : <Loading text="Looking for certificates…" />}</div>
+  if (!facts) return <>{pace}<div className="sm-page">{trouble.length ? trouble : <Loading text="Looking for certificates…" />}</div></>
   const now = deviceNow()
   const running = (list?.services ?? []).filter((s) => s.name !== 'flue')
   const apps = running.flatMap((s) => s.ports.map((port) => ({ id: `${s.name}-${port}`, title: titleOf(s), runner: s.runner, port, many: s.ports.length > 1 })))
@@ -51,42 +51,45 @@ export function Certificates() {
   const all = facts.addresses.length + named.length
   const ways = !!facts.name || !!flue.settings
   return (
-    <div className="sm-page">
-      {trouble}
-      <Hero tone={late ? 'red' : 'blue'} icon="lock"
-        title={late ? `${late === 1 ? 'One certificate ends' : `${late} certificates end`} soon` : safe ? <><b className="mg-count">{safe}</b> {safe < all ? `of ${all} addresses use https` : safe === 1 ? 'address uses https' : 'addresses use https'}</> : ways ? 'Turn http into https' : 'https for your addresses'}
-        about="https, also called TLS, encrypts what goes between the browser and the Pi. Nobody on the way can read along."
-        below={ways && <Way host={host} on={safe > 0} />} />
+    <>
+      {pace}
+      <div className="sm-page">
+        {trouble}
+        <Hero tone={late ? 'red' : 'blue'} icon="lock"
+          title={late ? `${late === 1 ? 'One certificate ends' : `${late} certificates end`} soon` : safe ? <><b className="mg-count">{safe}</b> {safe < all ? `of ${all} addresses use https` : safe === 1 ? 'address uses https' : 'addresses use https'}</> : ways ? 'Turn http into https' : 'https for your addresses'}
+          about="https, also called TLS, encrypts what goes between the browser and the Pi. Nobody on the way can read along."
+          below={ways && <Way host={host} on={safe > 0} />} />
 
-      {knowsFlue() && <HomeLocks />}
-      {flue.settings && locked.length > 0 && <WallHints f={flue.settings} apps={running} only={[flue.settings.https]} />}
-      {locked.some((s) => s.certificate === 'home') && <TrustDevices />}
+        {knowsFlue() && <HomeLocks />}
+        {flue.settings && locked.length > 0 && <WallHints f={flue.settings} apps={running} only={[flue.settings.https]} />}
+        {locked.some((s) => s.certificate === 'home') && <TrustDevices />}
 
-      {facts.name && (
-        <>
-          <div className="sm-bar"><h3>At home and away</h3><small>For your own devices in Tailscale. They never warn</small></div>
-          {ask && (
-            <div className="sm-strip ht-ask" role="alert"><Icon name="lock" size={16} />
-              <span><b>Tailscale wants your yes first.</b> Allow https for your network on its page, then try {ask.title} again.</span>
-              <button onClick={() => openPage(ask.link)}>Open the page</button>
-              <button disabled={busy.has(ask.port)} onClick={() => void setHttps(ask.title, ask.port, true)}>Try again</button>
-            </div>
-          )}
-          <ul className="ht-apps">
-            {apps.map((a) => <AppRow key={a.id} title={a.title} runner={a.runner} port={a.port} many={a.many} safe={facts.addresses.find((x) => x.to === a.port)} busy={busy.has(a.port)} />)}
-            {others.map((a) => (
-              <li key={a.port} className="ht-app on">
-                <div><b>{a.to ? `Port ${a.to}` : 'Something else'}</b><Funnel at={a} /></div>
-                <Locked on busy={!!a.to && busy.has(a.to)} />{a.to && <Switch on label={`https for port ${a.to}`} disabled={busy.has(a.to)} onChange={() => void setHttps(`Port ${a.to}`, a.to!, false)} />}
-              </li>
-            ))}
-            <Another ports={facts.ports} taken={[...apps.map((a) => a.port), ...others.flatMap((a) => a.to ?? [])]} />
-          </ul>
-        </>
-      )}
+        {facts.name && (
+          <>
+            <div className="sm-bar"><h3>At home and away</h3><small>For your own devices in Tailscale. They never warn</small></div>
+            {ask && (
+              <div className="sm-strip ht-ask" role="alert"><Icon name="lock" size={16} />
+                <span><b>Tailscale wants your yes first.</b> Allow https for your network on its page, then try {ask.title} again.</span>
+                <button onClick={() => openPage(ask.link)}>Open the page</button>
+                <button disabled={busy.has(ask.port)} onClick={() => void setHttps(ask.title, ask.port, true)}>Try again</button>
+              </div>
+            )}
+            <ul className="ht-apps">
+              {apps.map((a) => <AppRow key={a.id} title={a.title} runner={a.runner} port={a.port} many={a.many} safe={facts.addresses.find((x) => x.to === a.port)} busy={busy.has(a.port)} />)}
+              {others.map((a) => (
+                <li key={a.port} className="ht-app on">
+                  <div><b>{a.to ? `Port ${a.to}` : 'Something else'}</b><Funnel at={a} /></div>
+                  <Locked on busy={!!a.to && busy.has(a.to)} />{a.to && <Switch on label={`https for port ${a.to}`} disabled={busy.has(a.to)} onChange={() => void setHttps(`Port ${a.to}`, a.to!, false)} />}
+                </li>
+              ))}
+              <Another ports={facts.ports} taken={[...apps.map((a) => a.port), ...others.flatMap((a) => a.to ?? [])]} />
+            </ul>
+          </>
+        )}
 
-      <Files key={device} certificates={facts.certificates} made={flue.certificates} hidden={facts.hidden} canRenew={facts.canRenew} now={now} open={late > 0 || !ways} />
-    </div>
+        <Files key={device} certificates={facts.certificates} made={flue.certificates} hidden={facts.hidden} canRenew={facts.canRenew} now={now} open={late > 0 || !ways} />
+      </div>
+    </>
   )
 }
 

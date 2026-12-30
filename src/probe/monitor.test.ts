@@ -160,6 +160,42 @@ describe('two readings', () => {
   })
 })
 
+describe('readings for one page', () => {
+  /** What the CPU page gets: the files in the words of `head -v`, and nothing about connections, ports and folders. */
+  const cpuPage = second.replace('1002.00', '1004.00')
+    .replace(/@(io|sockets|names|ports|places|units|df|power)\n(?:(?!@).*\n)*/g, '')
+    .replace('@cpu\n', '==> /proc/stat <==\n').replace('@mem\n', 'intr 5 0 0\n\n==> /proc/meminfo <==\n').replace('@net\n', '\n==> /proc/net/dev <==\n').replace('@disk\n', '\n==> /proc/diskstats <==\n')
+    .replace(/@procs\n((?:(?!@).*\n)*)/, (_, all: string) => all.trimEnd().split('\n').map((l) => `\n==> /proc/${parseInt(l)}/stat <==\n${l}\n`).join(''))
+  const three = observe(two, cpuPage)
+
+  test('reads files that come with their names', () => {
+    expect(cpuPage).not.toMatch(/@(cpu|mem|net|disk|procs|sockets)/)
+    expect([three.memory, three.cards.map((c) => c.name), three.disks.map((d) => d.name)]).toEqual([two.memory, two.cards.map((c) => c.name), two.disks.map((d) => d.name)])
+    expect(three.processes.map((p) => p.pid)).toEqual(two.processes.map((p) => p.pid))
+    expect(three.samples).toHaveLength(2)
+    expect(three.samples[1]!.cores).toHaveLength(2)
+  })
+
+  test('keeps what this page does not get', () => {
+    expect(pick(three, 51)).toMatchObject({ name: 'nginx: worker process', down: 100, up: 1000, ports: pick(two, 51).ports })
+    expect(pick(three, 50).write).toBe(2000)
+    expect([three.connections, three.volumes, three.power]).toEqual([two.connections, two.volumes, two.power])
+  })
+
+  test('counts from the last time it read them', () => {
+    // Four seconds after the second reading, with 8000 bytes more.
+    const four = observe(three, second.replace('1002.00', '1006.00').replace('bytes_sent:3000', 'bytes_sent:11000').replace('write_bytes: 5000', 'write_bytes: 9000'))
+    expect(pick(four, 51).up).toBe(2000)
+    expect(pick(four, 50).write).toBe(1000)
+  })
+
+  test('has no rates at the first look', () => {
+    const start = observe(observe(null, first.replace(/@(io|sockets)\n(?:(?!@).*\n)*/g, '')), second)
+    expect(pick(start, 51)).toMatchObject({ down: 0, up: 0 })
+    expect(pick(start, 50).write).toBe(0)
+  })
+})
+
 test('finds short names', () => {
   expect(nameOf('/usr/lib/systemd/systemd-journald', 'systemd-journal')).toBe('systemd-journald')
   expect(nameOf('-bash', 'bash')).toBe('bash')
