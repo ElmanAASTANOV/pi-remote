@@ -2,7 +2,7 @@
 //! draw, and send messages to the page around it. It reaches neither the network, nor Pi Remote, nor the device.
 //!
 //! These keep it closed, and test/box tries to break out of them on every system:
-//! - the frame has `sandbox="allow-scripts"`, set in src/box.ts, and again by the policy here
+//! - the frame has `sandbox="allow-scripts allow-forms"`, set in src/box.ts, and again by the policy here. Forms may be filled in, but the policy lets none be sent
 //! - the policy lets it load only its own files, and connect to nothing
 //! - a script that runs before those of the app takes away what the policy does not reach on every system
 //! - the web view itself may not use the network, since a policy says nothing about connections opened ahead of time
@@ -17,7 +17,7 @@ static SHUT: AtomicBool = AtomicBool::new(false);
 pub const SCHEME: &str = "box";
 
 /// `webrtc` is not known to WebKit, so closed.js takes that away.
-const POLICY: &str = "default-src 'none'; script-src box: http://box.localhost; style-src box: http://box.localhost 'unsafe-inline'; img-src box: http://box.localhost data: blob:; font-src box: http://box.localhost; media-src box: http://box.localhost blob:; connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'; webrtc 'block'; require-trusted-types-for 'script'; trusted-types 'none'; sandbox allow-scripts";
+const POLICY: &str = "default-src 'none'; script-src box: http://box.localhost; style-src box: http://box.localhost 'unsafe-inline'; img-src box: http://box.localhost data: blob:; font-src box: http://box.localhost; media-src box: http://box.localhost blob:; connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'; webrtc 'block'; require-trusted-types-for 'script'; trusted-types 'none'; sandbox allow-scripts allow-forms";
 
 /// Runs first in every frame, before the scripts of an app.
 const FIRST: &str = include_str!("closed.js");
