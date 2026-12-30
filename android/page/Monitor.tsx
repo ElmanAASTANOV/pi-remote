@@ -26,7 +26,7 @@ export function MonitorPageView() {
   return (
     <>
       <Bar title="Monitor" note={paused ? 'Paused' : live ? <><i className="dot is-running" />Live</> : 'Waiting for the device'}>{shown !== 'processes' && <IconButton icon="clock" label="How far the charts reach back" onClick={spans} />}</Bar>
-      <Chips label="Show" value={shown} options={PAGES} onChange={(p) => useMonitor.setState({ page: p })} />
+      <Chips turns label="Show" value={shown} options={PAGES} onChange={(p) => useMonitor.setState({ page: p })} />
       <Scroll>
         <RefreshBar />
         {problem && <p className="problem" role="alert">{problem}</p>}

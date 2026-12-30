@@ -39,7 +39,7 @@ export function UnitsPage() {
           <>
             <p className={failed ? 'verdict bad' : 'verdict'}><b>{failed ? `${failed} failed` : 'The system is healthy'}</b><span>{count(VIEWS[0]!)} services run in the background</span></p>
             <label className="search-box"><input type="search" placeholder="Search services" value={words} autoCapitalize="off" autoCorrect="off" spellCheck={false} enterKeyHint="search" onChange={(e) => setWords(e.target.value)} /></label>
-            {!find && <div className="after-search"><Chips label="Which services" value={view} onChange={setView} options={VIEWS.map((v) => ({ value: v.value, name: `${v.name} ${count(v)}` }))} /></div>}
+            {!find && <div className="after-search"><Chips turns label="Which services" value={view} onChange={setView} options={VIEWS.map((v) => ({ value: v.value, name: `${v.name} ${count(v)}` }))} /></div>}
             {shown.length > 0 ? (
               <div className={find ? 'card list after-search' : 'card list'}>{shown.map((u) => (
                 <Row key={u.id} lead={<i className={`dot ${DOT[u.state]}`} />} title={u.name} note={knownFor(u.name)?.is ?? u.title} end={<small>{u.memory ? bytes(u.memory, 1024) : u.state === 'running' ? '' : WORD[u.state]}</small>} onClick={() => open({ is: 'unit', name: u.id })} />

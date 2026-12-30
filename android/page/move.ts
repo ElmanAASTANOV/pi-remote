@@ -1,7 +1,8 @@
 /** How things move. The styles hold where each one ends up, and motion only leads there, so nothing can get stuck half way. */
 
-export const OUT = 'cubic-bezier(.2, .9, .24, 1)'
-export const SPRING = 'cubic-bezier(.22, 1.18, .32, 1)'
+/** Starts gently enough to be seen: a phone may show only every second picture. */
+export const OUT = 'cubic-bezier(.32, .72, 0, 1)'
+export const SPRING = 'cubic-bezier(.34, 1.24, .5, 1)'
 export const IN = 'cubic-bezier(.4, 0, .8, .3)'
 
 const still = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: true }
@@ -35,6 +36,7 @@ export const stopMoving = (e: Element) => e.getAnimations().forEach((a) => a.can
 
 /** Living wallpapers rest while something moves over them. */
 let moving = 0
+export const isMoving = () => moving > 0
 const told = new Set<(moves: boolean) => void>()
 export const onMoving = (tell: (moves: boolean) => void) => { told.add(tell); return () => void told.delete(tell) }
 export function busyMoving(on: boolean) {

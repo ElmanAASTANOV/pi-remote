@@ -11,6 +11,8 @@ import './home.css'
 import { createRoot } from 'react-dom/client'
 import { backend } from '../../src/backend'
 import { watchBackups } from '../../src/backup'
+import { useCovered } from '../../src/living'
+import { useMonitor } from '../../src/monitor'
 import { restInBackground } from '../../src/rest'
 import { isActive, loadDevices, openDevice, refresh, useApp } from '../../src/store'
 import { Safe } from '../../src/ui/Safe'
@@ -21,9 +23,13 @@ import { watchBackGesture } from './nav'
 import { awake, keepClearOfBars } from './phone'
 import { watchLook } from './theme'
 import { startUpdates, useUpdates } from './versions'
+import { wallMoves } from './Wall'
 
 keepClearOfBars()
 watchLook()
+useCovered.setState({ rests: !wallMoves() })
+// A phone has less to give than a computer, and a small Pi too. The user can choose any other time.
+if (!localStorage.getItem('monitor-every')) useMonitor.setState({ every: 5 })
 useWallpaper.setState({ id: 'volcano' }) // until somebody chooses another one
 createRoot(document.getElementById('root')!).render(<Safe><App /></Safe>)
 

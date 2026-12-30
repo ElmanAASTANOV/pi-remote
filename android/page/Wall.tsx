@@ -1,5 +1,6 @@
 /** The picture behind the home screen. The drawings are wide, so a phone shows the part where most happens. */
 import { memo, type CSSProperties } from 'react'
+import { useCovered } from '../../src/living'
 import { ALIVE } from '../../src/ui/Wallpaper'
 import { Picture } from '../../src/ui/Picture'
 import { isLiving, useWallpaper, type WallpaperId } from '../../src/wallpaper'
@@ -9,6 +10,14 @@ const MIDDLE: Record<Exclude<WallpaperId, 'own'>, number> = { volcano: .414, har
 /** These are dark at any time of day, so what lies on them is light. Under a picture of your own there is a shade. */
 const DARK: WallpaperId[] = ['harbour', 'station', 'motherboard', 'berry', 'own']
 export const isDarkWall = (id: WallpaperId, dark: boolean) => dark || DARK.includes(id)
+
+const MOVES = 'wallpaper-moves'
+/** Off at first: a picture that moves keeps the phone busy as long as you look at it, and asks the device all the time. */
+export const wallMoves = () => localStorage.getItem(MOVES) === 'on'
+export function setWallMoves(on: boolean) {
+  localStorage.setItem(MOVES, on ? 'on' : 'off')
+  useCovered.setState({ rests: !on })
+}
 
 /** `still` shows it small and without life, to choose from. */
 export const Scenery = memo(function Scenery({ id, still = false, moves = false }: { id: Exclude<WallpaperId, 'own'>; still?: boolean; moves?: boolean }) {

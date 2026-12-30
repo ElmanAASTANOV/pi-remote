@@ -63,8 +63,11 @@ export const covers = (windows: Pick<Win, 'minimized' | 'zoomed' | 'half'>[]) =>
   return shown.some((w) => w.zoomed) || (shown.some((w) => w.half === 'left') && shown.some((w) => w.half === 'right'))
 }
 
-/** `covered` while something else than a window lies over the picture, as an app does on a phone. `still` while it shall stand still for a moment. */
-export const useCovered = create<{ covered: boolean; still: boolean }>(() => ({ covered: false, still: false }))
+/**
+ * `covered` while something else than a window lies over the picture, as an app does on a phone. `still` while it shall stand
+ * still for a moment, and `rests` while it shall not move at all, nor ask the device for anything.
+ */
+export const useCovered = create<{ covered: boolean; still: boolean; rests: boolean }>(() => ({ covered: false, still: false, rests: false }))
 
 // ---- what the device says
 
@@ -210,8 +213,8 @@ export function bringToLife(svg: SVGSVGElement, paces: Paces, onDegrees?: OnDegr
     const app = useApp.getState()
     const monitor = useMonitor.getState()
     const here = app.info && app.live && !app.away ? (app.device?.id ?? null) : null
-    const { covered, still } = useCovered.getState()
-    const open = !document.hidden && !isResting() && !covers(app.windows)
+    const { covered, still, rests } = useCovered.getState()
+    const open = !rests && !document.hidden && !isResting() && !covers(app.windows)
     svg.classList.toggle('gone', !here)
     if (device !== here) { aim(CALM); onDegrees?.(svg, null) }
     device = here
@@ -226,7 +229,7 @@ export function bringToLife(svg: SVGSVGElement, paces: Paces, onDegrees?: OnDegr
     }
     if (covered && following) ending ??= setTimeout(end, SOON)
     else { clearTimeout(ending); ending = undefined }
-    if (here && monitor.live && monitor.now) hear(monitor.now)
+    if (here && !rests && monitor.live && monitor.now) hear(monitor.now)
   }
   check()
   const ends = [useApp.subscribe(check), useMonitor.subscribe(check), useCovered.subscribe(check)]

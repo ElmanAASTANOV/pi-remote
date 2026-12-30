@@ -266,6 +266,7 @@ From version 0.9.0 on, each release has `Pi-Remote.apk` for phones with Android 
 - Backups lie in the app's own part of the phone. If you remove the app, they go too.
 - Home, System Monitor and Services read the Pi every 1, 2, 5, 10 or 30 seconds, or pause. One choice counts for all of them. The app reads only what you look at, and nothing while it is out of sight.
 - Pull down on the home screen for the control panel, or tap its button. A tap on a tile switches it, and a long press opens its page. Pull up to search. These start in the middle of the screen, since its edges belong to Android.
+- The wallpapers stand still. Under Settings, Wallpaper you can let the large scenes move and show what the Pi does. That takes more battery, and an older phone may get slow.
 - Hold an app to move it. Drop it on another app to make a group. In an open group, hold an app and drag it out, or tap "Take out".
 - What can do harm says what stops, and waits 10 seconds before you can confirm it, such as restarting, stopping a service, or turning off Wi-Fi, Bluetooth, the firewall or SSH. What can cut you off takes a long press after that. Then the app asks for your fingerprint or the code of the phone. You can turn the fingerprint off under Settings, "Look and safety".
 - If you turn off Wi-Fi and the phone can't reach the Pi any more, the Pi turns it on again after 60 seconds.

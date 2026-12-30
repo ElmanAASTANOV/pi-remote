@@ -17,7 +17,7 @@ import { startGlance, stopGlance, useGlance } from './glance'
 import { GroupPanel, HoldMenu } from './HomeMenus'
 import { showFind, showQuick, showRecents, useLayers } from './layers'
 import { useLook } from './theme'
-import { move, SPRING } from './move'
+import { isMoving, move, SPRING } from './move'
 import { open, openApp } from './nav'
 import { losesAnswers } from './phone'
 import { COLUMNS, DOCK, isGroup, PLACES, usePlaces, type Item } from './places'
@@ -56,8 +56,7 @@ export function Home({ active }: { active: boolean }) {
   return (
     <div ref={box} className={`home${isDarkWall(wall, dark) ? ' on-dark' : ''}${off ? ' is-off' : ''}`} inert={!active || recents}>
       <Activity mode={rests ? 'visible' : 'hidden'}><Readings /></Activity>
-      <div className="home-wall"><Wall /></div>
-      <div className="home-shade" />
+      <div className="home-wall"><Wall /><div className="home-shade" /></div>
       <div className="home-face">
         <Head />
         <Gauges />
@@ -87,7 +86,9 @@ function Readings() {
   // Ready before somebody opens a page that shows it, and at a time when nothing moves.
   useEffect(() => {
     if (isDrawn(model)) return
-    const timer = setTimeout(() => draw(model), 4000)
+    let timer: ReturnType<typeof setTimeout>
+    const later = () => { timer = setTimeout(() => (isMoving() ? later() : draw(model)), 4000) }
+    later()
     return () => clearTimeout(timer)
   }, [model])
   useEffect(() => {
@@ -131,8 +132,10 @@ function Gauge({ name, amount, unit = '%', part, high = 0.9, to }: { name: strin
   // It makes waves only when it rises or falls by much. What moves all the time keeps the whole screen busy.
   const wave = useRef<SVGSVGElement>(null)
   const level = useRef(-1)
-  useEffect(() => {
-    if (Math.abs(full - level.current) < 0.08) return
+  useLayoutEffect(() => {
+    const much = Math.abs(full - level.current) >= 0.08
+    wave.current!.parentElement!.classList.toggle('flows', much)
+    if (!much) return
     level.current = full
     void move(wave.current, [{ transform: 'none' }, { transform: 'translateX(-50%)' }], 2600, 'cubic-bezier(.2, .5, .5, 1)')
   }, [full])

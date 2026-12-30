@@ -78,14 +78,14 @@ const cameFrom = (app: AppId, had: number): Nav['via'] => {
 }
 
 /** Moves something at once, and does the rest a moment later. The page sets it, see launch.ts. */
-let ahead: (app: AppId, from: Spot | undefined, go: () => void) => void = (_app, _from, go) => go()
+let ahead: (way: Way, app: AppId | null, from: Spot | undefined, go: () => void) => void = (_way, _app, _from, go) => go()
 export const startWith = (run: typeof ahead) => { ahead = run }
 
 /** Shows an app as it was left. `from` is the place it grows out of, without one that is its sign on the home screen. */
 export function openApp(app: AppId, from?: Spot, way?: Way) {
   if (get().app === app) return
   if (way === 'cut') return showApp(app, from, way)
-  ahead(app, from, () => showApp(app, from, way))
+  ahead(way ?? (get().app ? 'switch' : 'open'), app, from, () => showApp(app, from, way))
 }
 function showApp(app: AppId, from?: Spot, way?: Way) {
   const { app: now, order } = get()
@@ -103,8 +103,7 @@ export function open(page: Page, to?: AppId, from?: Spot) {
     return openApp(first, from)
   }
   const app = to ?? now ?? OWNER[page.is] ?? 'settings'
-  if (app === now) showPage(app, page)
-  else ahead(app, from, () => showPage(app, page, from))
+  ahead(app === now ? 'in' : now ? 'switch' : 'open', app, from, () => showPage(app, page, from))
 }
 function showPage(app: AppId, page: Page, from?: Spot) {
   const { app: now, order, stacks } = get()
@@ -117,7 +116,10 @@ function showPage(app: AppId, page: Page, from?: Spot) {
 }
 
 export function goHome(way: Way = 'home') {
-  if (get().app) set({ app: null, gone: null, via: {}, step: step(way) })
+  const { app } = get()
+  const go = () => { if (get().app) set({ app: null, gone: null, via: {}, step: step(way) }) }
+  if (!app || way === 'cut') go()
+  else ahead(way, app, undefined, go)
 }
 
 /** Ends an app, as a swipe in the view of all open ones does. */
@@ -143,7 +145,7 @@ const without = (via: Nav['via'], app: AppId) => { const { [app]: _, ...others }
 export const forgetGone = () => { if (get().gone) set({ gone: null }) }
 
 /** Takes the page you see away, whatever asks before the back gesture. */
-export const leavePage = () => cutTo(stackOf(get().app!).length - 1)
+export const leavePage = () => { const { app } = get(); if (app) cutTo(stackOf(app).length - 1) }
 
 /** Takes all pages of one kind away, wherever they lie. */
 export function drop(is: Page['is']) {
@@ -203,10 +205,10 @@ export function back() {
   const top = layers.at(-1)
   const { app } = get()
   if (top) top.close()
-  else if (app && stackOf(app).length) leavePage()
+  else if (app && stackOf(app).length) ahead('out', app, undefined, leavePage)
   else if (app && get().via[app]) {
     const { from } = get().via[app]!
-    set((s) => ({ app: from, gone: null, via: without(s.via, app), order: [from, ...s.order.filter((a) => a !== from)], step: step('out') }))
+    ahead('out', app, undefined, () => set((s) => ({ app: from, gone: null, via: without(s.via, app), order: [from, ...s.order.filter((a) => a !== from)], step: step('out') })))
   } else goHome()
 }
 

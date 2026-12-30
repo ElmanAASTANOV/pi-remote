@@ -1,11 +1,12 @@
 /** The pieces all pages are made of. Everything you tap is at least 48 dots high and wide. */
-import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as Touch, type ReactNode, type TouchEvent } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as Touch, type ReactNode, type TouchEvent } from 'react'
 import { create } from 'zustand'
 import { Icon, type IconName } from '../../src/ui/icons'
 import { usePageVisible, useReadings } from '../../src/pace'
 import { tell } from '../../src/store'
 import { buzz } from './buzz'
 import { showRecents } from './layers'
+import { move, whileMoving } from './move'
 import { back, goHome, useBack } from './nav'
 
 export { buzz }
@@ -87,8 +88,22 @@ export function Switch({ on, label, disabled, onChange }: { on: boolean; label: 
 }
 
 /** Chips to choose one of a few. They scroll sideways when there are more than fit. */
-export function Chips<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; name: string; icon?: IconName }[]; onChange: (value: T) => void }) {
+export function Chips<T extends string>({ label, value, options, onChange, turns = false }: { label: string; value: T; /** What lies below is another page for each of them, and comes in from their side. */ turns?: boolean; options: { value: T; name: string; icon?: IconName }[]; onChange: (value: T) => void }) {
   const here = useRef<HTMLButtonElement>(null)
+  const at = options.findIndex((o) => o.value === value)
+  const was = useRef(at)
+  useLayoutEffect(() => {
+    const way = Math.sign(at - was.current)
+    was.current = at
+    const row = here.current?.parentElement
+    if (!turns || !way || !row) return
+    const scroll = row.closest('.scroll')
+    let mine: Element = row
+    while (scroll && mine.parentElement !== scroll) mine = mine.parentElement!
+    const all = [...(scroll ?? row.closest('.page')?.querySelector('.scroll'))?.children ?? []]
+    const below = (scroll ? all.slice(all.indexOf(mine) + 1) : all).filter((e) => !e.classList.contains('refresh'))
+    void whileMoving(below.slice(0, 7).map((e) => move(e, [{ transform: `translateX(${way * 56}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], 340)))
+  }, [at, turns])
   // Only sideways: scrollIntoView would move the page too.
   useEffect(() => {
     const chip = here.current

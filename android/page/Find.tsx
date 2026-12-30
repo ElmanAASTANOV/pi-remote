@@ -82,7 +82,7 @@ export function FindLayer() {
     set(0)
     pulls.find = {
       set,
-      run(open, ms = 380) {
+      run(open, ms = 440) {
         const from = part
         const f = face()
         const [was, dim, small] = [layer.current!.style.transform, f?.style.opacity || '1', f?.style.transform || 'none']

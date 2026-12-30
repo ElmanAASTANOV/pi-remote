@@ -182,7 +182,7 @@ export function ServicePage({ name }: { name: string }) {
           </div>
         ))}
         {!own && ways.length > 3 && <TextButton onClick={() => open({ is: 'web' })}>{ways.length - 3} more</TextButton>}
-        <Chips label="Show" value={look} onChange={setLook} options={[{ value: 'log', name: 'Log', icon: 'log' }, { value: 'use', name: 'Usage', icon: 'gauge' }, { value: 'facts', name: 'Details', icon: 'list' }]} />
+        <Chips turns label="Show" value={look} onChange={setLook} options={[{ value: 'log', name: 'Log', icon: 'log' }, { value: 'use', name: 'Usage', icon: 'gauge' }, { value: 'facts', name: 'Details', icon: 'list' }]} />
       </div>
       {look === 'log' ? <>{copies.length > 0 && <Chips label="Whose log" value={String(copies[at]!.port)} options={copies.map((c) => ({ value: String(c.port), name: `Port ${c.port}` }))} onChange={(p) => setLogged(Number(p))} />}<Log key={log} service={{ name: log, mine: s.mine }} /></>
         : <Scroll>{look === 'use' ? <><RefreshBar />{copies.length > 0 && <CopiesNow service={s} chosen={picked} choose={setPicked} />}{copies.some((c) => picked.includes(c.port)) ? <CopyUsage lines={copies.flatMap((c, i) => (picked.includes(c.port) ? [{ name: `Port ${c.port}`, tone: toneOf(i), samples: history[copyKey(s.name, c.port)] ?? NONE, on: c.pid !== null }] : []))} /> : <Usage samples={history[s.name] ?? NONE} on={on} />}</> : <Facts service={s} />}</Scroll>}

@@ -10,12 +10,18 @@
 /* Without this, each cloud and each spark of a moving picture gets a layer of its own: 169 of them, 19 screens in all. */
 .scenery, .open-picture { will-change: contents; }
 /* What an app grows out of. See launch.ts. */
-.launch { position: absolute; inset: 0; z-index: 2; visibility: hidden; border-radius: 30px; background: var(--window); transform-origin: 0 0; will-change: transform, opacity; pointer-events: none; }
+.launch { position: absolute; inset: 0; z-index: 4; visibility: hidden; border-radius: 34px; background: var(--card); transform-origin: 0 0; will-change: transform, opacity; pointer-events: none; }
+.launch:is([data-way="in"], [data-way="out"]) { border-radius: 0; background: var(--window); } .launch:is([data-way="out"], [data-way="home"]) { z-index: 1; }
+/* The edge of a page that comes in lies on the one below. */
+.launch[data-way="in"]::before { content: ""; position: absolute; inset: 0 100% 0 auto; width: 26px; background: linear-gradient(90deg, #0000, #0000003d); }
+.launch-sign { position: absolute; z-index: 4; left: 50%; top: 50%; width: 88px; height: 88px; margin: -44px; visibility: hidden; will-change: transform; pointer-events: none; }
 
-.home { --on-wall: #10252e; --glass: #ffffff5e; --drop: #ffffff8c; --drop-edge: #ffffffb0; --water: #5fb7c4; position: absolute; inset: 0; overflow: hidden; touch-action: none; background: #1c2f3a; }
+.home { --on-wall: #10252e; --glass: #ffffff5e; --drop: #ffffff8c; --drop-edge: #ffffffb0; --water: #5fb7c4; position: absolute; inset: 0; overflow: hidden; touch-action: none; }
 .home.on-dark { --on-wall: #f2f6f7; --glass: #0d1a228c; --drop: #0000004d; --drop-edge: #ffffff3b; --water: #2b8595; }
 .home-wall, .home-shade, .home-face { position: absolute; inset: 0; }
-.home-wall { container-type: size; }
+/* Its ground hides all below it, so the phone need not paint that. The same goes for a page and what scrolls on it. */
+.home-wall { container-type: size; background: #1c2f3a; }
+.stage > .page > .scroll { background: var(--window); }
 .home-shade { background: linear-gradient(#0000 48%, #07151ca8 78%, #07151ccc); pointer-events: none; }
 /* The drawings are 1600 by 1000. This keeps the part around --mid in sight, however narrow the screen is. */
 .scenery { position: absolute; inset: 0; overflow: hidden; container-type: size; }
@@ -33,7 +39,9 @@
 .cup { display: grid; justify-items: center; gap: 6px; font-size: 13px; font-weight: 600; white-space: nowrap; transition: scale .3s var(--spring); }
 .drop { position: relative; width: min(68px, 17vw); aspect-ratio: 1; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: var(--drop); isolation: isolate; } .drop::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--drop-edge); }
 .drop b { font-size: 20px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; } .drop small { font-size: 13px; font-weight: 600; color: inherit; }
-.water { position: absolute; z-index: -1; inset: 0; transform: translateY(calc((1 - var(--part)) * 100%)); transition: transform .7s cubic-bezier(.3, 0, .2, 1); animation: fill 1.2s var(--ease); } .water svg { position: absolute; left: 0; top: -5px; width: 200%; height: 110%; fill: var(--water); } @keyframes fill { from { transform: translateY(100%); } }
+.water { position: absolute; z-index: -1; inset: 0; transform: translateY(calc((1 - var(--part)) * 100%));   animation: fill 1.2s var(--ease); } .water svg { position: absolute; left: 0; top: -5px; width: 200%; height: 110%; fill: var(--water); } @keyframes fill { from { transform: translateY(100%); } }
+.water.flows { transition: transform .8s cubic-bezier(.3, 0, .2, 1); }
+.home:not(.is-off) .rolls { transition: opacity .6s; } /* A number that rolls is written anew in each frame. */
 .cup.high { --water: #e0705a; }
 /* A restart: night falls, and the glasses run out one after the other. */
 .cup { --turn: 0s; } .cup:nth-child(2) { --turn: .16s; } .cup:nth-child(3) { --turn: .32s; } .cup:nth-child(4) { --turn: .48s; }
@@ -72,11 +80,11 @@
 }
 
 /* the menu of an app you hold */
-.hold, .group-layer { position: absolute; inset: 0; z-index: 10; } .hold-shade { position: absolute; inset: 0; width: 100%; height: 100%; background: #061218a8; }
-.hold-menu { position: absolute; min-width: 236px; max-width: 300px; border-radius: 26px; overflow: hidden; background: var(--raised); box-shadow: 0 18px 44px #0000005c; } .hold-menu button { width: 100%; min-height: 54px; padding: 0 18px 0 16px; display: flex; align-items: center; gap: 14px; font-weight: 500; } .hold-menu button:active { background: var(--press); } .hold-menu svg { flex: none; color: var(--dim); } .hold-menu hr { height: 8px; margin: 0; border: 0; background: var(--window); }
+.hold, .group-layer { position: absolute; inset: 0; z-index: 10; } .hold-shade { will-change: opacity; position: absolute; inset: 0; width: 100%; height: 100%; background: #061218a8; }
+.hold-menu { position: absolute; min-width: 236px; max-width: 300px; border-radius: 26px; overflow: hidden; background: var(--raised); box-shadow: 0 10px 26px #0000004d; will-change: transform, opacity; } .hold-menu button { width: 100%; min-height: 54px; padding: 0 18px 0 16px; display: flex; align-items: center; gap: 14px; font-weight: 500; } .hold-menu button:active { background: var(--press); } .hold-menu svg { flex: none; color: var(--dim); } .hold-menu hr { height: 8px; margin: 0; border: 0; background: var(--window); }
 /* an open group */
 .group-layer.is-off { pointer-events: none; }
-.group-panel { position: absolute; left: 0; right: 0; top: 50%; translate: 0 -58%; width: min(100% - 52px, 380px); margin: 0 auto; padding: 18px; border-radius: 38px; display: grid; gap: 14px; background: var(--window); box-shadow: 0 24px 60px #00000066; transform-origin: 0 0; }
+.group-panel { position: absolute; left: 0; right: 0; top: 50%; translate: 0 -58%; width: min(100% - 52px, 380px); margin: 0 auto; padding: 18px; border-radius: 38px; display: grid; gap: 14px; background: var(--window); box-shadow: 0 10px 26px #0000004d; will-change: transform, opacity; }
 .group-panel header { display: flex; align-items: center; gap: 8px; } .group-panel label { flex: 1; min-width: 0; padding: 0 6px; display: flex; align-items: center; gap: 8px; color: var(--dim); } .group-panel input { width: 100%; min-width: 0; min-height: 48px; border: 0; background: none; color: var(--text); font-size: 22px; font-weight: 700; letter-spacing: -.01em; user-select: text; -webkit-user-select: text; } .group-panel input:focus-visible { outline: none; box-shadow: 0 2px var(--accent); }
 .group-panel .soft { min-height: 48px; padding: 0 18px; font-size: 15px; } .group-panel p { text-align: center; font-size: 14px; color: var(--dim); }
 .group-apps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 8px; padding: 4px 0 8px; } .group-apps button { display: grid; justify-items: center; gap: 8px; font-size: 14px; font-weight: 500; touch-action: none; } .group-apps .sign { position: relative; display: block; width: 62px; height: 62px; transition: scale .28s var(--spring); } .group-apps :is(button:active, .held) .sign { scale: 1.12; }

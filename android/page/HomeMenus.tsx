@@ -9,7 +9,7 @@ import { APPS, AppSign, isApp, type AppId } from './apps'
 import { backUp } from '../../src/backup'
 import { buzz } from './buzz'
 import { useLayers } from './layers'
-import { IN, move, OUT, SPRING } from './move'
+import { move, moveAway, OUT, SPRING, whileMoving } from './move'
 import { endApp, open, openApp, useBack, useNav } from './nav'
 import { arrange, isGroup, rename, split, takeOut, usePlaces, type GroupId, type Item } from './places'
 import { addShell } from './Terminal'
@@ -54,9 +54,7 @@ function Menu({ item }: { item: Item }) {
     const above = r.y - menu.offsetHeight - 14 > 40
     Object.assign(menu.style, { left: `${left}px`, top: `${above ? r.y - menu.offsetHeight - 14 : r.bottom + 26}px`, transformOrigin: `${r.x + r.width / 2 - left}px ${above ? '100%' : '0'}` })
     void move(shade.current, [{ opacity: 0 }, { opacity: 1 }], 220, 'ease')
-    void move(menu, [{ transform: 'scale(.3)', opacity: 0 }, { transform: 'none', opacity: 1 }], 420, SPRING)
-    const rows = [...menu.children]
-    rows.forEach((k, i) => void move(k, [{ transform: 'translateY(14px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 320, OUT, 60 + (rows.length - i) * 26))
+    void move(menu, [{ transform: 'scale(.5)', opacity: 0 }, { transform: 'none', opacity: 1 }], 420, SPRING)
     void move(sign, [{ transform: 'scale(.88)' }, { transform: 'scale(1.14)' }, { transform: 'none' }], 460, SPRING)
   }, [item])
   const entries: (Entry | null)[] = isGroup(item)
@@ -101,17 +99,14 @@ function Group({ id, open: on, onGone }: { id: GroupId; open: boolean; onGone: (
     const p = panel.current!
     const sign = document.querySelector(`.home [data-item="${id}"] .sign`)?.getBoundingClientRect()
     const r = p.getBoundingClientRect()
-    const small = sign && { transform: `translate(${sign.x - r.x}px, ${sign.y - r.y}px) scale(${sign.width / r.width}, ${sign.height / r.height})`, opacity: on ? 0.3 : 0, borderRadius: '60px' }
-    const from = small || { transform: 'scale(.6)', opacity: 0, borderRadius: '60px' }
+    // It keeps its shape, so that nothing has to be drawn anew on the way.
+    const small = sign ? `translate(${sign.x + sign.width / 2 - r.x - r.width / 2}px, ${sign.y + sign.height / 2 - r.y - r.height / 2}px) scale(${sign.width / r.width})` : 'scale(.6)'
     if (on) {
-      void move(p, [from, { transform: 'none', opacity: 1, borderRadius: '38px' }], 460, SPRING)
-      void move(shade.current, [{ opacity: 0 }, { opacity: 1 }], 260, 'ease')
-      p.querySelectorAll('[data-inside]').forEach((b, i) => void move(b, [{ transform: 'scale(.5)', opacity: 0 }, { transform: 'none', opacity: 1 }], 420, SPRING, 70 + i * 40))
+      void whileMoving([move(p, [{ transform: small, opacity: 0 }, { opacity: 1, offset: 0.25 }, { transform: 'none', opacity: 1 }], 440, OUT), move(shade.current, [{ opacity: 0 }, { opacity: 1 }], 300, 'ease')])
       return
     }
     shut.current.save()
-    void move(shade.current, [{ opacity: 1 }, { opacity: 0 }], 220, 'ease')
-    void move(p, [{ transform: 'none', opacity: 1 }, from], 240, IN).then(() => shut.current.onGone())
+    void whileMoving([moveAway(shade.current, [{ opacity: 1 }, { opacity: 0 }], 300, 'ease'), moveAway(p, [{ transform: 'none', opacity: 1 }, { opacity: 1, offset: 0.5 }, { transform: small, opacity: 0 }], 340, OUT)]).then(() => shut.current.onGone())
   }, [on, id])
   return (
     <div className={on ? 'group-layer' : 'group-layer is-off'}>

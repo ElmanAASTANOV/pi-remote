@@ -48,7 +48,7 @@ export function JobsPage() {
     <>
       <Bar title="Scheduled jobs" />
       <Scroll onRefresh={() => Promise.all([readAllTasks(), refresh()])}>
-        <div className="top-chips"><Chips label="Which jobs" value={kind} onChange={setKind} options={[{ value: 'job', name: 'At set times', icon: 'clock' }, { value: 'startup', name: 'At startup', icon: 'power' }]} /></div>
+        <div className="top-chips"><Chips turns label="Which jobs" value={kind} onChange={setKind} options={[{ value: 'job', name: 'At set times', icon: 'clock' }, { value: 'startup', name: 'At startup', icon: 'power' }]} /></div>
         {pace}
         {problem && <p className="problem" role="alert">{problem}</p>}
         <p className="verdict"><b>{kind === 'startup' ? (total ? `Ready in ${seconds(total)}` : 'When the Pi starts') : next ? `Next job in ${span(Math.max(0, next.next - now))}` : 'Let the Pi do it for you'}</b><span>{kind === 'startup' ? 'These scripts run at every start' : next ? `${next.title}, ${time(next.next)}` : 'A job runs by itself at the time you choose.'}</span></p>

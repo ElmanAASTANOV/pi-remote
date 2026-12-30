@@ -18,7 +18,7 @@ import { buzz } from './buzz'
 import { askToRestart, askToShutDown, askToTurnBluetoothOff, askToTurnFirewallOff, askToTurnWifiOff, switchVpn } from './careful'
 import { useGlance } from './glance'
 import { pulls, showQuick, useLayers } from './layers'
-import { move, OUT, SPRING, whileMoving } from './move'
+import { move, OUT, whileMoving } from './move'
 import { open, openApp, useBack, type Page } from './nav'
 import { IconButton, showActions, usePress } from './parts'
 import { chooseLook, useLook } from './theme'
@@ -61,12 +61,12 @@ export function QuickLayer() {
     set(0)
     pulls.quick = {
       set,
-      run(open, ms = 380) {
+      run(open, ms = 440) {
         const from = part
         const [was, seen] = [panel.current!.style.transform, scrim.current!.style.opacity]
         if (!open && !from) return
         set(open ? 1 : 0.0001)
-        const all = [move(panel.current, [{ transform: from ? was : SHUT }, { transform: open ? 'none' : SHUT }], ms, open ? SPRING : OUT), move(scrim.current, [{ opacity: from ? seen : 0 }, { opacity: open ? 1 : 0 }], ms * 0.7, 'ease')]
+        const all = [move(panel.current, [{ transform: from ? was : SHUT }, { transform: open ? 'none' : SHUT }], ms, OUT), move(scrim.current, [{ opacity: from ? seen : 0 }, { opacity: open ? 1 : 0 }], ms * 0.7, 'ease')]
         void whileMoving(all).then(() => { if (part < 0.01) set(0) })
       },
     }
@@ -79,7 +79,7 @@ export function QuickLayer() {
   const [still, setStill] = useState(false)
   useEffect(() => {
     if (!on) return setStill(false)
-    const timer = setTimeout(() => setStill(true), 420)
+    const timer = setTimeout(() => setStill(true), 520)
     return () => clearTimeout(timer)
   }, [on])
   useEffect(() => {

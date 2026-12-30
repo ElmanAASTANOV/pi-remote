@@ -16,13 +16,13 @@ import { Home } from './Home'
 import { HttpsPage } from './Https'
 import { CronForm, JobForm, JobsPage } from './Jobs'
 import { KeysPage } from './Keys'
-import { arrive, launch, leave } from './launch'
+import { begin, follow, settle } from './launch'
 import { clearLayers, resetLayers, useLayers } from './layers'
 import { groundOf, useLook } from './theme'
 import { LookPage, WallpaperPage } from './Look'
 import { MonitorPageView } from './Monitor'
-import { goneSoFar, letGo, move, moveAway, onMoving, placeNow, whileMoving } from './move'
-import { forgetGone, Leaving, resetNav, startWith, useNav, type Page, type Way } from './nav'
+import { onMoving, whileMoving } from './move'
+import { forgetGone, Leaving, resetNav, startWith, useNav, type Page } from './nav'
 import { NetworkPage } from './Network'
 import { NewServicePage, NewVersion, ServiceSettings } from './NewService'
 import { OpenApps } from './OpenApps'
@@ -92,7 +92,7 @@ const keyAt = (app: AppId, at: number, page?: Page) => (page ? `${app}/${at}${pa
 export const topKey = (app: AppId) => { const pages = useNav.getState().stacks[app] ?? []; return keyAt(app, pages.length - 1, pages.at(-1)) }
 export const sectionOf = (key: string) => [...document.querySelectorAll<HTMLElement>('.stage > .page')].find((e) => e.dataset.key === key)
 
-startWith(launch)
+startWith(begin)
 
 export function App() {
   const ready = useApp((s) => s.info !== null)
@@ -107,15 +107,6 @@ export function App() {
       <AllowSheet />
     </>
   )
-}
-
-/** Leads the page that comes and the one that goes to where the styles have them already. Only whole layers move here, see launch.ts. */
-function run(way: Way, left: AppId | null, now: HTMLElement | undefined, old: HTMLElement | undefined): Promise<unknown>[] {
-  if (way === 'open' || way === 'switch') return [arrive(now)]
-  if (way === 'home') return [leave(old, left), move(document.querySelector('.home-face'), [{ transform: 'scale(.92)', opacity: 0 }, { transform: 'none', opacity: 1 }], 380)]
-  if (way === 'in') return [move(now, [{ transform: 'translateX(100%)' }, { transform: 'none' }], 380), moveAway(old, [{ transform: old ? placeNow(old) : 'none' }, { transform: 'translateX(-28%)' }], 380)]
-  if (way === 'out') return [move(now, [{ transform: 'translateX(-28%)' }, { transform: 'none' }], 340), moveAway(old, [{ transform: old ? placeNow(old) : 'none' }, { transform: 'translateX(102%)' }], 340)]
-  return []
 }
 
 /** Pages below the one you see stay as you left them, but ask the device for nothing. */
@@ -138,14 +129,12 @@ function Inside() {
     ran.current = step.n
     if (step.way !== 'cut') clearLayers()
     const page = sectionOf(now)
-    const before = goneSoFar()
-    const all = run(step.way, old?.app ?? null, page, old ? sectionOf(old.key) : undefined)
-    letGo(before)
-    void whileMoving(all).then(() => {
+    if (step.way === 'cut') return settle()
+    void whileMoving(follow(step.way, app, old?.app ?? null, page, old ? sectionOf(old.key) : undefined)).then(() => {
       if (ran.current !== step.n) return
       // The page has to be out of sight before it lets go of where it went.
       flushSync(() => { setOld(null); forgetGone() })
-      letGo(goneSoFar())
+      settle()
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once for each step
   }, [step.n])
@@ -158,7 +147,7 @@ function Inside() {
   useEffect(() => () => groundOf(null), [])
 
   const back = step.way === 'out' || step.way === 'home'
-  const place = (key: string) => (key === now ? (back ? 2 : 3) : key === old?.key ? (back ? 3 : 2) : undefined)
+  const place = (key: string) => (key === now ? (back ? 2 : 5) : key === old?.key ? (back ? 6 : 2) : undefined)
   const seen = (key: string) => key === now || key === old?.key
   return (
     <div className="inside">
@@ -182,6 +171,7 @@ function Inside() {
         })}
       </main>
       <div className="launch" aria-hidden="true" />
+      <span className="launch-sign" aria-hidden="true" />
       <FindLayer />
       <QuickLayer />
       <OpenApps />
