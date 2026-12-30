@@ -126,12 +126,21 @@ export type Paces = Record<string, { rate: (l: Levels, of: number) => number; hi
 function mover(svg: SVGSVGElement, paces: Paces, start = CALM) {
   const now = { ...start }
   let to = start
-  const show = () => (Object.keys(now) as (keyof Levels)[]).forEach((k) => svg.style.setProperty(`--${k}`, now[k].toFixed(3)))
+  // Each change of a level makes the browser look at the whole drawing again, so only one that somebody can see gets there.
+  const drawn = {} as Levels
+  const draw = (k: keyof Levels) => { drawn[k] = now[k]; svg.style.setProperty(`--${k}`, now[k].toFixed(3)) }
+  const show = () => { (Object.keys(now) as (keyof Levels)[]).forEach(draw); for (const one of all) see(one) }
   const all = svg.getAnimations({ subtree: true }).flatMap((a) => {
     const pace = paces[(a as CSSAnimation).animationName]
     const of = ((a.effect as KeyframeEffect).target!.closest('[data-of]') as SVGElement | null)?.dataset.of as keyof Levels | undefined
-    return pace ? [{ a, pace, of, time: 0 }] : []
+    return pace ? [{ a, pace, of, time: 0, gone: false }] : []
   })
+  /** Tells if somebody can see it. What nobody sees costs nothing to draw either. */
+  const see = (one: (typeof all)[number]) => {
+    const gone = one.pace.hidden?.(now, one.of ? now[one.of] : 0) ?? false
+    if (gone !== one.gone) ((one.a.effect as KeyframeEffect).target as SVGElement).style.visibility = (one.gone = gone) ? 'hidden' : ''
+    return !gone
+  }
   let timer: ReturnType<typeof setTimeout> | undefined
   let last = 0
   const next = () => {
@@ -146,14 +155,12 @@ function mover(svg: SVGSVGElement, paces: Paces, start = CALM) {
     for (const k of Object.keys(now) as (keyof Levels)[]) {
       // Lava takes 8 seconds to run down, and 25 to cool. So do waves and the alarm.
       const change = k === 'lava' ? Math.max(-passed / 25_000, Math.min(passed / 8000, to.lava - now.lava)) : (to[k] - now[k]) * soon
-      if (Math.abs(to[k] - now[k]) < 0.0005) continue
-      now[k] += change
-      svg.style.setProperty(`--${k}`, now[k].toFixed(3))
+      if (Math.abs(to[k] - now[k]) < 0.004) now[k] = to[k]
+      else now[k] += change
+      if (Math.abs(now[k] - drawn[k]) > 0.012 || (now[k] === to[k] && drawn[k] !== to[k] && Math.abs(to[k] - drawn[k]) > 0.004)) draw(k)
     }
     for (const one of all) {
-      const of = one.of ? now[one.of] : 0
-      if (one.pace.hidden?.(now, of)) continue
-      one.a.currentTime = one.time += passed * one.pace.rate(now, of)
+      if (see(one)) one.a.currentTime = one.time += passed * one.pace.rate(now, one.of ? now[one.of] : 0)
     }
   }
   show()

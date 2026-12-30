@@ -77,8 +77,17 @@ const cameFrom = (app: AppId, had: number): Nav['via'] => {
   return from && from !== app ? { ...others, [app]: { from, had } } : others
 }
 
+/** Moves something at once, and does the rest a moment later. The page sets it, see launch.ts. */
+let ahead: (app: AppId, from: Spot | undefined, go: () => void) => void = (_app, _from, go) => go()
+export const startWith = (run: typeof ahead) => { ahead = run }
+
 /** Shows an app as it was left. `from` is the place it grows out of, without one that is its sign on the home screen. */
 export function openApp(app: AppId, from?: Spot, way?: Way) {
+  if (get().app === app) return
+  if (way === 'cut') return showApp(app, from, way)
+  ahead(app, from, () => showApp(app, from, way))
+}
+function showApp(app: AppId, from?: Spot, way?: Way) {
   const { app: now, order } = get()
   if (now === app) return
   set({ app, order: [app, ...order.filter((a) => a !== app)], gone: null, via: cameFrom(app, -1), step: step(way ?? (now ? 'switch' : 'open'), from) })
@@ -86,7 +95,7 @@ export function openApp(app: AppId, from?: Spot, way?: Way) {
 
 /** Shows a page: in the app you are in, or else in the one it belongs to. */
 export function open(page: Page, to?: AppId, from?: Spot) {
-  const { app: now, order, stacks } = get()
+  const { app: now, stacks } = get()
   const first = to ? undefined : firstOf(page)
   if (first) {
     const pages = stackOf(first)
@@ -94,6 +103,11 @@ export function open(page: Page, to?: AppId, from?: Spot) {
     return openApp(first, from)
   }
   const app = to ?? now ?? OWNER[page.is] ?? 'settings'
+  if (app === now) showPage(app, page)
+  else ahead(app, from, () => showPage(app, page, from))
+}
+function showPage(app: AppId, page: Page, from?: Spot) {
+  const { app: now, order, stacks } = get()
   const pages = stackOf(app)
   const at = app === now ? -1 : pages.findIndex((p) => same(p, page))
   set({

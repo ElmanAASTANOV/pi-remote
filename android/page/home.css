@@ -2,8 +2,15 @@
 .inside { position: relative; overflow: clip; } /* clip and not hidden, or a page that gets the focus could shift all of it */
 .stage { position: absolute; inset: 0; pointer-events: none; }
 .stage > .page { pointer-events: auto; overflow: clip; }
-/* While pages slide, the upper one throws a shadow on the one below. */
-.stage[data-way="in"] > .page, .stage[data-way="out"] > .page { box-shadow: -18px 0 50px #00000030; }
+/*
+ * A phone stacks up all layers anew for each frame, so there are few: one for each page, the picture and what lies on it. They
+ * are there before anything moves, or the first frame would have to draw them.
+ */
+.stage > .page, .home-wall, .home-face { will-change: transform, opacity; }
+/* Without this, each cloud and each spark of a moving picture gets a layer of its own: 169 of them, 19 screens in all. */
+.scenery, .open-picture { will-change: contents; }
+/* What an app grows out of. See launch.ts. */
+.launch { position: absolute; inset: 0; z-index: 2; visibility: hidden; border-radius: 30px; background: var(--window); transform-origin: 0 0; will-change: transform, opacity; pointer-events: none; }
 
 .home { --on-wall: #10252e; --glass: #ffffff5e; --drop: #ffffff8c; --drop-edge: #ffffffb0; --water: #5fb7c4; position: absolute; inset: 0; overflow: hidden; touch-action: none; background: #1c2f3a; }
 .home.on-dark { --on-wall: #f2f6f7; --glass: #0d1a228c; --drop: #0000004d; --drop-edge: #ffffff3b; --water: #2b8595; }
@@ -19,16 +26,15 @@
 .home-head { flex: none; padding: 0 4px 0 8px; display: flex; align-items: center; gap: 10px; color: var(--on-wall); } .home-head > div { flex: 1; min-width: 0; }
 .home-head h1 { font-size: 28px; line-height: 1.12; font-weight: 700; letter-spacing: -.025em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .home-head p { display: flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 500; } .home-head p span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.beat { flex: none; width: 9px; height: 9px; border-radius: 50%; background: #1d8a52; animation: breathe 2s ease-in-out infinite; } .on-dark .beat { background: #6fd39b; } .beat.old { background: #d98a1f; } .beat.bad { background: #d3412f; border-radius: 3px; }
+.beat { flex: none; width: 9px; height: 9px; border-radius: 50%; background: #1d8a52; } .on-dark .beat { background: #6fd39b; } .beat.old { background: #d98a1f; animation: breathe 1.4s ease-in-out 3; } .beat.bad { background: #d3412f; border-radius: 3px; }
 .glass-round { flex: none; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--drop); transition: scale .3s var(--spring); }
 .me-round { flex: none; padding: 3px; border-radius: 50%; background: var(--drop); transition: scale .3s var(--spring); } .me-round .avatar, .who-row .avatar { flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: #fff; }
 .cups { flex: none; margin-top: 16px; padding: 12px 8px; border-radius: 30px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; background: var(--glass); color: var(--on-wall); }
 .cup { display: grid; justify-items: center; gap: 6px; font-size: 13px; font-weight: 600; white-space: nowrap; transition: scale .3s var(--spring); }
 .drop { position: relative; width: min(68px, 17vw); aspect-ratio: 1; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: var(--drop); isolation: isolate; } .drop::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--drop-edge); }
 .drop b { font-size: 20px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; } .drop small { font-size: 13px; font-weight: 600; color: inherit; }
-.water { position: absolute; z-index: -1; inset: 0; transform: translateY(calc((1 - var(--part)) * 100%)); transition: transform 1.4s cubic-bezier(.3, 0, .2, 1); animation: fill 1.2s var(--ease); } .water svg { position: absolute; left: 0; top: -5px; width: 200%; height: 110%; fill: var(--water); animation: swell 3.6s linear infinite; } @keyframes fill { from { transform: translateY(100%); } } @keyframes swell { to { transform: translateX(-50%); } }
+.water { position: absolute; z-index: -1; inset: 0; transform: translateY(calc((1 - var(--part)) * 100%)); transition: transform .7s cubic-bezier(.3, 0, .2, 1); animation: fill 1.2s var(--ease); } .water svg { position: absolute; left: 0; top: -5px; width: 200%; height: 110%; fill: var(--water); } @keyframes fill { from { transform: translateY(100%); } }
 .cup.high { --water: #e0705a; }
-.home[style*="hidden"] :is(.water svg, .beat) { animation-play-state: paused; }
 /* A restart: night falls, and the glasses run out one after the other. */
 .cup { --turn: 0s; } .cup:nth-child(2) { --turn: .16s; } .cup:nth-child(3) { --turn: .32s; } .cup:nth-child(4) { --turn: .48s; }
 .home-wall { transition: filter 1.8s ease-in-out; } .is-off .home-wall { filter: brightness(.42) saturate(.6); } .home.is-off { --on-wall: #f2f6f7; --drop: #0000004d; --drop-edge: #ffffff3b; --glass: #0d1a228c; }
@@ -77,8 +83,9 @@
 .out-sign { position: absolute; right: -9px; top: -9px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--text); color: var(--window); animation: pop .35s var(--spring); }
 
 /* the control panel */
-.quick { position: absolute; inset: 0; z-index: 12; visibility: hidden; } .quick-shade { position: absolute; inset: 0; width: 100%; height: 100%; background: #0007; opacity: 0; }
-.quick-panel { position: absolute; left: 0; right: 0; top: 0; max-width: 620px; max-height: calc(100% - var(--bottom) - 30px); margin: 0 auto; display: flex; flex-direction: column; border-radius: 0 0 36px 36px; background: var(--window); transform: translateY(-105%); will-change: transform; } .quick-panel::before { content: ""; position: absolute; inset: auto 0 100%; height: 110px; background: var(--window); }
+/* The panel and the search wait out of sight, drawn already. */
+.quick { position: absolute; inset: 0; z-index: 12; overflow: clip; pointer-events: none; } .quick:not([inert]), .quick-panel { pointer-events: auto; } .quick-shade { position: absolute; inset: 0; width: 100%; height: 100%; background: #0007; opacity: 0; visibility: hidden; will-change: opacity; touch-action: none; }
+.quick-panel { position: absolute; left: 0; right: 0; top: 0; max-width: 620px; max-height: calc(100% - var(--bottom) - 30px); margin: 0 auto; display: flex; flex-direction: column; border-radius: 0 0 36px 36px; background: var(--window); transform: translateY(calc(-100% - 20px)); will-change: transform; } .quick-panel::before { content: ""; position: absolute; inset: auto 0 100%; height: 110px; background: var(--window); }
 .quick-body { min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; padding: calc(var(--top) + 12px) 16px 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .quick-body.fits, .quick-body.fits .tile { touch-action: none; }
 .quick header { padding: 0 2px 0 6px; display: flex; align-items: center; gap: 8px; touch-action: none; } .quick header > div { flex: 1; min-width: 0; } .quick h2 { font-size: 23px; line-height: 1.2; font-weight: 700; letter-spacing: -.015em; } .quick header small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -93,7 +100,7 @@
 .quick-grip { flex: none; height: 34px; display: grid; place-items: center; touch-action: none; } .quick-grip i { width: 38px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--dim) 50%, transparent); }
 
 /* the search */
-.find { position: absolute; inset: 0; z-index: 11; display: flex; flex-direction: column; visibility: hidden; border-radius: 32px 32px 0 0; background: var(--window); transform: translateY(100%); will-change: transform; }
+.find { position: absolute; inset: 0; z-index: 11; display: flex; flex-direction: column; border-radius: 32px 32px 0 0; background: var(--window); transform: translateY(100%); will-change: transform; }
 .find-top { flex: none; display: flex; align-items: center; gap: 8px; max-width: 620px; width: 100%; margin: 0 auto; padding: calc(var(--top) + 12px) 16px 12px; } .find-top label { flex: 1; min-width: 0; min-height: 54px; padding: 0 18px; border-radius: 27px; display: flex; align-items: center; gap: 10px; background: var(--card); color: var(--dim); } .find-top input { flex: 1; min-width: 0; height: 50px; border: 0; background: none; font-size: 17px; color: var(--text); user-select: text; -webkit-user-select: text; } .find-top input:focus-visible { outline: none; } .find-top label:focus-within { box-shadow: inset 0 0 0 2.5px var(--accent); }
 .find-body { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; max-width: 620px; width: 100%; margin: 0 auto; padding: 4px 16px calc(24px + var(--bottom)); } .find-body section { margin-top: 18px; } .find .row { min-height: 62px; }
 .find-apps { display: grid; grid-template-columns: repeat(5, 1fr); } .find-apps button { display: grid; justify-items: center; gap: 6px; font-size: 13px; font-weight: 500; } .find-apps .sign { width: 54px; height: 54px; transition: scale .28s var(--spring); } .find-apps button:active .sign { scale: .9; }
@@ -104,7 +111,7 @@
 .open-app { position: absolute; left: 0; top: calc((100% - 100% * var(--small)) / 2 - 34px); width: calc(100vw * var(--small)); height: calc(100% * var(--small) + 60px); display: flex; flex-direction: column; gap: 12px; transform-origin: 0 0; }
 .open-app > h2 { flex: none; height: 48px; display: flex; align-items: center; gap: 10px; padding-left: 8px; color: #fff; font-size: 17px; text-shadow: 0 1px 4px #0009; } .open-app > h2 .app-sign { width: 36px; height: 36px; }
 .open-picture-button { flex: none; width: calc(100vw * var(--small)); height: calc(100vh * var(--small)); border-radius: 30px; overflow: hidden; box-shadow: 0 24px 50px #00000059; background: var(--window); transition: border-radius .3s; } .open-app.grows > h2 { opacity: 0; } .open-app.grows .open-picture-button { border-radius: 0; }
-.open-picture { position: relative; display: block; width: 100vw; height: 100vh; transform: scale(var(--small)); transform-origin: 0 0; pointer-events: none; } .open-picture .page { pointer-events: none; } .open-picture * { animation: none !important; }
+.open-picture { position: relative; display: block; width: 100vw; height: 100vh; transform: scale(var(--small)); transform-origin: 0 0; pointer-events: none; } .open-picture .page { pointer-events: none; } .open-picture * { animation: none !important; will-change: auto !important; } .open-picture .scroll { overflow: hidden; }
 .open-apps .glass-pill { position: absolute; left: 50%; translate: -50% 0; bottom: calc(var(--bottom) + 26px); min-height: 48px; padding: 0 22px; border-radius: 24px; background: #ffffff38; color: #fff; font-weight: 600; } .open-none { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 17px; }
 .home[inert]:has(~ .open-apps) .home-face { opacity: 0; transition: opacity .25s; } .home:has(~ .open-apps) .home-shade { background: #07151c80; }
 
@@ -129,3 +136,5 @@
 .typing .home-find, .typing .icons { visibility: hidden; }
 /* What the app says lies above the search, so that the dock stays free. */
 .inside:has(> .home:not([inert])) ~ .notes { bottom: calc(174px + var(--bottom)); }
+/* Small pictures have no weather. Drops and spray would each get a layer. */
+.thumb :is(.ha-rain-group, .ha-crash-group, .ha-bolts) { display: none; }

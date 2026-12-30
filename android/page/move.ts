@@ -27,6 +27,13 @@ export function busyMoving(on: boolean) {
   moving = Math.max(0, moving + (on ? 1 : -1))
   if (before !== moving > 0) told.forEach((t) => t(moving > 0))
 }
+let hands: ReturnType<typeof setTimeout> | undefined
+/** A finger is on the glass. Until a moment after its last move, all the phone can do belongs to it. */
+export function underFinger() {
+  if (hands === undefined) busyMoving(true)
+  clearTimeout(hands)
+  hands = setTimeout(() => { hands = undefined; busyMoving(false) }, 900)
+}
 export async function whileMoving(all: Promise<unknown>[]) {
   busyMoving(true)
   await Promise.all(all)

@@ -11,7 +11,7 @@ import { useMonitor, type MonitorPage } from '../../src/monitor'
 import { ALL, APPS, AppSign, type AppId } from './apps'
 import { buzz } from './buzz'
 import { pulls, showFind, useLayers } from './layers'
-import { move, OUT, SPRING, whileMoving } from './move'
+import { move, OUT, whileMoving } from './move'
 import { open, openApp, useBack, useNav, type Page, type Spot } from './nav'
 import { Badge, IconButton, Next, type Tint } from './parts'
 
@@ -75,7 +75,6 @@ export function FindLayer() {
     const face = () => (useNav.getState().app ? null : document.querySelector<HTMLElement>('.home-face'))
     const set = (to: number) => {
       part = to
-      layer.current!.style.visibility = to > 0 ? 'visible' : 'hidden'
       layer.current!.style.transform = to === 1 ? 'none' : `translateY(${(1 - Math.min(1, to)) * 100}%)`
       const f = face()
       if (f) { f.style.opacity = to ? String(1 - Math.min(1, to) * 0.9) : ''; f.style.transform = to ? `scale(${1 - Math.min(1, to) * 0.06})` : '' }
@@ -83,14 +82,13 @@ export function FindLayer() {
     set(0)
     pulls.find = {
       set,
-      run(open, ms = 440) {
+      run(open, ms = 380) {
         const from = part
         const f = face()
         const [was, dim, small] = [layer.current!.style.transform, f?.style.opacity || '1', f?.style.transform || 'none']
         if (!open && !from) return
         set(open ? 1 : 0.0001)
         const all = [move(layer.current, [{ transform: from ? was : 'translateY(100%)' }, { transform: open ? 'none' : 'translateY(100%)' }], ms, OUT), move(f, [{ opacity: dim, transform: small }, { opacity: open ? 0.1 : 1, transform: open ? 'scale(.94)' : 'none' }], ms)]
-        if (open && from < 0.3) [...layer.current!.querySelectorAll('.find-apps > *')].forEach((k, i) => all.push(move(k, [{ transform: 'translateY(40px) scale(.7)', opacity: 0 }, { transform: 'none', opacity: 1 }], 520, SPRING, 80 + i * 40)))
         void whileMoving(all).then(() => { if (part < 0.01) set(0) })
       },
     }

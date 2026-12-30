@@ -11,16 +11,17 @@ import { FilePage, FilesHome, Folder, TrashPage } from './Files'
 import { FirewallPage } from './Firewall'
 import { FindLayer } from './Find'
 import { HardwarePage } from './Hardware'
-import { Home, signOf } from './Home'
+import { Home } from './Home'
 import { HttpsPage } from './Https'
 import { CronForm, JobForm, JobsPage } from './Jobs'
 import { KeysPage } from './Keys'
+import { arrive, launch, leave } from './launch'
 import { clearLayers, resetLayers, useLayers } from './layers'
 import { groundOf, useLook } from './theme'
 import { LookPage, WallpaperPage } from './Look'
 import { MonitorPageView } from './Monitor'
-import { move, onMoving, OUT, placeNow, whileMoving } from './move'
-import { forgetGone, Leaving, resetNav, useNav, type Page, type Spot, type Way } from './nav'
+import { move, onMoving, placeNow, whileMoving } from './move'
+import { forgetGone, Leaving, resetNav, startWith, useNav, type Page, type Way } from './nav'
 import { NetworkPage } from './Network'
 import { NewServicePage, NewVersion, ServiceSettings } from './NewService'
 import { OpenApps } from './OpenApps'
@@ -90,6 +91,8 @@ const keyAt = (app: AppId, at: number, page?: Page) => (page ? `${app}/${at}${pa
 export const topKey = (app: AppId) => { const pages = useNav.getState().stacks[app] ?? []; return keyAt(app, pages.length - 1, pages.at(-1)) }
 export const sectionOf = (key: string) => [...document.querySelectorAll<HTMLElement>('.stage > .page')].find((e) => e.dataset.key === key)
 
+startWith(launch)
+
 export function App() {
   const ready = useApp((s) => s.info !== null)
   const device = useApp((s) => s.device?.id)
@@ -105,51 +108,13 @@ export function App() {
   )
 }
 
-/** The cut of a page that lies over the thing it grows out of, small and with the same round corners. */
-function grown({ x, y, w, h }: Spot): Keyframe {
-  const s = w / innerWidth
-  return { transform: `translate(${x}px, ${y}px) scale(${s})`, clipPath: `inset(0px 0px ${Math.max(0, innerHeight - h / s)}px 0px round ${(Math.min(w, h) * 0.29) / s}px)` }
-}
-const WHOLE: Keyframe = { transform: 'none', clipPath: 'inset(0px 0px 0px 0px round 40px)' }
-const middle = (): Spot => ({ x: innerWidth * 0.28, y: innerHeight * 0.58, w: innerWidth * 0.44, h: innerWidth * 0.44 })
-
-/** Leads the page that comes and the one that goes to where the styles have them already. */
-function run(way: Way, app: AppId | null, left: AppId | null, now: HTMLElement | undefined, old: HTMLElement | undefined, from?: Spot): Promise<unknown>[] {
-  const face = document.querySelector('.home-face')
-  const wall = document.querySelector('.home-wall')
-  const away = (to: boolean, ms: number) => {
-    const [a, b] = [{ transform: 'none', opacity: 1 }, { transform: 'scale(.9)', opacity: 0 }]
-    const [c, d] = [{ transform: 'none' }, { transform: 'scale(1.1)' }]
-    return [move(face, to ? [a, b] : [b, a], ms), move(wall, to ? [c, d] : [d, c], ms)]
-  }
-  if (way === 'open' || way === 'switch') {
-    const sign = way === 'open' && !from && app ? signOf(app) : null
-    const spot = from ?? (sign && box(sign)) ?? middle()
-    return [
-      move(now, [grown(spot), WHOLE], 520), move(now, [{ opacity: 0 }, { opacity: 1, offset: 0.22 }, { opacity: 1 }], 520, 'linear'),
-      ...(sign ? [move(sign, [{ transform: 'none', opacity: 1 }, { transform: 'scale(1.7)', opacity: 0 }], 200, 'ease-out')] : []),
-      ...(way === 'open' ? away(true, 520) : []),
-    ]
-  }
-  if (way === 'home') {
-    const sign = left && signOf(left)
-    const spot = sign ? box(sign) : middle()
-    return [
-      move(old, [WHOLE, grown(spot)], 430), move(old, [{ opacity: 1 }, { opacity: 1, offset: 0.55 }, { opacity: 0, offset: 0.82 }, { opacity: 0 }], 430, 'linear'),
-      ...(sign ? [move(sign, [{ transform: 'scale(1.1)', opacity: 0 }, { transform: 'scale(1.1)', opacity: 0, offset: 0.5 }, { transform: 'scale(.94)', opacity: 1, offset: 0.82 }, { transform: 'none', opacity: 1 }], 560, 'ease-out')] : []),
-      ...away(false, 460),
-    ]
-  }
-  if (way === 'in') return [move(now, [{ transform: 'translateX(100%)', borderRadius: '40px' }, { transform: 'none', borderRadius: '0' }], 460), move(old, [{ transform: old ? placeNow(old) : 'none' }, { transform: 'translateX(-28%)' }], 460)]
-  if (way === 'out') return [move(now, [{ transform: 'translateX(-28%)' }, { transform: 'none' }], 400), move(old, [{ transform: old ? placeNow(old) : 'none', borderRadius: '40px' }, { transform: 'translateX(104%)', borderRadius: '40px' }], 400)]
+/** Leads the page that comes and the one that goes to where the styles have them already. Only whole layers move here, see launch.ts. */
+function run(way: Way, left: AppId | null, now: HTMLElement | undefined, old: HTMLElement | undefined): Promise<unknown>[] {
+  if (way === 'open' || way === 'switch') return [arrive(now)]
+  if (way === 'home') return [leave(old, left), move(document.querySelector('.home-face'), [{ transform: 'scale(.92)', opacity: 0 }, { transform: 'none', opacity: 1 }], 380)]
+  if (way === 'in') return [move(now, [{ transform: 'translateX(100%)' }, { transform: 'none' }], 380), move(old, [{ transform: old ? placeNow(old) : 'none' }, { transform: 'translateX(-28%)' }], 380)]
+  if (way === 'out') return [move(now, [{ transform: 'translateX(-28%)' }, { transform: 'none' }], 340), move(old, [{ transform: old ? placeNow(old) : 'none' }, { transform: 'translateX(102%)' }], 340)]
   return []
-}
-const box = (e: Element): Spot => { const { x, y, width: w, height: h } = e.getBoundingClientRect(); return { x, y, w, h } }
-
-/** What a page brings with it rises a little, one part after the other. */
-function rise(page: HTMLElement | undefined, delay: number) {
-  const parts = page?.querySelector('.scroll')?.children
-  return [...(parts ?? [])].slice(0, 8).map((c, i) => move(c, [{ transform: `translateY(${20 + i * 8}px)`, opacity: 0.35 }, { transform: 'none', opacity: 1 }], 440 + i * 30, OUT, delay))
 }
 
 /** Pages below the one you see stay as you left them, but ask the device for nothing. */
@@ -166,18 +131,13 @@ function Inside() {
     setLast({ n: step.n, key: now, app })
     setOld(last.key === now || step.way === 'cut' ? null : { key: last.key, app: last.app })
   }
-  const met = useRef(new Set<string>())
   const ran = useRef(step.n)
   useLayoutEffect(() => {
     if (ran.current === step.n) return
     ran.current = step.n
     if (step.way !== 'cut') clearLayers()
     const page = sectionOf(now)
-    const fresh = app !== null && !met.current.has(now)
-    met.current.add(now)
-    const all = run(step.way, app, old?.app ?? null, page, old ? sectionOf(old.key) : undefined, step.from)
-    if (fresh && step.way !== 'cut') all.push(...rise(page, step.way === 'in' ? 60 : 90))
-    void whileMoving(all).then(() => {
+    void whileMoving(run(step.way, old?.app ?? null, page, old ? sectionOf(old.key) : undefined)).then(() => {
       if (ran.current !== step.n) return
       setOld(null)
       forgetGone()
@@ -216,6 +176,7 @@ function Inside() {
           ))
         })}
       </main>
+      <div className="launch" aria-hidden="true" />
       <FindLayer />
       <QuickLayer />
       <OpenApps />

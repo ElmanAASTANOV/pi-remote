@@ -50,23 +50,23 @@ export function QuickLayer() {
   useBack(on, () => showQuick(false))
   useLayoutEffect(() => {
     let part = 0
-    const shut = () => -(panel.current!.offsetHeight + 20)
+    /** Out of sight, however high it grows meanwhile. */
+    const SHUT = 'translateY(calc(-100% - 20px))'
     const set = (to: number) => {
       part = to
-      layer.current!.style.visibility = to > 0 ? 'visible' : 'hidden'
-      panel.current!.style.transform = to === 1 ? 'none' : `translateY(${shut() * (1 - Math.min(1, to)) + Math.max(0, to - 1) * 90}px)`
+      scrim.current!.style.visibility = to > 0 ? 'visible' : 'hidden'
+      panel.current!.style.transform = to === 1 ? 'none' : to < 1 ? `translateY(calc((-100% - 20px) * ${1 - to}))` : `translateY(${(to - 1) * 90}px)`
       scrim.current!.style.opacity = String(Math.min(1, to))
     }
     set(0)
     pulls.quick = {
       set,
-      run(open, ms = 460) {
+      run(open, ms = 380) {
         const from = part
         const [was, seen] = [panel.current!.style.transform, scrim.current!.style.opacity]
         if (!open && !from) return
         set(open ? 1 : 0.0001)
-        const all = [move(panel.current, [{ transform: from ? was : `translateY(${shut()}px)` }, { transform: open ? 'none' : `translateY(${shut()}px)` }], ms, open ? SPRING : OUT), move(scrim.current, [{ opacity: from ? seen : 0 }, { opacity: open ? 1 : 0 }], ms * 0.7, 'ease')]
-        if (open && from < 0.3) panel.current!.querySelectorAll('.tile').forEach((t, i) => all.push(move(t, [{ transform: 'translateY(-34px) scale(.92)', opacity: 0 }, { transform: 'none', opacity: 1 }], 460, SPRING, 60 + i * 32)))
+        const all = [move(panel.current, [{ transform: from ? was : SHUT }, { transform: open ? 'none' : SHUT }], ms, open ? SPRING : OUT), move(scrim.current, [{ opacity: from ? seen : 0 }, { opacity: open ? 1 : 0 }], ms * 0.7, 'ease')]
         void whileMoving(all).then(() => { if (part < 0.01) set(0) })
       },
     }
@@ -75,6 +75,13 @@ export function QuickLayer() {
   // If all of it fits, there is nothing to scroll, and the finger may push it away from anywhere.
   const body = useRef<HTMLDivElement>(null)
   const [fits, setFits] = useState(true)
+  // The device is asked only once the panel stands, since each answer draws a part of it anew.
+  const [still, setStill] = useState(false)
+  useEffect(() => {
+    if (!on) return setStill(false)
+    const timer = setTimeout(() => setStill(true), 420)
+    return () => clearTimeout(timer)
+  }, [on])
   useEffect(() => {
     if (!on) return
     const b = body.current!
@@ -91,7 +98,7 @@ export function QuickLayer() {
   }
   const touch = {
     onPointerDown: (e: Touch) => { drag.current = { y: e.clientY, last: 0, at: performance.now(), v: 0, way: 0, on: false } },
-    onPointerMove: (e: Touch<HTMLDivElement>) => {
+    onPointerMove: (e: Touch<HTMLElement>) => {
       const d = drag.current
       if (!d) return
       const way = e.clientY - d.y
@@ -113,7 +120,7 @@ export function QuickLayer() {
   const address = info.network?.cards.find((c) => c.up && c.ipv4.length && c.kind !== 'other')?.ipv4[0]?.replace(/\/.*/, '')
   return (
     <div ref={layer} className="quick" inert={!on}>
-      <button ref={scrim} className="quick-shade" aria-label="Close" onClick={() => showQuick(false)} />
+      <button ref={scrim} className="quick-shade" aria-label="Close" onClick={() => showQuick(false)} {...touch} />
       <div ref={panel} className="quick-panel" role="dialog" aria-label="Control panel">
         <div ref={body} className={fits ? 'quick-body fits' : 'quick-body'} {...(fits && touch)}>
           <header {...(!fits && touch)}>
@@ -121,7 +128,7 @@ export function QuickLayer() {
             <IconButton icon="gear" label="Settings" className="round" onClick={() => openApp('settings')} />
             <IconButton icon="power" label="Restart or shut down" className="round" onClick={powerActions} />
           </header>
-          {on && <Read />}
+          {still && <Read />}
           <div className="tiles-grid"><Wifi /><Bluetooth /><Firewall /><Vpn /><Dark /><Every /></div>
           <p className="quick-hint">Tap to switch, hold for its page</p>
           <Who />
