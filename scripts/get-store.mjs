@@ -44,6 +44,8 @@ for (const file of apps.flatMap((a) => Object.values(a.files))) {
   if (!fits(bytes)) throw new Error(`${file.name} is not the one the list names`)
   fs.writeFileSync(at, bytes)
 }
+const names = apps.flatMap((a) => Object.values(a.files).map((f) => f.name))
+for (const old of fs.readdirSync(to)) if (/-[0-9a-f]{8}(\.tar\.gz)?$/.test(old) && !names.includes(old)) fs.rmSync(path.join(to, old))
 fs.writeFileSync(path.join(to, 'catalog.json'), catalog)
 fs.writeFileSync(path.join(to, 'store.pub'), key)
 console.log(`test/store has ${apps.map((a) => `${a.name} ${a.version}`).join(', ')}, from ${online ? 'GitHub' : near}`)

@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest'
 import { ALL } from './apps'
-import { FIRST, freePlace, groupOf, itemAt, join, mend, moveTo, PLACES, rename, split, takeOut, type Layout } from './places'
+import { FIRST, freePlace, groupOf, itemAt, join, mend, moveTo, PLACES, rename, settle, split, takeOut, type Layout } from './places'
 
 vi.hoisted(() => Object.assign(globalThis, { localStorage: { getItem: () => null, setItem: () => {} } }))
 
@@ -71,7 +71,9 @@ test('makes sense of what was kept', () => {
   const l = mend({ at: { files: 3, monitor: 3, chess: 1, web: 99, trash: 2, g0: 5, g1: 6, g7: 7 }, groups: { g0: { name: 'A', apps: ['trash', 'backup', 'chess'] }, g1: { name: 'B', apps: ['services', 'trash'] }, g7: 'no' } })
   sound(l)
   expect(l.at.files).toBe(3)
-  expect(l.groups).toEqual({ g0: { name: 'A', apps: ['trash', 'backup'] } })
+  // An app from the Store keeps its place until the device tells what it has.
+  expect(l.groups).toEqual({ g0: { name: 'A', apps: ['trash', 'backup', 'chess'] } })
+  expect(settle(l, {}, []).layout.groups).toEqual({ g0: { name: 'A', apps: ['trash', 'backup'] } })
   expect(l.at.services).toBe(6)
   for (const bad of [5, 'x', [], { at: 7 }, { at: { files: 'a' }, groups: 3 }]) sound(mend(bad))
 })
@@ -83,4 +85,26 @@ test('there is room for all apps and no more than that', () => {
   while (freePlace(l) !== null) l = { ...l, at: { ...l.at, [`g${90 + freePlace(l)!}`]: freePlace(l)! } }
   expect(moveTo(l, 'files', 0).at.files).toBe(0)
   expect(itemAt(l, 15)).toBe('terminal')
+})
+
+test('apps from the Store come, go and find their place again', () => {
+  const one = settle(FIRST, { tasks: 4 }, ['tasks', 'notes'])
+  sound(one.layout)
+  expect([one.layout.at.tasks, one.layout.at.notes]).toEqual([4, 0])
+  const moved = moveTo(one.layout, 'notes', 2)
+  const other = settle(moved, one.away, [])
+  expect(other.layout).toEqual(FIRST)
+  expect(settle(other.layout, other.away, ['notes', 'tasks']).layout).toEqual(moved)
+  // From a group it goes back into it, as long as there is one.
+  const inside = join(moved, 'notes', 'g0')!
+  const gone = settle(inside, {}, ['tasks'])
+  expect(settle(gone.layout, gone.away, ['tasks', 'notes']).layout.groups.g0!.apps).toEqual(['backup', 'trash', 'notes'])
+})
+
+test('more apps than places share one', () => {
+  const many = Array.from({ length: 9 }, (_, i) => `app-${i}`)
+  const { layout } = settle(FIRST, {}, many)
+  sound(layout)
+  for (const app of many) expect(layout.at[app] !== undefined || groupOf(layout, app) !== null, app).toBe(true)
+  expect(settle(layout, {}, many).layout).toEqual(layout)
 })

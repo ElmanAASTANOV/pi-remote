@@ -8,7 +8,7 @@ import { useServices } from '../../src/services'
 import { useApp } from '../../src/store'
 import { Icon, type IconName } from '../../src/ui/icons'
 import type { MonitorPage } from '../../src/monitor'
-import { ALL, APPS, AppSign, type AppId } from './apps'
+import { ALL, AppSign, fromStore, nameOf as nameOfApp, type AppId } from './apps'
 import { buzz } from './buzz'
 import { pulls, showFind, useLayers } from './layers'
 import { move, OUT, whileMoving } from './move'
@@ -32,7 +32,6 @@ const SETTINGS = [
   page('picture', 'violet', 'Wallpaper', 'The picture behind your apps', { is: 'wallpaper' }, 'background volcano harbour'),
   page('halfMoon', 'slate', 'Look and safety', 'Light or dark, and your fingerprint', { is: 'look' }, 'theme night'),
   page('download', 'green', 'App updates', 'New versions of Pi Remote', { is: 'updates' }, 'version github upgrade install'),
-  page('file', 'violet', 'Task file', 'Where your tasks are kept', { is: 'task-file' }, 'todo markdown board'),
   page('gear', 'slate', 'System services', 'What Linux runs by itself', { is: 'units' }, 'systemd units'),
   page('log', 'teal', 'Log of the system', 'All that the device wrote down', { is: 'logs', unit: '' }, 'journal errors messages'),
   page('lock', 'green', 'Secure addresses', 'https for your apps', { is: 'https' }, 'certificate tls'),
@@ -109,8 +108,8 @@ function Search({ on }: { on: boolean }) {
   const found = useFound(words)
   const order = useNav((s) => s.order)
   useEffect(() => { if (on) return () => { setText(''); input.current?.blur() } }, [on])
-  const fits = (app: AppId) => ` ${APPS[app].toLowerCase()}`.includes(` ${words.toLowerCase()}`)
-  const apps = words ? ALL.filter(fits).slice(0, 5) : [...new Set([...order, 'services', 'files', 'monitor', 'settings', 'web'] as AppId[])].slice(0, 5)
+  const fits = (app: AppId) => ` ${nameOfApp(app).toLowerCase()}`.includes(` ${words.toLowerCase()}`)
+  const apps = words ? [...ALL, ...fromStore()].filter(fits).slice(0, 5) : [...new Set([...order, 'services', 'files', 'monitor', 'settings', 'web'] as AppId[])].slice(0, 5)
   const go = (run: (from: Spot) => void) => (e: { currentTarget: Element }) => { const { x, y, width: w, height: h } = e.currentTarget.getBoundingClientRect(); buzz(6); run({ x, y, w, h }) }
   return (
     <>
@@ -119,7 +118,7 @@ function Search({ on }: { on: boolean }) {
         <IconButton icon="close" label="Close the search" className="round" onClick={() => (text ? setText('') : showFind(false))} />
       </form>
       <div className="find-body">
-        {apps.length > 0 && <div className="find-apps">{apps.map((app) => <button key={app} data-first onClick={go((from) => openApp(app, from))}><span className="sign"><AppSign app={app} /></span>{APPS[app]}</button>)}</div>}
+        {apps.length > 0 && <div className="find-apps">{apps.map((app) => <button key={app} data-first onClick={go((from) => openApp(app, from))}><span className="sign"><AppSign app={app} /></span>{nameOfApp(app)}</button>)}</div>}
         {found.map((g) => (
           <section key={g.name}><h2 className="head">{g.name}</h2>
             <div className="card list">{g.all.map((f) => <button key={f.key} data-first className="row" onClick={go(f.run)}>{f.lead}<span className="row-text"><b>{f.title}</b><small>{f.note}</small></span><Next /></button>)}</div>

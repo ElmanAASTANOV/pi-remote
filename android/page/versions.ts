@@ -159,7 +159,7 @@ export const notNow = () => { save({ wanted: 0 }); set({ allow: false }) }
 
 let timer: ReturnType<typeof setTimeout> | undefined
 /** Nothing is open that would be lost. */
-const isFree = () => { const s = useApp.getState(); return !s.tasksWait && !s.uploads.some(isActive) && !s.windows.some((w) => w.unsaved) && useShells.getState().all.length === 0 }
+const isFree = () => { const s = useApp.getState(); return !s.uploads.some(isActive) && ![...s.windows, ...s.leaving].some((w) => w.unsaved) && useShells.getState().all.length === 0 }
 function leftOrBack() {
   clearTimeout(timer)
   if (!document.hidden) return lookIfDue()

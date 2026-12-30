@@ -1,4 +1,5 @@
 /** Makes a service of files, step by step, and changes one that is there. */
+import { useUpdateOf } from '../../src/shop'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { backend, toSshError } from '../../src/backend'
 import { askToStart, openFor } from '../../src/firewall'
@@ -78,7 +79,8 @@ export function Setup({ draft: d, set, fixed = false, entries, needsFolder = fal
 /** The way from a visitor to the app and all its copies, with a port at each end. */
 function Ports({ draft: d, set, service, host }: { draft: Draft; set: (part: Partial<Draft>) => void; service: string; host: string }) {
   const { own, from, outside, wanted, answer, uses, many, missing, copies, names, led, direct, same } = useWayIn(d, service, host)
-  const { stoker, doing } = useServices()
+  const doing = useServices((s) => s.doing)
+  const newer = useUpdateOf('stoker')
   const { flue, settings, locked, doing: adding } = useFlue()
   const cores = useApp((s) => s.info!.cores) ?? 1
   const single = d.ports.split(/[\s,]+/).filter(Boolean).length === 1 && own > 0
@@ -108,7 +110,7 @@ function Ports({ draft: d, set, service, host }: { draft: Draft; set: (part: Par
       {missing && <div className="strip after-map"><p><b>{many ? 'Copies need Flue' : `Port ${from} needs Flue`}</b><small>{many ? 'It shares the visitors between them.' : 'A small web server that leads visitors to your app.'} About 3 MB of memory.</small></p><button type="button" className="soft" disabled={!!adding} onClick={() => void addFlue(80, 443, false)}>{adding ? <i className="spinner" /> : 'Add Flue'}</button></div>}
       {many && !missing && !locked && !front && <p className="strip caution"><Icon name="warning" size={22} /><span>On port {own} itself, visitors only meet the first copy. Fill in a port for visitors, so Flue can share them.</span></p>}
       {flue?.version && locked && <div className="strip after-map"><p>Your password shows which ports Flue passes on.</p><button type="button" className="soft" onClick={unlock}>Show</button></div>}
-      {typeof answer === 'string' && <p className="problem after-map">{answer}{stoker?.old && <TextButton busy={doing !== null} onClick={() => void installStoker()}>Update Stoker</TextButton>}</p>}
+      {typeof answer === 'string' && <p className="problem after-map">{answer}{newer && <TextButton busy={doing !== null} onClick={() => void installStoker()}>Update Stoker</TextButton>}</p>}
       {uses?.map((u) => <p key={u.port} className="problem after-map" role="alert">Port {u.port} is used by {holderOf(u)}.{u.free && <button type="button" className="soft" onClick={() => set(movePort(d, u.port, u.free!))}>Use {u.free}</button>}</p>)}
       {[...names].map(([name, { url }]) => <button key={name} type="button" className="row url" onClick={() => copy(url, 'Address copied')}><Icon name={url.startsWith('https') ? 'lock' : 'network'} size={20} /><span className="row-text"><b>{url.replace(/^https?:\/\//, '')}</b></span><Icon name="copy" size={20} /></button>)}
       {outside > 0 && outside < 65536 && (from > 0 || !names.size) && <button type="button" className="row url" onClick={() => copy(webAddress(outside), 'Address copied')}><Icon name="network" size={20} /><span className="row-text"><b>{webAddress(outside).replace('http://', '')}</b>{many && direct && <small>Only the first copy</small>}</span><Icon name="copy" size={20} /></button>}

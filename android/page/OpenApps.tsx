@@ -2,7 +2,7 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent as Touch } from 'react'
 import { flushSync } from 'react-dom'
 import { ask, tell, useApp } from '../../src/store'
-import { APPS, AppSign, type AppId } from './apps'
+import { nameOf, AppSign, type AppId } from './apps'
 import { sectionOf, topKey } from './App'
 import { buzz } from './buzz'
 import { useLayers } from './layers'
@@ -20,6 +20,13 @@ function pictureOf(app: AppId): HTMLElement | null {
   copy.removeAttribute('style')
   copy.removeAttribute('data-key')
   copy.removeAttribute('hidden')
+  // A frame would load once more. Its sign says enough.
+  for (const f of copy.querySelectorAll('iframe')) {
+    const sign = document.createElement('span')
+    sign.className = 'open-sign'
+    sign.append(...[...document.querySelectorAll(`.open-app[data-app="${app}"] h2 .app-sign, .open-app[data-app="${app}"] h2 .app-icon`)].slice(0, 1).map((e) => e.cloneNode(true)))
+    f.replaceWith(sign)
+  }
   copy.querySelectorAll('[id]').forEach((e) => { if (!(e instanceof SVGElement)) e.removeAttribute('id') })
   return copy
 }
@@ -115,7 +122,7 @@ function Cards() {
     const unsaved = (useNav.getState().stacks[app] ?? []).some((p) => p.is === 'editor' && windows.some((w) => w.unsaved && w.path === p.path))
     if (!unsaved) return void go()
     slideTo(at.current)
-    ask({ title: 'A text is not saved', text: `If you end ${APPS[app]} now, you lose your changes in it.`, answers: [{ label: 'Discard them', run: () => void go() }, { label: 'Go back' }] })
+    ask({ title: 'A text is not saved', text: `If you end ${nameOf(app)} now, you lose your changes in it.`, answers: [{ label: 'Discard them', run: () => void go() }, { label: 'Go back' }] })
   }
   const touch = {
     onPointerDown: (e: Touch<HTMLDivElement>) => {
@@ -164,8 +171,8 @@ function Cards() {
     }}>
       {order.map((app, i) => (
         <section key={app} className="open-app" data-app={app}>
-          <h2><AppSign app={app} />{APPS[app]}</h2>
-          <button className="open-picture-button" aria-label={`Show ${APPS[app]}. Swipe up to end it`} onClick={() => { if (!used.current) void pick(i) }}><span className="open-picture" inert /></button>
+          <h2><AppSign app={app} />{nameOf(app)}</h2>
+          <button className="open-picture-button" aria-label={`Show ${nameOf(app)}. Swipe up to end it`} onClick={() => { if (!used.current) void pick(i) }}><span className="open-picture" inert /></button>
         </section>
       ))}
       {!order.length && <p className="open-none">No app is open</p>}

@@ -5,8 +5,9 @@
  */
 import { useEffect, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
+import { launchApp } from '../../src/shop'
 import { tell } from '../../src/store'
-import { APPS, isApp, type AppId } from './apps'
+import { isApp, isReady, nameOf, type AppId } from './apps'
 import { buzz } from './buzz'
 import { pulls, showFind, showQuick, useLayers } from './layers'
 import { move, SPRING, underFinger } from './move'
@@ -27,7 +28,7 @@ export function putTogether(app: AppId, onto: Item) {
   const sign = document.querySelector(`.home [data-item="${Object.keys(next.groups).find((id) => next.groups[id as 'g0'] === g)}"] .sign`)
   void move(sign, [{ transform: 'scale(1.3)' }, { transform: 'none' }], 520, SPRING)
   buzz(14)
-  tell({ text: `${APPS[app]} is in ${g!.name}.` })
+  tell({ text: `${nameOf(app)} is in ${g!.name}.` })
 }
 
 /** A tap on an app, on a group, or on the one that another shall go to. */
@@ -40,7 +41,7 @@ function tap(item: Item) {
   }
   buzz(6)
   if (isGroup(item)) return useLayers.setState({ group: item })
-  if (isApp(item)) openApp(item)
+  if (isApp(item)) isReady(item) ? openApp(item) : launchApp(item)
 }
 
 interface Hand { item: Item; e: HTMLElement; dx: number; dy: number; over: Item | null; place: number | null; places: { n: number; x: number; y: number }[]; x: number; y: number }

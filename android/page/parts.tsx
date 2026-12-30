@@ -223,14 +223,14 @@ export function Sheet({ children, onClose, label, role = 'dialog', solid = false
 }
 
 export interface Action { label: string; icon: IconName; run: () => void; note?: string; bad?: boolean; disabled?: boolean }
-interface Actions { title: string; note?: string; lead?: ReactNode; items: (Action | null)[] }
+interface Actions { title: string; note?: string; lead?: ReactNode; items: (Action | null)[]; /** Runs when it goes away, after what was chosen. */ onClose?: () => void }
 const useActions = create<{ shown: Actions | null }>(() => ({ shown: null }))
 /** What a desktop puts into a menu. Null draws a line. */
 export const showActions = (shown: Actions) => useActions.setState({ shown })
 
 export function ActionSheet() {
   const shown = useActions((s) => s.shown)
-  const close = () => useActions.setState({ shown: null })
+  const close = () => { useActions.setState({ shown: null }); if (shown?.onClose) setTimeout(shown.onClose) }
   if (!shown) return null
   return (
     <Sheet label={shown.title} onClose={close}>

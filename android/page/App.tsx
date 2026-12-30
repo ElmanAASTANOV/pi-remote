@@ -3,7 +3,8 @@ import { flushSync } from 'react-dom'
 import { useCovered } from '../../src/living'
 import { useApp } from '../../src/store'
 import { useWallpaper } from '../../src/wallpaper'
-import { ALL, type AppId } from './apps'
+import { AppPage, frameSaved, useFrames } from './AppPage'
+import { ALL, isOurs, type AppId } from './apps'
 import { AboutPage } from './About'
 import { BackupFolder, BackupPage } from './Backup'
 import { BluetoothPage } from './Bluetooth'
@@ -40,7 +41,8 @@ import { Notes, Sheets } from './Sheets'
 import { SitePage } from './Site'
 import { PersonPage, SshPage, UsersPage } from './Ssh'
 import { DiskPage, StoragePage } from './Storage'
-import { TaskFilePage, TasksPage } from './Tasks'
+import { PickLayer } from './Pick'
+import { StoreAppPage, StoreHome } from './Store'
 import { TerminalPage } from './Terminal'
 import { TimePage, ZonesPage } from './Time'
 import { TrashPage } from './Trash'
@@ -89,15 +91,15 @@ function show(page: Page): ReactNode {
     case 'look': return <LookPage />
     case 'wallpaper': return <WallpaperPage />
     case 'updates': return <UpdatesPage />
-    case 'task-file': return <TaskFilePage />
+    case 'store-app': return <StoreAppPage id={page.id} />
     case 'new-service': return <NewServicePage />
     case 'service-settings': return <ServiceSettings name={page.name} />
     case 'new-version': return <NewVersion name={page.name} />
     case 'editor': return <EditorPage path={page.path} as={page.as} />
   }
 }
-const FIRST: Record<Exclude<AppId, 'terminal'>, () => ReactNode> = {
-  files: FilesHome, monitor: MonitorHome, services: ServicesHome, settings: SettingsHome, web: WebPage, schedule: JobsPage, backup: BackupPage, trash: TrashPage, tasks: TasksPage, names: NamesPage, logs: LogsHome,
+const FIRST: Record<string, () => ReactNode> = {
+  files: FilesHome, monitor: MonitorHome, services: ServicesHome, settings: SettingsHome, web: WebPage, schedule: JobsPage, backup: BackupPage, trash: TrashPage, store: StoreHome, names: NamesPage, logs: LogsHome,
 }
 const keyOf = (p: Page) => (p.is === 'file' ? `${p.folder}/${p.entry.name}` : Object.values(p).join(':'))
 const keyAt = (app: AppId, at: number, page?: Page) => (page ? `${app}/${at}${page.is}${keyOf(page)}` : `${app}/`)
@@ -125,6 +127,7 @@ export function App() {
 /** Pages below the one you see stay as you left them, but ask the device for nothing. */
 function Inside() {
   const { app, stacks, order, step, gone } = useNav()
+  const frames = useFrames((s) => s.all)
   const wall = useWallpaper((s) => s.id)
   const dark = useLook((s) => s.dark)
   const over = useLayers((s) => s.quick || s.find || s.recents)
@@ -166,13 +169,17 @@ function Inside() {
     <div className="inside">
       <Home active={app === null} />
       <main className="stage" data-way={step.way}>
-        {ALL.map((id) => {
+        {frames.map(({ id, as, leaves }) => {
+          const key = leaves ? '' : keyAt(id, -1)
+          return <section key={`${id}/${as ?? ''}`} data-key={key} className="page" style={{ zIndex: place(key) }} hidden={!seen(key)} inert={key !== now}><AppPage id={id} as={as} active={key === now} leaves={leaves} onSaved={() => frameSaved(id, as)} /></section>
+        })}
+        {[...ALL, ...order.filter((id) => !isOurs(id))].map((id) => {
           if (!order.includes(id)) return null
           const key = keyAt(id, -1)
           if (id === 'terminal') return <section key={key} data-key={key} className="page" style={{ zIndex: place(key) }} hidden={!seen(key)}><TerminalPage active={app === id} /></section>
           const First = FIRST[id]
           const pages = [
-            { key, node: <IsFirst value={true}><First /></IsFirst>, left: false },
+            ...(First ? [{ key, node: <IsFirst value={true}><First /></IsFirst>, left: false }] : []),
             ...(stacks[id] ?? []).map((p, i) => ({ key: keyAt(id, i, p), node: show(p), left: false })),
             ...(gone?.app === id ? [{ key: keyAt(id, gone.at, gone.page), node: show(gone.page), left: true }] : []),
           ]
@@ -188,6 +195,7 @@ function Inside() {
       <FindLayer />
       <QuickLayer />
       <OpenApps />
+      <PickLayer />
     </div>
   )
 }

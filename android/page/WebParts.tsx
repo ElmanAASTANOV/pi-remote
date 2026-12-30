@@ -1,4 +1,5 @@
 /** What the pages about web addresses share: the cards that show which address opens what, and the signs in them. */
+import { useUpdateOf } from '../../src/shop'
 import { useEffect, type ReactNode } from 'react'
 import { useMonitor } from '../../src/monitor'
 import { gapsIn, leaveFlue, openFlue, updateFlue, useFlue } from '../../src/flue'
@@ -36,9 +37,10 @@ export function useFlueLive(mayPause = false) {
 /** Stays until the new version is on the device. */
 export function UpdateStrip() {
   const { flue, doing } = useFlue()
-  if (!flue?.version || !flue.old) return null
+  const newer = useUpdateOf('flue')
+  if (!flue?.version || !newer) return null
   if (doing) return <p className="strip" role="status"><i className="spinner" /><span>{doing.step}…</span></p>
-  return <div className="strip"><p><b>Flue {flue.newest} is here</b><small>This device has {flue.version}. Nobody notices the change.</small></p><button className="soft" onClick={() => void updateFlue()}>Update</button></div>
+  return <div className="strip"><p><b>Flue {newer.version} is here</b><small>This device has {flue.version}. Nobody notices the change.</small></p><button className="soft" onClick={() => void updateFlue()}>Update</button></div>
 }
 
 /** What the firewall should do about Flue. With `only`, it looks just at those ports. */

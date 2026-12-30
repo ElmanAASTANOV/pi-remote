@@ -1,4 +1,5 @@
 /** Addresses with https for your apps, over Tailscale, and the certificates on the device. */
+import { useUpdateOf } from '../../src/shop'
 import { useEffect, useRef, useState } from 'react'
 import { addCertificate, askToRemoveCertificate, dayOf, guideAt, knowsFlue, loadExtras, loadFlue, lockOf, openSite, readCertificate, saveHomeCertificate, setLock, SOON, unlock, useFlue, type GivenCertificate } from '../../src/flue'
 import { loadHttps, openPage, renew, setHttps, useHttps } from '../../src/https'
@@ -23,6 +24,7 @@ export function HttpsPage() {
   const [adding, setAdding] = useState(false)
   const [giving, setGiving] = useState(false)
   const flue = useFlue()
+  const old = useUpdateOf('flue')
   const running = useApps()
   const pace = useReading('certs', loadHttps)
   // The apps come from Stoker. If it is not there, the list stays empty.
@@ -58,7 +60,7 @@ export function HttpsPage() {
             </section>
             <AtHome f={flue.settings} sites={sites} />
             {flue.settings && locked.length > 0 && <WallHints f={flue.settings} apps={running} only={[flue.settings.https]} />}
-            {locked.some((s) => s.certificate === 'home') && <Trust old={!!flue.flue?.old} />}
+            {locked.some((s) => s.certificate === 'home') && <Trust old={!!old} />}
             {ask && <div className="strip"><p><b>Tailscale wants your yes first.</b> Allow https for your network on its page, then try {ask.title} again.</p><span><button className="soft" onClick={() => openPage(ask.link)}>Open the page</button><button className="soft" disabled={busy.has(ask.port)} onClick={() => void setHttps(ask.title, ask.port, true)}>Try again</button></span></div>}
             {facts.name && (
               <Group title="At home and away" note="For your own devices in Tailscale. They never warn." action={<TextButton onClick={() => setAdding(true)}>Add</TextButton>}>

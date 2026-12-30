@@ -25,7 +25,7 @@ function useUnsaved(path: string, as: string | null, unsaved: boolean) {
 // Once its page is gone, nothing is left to lose.
 useNav.subscribe(({ stacks }) => {
   const { windows } = useApp.getState()
-  const kept = windows.filter((w) => w.id >= 0 || Object.values(stacks).some((pages) => pages.some((p) => p.is === 'editor' && p.path === w.path)))
+  const kept = windows.filter((w) => w.id >= 0 || Object.values(stacks).some((pages) => pages?.some((p) => p.is === 'editor' && p.path === w.path)))
   if (kept.length < windows.length) useApp.setState({ windows: kept })
 })
 
