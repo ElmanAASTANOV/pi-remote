@@ -66,7 +66,7 @@ export function StoreAppPage({ id }: { id: string }) {
         <div className="shop-head"><span className="shop-sign"><StoreIcon id={id} icon={app.icon} plain /></span><p>{app.about}</p></div>
         {coming?.state === 'failed' && <p className="problem" role="alert">{coming.says}</p>}
         <Do app={app} wide />
-        <Group title="What it may do"><ul className="card shop-list">{rightsOf(app).map((r) => <li key={r}>{r}</li>)}{app.type === 'window' && <li>It has no network of its own and reaches nothing else</li>}</ul></Group>
+        <Group title="What it may do"><ul className="card shop-list">{rightsOf(app).map((r) => <li key={r}>{r}</li>)}</ul>{app.type === 'window' && <p className="footnote">It has no network of its own and reaches nothing else on your device.</p>}</Group>
         {!!app.changes?.length && <Group title={`New in ${app.version}`}><ul className="card shop-list">{app.changes.map((c) => <li key={c}>{c}</li>)}</ul></Group>}
         <Group title="Facts"><div className="card"><Facts facts={[['On your device', has ?? 'Not yet'], ['Newest', app.version], ['Size', size && bytes(size)], ['Needs', app.needs.map((n) => list?.find((a) => a.id === n)?.name ?? n).join(', ')]]} /></div></Group>
         {has && <button className="text-button bad" onClick={() => askToDelete(id)}>Delete from the device</button>}
