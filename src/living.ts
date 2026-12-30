@@ -69,6 +69,9 @@ export const covers = (windows: Pick<Win, 'minimized' | 'zoomed' | 'half'>[]) =>
  */
 export const useCovered = create<{ covered: boolean; still: boolean; rests: boolean }>(() => ({ covered: false, still: false, rests: false }))
 
+/** What a picture that rests shows, for an app that knows it already. It asks the device for nothing. */
+export const useSeen = create<{ seen: { levels: Levels; degrees: number | null } | null }>(() => ({ seen: null }))
+
 // ---- what the device says
 
 const EVERY = 5
@@ -209,6 +212,12 @@ export function bringToLife(svg: SVGSVGElement, paces: Paces, onDegrees?: OnDegr
     onDegrees?.(svg, now.samples.at(-1)!.temperature)
   }
   const end = () => { stop?.(); stop = following = null; ending = undefined }
+  let shown: ReturnType<typeof useSeen.getState>['seen'] = null
+  const look = () => {
+    const seen = useCovered.getState().rests && device ? useSeen.getState().seen : null
+    if (seen && seen !== shown) { moves.aim(seen.levels, true); onDegrees?.(svg, seen.degrees) }
+    shown = seen
+  }
   const check = () => {
     const app = useApp.getState()
     const monitor = useMonitor.getState()
@@ -230,9 +239,10 @@ export function bringToLife(svg: SVGSVGElement, paces: Paces, onDegrees?: OnDegr
     if (covered && following) ending ??= setTimeout(end, SOON)
     else { clearTimeout(ending); ending = undefined }
     if (here && !rests && monitor.live && monitor.now) hear(monitor.now)
+    look()
   }
   check()
-  const ends = [useApp.subscribe(check), useMonitor.subscribe(check), useCovered.subscribe(check)]
+  const ends = [useApp.subscribe(check), useMonitor.subscribe(check), useCovered.subscribe(check), useSeen.subscribe(look)]
   const listen = (on: EventTarget, name: string) => { on.addEventListener(name, check); ends.push(() => on.removeEventListener(name, check)) }
   listen(document, 'visibilitychange'); listen(window, 'focus'); listen(window, 'blur'); listen(calm, 'change')
   return () => {

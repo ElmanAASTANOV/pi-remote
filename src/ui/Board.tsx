@@ -237,32 +237,46 @@ const Chipset = () => (
   <g><Block className="mb-socket" x={190} y={190} w={160} d={160} h={8} />{many(8, (i) => <Block key={i} className="mb-fin" x={200} y={200 + i * 18} z={8} w={140} d={8} h={42} />)}</g>
 )
 
+const [MIDDLE_X, MIDDLE_Y] = at(-70, -70)
+type Named = { id: (name: string) => string }
+/** The colours, the board, and thin lines all over it. */
+const Ground = ({ id }: Named) => <>
+  <defs>
+    <radialGradient id={id('board')} gradientUnits="userSpaceOnUse" cx={MIDDLE_X} cy={MIDDLE_Y} r="1000"><stop offset="0" className="mb-board1" /><stop offset=".55" className="mb-board2" /><stop offset="1" className="mb-board3" /></radialGradient>
+    <radialGradient id={id('hot')}><stop offset="0" stopColor="#ff5a26" stopOpacity=".95" /><stop offset=".45" stopColor="#ff7a2e" stopOpacity=".5" /><stop offset="1" stopColor="#ff7a2e" stopOpacity="0" /></radialGradient>
+    <radialGradient id={id('alarm')}><stop offset=".3" stopColor="#ff3222" stopOpacity=".9" /><stop offset="1" stopColor="#ff3222" stopOpacity="0" /></radialGradient>
+  </defs>
+  <rect x="-2000" y="-1500" width="5600" height="4000" fill={`url(#${id('board')})`} />
+  <path className="mb-idle" d={IDLE.flatMap(({ way, count }) => many(count, (i) => line(way, i * 10))).join('')} />
+  <path className="mb-via" d={IDLE.flatMap(({ way, count }) => many(count, (i) => beside(way, i * 10)).flatMap((w) => [w[0]!, w[3]!]).map(([x, y]) => { const [px, py] = at(x, y); return `M${fixed(px - 4.6)} ${fixed(py)}a4.6 2.7 0 0 1 9.2 0 4.6 2.7 0 0 1-9.2 0` })).join('')} />
+</>
+const Warmth = ({ id }: Named) => <>
+  <ellipse className="mb-hot" cx={MIDDLE_X} cy={MIDDLE_Y} rx="430" ry="250" fill={`url(#${id('hot')})`} />
+  <g className="mb-alarm"><ellipse className="mb-pulse" cx={MIDDLE_X} cy={MIDDLE_Y} rx="330" ry="192" fill={`url(#${id('alarm')})`} /></g>
+</>
+const Grain = ({ x, y, wide }: { x: number; y: number; wide: boolean }) => (
+  <g><Block className="mb-solder" x={x} y={y} w={wide ? 26 : 13} d={wide ? 13 : 26} h={4} /><Block className="mb-grain" x={x + (wide ? 5 : 0)} y={y + (wide ? 0 : 5)} w={wide ? 16 : 13} d={wide ? 13 : 16} h={7} /></g>
+)
+const Coils = () => (
+  <g className="mb-coils">{[-300, -248, -196, -144].map((y) => <Block key={y} className="mb-coil" x={-282} y={y} w={38} d={38} h={24} />)}{[-230, -178].map((x) => <Block key={x} className="mb-coil" x={x} y={-282} w={38} d={38} h={24} />)}</g>
+)
+
 const Drawing = memo(function Drawing({ small, disk, net }: { small: boolean; disk: DiskShape; net: Cable }) {
   const id = (name: string) => `mb-${name}${small ? '-small' : ''}`
-  const paint = (name: string) => `url(#${id(name)})`
-  const [cx, cy] = at(-70, -70)
   return <>
-    <defs>
-      <radialGradient id={id('board')} gradientUnits="userSpaceOnUse" cx={cx} cy={cy} r="1000"><stop offset="0" className="mb-board1" /><stop offset=".55" className="mb-board2" /><stop offset="1" className="mb-board3" /></radialGradient>
-      <radialGradient id={id('hot')}><stop offset="0" stopColor="#ff5a26" stopOpacity=".95" /><stop offset=".45" stopColor="#ff7a2e" stopOpacity=".5" /><stop offset="1" stopColor="#ff7a2e" stopOpacity="0" /></radialGradient>
-      <radialGradient id={id('alarm')}><stop offset=".3" stopColor="#ff3222" stopOpacity=".9" /><stop offset="1" stopColor="#ff3222" stopOpacity="0" /></radialGradient>
-    </defs>
-    <rect x="-2000" y="-1500" width="5600" height="4000" fill={paint('board')} />
-    <path className="mb-idle" d={IDLE.flatMap(({ way, count }) => many(count, (i) => line(way, i * 10))).join('')} />
-    <path className="mb-via" d={IDLE.flatMap(({ way, count }) => many(count, (i) => beside(way, i * 10)).flatMap((w) => [w[0]!, w[3]!]).map(([x, y]) => { const [px, py] = at(x, y); return `M${fixed(px - 4.6)} ${fixed(py)}a4.6 2.7 0 0 1 9.2 0 4.6 2.7 0 0 1-9.2 0` })).join('')} />
+    <Ground id={id} />
     <path className="mb-print" d={[[-206, -206, 272, 272], [-160, -545, 400, 236], [262, -4, 466, 68], [-602, -22, 246, 244], [180, 180, 180, 180], [-134, 356, 268, 346]].map(([x, y, w, d]) => face([x!, y!, 0], [x! + w!, y!, 0], [x! + w!, y! + d!, 0], [x!, y! + d!, 0])).join('')} />
-    <ellipse className="mb-hot" cx={cx} cy={cy} rx="430" ry="250" fill={paint('hot')} />
-    <g className="mb-alarm"><ellipse className="mb-pulse" cx={cx} cy={cy} rx="330" ry="192" fill={paint('alarm')} /></g>
+    <Warmth id={id} />
 
     <Lines way={[[-70, -190], [-70, -335]]} lanes={[{ of: 'cpu', count: 6 }, { of: 'cpu', count: 6, back: true }]} />
     <Lines way={[[50, -76], [96, -76], [204, 32], [284, 32]]} lanes={[{ of: 'gpu', count: 3 }, { of: 'gpu', count: 3, back: true }]} />
     <Lines way={[[-90, 50], [-90, 190], [0, 280], [0, 380]]} lanes={[{ of: 'write', count: 4 }, { of: 'read', count: 4, back: true }]} />
     <Lines way={[[-190, -40], [-250, -40], [-330, 40], [-372, 40]]} lanes={[{ of: 'up', count: 4 }, { of: 'down', count: 4, back: true }]} />
 
-    {SMALL.filter(free).sort((a, b) => a[0] + a[1] - b[0] - b[1]).map(([x, y, wide]) => <g key={x}><Block className="mb-solder" x={x} y={y} w={wide ? 26 : 13} d={wide ? 13 : 26} h={4} /><Block className="mb-grain" x={x + (wide ? 5 : 0)} y={y + (wide ? 0 : 5)} w={wide ? 16 : 13} d={wide ? 13 : 16} h={7} /></g>)}
+    {SMALL.filter(free).sort((a, b) => a[0] + a[1] - b[0] - b[1]).map(([x, y, wide]) => <Grain key={x} x={x} y={y} wide={wide} />)}
     {[[-400, -400], [-290, -480], [-470, -180]].map(([x, y]) => <Can key={x} className="mb-can" x={x!} y={y!} r={19} h={38} />)}
     <Memory />
-    <g className="mb-coils">{[-300, -248, -196, -144].map((y) => <Block key={y} className="mb-coil" x={-282} y={y} w={38} d={38} h={24} />)}{[-230, -178].map((x) => <Block key={x} className="mb-coil" x={x} y={-282} w={38} d={38} h={24} />)}</g>
+    <Coils />
     <Processor small={small} />
     <Network kind={net} />
     <Block className="mb-slot" x={380} y={-300} w={64} d={190} h={34} /><Lying x={380} y={-300} z={34}><path className="mb-holes" d={many(20, (i) => `M${9 + (i % 2) * 26} ${8 + Math.floor(i / 2) * 18}h18v12h-18z`).join('')} /></Lying>
@@ -275,8 +289,43 @@ const Drawing = memo(function Drawing({ small, disk, net }: { small: boolean; di
   </>
 })
 
+// ---- for a phone: the parts come closer to each other, above and below the processor
+
+/** How far each part moves on the board, in its own directions. */
+const MOVED = { memory: [-210, -60], net: [0, -219], disk: [130, -89], gpu: [80, 230], chipset: [230, 300] } as const
+const shift = ([x, y]: readonly [number, number]) => `translate(${fixed((x - y) * COS)} ${fixed((x + y) / 2)})`
+const HIGH_TAKEN = [[-230, -230, 300, 300], [-380, -600, 440, 250], [-620, -250, 280, 280], [-20, 260, 290, 370], [330, 220, 480, 130], [410, 480, 190, 190], [-320, -340, 220, 260], [-320, -120, 160, 200], [-90, 30, 280, 280], [30, -50, 380, 370], [-160, -390, 180, 220], [-310, 240, 120, 120]]
+const freeHigh = ([x, y]: readonly [number, number, boolean]) => !HIGH_TAKEN.some(([a, b, w, d]) => x > a! - 24 && x < a! + w! + 10 && y > b! - 24 && y < b! + d! + 10)
+
+const Tall = memo(function Tall({ small, disk, net }: { small: boolean; disk: DiskShape; net: Cable }) {
+  const id = (name: string) => `mb-${name}${small ? '-small' : ''}`
+  const print = (x: number, y: number, w: number, d: number) => <path className="mb-print" d={face([x, y, 0], [x + w, y, 0], [x + w, y + d, 0], [x, y + d, 0])} />
+  return <>
+    <Ground id={id} />
+    {print(-206, -206, 272, 272)}
+    <Warmth id={id} />
+    <Lines way={[[-70, -190], [-70, -395]]} lanes={[{ of: 'cpu', count: 6 }, { of: 'cpu', count: 6, back: true }]} />
+    <Lines way={[[50, 8], [76, 8], [330, 262], [364, 262]]} lanes={[{ of: 'gpu', count: 3 }, { of: 'gpu', count: 3, back: true }]} />
+    <Lines way={[[-20, 50], [-20, 85], [130, 235], [130, 291]]} lanes={[{ of: 'write', count: 4 }, { of: 'read', count: 4, back: true }]} />
+    <Lines way={[[-190, 0], [-290, 0], [-350, -60], [-372, -60]]} lanes={[{ of: 'up', count: 4 }, { of: 'down', count: 4, back: true }]} />
+    {SMALL.filter(freeHigh).sort((a, b) => a[0] + a[1] - b[0] - b[1]).map(([x, y, wide]) => <Grain key={x} x={x} y={y} wide={wide} />)}
+    <Can className="mb-can" x={-560} y={-420} r={19} h={38} /><Can className="mb-can" x={-520} y={-470} r={19} h={38} />
+    <g transform={shift(MOVED.memory)}>{print(-160, -545, 400, 236)}<Memory /></g>
+    <Coils />
+    <Processor small={small} />
+    <g transform={shift(MOVED.net)}>{print(-602, -22, 246, 244)}<Network kind={net} /></g>
+    {[[180, -200], [180, -150]].map(([x, y]) => <Can key={y} className="mb-can" x={x!} y={y!} r={16} h={34} />)}
+    <g transform={shift(MOVED.gpu)}>{print(262, -4, 466, 68)}<Graphics /></g>
+    <Can className="mb-coin" x={-250} y={300} r={46} h={9} />
+    <g transform={shift(MOVED.disk)}>{print(-134, 356, 268, 346)}<Storage kind={disk} /></g>
+    <g transform={shift(MOVED.chipset)}>{print(180, 180, 180, 180)}<Chipset /></g>
+    {[[120, 660], [170, 700], [640, 420]].map(([x, y]) => <Can key={x} className="mb-can" x={x!} y={y!} r={17} h={36} />)}
+  </>
+})
+
 /** All parts, with room for the menu bar above and the Dock below. */
 const WHOLE = '30 -18 1450 958'
+const HIGH = '312 -460 976 2126'
 const SHAPE: Record<string, DiskShape> = { card: 'card', nvme: 'nvme', hdd: 'hdd' }
 
 export function Board(props: LivingProps) {
@@ -285,5 +334,5 @@ export function Board(props: LivingProps) {
   const main = info?.disks.find((d) => d.parts.some((p) => p.mount === '/')) ?? info?.disks[0]
   const disk = main ? (SHAPE[main.kind] ?? 'ssd') : 'card'
   const net = info?.network?.cards.some((c) => c.kind === 'cable' && c.up && c.ipv4.length) ? 'cable' : 'wifi'
-  return <Living key={`${disk} ${net}`} name="motherboard" paces={PACES} whole={WHOLE} onDegrees={showDegrees} {...props}><Drawing small={!!props.small} disk={disk} net={net} /></Living>
+  return <Living key={`${disk} ${net}`} name="motherboard" paces={PACES} whole={WHOLE} high={HIGH} onDegrees={showDegrees} {...props}>{props.tall ? <Tall small={!!props.small} disk={disk} net={net} /> : <Drawing small={!!props.small} disk={disk} net={net} />}</Living>
 }

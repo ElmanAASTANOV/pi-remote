@@ -81,3 +81,6 @@
 
 /* Things in the air can't stand still. */
 @media (prefers-reduced-motion: reduce) { .volcano :is(.vo-leaves, .vo-gust, .vo-sparks) { opacity: 0; } }
+
+/* The tall drawing has its lake elsewhere. It shrinks towards the dam as well. */
+.tall .vo-lake { transform-origin: 390px 1090px; }

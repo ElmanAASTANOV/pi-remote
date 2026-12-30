@@ -85,40 +85,31 @@ const SPRAY = 'M-64 40C-72 6-92-14-84-40-78-60-60-58-56-48-64-84-44-108-30-98-34
 /** One wave after the other. It goes on left and right, so it can move by its own length. */
 const swell = (y: number, high: number, long: number) => `M${-long} ${y}${many(Math.ceil(1600 / long) + 2, () => `q${long / 4} ${-high * 2} ${long / 2} 0t${long / 2} 0`).join('')}V1300H${-long}z`
 
-const Drawing = memo(function Drawing({ small }: { small: boolean }) {
-  const id = (name: string) => `ha-${name}${small ? '-small' : ''}`
+const Paints = ({ id }: { id: (name: string) => string }) => (
+  <defs>
+    <linearGradient id={id('sky')} x1="0" y1="0" x2="0" y2="1"><stop offset=".08" className="sky-top" /><stop offset=".36" className="sky-mid" /><stop offset=".56" className="sky-low" /></linearGradient>
+    <linearGradient id={id('storm')} x1="0" y1="0" x2="0" y2="1"><stop offset="0" className="ha-storm1" /><stop offset=".56" className="ha-storm2" /></linearGradient>
+    <linearGradient id={id('sea')} x1="0" y1="0" x2="0" y2="1"><stop offset="0" className="ha-sea1" /><stop offset=".6" className="ha-sea2" /></linearGradient>
+    <linearGradient id={id('front')} x1="0" y1="0" x2="0" y2="1"><stop offset="0" className="ha-sea2" /><stop offset=".35" className="ha-sea3" /></linearGradient>
+    <linearGradient id={id('tower')}><stop offset="0" className="ha-tower1" /><stop offset=".4" className="ha-tower2" /><stop offset="1" className="ha-tower3" /></linearGradient>
+    <linearGradient id={id('ray')}><stop offset="0" stopColor="#fff3b8" stopOpacity="0" /><stop offset="1" stopColor="#fff3b8" stopOpacity=".95" /></linearGradient>
+    <radialGradient id={id('halo')}><stop offset="0" stopColor="#fff8d6" stopOpacity="1" /><stop offset=".25" stopColor="#ffe9a0" stopOpacity=".6" /><stop offset="1" stopColor="#ffe9a0" stopOpacity="0" /></radialGradient>
+    <clipPath id={id('tower-shape')}><path d="M1302 412L1313 222H1347L1358 412z" /></clipPath>
+  </defs>
+)
+const Bolts = () => (
+  <g className="ha-bolts">
+    <path className="ha-bolt" d="M520 190L474 330 506 326 452 452 492 446 440 556 548 416 508 420 562 304 528 308 566 190z" />
+    <path className="ha-bolt" style={own({}, 3.7)} d="M1010 170L980 290 1008 286 962 420 1000 414 966 540 1052 384 1016 388 1050 268 1022 272 1048 170z" />
+  </g>
+)
+const StormClouds = () => (
+  <g className="ha-storm-clouds">{STORM.map(([x, y, size], i) => <g key={x} transform={`translate(${x} ${y}) scale(${size})`}><path className={i % 2 ? 'ha-cloud1' : 'ha-cloud2'} d={CLOUD} /><path className="ha-cloud3" transform="translate(60 -52) scale(.74)" d={CLOUD} /></g>)}<path className="ha-cloud3" d="M-10-300H1610V46C1400 86 1180 20 940 56S420 24 200 62 40 50-10 66z" /></g>
+)
+/** On its rock, with the house beside it. */
+const Lighthouse = ({ id }: { id: (name: string) => string }) => {
   const paint = (name: string) => `url(#${id(name)})`
   return <>
-    <defs>
-      <linearGradient id={id('sky')} x1="0" y1="0" x2="0" y2="1"><stop offset=".08" className="sky-top" /><stop offset=".36" className="sky-mid" /><stop offset=".56" className="sky-low" /></linearGradient>
-      <linearGradient id={id('storm')} x1="0" y1="0" x2="0" y2="1"><stop offset="0" className="ha-storm1" /><stop offset=".56" className="ha-storm2" /></linearGradient>
-      <linearGradient id={id('sea')} x1="0" y1="0" x2="0" y2="1"><stop offset="0" className="ha-sea1" /><stop offset=".6" className="ha-sea2" /></linearGradient>
-      <linearGradient id={id('front')} x1="0" y1="0" x2="0" y2="1"><stop offset="0" className="ha-sea2" /><stop offset=".35" className="ha-sea3" /></linearGradient>
-      <linearGradient id={id('tower')}><stop offset="0" className="ha-tower1" /><stop offset=".4" className="ha-tower2" /><stop offset="1" className="ha-tower3" /></linearGradient>
-      <linearGradient id={id('ray')}><stop offset="0" stopColor="#fff3b8" stopOpacity="0" /><stop offset="1" stopColor="#fff3b8" stopOpacity=".95" /></linearGradient>
-      <radialGradient id={id('halo')}><stop offset="0" stopColor="#fff8d6" stopOpacity="1" /><stop offset=".25" stopColor="#ffe9a0" stopOpacity=".6" /><stop offset="1" stopColor="#ffe9a0" stopOpacity="0" /></radialGradient>
-      <clipPath id={id('tower-shape')}><path d="M1302 412L1313 222H1347L1358 412z" /></clipPath>
-    </defs>
-    <rect width="1600" height="1000" fill={paint('sky')} />
-    <g className="ha-stars">{many(46, (i) => <circle key={i} cx={fixed(some(i) * 1600)} cy={fixed(some(i, 2) * 380)} r={fixed(.8 + some(i, 3) * 1.4)} />)}</g>
-    <circle className="sun" cx="760" cy="452" r="58" />
-    {([[250, 5, .8], [330, 52, .6], [200, 80, .7]] as const).map(([y, ahead, size]) => <g key={y} className="ha-cloud" style={own({}, ahead)}><path transform={`translate(0 ${y}) scale(${size})`} d="M0 40c0-24 26-34 46-26 10-34 66-40 84-8 26-12 62 2 62 34z" /></g>)}
-    <path className="ha-farthest" d="M0 562V486C80 452 150 470 220 494S330 482 400 512 520 536 590 562zM820 562c60-22 110-34 170-30s110 6 190 30z" />
-    <path className="ha-far" d="M0 562V526C70 508 150 516 230 534S350 546 420 562z" />
-    <rect className="ha-storm" width="1600" height="1000" fill={paint('storm')} />
-    <g className="ha-bolts">
-      <path className="ha-bolt" d="M520 190L474 330 506 326 452 452 492 446 440 556 548 416 508 420 562 304 528 308 566 190z" />
-      <path className="ha-bolt" style={own({}, 3.7)} d="M1010 170L980 290 1008 286 962 420 1000 414 966 540 1052 384 1016 388 1050 268 1022 272 1048 170z" />
-    </g>
-    <g className="ha-storm-clouds">{STORM.map(([x, y, size], i) => <g key={x} transform={`translate(${x} ${y}) scale(${size})`}><path className={i % 2 ? 'ha-cloud1' : 'ha-cloud2'} d={CLOUD} /><path className="ha-cloud3" transform="translate(60 -52) scale(.74)" d={CLOUD} /></g>)}<path className="ha-cloud3" d="M-10-300H1610V46C1400 86 1180 20 940 56S420 24 200 62 40 50-10 66z" /></g>
-
-    <rect y="560" width="1600" height="440" fill={paint('sea')} />
-    <path className="ha-shine" d="M690 576h140M712 592h70M730 610h120M668 630h100M740 654h70M640 676h130M750 700h120" />
-    <path className="ha-glints" d="M120 590h60M420 606h80M930 584h70M1040 622h90M560 660h60M980 690h110M90 640h70" />
-    <rect className="ha-gloom" y="560" width="1600" height="440" />
-    <g className="ha-lane" data-of="up"><Ships way="go" /></g>
-    <g className="ha-lane" data-of="down"><Ships way="come" /></g>
-
     <g className="ha-ray"><path className="ha-turn" fill={paint('ray')} d="M1330 202L230 92V336L1330 212z" /></g>
     <path className="ha-cliff" d="M1150 668C1176 628 1190 590 1214 566S1236 470 1262 438 1310 402 1370 404 1500 424 1600 400V668z" />
     <path className="ha-cliff2" d="M1262 438C1258 500 1282 540 1262 590S1290 640 1280 668H1150C1176 628 1190 590 1214 566S1236 470 1262 438zM1420 412C1408 470 1444 520 1424 580S1450 640 1440 668H1520C1500 610 1530 540 1508 480S1520 430 1512 418z" />
@@ -132,23 +123,64 @@ const Drawing = memo(function Drawing({ small }: { small: boolean }) {
     <circle className="ha-lamp" cx="1330" cy="202" r="120" fill={paint('halo')} />
     <path className="ha-lit" d="M1325 316h9v13h-9zM1325 392h10v20h-10z" />
     <g><path className="ha-white" d="M1402 384H1478V424H1402z" /><path className="ha-red" d="M1394 386L1410 358H1470L1486 386z" /><path className="ha-lit" d="M1414 396h13v13h-13zM1446 396h13v13h-13z" /><path className="ha-dark" d="M1454 346h10v16h-10z" /></g>
-    <g className="ha-gulls">{([[420, 330, 0], [500, 372, 1.3], [980, 300, 2.4], [1090, 350, .7]] as const).map(([x, y, ahead]) => <g key={x} transform={`translate(${x} ${y})`}><g className="ha-gull" style={own({}, ahead * 4)}><path className="ha-wing" style={own({}, ahead)} d="M-20-7Q-9-13 0 0 9-13 20-7" /></g></g>)}</g>
+  </>
+}
+const Gulls = () => (
+  <g className="ha-gulls">{([[420, 330, 0], [500, 372, 1.3], [980, 300, 2.4], [1090, 350, .7]] as const).map(([x, y, ahead]) => <g key={x} transform={`translate(${x} ${y})`}><g className="ha-gull" style={own({}, ahead * 4)}><path className="ha-wing" style={own({}, ahead)} d="M-20-7Q-9-13 0 0 9-13 20-7" /></g></g>)}</g>
+)
+/** Both cranes, and the ship they load. */
+const Quay = () => <>
+  <Crane of="read" legs={[34, 146]} boom={442} end={776} from={664} to={64} deep={258} seed={4} />
+  <Crane of="write" legs={[176, 296]} boom={532} end={640} from={492} to={236} deep={168} seed={9} />
+  <g className="ha-docked">
+    {many(10, (c) => c === 3 || c === 9 ? null : many(1 + Math.round(some(c, 14) * 1.8), (r) => <Box key={`${c}-${r}`} x={418 + c * 29} y={724 - r * 16} w={28} h={15} i={c * 7 + r + 60} />))}
+    <path className="ha-white" d="M366 744V656H408V744zM358 648H416V658H358z" /><path className="ha-funnel" d="M368 648V622H388V648z" /><path className="ha-lit" d="M373 668h28v7h-28zM373 685h28v6h-28zM373 701h28v6h-28z" />
+    <path className="ha-hull" d="M344 738H720L768 718 734 850H360z" /><path className="ha-keel" d="M354 786H751L734 850H360z" /><path className="ha-stripe" d="M346 748H758L756 755H347z" />
+  </g>
+</>
+const Crash = () => (
+  <g className="ha-crash-group">{([[1090, .8, 0], [1200, 1.1, 2.1], [1330, .95, .9], [1450, 1.2, 2.9], [1560, .9, 1.6]] as const).map(([x, size, ahead]) => (
+    <g key={x} transform={`translate(${x} 800) scale(${size})`}><g className="ha-crash" style={own({}, ahead)}><path className="ha-foam1" d={SPRAY} /><path className="ha-foam2" transform="translate(6 24) scale(.66)" d={SPRAY} /></g>
+      {many(7, (i) => <circle key={i} className="ha-drop" style={own({ '--dx': Math.round(some(i + x, 2) * 190 - 95), '--high': Math.round(120 + some(i + x, 3) * 110) }, ahead)} cx="0" cy="0" r={fixed(3 + some(i, 6) * 4)} />)}</g>
+  ))}</g>
+)
+const Boat = () => (
+  <g className="ha-boat">
+    <path className="ha-mast" d="M6-24V-96M6-92L-58-26M6-92L66-26" /><path className="ha-white" d="M-6-22V-62H38V-22z" /><path className="ha-lit" d="M2-54h12v13h-12zM19-54h12v13h-12z" /><path className="ha-red" d="M-12-68H44V-61H-12z" /><path className="ha-hull" d="M-82-34C-60-24 40-22 82-40L62 14H-62z" /><path className="ha-stripe" d="M-78-25C-50-16 40-14 78-30L76-24C40-8-50-10-76-19z" />
+  </g>
+)
+
+const Drawing = memo(function Drawing({ small }: { small: boolean }) {
+  const id = (name: string) => `ha-${name}${small ? '-small' : ''}`
+  const paint = (name: string) => `url(#${id(name)})`
+  return <>
+    <Paints id={id} />
+    <rect width="1600" height="1000" fill={paint('sky')} />
+    <g className="ha-stars">{many(46, (i) => <circle key={i} cx={fixed(some(i) * 1600)} cy={fixed(some(i, 2) * 380)} r={fixed(.8 + some(i, 3) * 1.4)} />)}</g>
+    <circle className="sun" cx="760" cy="452" r="58" />
+    {([[250, 5, .8], [330, 52, .6], [200, 80, .7]] as const).map(([y, ahead, size]) => <g key={y} className="ha-cloud" style={own({}, ahead)}><path transform={`translate(0 ${y}) scale(${size})`} d="M0 40c0-24 26-34 46-26 10-34 66-40 84-8 26-12 62 2 62 34z" /></g>)}
+    <path className="ha-farthest" d="M0 562V486C80 452 150 470 220 494S330 482 400 512 520 536 590 562zM820 562c60-22 110-34 170-30s110 6 190 30z" />
+    <path className="ha-far" d="M0 562V526C70 508 150 516 230 534S350 546 420 562z" />
+    <rect className="ha-storm" width="1600" height="1000" fill={paint('storm')} />
+    <Bolts />
+    <StormClouds />
+
+    <rect y="560" width="1600" height="440" fill={paint('sea')} />
+    <path className="ha-shine" d="M690 576h140M712 592h70M730 610h120M668 630h100M740 654h70M640 676h130M750 700h120" />
+    <path className="ha-glints" d="M120 590h60M420 606h80M930 584h70M1040 622h90M560 660h60M980 690h110M90 640h70" />
+    <rect className="ha-gloom" y="560" width="1600" height="440" />
+    <g className="ha-lane" data-of="up"><Ships way="go" /></g>
+    <g className="ha-lane" data-of="down"><Ships way="come" /></g>
+
+    <Lighthouse id={id} />
+    <Gulls />
 
     <path className="ha-band1" d={swell(764, 5, 320)} />
 
-    <Crane of="read" legs={[34, 146]} boom={442} end={776} from={664} to={64} deep={258} seed={4} />
-    <Crane of="write" legs={[176, 296]} boom={532} end={640} from={492} to={236} deep={168} seed={9} />
-    <g className="ha-docked">
-      {many(10, (c) => c === 3 || c === 9 ? null : many(1 + Math.round(some(c, 14) * 1.8), (r) => <Box key={`${c}-${r}`} x={418 + c * 29} y={724 - r * 16} w={28} h={15} i={c * 7 + r + 60} />))}
-      <path className="ha-white" d="M366 744V656H408V744zM358 648H416V658H358z" /><path className="ha-funnel" d="M368 648V622H388V648z" /><path className="ha-lit" d="M373 668h28v7h-28zM373 685h28v6h-28zM373 701h28v6h-28z" />
-      <path className="ha-hull" d="M344 738H720L768 718 734 850H360z" /><path className="ha-keel" d="M354 786H751L734 850H360z" /><path className="ha-stripe" d="M346 748H758L756 755H347z" />
-    </g>
+    <Quay />
     <path className="ha-band2" d={swell(806, 5, 400)} />
 
-    <g className="ha-crash-group">{([[1090, .8, 0], [1200, 1.1, 2.1], [1330, .95, .9], [1450, 1.2, 2.9], [1560, .9, 1.6]] as const).map(([x, size, ahead]) => (
-      <g key={x} transform={`translate(${x} 800) scale(${size})`}><g className="ha-crash" style={own({}, ahead)}><path className="ha-foam1" d={SPRAY} /><path className="ha-foam2" transform="translate(6 24) scale(.66)" d={SPRAY} /></g>
-        {many(7, (i) => <circle key={i} className="ha-drop" style={own({ '--dx': Math.round(some(i + x, 2) * 190 - 95), '--high': Math.round(120 + some(i + x, 3) * 110) }, ahead)} cx="0" cy="0" r={fixed(3 + some(i, 6) * 4)} />)}</g>
-    ))}</g>
+    <Crash />
 
     <g>
       <path className="ha-stone" d="M0 800H336V1000H0zM1010 800Q984 800 984 826V1000H1600V800z" />
@@ -162,9 +194,7 @@ const Drawing = memo(function Drawing({ small }: { small: boolean }) {
       <path className="ha-dark" d="M1100 780h18v6h-5v8h-8v-8h-5zM1340 780h18v6h-5v8h-8v-8h-5z" />
     </g>
     <g className="ha-tide">
-      <g transform="translate(1452 866)"><g className="ha-boat">
-        <path className="ha-mast" d="M6-24V-96M6-92L-58-26M6-92L66-26" /><path className="ha-white" d="M-6-22V-62H38V-22z" /><path className="ha-lit" d="M2-54h12v13h-12zM19-54h12v13h-12z" /><path className="ha-red" d="M-12-68H44V-61H-12z" /><path className="ha-hull" d="M-82-34C-60-24 40-22 82-40L62 14H-62z" /><path className="ha-stripe" d="M-78-25C-50-16 40-14 78-30L76-24C40-8-50-10-76-19z" />
-      </g></g>
+      <g transform="translate(1452 866)"><Boat /></g>
       <path fill={paint('front')} className="ha-front" d={swell(870, 7, 400)} />
       <path className="ha-crest" d={swell(870, 7, 400)} />
       <path className="ha-glints ha-near" d="M80 906h110M410 922h90M880 912h120M1180 900h70M1330 930h150M640 940h120" />
@@ -174,4 +204,47 @@ const Drawing = memo(function Drawing({ small }: { small: boolean }) {
   </>
 })
 
-export const Harbour = (props: LivingProps) => <Living name="harbour" paces={PACES} {...props}><Drawing small={!!props.small} /></Living>
+// ---- for a phone: the lighthouse above, the ships below it, and the cranes in front
+
+const Tall = memo(function Tall({ small }: { small: boolean }) {
+  const id = (name: string) => `ha-${name}${small ? '-small' : ''}`
+  const paint = (name: string) => `url(#${id(name)})`
+  return <>
+    <Paints id={id} />
+    <rect width="780" height="1430" fill={paint('sky')} />
+    <g className="ha-stars">{many(40, (i) => <circle key={i} cx={fixed(some(i) * 780)} cy={fixed(some(i, 2) * 620)} r={fixed(.9 + some(i, 3) * 1.5)} />)}</g>
+    <circle className="sun" cx="150" cy="672" r="58" />
+    {([[430, 24, .8], [540, 33, .6]] as const).map(([y, ahead, size]) => <g key={y} className="ha-cloud" style={own({}, ahead)}><path transform={`translate(0 ${y}) scale(${size})`} d="M0 40c0-24 26-34 46-26 10-34 66-40 84-8 26-12 62 2 62 34z" /></g>)}
+    <path className="ha-farthest" transform="translate(-60 240)" d="M0 562V486C80 452 150 470 220 494S330 482 400 512 520 536 590 562z" />
+    <rect className="ha-storm" width="780" height="1430" fill={paint('storm')} />
+    <g transform="translate(-300 180)"><Bolts /></g>
+    <g transform="translate(-200 70)"><StormClouds /></g>
+    <rect y="800" width="780" height="900" fill={paint('sea')} />
+    <path className="ha-shine" transform="translate(-600 246)" d="M690 576h140M712 592h70M730 610h120M668 630h100M740 654h70M640 676h130" />
+    <path className="ha-glints" d="M290 846h60M60 930h80M210 962h60M330 1010h90M620 940h90M520 990h70M690 1030h60" />
+    <rect className="ha-gloom" y="800" width="780" height="900" />
+    <g transform="translate(-10 434) scale(.66)"><g className="ha-lane" data-of="up"><Ships way="go" /></g><g className="ha-lane" data-of="down"><Ships way="come" /></g></g>
+    <g transform="translate(-690 246) scale(.95)"><Lighthouse id={id} /></g>
+    <g transform="translate(-330 190)"><Gulls /></g>
+    <g transform="translate(0 296)"><path className="ha-band1" d={swell(764, 5, 320)} /></g>
+    <g transform="translate(-6 558) scale(.86)"><Quay /><path className="ha-band2" d={swell(806, 5, 400)} /></g>
+    <g transform="translate(-880 558) scale(.86)"><Crash /></g>
+    <g transform="translate(-6 558) scale(.86)">
+      <path className="ha-stone" d="M0 800H336V1400H0z" />
+      <path className="ha-joints" d={`${many(10, (i) => `M0 ${850 + i * 50}H336`).join('')}${many(4, (i) => `M${40 + i * 80} 806V850M${76 + i * 80} 850V900M${40 + i * 80} 900V950M${76 + i * 80} 950V1000`).join('')}`} />
+      <path className="ha-top" d="M0 792H342V808H0z" /><path className="ha-wood" d="M300 784h16v500h-16z" /><path className="ha-wet" d="M300 900h16v400h-16z" />
+      <path className="ha-ladder" d={`M228 798V1150M250 798V1150${many(23, (i) => `M228 ${814 + i * 15}H250`).join('')}`} />
+      {[[178, 771], [214, 771], [18, 771], [54, 771], [90, 771], [36, 750], [72, 750]].map(([x, y], i) => <Box key={`${x}-${y}`} x={x!} y={y!} w={35} h={20} i={i + 90} />)}
+    </g>
+    <g transform="translate(0 496)"><g className="ha-tide">
+      <g transform="translate(590 866) scale(1.150)"><Boat /></g>
+      <path fill={paint('front')} className="ha-front" d={swell(870, 7, 400)} />
+      <path className="ha-crest" d={swell(870, 7, 400)} />
+      <path className="ha-glints ha-near" d="M80 916h110M410 942h90M600 912h120M240 990h120M520 1010h90" />
+    </g></g>
+    <g className="ha-rain-group">{many(90, (i) => <path key={i} className="ha-rain" style={own({}, some(i, 5) * 1.1)} d={`M${fixed(some(i, 6) * 900 - 40)} ${fixed(some(i, 7) * 1500 - 220)}l-14 54`} />)}</g>
+    <rect className="ha-flash" width="780" height="1700" />
+  </>
+})
+
+export const Harbour = (props: LivingProps) => <Living name="harbour" paces={PACES} {...props}>{props.tall ? <Tall small={!!props.small} /> : <Drawing small={!!props.small} />}</Living>

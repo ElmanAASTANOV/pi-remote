@@ -72,23 +72,24 @@ export function FindLayer() {
   useBack(on, () => showFind(false))
   useLayoutEffect(() => {
     let part = 0
-    const face = () => (useNav.getState().app ? null : document.querySelector<HTMLElement>('.home-face'))
+    const face = document.querySelector<HTMLElement>('.home-face')!
     const set = (to: number) => {
       part = to
       layer.current!.style.transform = to === 1 ? 'none' : `translateY(${(1 - Math.min(1, to)) * 100}%)`
-      const f = face()
-      if (f) { f.style.opacity = to ? String(1 - Math.min(1, to) * 0.9) : ''; f.style.transform = to ? `scale(${1 - Math.min(1, to) * 0.06})` : '' }
+      // Whoever leaves the search for an app comes back to a home screen as it was, so only an open search dims it.
+      const dims = to > 0.001 && !useNav.getState().app
+      face.style.opacity = dims ? String(1 - Math.min(1, to) * 0.9) : ''
+      face.style.transform = dims ? `scale(${1 - Math.min(1, to) * 0.06})` : ''
     }
     set(0)
     pulls.find = {
       set,
       run(open, ms = 440) {
         const from = part
-        const f = face()
-        const [was, dim, small] = [layer.current!.style.transform, f?.style.opacity || '1', f?.style.transform || 'none']
+        const [was, dim, small] = [layer.current!.style.transform, face.style.opacity || '1', face.style.transform || 'none']
         if (!open && !from) return
         set(open ? 1 : 0.0001)
-        const all = [move(layer.current, [{ transform: from ? was : 'translateY(100%)' }, { transform: open ? 'none' : 'translateY(100%)' }], ms, OUT), move(f, [{ opacity: dim, transform: small }, { opacity: open ? 0.1 : 1, transform: open ? 'scale(.94)' : 'none' }], ms)]
+        const all = [move(layer.current, [{ transform: from ? was : 'translateY(100%)' }, { transform: open ? 'none' : 'translateY(100%)' }], ms, OUT), ...(useNav.getState().app ? [] : [move(face, [{ opacity: dim, transform: small }, { opacity: open ? 0.1 : 1, transform: open ? 'scale(.94)' : 'none' }], ms)])]
         void whileMoving(all).then(() => { if (part < 0.01) set(0) })
       },
     }
