@@ -1,6 +1,8 @@
 import react from '@vitejs/plugin-react'
 import { resolve } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
+// @ts-expect-error it has no types
+import { demoStore } from '../scripts/demo-store.mjs'
 
 const DESKTOP = resolve(import.meta.dirname, '../src')
 
@@ -17,7 +19,7 @@ const phone = (): Plugin => ({
 
 export default defineConfig({
   root: 'page',
-  plugins: [phone(), react()],
+  plugins: [phone(), react(), ...(process.env.VITE_DEMO ? [demoStore()] : [])],
   clearScreen: false,
   // Files of the desktop app must not bring a second React along.
   resolve: { dedupe: ['react', 'react-dom', 'zustand', 'uqr', '@tauri-apps/api', '@xterm/xterm', '@xterm/addon-fit'] },

@@ -1,0 +1,259 @@
+/** The Store: which apps there are, which of them the device has, and getting, updating and deleting them. */
+import { useEffect } from 'react'
+import { create } from 'zustand'
+import { newUpload } from './actions'
+import { forgetFiles } from './appFiles'
+import { appOf, isNewer, isThere, NOTHING_THERE, titleOfApp, useThere, type Coming, type StoreApp, type There } from './apps'
+import { backend, toSshError, type StoreRequest } from './backend'
+import { forgetKept } from './box'
+import { addFlue, askToRemoveFlue, updateFlue } from './flue'
+import { refused } from './guard'
+import { goToPage } from './manager'
+import { readThere } from './probe/there'
+import { askToRemoveStoker, installStoker } from './services'
+import { ask, closeWindow, onDevice, openApp, openFromDock, tell, useApp } from './store'
+
+interface State {
+  /** Null until GitHub answered once. */
+  list: StoreApp[] | null
+  looking: boolean
+  /** Why the list is an old one, or why there is none. */
+  problem: string | null
+  lookedAt: number
+  /** The version of Pi Remote. */
+  version: string
+}
+export const useShop = create<State>(() => ({ list: null, looking: false, problem: null, lookedAt: 0, version: '' }))
+const { getState: get, setState: set } = useShop
+const here = () => useApp.getState().device
+const admin = () => (useApp.getState().info?.user === 'root' ? null : 'root')
+
+/** The list is one small file, and only this computer reads it, not the device. So once in half a day is enough. */
+const AGAIN = 12 * 60 * 60_000
+
+export async function lookAtStore(byHand = false) {
+  if (get().looking || (!byHand && Date.now() - get().lookedAt < AGAIN)) return
+  set({ looking: true, problem: null })
+  try {
+    const version = get().version || (await backend.appVersion())
+    const { apps, problem } = await backend.storeList(byHand || get().lookedAt > 0)
+    set({ list: apps, problem, version, lookedAt: problem ? 0 : Date.now() })
+  } catch (e) {
+    set({ problem: toSshError(e).message })
+  } finally {
+    set({ looking: false })
+  }
+}
+
+// ---- what the device has
+
+// It comes with the reading of the device, so it takes no request of its own.
+useApp.subscribe((now, before) => {
+  if (now.device !== before.device) {
+    stops.clear()
+    useThere.setState({ ...NOTHING_THERE, known: false, coming: {} })
+  }
+  if (now.info !== before.info && now.info?.there) learn(now.info.there, now.live)
+  if (now.live && !before.live) {
+    void lookAtStore()
+    void tasksFromNowOn()
+  }
+})
+function learn(there: There, known: boolean) {
+  useThere.setState({ ...there, known })
+}
+async function lookAgain(device: string) {
+  const there = readThere(await backend.storeThere(device))
+  if (here()?.id === device) learn(there, true)
+}
+
+export const entryOf = (id: string) => get().list?.find((a) => a.id === id)
+export const versionThere = (id: string, there: There = useThere.getState()) => there.apps.find((a) => a.id === id)?.version ?? there.programs[id] ?? null
+
+const chip = (machine: string) => (machine === 'aarch64' ? 'arm64' : /^armv[678]l$/.test(machine) ? 'arm' : null)
+/** Why an app can't run here, or null. */
+export function whyNot(app: StoreApp, machine = useThere.getState().machine, version = get().version): string | null {
+  if (version && isNewer(app['pi-remote'], version)) return `Needs Pi Remote ${app['pi-remote']}`
+  if (app.type !== 'window' && app.type !== 'system') return 'Needs a newer Pi Remote'
+  if (machine && !app.files?.all && !app.files?.[chip(machine) ?? '']) return 'Does not run on this device'
+  return null
+}
+/** The newer version of an app that the device has, if there is one that runs. */
+export function updateOf(id: string, there: There = useThere.getState()): StoreApp | null {
+  const [has, app] = [versionThere(id, there), entryOf(id)]
+  return has && app && isNewer(app.version, has) && !whyNot(app, there.machine) ? app : null
+}
+/** All that have a newer version, by their ids. */
+export function useUpdates(): string[] {
+  const there = useThere()
+  useShop((s) => s.list)
+  return [...there.apps.map((a) => a.id), ...Object.keys(there.programs)].filter((id) => updateOf(id, there))
+}
+/** The same for one of them. */
+export function useUpdateOf(id: string): StoreApp | null {
+  const there = useThere()
+  useShop((s) => s.list)
+  return updateOf(id, there)
+}
+/** Stoker and Flue leave in their own ways. */
+export const programGone = (...ids: string[]) => useThere.setState((s) => ({ programs: Object.fromEntries(Object.entries(s.programs).filter(([id]) => !ids.includes(id))) }))
+/** Reads the list while the Store shows. */
+export const useStoreList = () => useEffect(() => { void lookAtStore() }, [])
+
+// ---- getting them
+
+const put = (id: string, change: Partial<Coming> | null) =>
+  useThere.setState(({ coming: { [id]: now, ...rest } }) => ({ coming: change ? { ...rest, [id]: { ...now!, ...change } } : rest }))
+/** Only one app goes over the connection at a time. */
+let line: Promise<unknown> = Promise.resolve()
+/** How to stop those on their way. */
+const stops = new Map<string, () => void>()
+export const stopApp = (id: string) => (stops.get(id) ?? (() => put(id, null)))()
+
+/** The connection may come back soon. A download that is here already is not repeated. */
+const PAUSES = [3, 10, 30, 60, 60, 60]
+const isCut = (e: unknown) => ['dropped', 'unreachable'].includes(toSshError(e).kind)
+
+/** Brings one app, and nothing else, to the device. `quiet` asks for no password, and fails if the device wants one. */
+export function bring(id: string, flue: StoreRequest['flue'] = null, quiet = false): Promise<void> {
+  const device = here()
+  const app = entryOf(id)
+  if (!device) return Promise.reject({ kind: 'stopped', message: 'You left the device.' })
+  if (!app) return Promise.reject({ kind: 'other', message: get().problem ?? 'The Store has no such app' })
+  let stopped = false
+  let upload = 0
+  let wake = () => {}
+  const gone = () => stopped || here()?.id !== device.id
+  stops.set(id, () => { stopped = true; if (upload) backend.stopUpload(upload); wake() })
+  put(id, { app, state: 'waiting', part: 0, says: 'Waits for its turn' })
+  // The download and the way to the device count for half each.
+  const half = (part: number, says: string) => { if (!gone()) put(id, { state: 'running', part, says }) }
+  const once = () => {
+    upload = newUpload()
+    half(0, 'Downloading')
+    const run = (on: { id: string; as: string | null }) => backend.storeGet(on, { upload, name: id, flue }, (s) => (s.step === 'setup' ? half(1, 'Setting up') : half((s.step === 'send' ? 0.5 : 0) + s.part / 2, s.step === 'send' ? 'On its way to the device' : 'Downloading')))
+    return quiet ? run({ id: device.id, as: admin() }) : onDevice(admin(), run)
+  }
+  const work = line.then(async () => {
+    try {
+      for (let n = 0; ; n++) {
+        if (gone()) throw { kind: 'stopped', message: 'You stopped it' }
+        try {
+          await once()
+          break
+        } catch (e) {
+          if (gone() || !isCut(e) || n >= PAUSES.length) throw e
+          half(0, 'Waits for the device')
+          await new Promise<void>((done) => { wake = done; setTimeout(done, PAUSES[n]! * 1000) })
+        }
+      }
+      await lookAgain(device.id).catch(() => learn({ ...useThere.getState(), apps: [...useThere.getState().apps.filter((a) => a.id !== id), ...(app.type === 'window' ? [app] : [])] }, true))
+    } finally {
+      stops.delete(id)
+      if (here()?.id === device.id) put(id, null)
+    }
+  })
+  line = work.catch(() => {})
+  return work
+}
+
+/** Gets an app, or brings it up to date. If that fails, its icon stays pale and says why. */
+export async function getApp(id: string, quiet = false): Promise<boolean> {
+  const app = entryOf(id)
+  const update = versionThere(id) !== null
+  try {
+    if (id === 'stoker') return await installStoker()
+    if (id === 'flue') {
+      await (update ? updateFlue() : addFlue())
+      return versionThere(id) !== null
+    }
+    await bring(id, null, quiet)
+    if (!quiet) tell({ text: update ? `${app!.name} is up to date (${app!.version}).` : `${app!.name} is ready.`, action: { label: 'Open', run: () => openApp(id) } })
+    return true
+  } catch (e) {
+    const { kind, message } = toSshError(e)
+    if (app && kind !== 'stopped' && here()) put(id, { app, state: 'failed', part: 0, says: message })
+    return false
+  }
+}
+export async function updateAll(ids: string[]) {
+  // Flue runs in Stoker, so that one goes first.
+  for (const id of ids.toSorted((a, b) => Number(b === 'stoker') - Number(a === 'stoker'))) if (!(await getApp(id)) && !here()) return
+}
+
+export function askToDelete(id: string) {
+  if (id === 'stoker') return askToRemoveStoker()
+  if (id === 'flue') return askToRemoveFlue()
+  const device = here()!.id
+  const files = (appOf(id)?.may ?? []).filter((m) => m.startsWith('change:')).map((m) => m.slice(7))
+  const go = async () => {
+    const { windows, leaving } = useApp.getState()
+    try {
+      await onDevice(admin(), (on) => backend.storeRemove(on, id))
+    } catch (e) {
+      return refused(e)
+    }
+    const name = titleOfApp(id)
+    for (const w of [...windows, ...leaving]) if (w.app === id) closeWindow(w.id)
+    forgetFiles(device, id)
+    forgetKept(device, id)
+    if (here()?.id === device) learn({ ...useThere.getState(), apps: useThere.getState().apps.filter((a) => a.id !== id) }, true)
+    tell({ text: `${name} is gone from the device.` })
+  }
+  ask({
+    title: `Delete ${titleOfApp(id)} from the device?`,
+    text: `You can get it again from the Store.${files.length ? ` What you made with it stays in ${files.join(' and ')}.` : ''}`,
+    answers: [{ label: 'Delete', run: () => void go() }, { label: 'Cancel' }],
+  })
+}
+
+// ---- Tasks was a part of Pi Remote until version 0.20
+
+const MOVED = 'tasksMoved'
+/** Whoever has tasks on this device gets the app from the Store, once. After that it can be deleted like any other. */
+async function tasksFromNowOn() {
+  const { device, info } = useApp.getState()
+  const done: string[] = JSON.parse(localStorage.getItem(MOVED) ?? '[]')
+  if (!device || !info?.home || done.includes(device.id)) return
+  const settle = () => localStorage.setItem(MOVED, JSON.stringify([...done, device.id]))
+  if (versionThere('tasks')) return settle()
+  try {
+    const places = JSON.parse(localStorage.getItem('appFiles') ?? '{}')
+    const used = Object.keys(places).some((k) => k.startsWith(`${device.id}/`) && k.endsWith('/tasks')) || (await backend.listFolder({ id: device.id, as: null }, info.home)).entries.some((e) => e.name === 'Tasks.md')
+    if (!used) return settle()
+    await lookAtStore()
+    if (here() !== device || !entryOf('tasks') || whyNot(entryOf('tasks')!)) return
+    if (await getApp('tasks', true)) return settle()
+    const failed = useThere.getState().coming.tasks
+    if (failed) tell({ text: 'Tasks comes from the Store now. Your tasks are where they were.', action: { label: 'Get Tasks', run: () => void getApp('tasks').then((ok) => { if (ok) settle() }) } })
+  } catch { /* the next time, then */ }
+}
+
+/** A click on the sign of an app: opens it, or gets it if it did not come through. */
+export function launchApp(id: string) {
+  if (isThere(id)) return openFromDock(id)
+  if (useThere.getState().coming[id]?.state === 'failed') void getApp(id)
+  openApp('store')
+}
+/** Opens an app from the Store. Stoker and Flue have their place in the Service Manager. */
+export function openStoreApp(id: string) {
+  if (id === 'stoker' || id === 'flue') {
+    goToPage(id === 'flue' ? 'web' : 'apps')
+    return openApp('services')
+  }
+  openApp(id)
+}
+
+/** What `may` in app.toml means, in words. */
+export function rightsOf(app: Pick<StoreApp, 'may' | 'type'>): string[] {
+  if (app.type === 'system') return ['It is a program that runs on the device']
+  const places = (how: string) => app.may.filter((m) => m.startsWith(`${how}:`)).map((m) => m.slice(how.length + 1))
+  const [change, read] = [places('change'), places('read')]
+  return [
+    ...(change.length ? [`Read and change ${change.join(', ')}`] : []),
+    ...(read.length ? [`Read ${read.join(', ')}`] : []),
+    'Use files that you choose for it',
+    ...(app.may.includes('people') ? ['See who can sign in'] : []),
+    ...(app.may.includes('status') ? ['See how busy and how warm the device is'] : []),
+  ]
+}

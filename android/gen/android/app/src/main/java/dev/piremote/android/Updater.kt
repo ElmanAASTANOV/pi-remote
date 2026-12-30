@@ -61,6 +61,31 @@ class Updater(private val activity: Activity) {
   /** How many bytes there are to get, or -1 if nobody says. */
   fun size(address: String): Long = open(address, "HEAD") { it.contentLengthLong }
 
+  /** Set by somebody who no longer wants what `file` gets. */
+  @Volatile var stopped = false
+
+  /** Gets a file of the Store, and no more than `size` bytes of it. */
+  fun file(address: String, to: File, size: Long) {
+    stopped = false
+    open(address, "GET") { line ->
+      line.inputStream.use { from ->
+        to.outputStream().use { out ->
+          val some = ByteArray(1 shl 15)
+          var got = 0L
+          while (true) {
+            val n = from.read(some)
+            if (n < 0) break
+            got += n
+            if (stopped) throw IOException("You stopped it")
+            if (got > size) throw IOException("The download is larger than the Store says, so it was not used.")
+            out.write(some, 0, n)
+          }
+          if (got < size) throw IOException("The download broke off. Try again.")
+        }
+      }
+    }
+  }
+
   /** Gets the file, unless this very version is here already, and lets nothing pass that Android would refuse later. */
   fun fetch(address: String, version: String, part: (Double) -> Unit) {
     if (here() == version) return part(1.0)

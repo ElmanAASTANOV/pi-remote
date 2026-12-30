@@ -23,14 +23,14 @@ export interface Around {
   makeFolder(path: string, owner: string): void
 }
 
-export type DemoFlue = Required<Pick<Backend, 'flueState' | 'flueInstall' | 'flueUninstall' | 'flueCall' | 'flueWatch' | 'fluePublish' | 'flueFolder' | 'flueAdopt' | 'flueWebsites' | 'lookAtSite' | 'homeTrust' | 'setHomeTrust'>> & { ports(): number[]; names(): string[]; portHolder(what: string): Promise<string>; stopFlueWatch(watch: number): void }
+export type DemoFlue = Required<Pick<Backend, 'flueState' | 'flueUninstall' | 'flueCall' | 'flueWatch' | 'fluePublish' | 'flueFolder' | 'flueAdopt' | 'flueWebsites' | 'lookAtSite' | 'homeTrust' | 'setHomeTrust'>> & { takeFlue(version: string, http: number, https: number): Promise<void>; ports(): number[]; names(): string[]; portHolder(what: string): Promise<string>; stopFlueWatch(watch: number): void }
 
 const ASKED = [['GET', '/'], ['GET', '/api/plants'], ['GET', '/photos/fern.jpg'], ['GET', '/api/sensors'], ['POST', '/api/water'], ['GET', '/api/plants/7'], ['GET', '/style.css'], ['GET', '/photos/monstera-window.jpg'], ['PUT', '/api/plants/7/schedule']] as const
 
 export function demoFlue(around: Around): DemoFlue {
   const how = new URLSearchParams(location.search).get('flue')
   let busy = how === 'busy'
-  const state: FlueState = { version: null, old: false, newest: '0.1.4', kept: false }
+  const state: FlueState = { version: null, kept: false }
   let settings: FlueSettings = { threads: 1, max_connections: 128, cache_mb: 6, http: 80, https: 443, names: true, log_requests: false }
   let was = 1
   let asked: FlueVisit[] = []
@@ -49,7 +49,7 @@ export function demoFlue(around: Around): DemoFlue {
   const portOf = (address: string) => Number(address.slice(address.lastIndexOf(':') + 1))
 
   if (how !== null && how !== 'busy' && around.hasStoker()) {
-    Object.assign(state, { version: how === 'old' ? '0.1.3' : '0.1.4', old: how === 'old', kept: true })
+    Object.assign(state, { version: how === 'old' ? '0.1.3' : '0.1.4', kept: true })
     const plants = Array.from({ length: Number(new URLSearchParams(location.search).get('copies') ?? 3) }, (_, i) => addressOf(3000 + i))
     settings.site = [
       { host: '*', app: 'water-plants', route: [{ path: '/', to: plants }] },
@@ -173,9 +173,7 @@ export function demoFlue(around: Around): DemoFlue {
       const open: FlueSettings = { http: settings.http, https: settings.https, forward: settings.forward, site: settings.site?.map(({ host, app, certificate, route }) => ({ host, app, certificate, route: route?.map(({ path, to }) => ({ path, to })) })) } as FlueSettings
       return { ...state, addresses: state.version ? open : null }
     },
-    async flueInstall(on, http, https) {
-      await root(on.as)
-      await wait(1100)
+    async takeFlue(version, http, https) {
       if (!around.hasStoker()) return failWith('other', 'Flue needs Stoker, which is not on this device')
       if (!state.version) {
         if (busy && http === 80) return failWith('exists', 'nginx uses port 80')
@@ -183,13 +181,13 @@ export function demoFlue(around: Around): DemoFlue {
         since = Date.now()
         around.add()
       }
-      return { ...Object.assign(state, { version: '0.1.4', old: false, kept: true }) }
+      Object.assign(state, { version, kept: true })
     },
     async flueUninstall(on, everything) {
       await root(on.as)
       await wait(900)
       around.remove()
-      Object.assign(state, { version: null, old: false, kept: !everything })
+      Object.assign(state, { version: null, kept: !everything })
       if (everything) { keys = []; given.clear(); made.clear(); counts.clear(); settings = { ...settings, site: [], forward: [] } }
     },
     async flueCall(on, args, input) {

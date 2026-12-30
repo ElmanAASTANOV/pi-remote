@@ -29,9 +29,17 @@ export const canStay = (app: AppName) => app !== 'editor'
 function loadKept(): AppName[] {
   try {
     const all = JSON.parse(localStorage.getItem(KEPT) ?? 'null')
-    if (Array.isArray(all)) return all
+    if (Array.isArray(all)) return withStore(all)
   } catch { /* the usual ones, then */ }
-  return ['files', 'monitor', 'settings', 'services', 'terminal']
+  return withStore(['files', 'monitor', 'settings', 'services', 'terminal'])
+}
+/** It came with version 0.20. Once, so that whoever takes it out of the Dock is rid of it. */
+function withStore(apps: AppName[]): AppName[] {
+  if (localStorage.getItem('dockStore')) return apps
+  localStorage.setItem('dockStore', 'yes')
+  const all = apps.includes('store') ? apps : [...apps, 'store']
+  localStorage.setItem(KEPT, JSON.stringify(all))
+  return all
 }
 export const useKept = create<{ apps: AppName[] }>(() => ({ apps: loadKept() }))
 

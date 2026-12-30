@@ -58,6 +58,9 @@ path = "../src-tauri/tests/speed.rs"
 name = "stoker"
 path = "../src-tauri/tests/stoker.rs"
 [[test]]
+name = "store"
+path = "../src-tauri/tests/store.rs"
+[[test]]
 name = "tools"
 path = "../src-tauri/tests/tools.rs"
 [[test]]
@@ -74,7 +77,6 @@ name = "phone"
 path = "tests/phone.rs"
 
 [build-dependencies]
-sha2 = "0.11"
 tauri-build = { version = "2.8", features = [] }
 
 [dependencies]
@@ -86,6 +88,8 @@ russh = { version = "0.66", default-features = false, features = ["ring", "flate
 tokio = { version = "1", features = ["rt-multi-thread", "net", "sync", "time", "macros"] }
 getrandom = "0.4"
 sha2 = "0.11"
+base64 = "0.23"
+ring = "0.17" # checks the signature of the Store
 tar = { version = "0.4", default-features = false }
 flate2 = "1"
 

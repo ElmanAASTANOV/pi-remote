@@ -1,20 +1,17 @@
-//! Flue, the small web server in front of the apps on the device: web addresses, https and load balancing. It has a
-//! repository of its own. The app carries one version of it inside and puts it on the device as a service of Stoker.
+//! Flue, the small web server in front of the apps on the device: web addresses, https and load balancing. It
+//! comes from the Store. This puts it on the device as a service of Stoker.
 //! What the app and Flue say to each other is the command line of Flue, with JSON.
 
 use crate::devices::Device;
 use crate::ssh::{fnv1a, now_ms, ErrorKind, Ssh, SshError};
-use crate::stoker::{is_older, Lines};
+use crate::store::{Staged, TAKE};
+use crate::stoker::Lines;
 use crate::files::{check_path, DENY};
 use crate::trash::{encode, full_path, trash_name, TO_TRASH};
 use crate::upload::Job;
 use serde::Serialize;
 use serde_json::Value;
 use std::path::PathBuf;
-
-const VERSION: &str = env!("FLUE_VERSION");
-const ARM: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/flue-arm"));
-const ARM64: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/flue-arm64"));
 
 const STATE: &str = r#"
 echo "machine $(uname -m)"
@@ -30,7 +27,7 @@ exit 0
 
 // Another program that holds a port gets named before anything changes. If a step fails, all that this run did goes again.
 // Stoker may hold them for apps. It lets go right before Flue starts, since Flue gives up if it gets no port at all. What to
-// tell Stoker comes in front of the program: $4 lines to let go, and as many to take all back.
+// tell Stoker is the input: $4 lines to let go, and as many to take all back.
 // The program belongs to root, so that Flue, which strangers talk to, can't change itself.
 const INSTALL: &str = r#"
 PATH=$PATH:/usr/sbin:/sbin
@@ -61,8 +58,7 @@ trap 'rm -rf -- "$t"' EXIT
 : > "$t/go"; : > "$t/back"
 i=0; while [ $i -lt "$4" ] && IFS= read -r l; do printf '%s\n' "$l" >> "$t/go"; i=$((i + 1)); done
 i=0; while [ $i -lt "$4" ] && IFS= read -r l; do printf '%s\n' "$l" >> "$t/back"; i=$((i + 1)); done
-cat > "$t/flue" || exit
-[ "$(wc -c < "$t/flue")" -eq "$1" ] || { echo 'Flue did not arrive whole. Try again.' >&2; exit 1; }
+take "$1" "$5" "$t/flue" || exit 1
 chmod 755 "$t/flue" && "$t/flue" version >/dev/null || { echo 'Flue does not run on this device' >&2; exit 1; }
 
 if [ -n "$old" ]; then
@@ -213,9 +209,6 @@ esac
 pub struct State {
     /// The version on the device. None if there is no Flue.
     pub version: Option<String>,
-    /// True if the app carries a newer one.
-    pub old: bool,
-    pub newest: &'static str,
     /// Settings are there, maybe from an earlier Flue.
     pub kept: bool,
     /// Where each address leads. Flue tells that much to everybody on the device, since 0.1.4.
@@ -232,15 +225,7 @@ pub struct Website {
 fn read_state(text: &str) -> State {
     let version = text.lines().find_map(|l| l.strip_prefix("version ")).map(|v| v.trim().to_string());
     let addresses = text.lines().find_map(|l| l.strip_prefix("addresses ")).and_then(|a| serde_json::from_str(a).ok());
-    State { old: version.as_ref().is_some_and(|v| is_older(v, VERSION)), version, newest: VERSION, kept: text.lines().any(|l| l == "kept"), addresses }
-}
-
-fn build_for(machine: &str) -> Option<&'static [u8]> {
-    match machine {
-        "aarch64" => Some(ARM64),
-        "armv6l" | "armv7l" | "armv8l" => Some(ARM),
-        _ => None,
-    }
+    State { version, kept: text.lines().any(|l| l == "kept"), addresses }
 }
 
 /// What the app may ask Flue. The rest of its command line is for people.
@@ -259,25 +244,16 @@ impl Ssh {
         Ok(read_state(&self.flue_script(device, STATE, &[], b"")?))
     }
 
-    /// Adds Flue or brings it up to date. Needs root and a running Stoker. An error of the kind "exists" names the
-    /// program that has one of the two ports. Then nothing has changed. `moves` are the settings of the services whose ports
-    /// Stoker passes on. It stops that, and whoever calls this tells Flue to go on with it.
-    pub fn flue_install(&self, device: &Device, http: u16, https: u16, moves: &[Value]) -> Result<State, SshError> {
-        let as_me = Device { run_as: None, ..device.clone() };
-        let facts = self.flue_script(&as_me, STATE, &[], b"")?;
-        let machine = facts.lines().find_map(|l| l.strip_prefix("machine ")).unwrap_or_default();
-        let program = build_for(machine).ok_or_else(|| SshError::other(format!("Flue runs on Raspberry Pis and other ARM devices. This one has another processor ({machine}).")))?;
-        self.flue_put(device, program, http, https, moves)?;
-        self.flue_state(&as_me)
-    }
-
-    pub fn flue_put(&self, device: &Device, program: &[u8], http: u16, https: u16, moves: &[Value]) -> Result<(), SshError> {
+    /// Adds the Flue that `stage` sent, or brings it up to date. Needs root and a running Stoker. An error of the kind "exists"
+    /// names the program that has one of the two ports. Then nothing has changed. `moves` are the settings of the services whose
+    /// ports Stoker passes on. It stops that, and whoever calls this tells Flue to go on with it.
+    pub fn flue_take(&self, device: &Device, program: &Staged, http: u16, https: u16, moves: &[Value]) -> Result<(), SshError> {
         let save = |config: &Value| format!("{}\n", serde_json::json!({ "do": "save", "config": config }));
         let without = |config: &Value| { let mut c = config.clone(); c["forward"] = serde_json::json!([]); c };
         // As input and not as arguments, which everybody on the device can read. Settings may hold secrets.
-        let mut input: Vec<u8> = moves.iter().map(|c| save(&without(c))).chain(moves.iter().map(save)).collect::<String>().into_bytes();
-        input.extend_from_slice(program);
-        self.flue_script(device, INSTALL, &[&program.len().to_string(), &http.to_string(), &https.to_string(), &moves.len().to_string()], &input).map(drop)
+        let input: String = moves.iter().map(|c| save(&without(c))).chain(moves.iter().map(save)).collect();
+        let (http, https, count) = (http.to_string(), https.to_string(), moves.len().to_string());
+        self.flue_script(device, &format!("{TAKE}{INSTALL}"), &[&program.mark, &http, &https, &count, &program.sha256], input.as_bytes()).map(drop)
     }
 
     /// With `everything`, its settings, certificates and API keys go too.
@@ -372,19 +348,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn carries_a_program_for_each_kind_of_pi() {
-        let machine = |bytes: &[u8]| (bytes[4], u16::from_le_bytes([bytes[18], bytes[19]]));
-        assert_eq!(machine(build_for("armv6l").unwrap()), (1, 40));
-        assert_eq!(machine(build_for("aarch64").unwrap()), (2, 183));
-        assert!(build_for("x86_64").is_none());
-    }
-
-    #[test]
     fn reads_the_state() {
         let there = read_state("machine armv6l\nversion 0.0.9\naddresses {\"http\":80}\nkept\n");
         assert_eq!(there.addresses, Some(serde_json::json!({ "http": 80 })));
-        assert!(there.old && there.kept && there.version.as_deref() == Some("0.0.9"));
-        assert_eq!(read_state("machine armv6l\n"), State { newest: VERSION, ..State::default() });
+        assert!(there.kept && there.version.as_deref() == Some("0.0.9"));
+        assert_eq!(read_state("machine armv6l\n"), State::default());
     }
 
     #[test]

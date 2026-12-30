@@ -22,14 +22,13 @@ import './volcano.css'
 import './harbour.css'
 import './station.css'
 import './board.css'
-import './tasks.css'
+import './store.css'
 import './launcher.css'
 import { createRoot } from 'react-dom/client'
 import { backend } from './backend'
 import { watchBackups } from './backup'
 import { watchDragOut } from './carry'
 import { watchDrags } from './drag'
-import { APPS } from './ui/icons'
 import { Safe } from './ui/Safe'
 import { restInBackground } from './rest'
 import { comeBack, frontWindow, lastSession, loadDevices, openApp, openDevice, quit, refresh, requestClose, savers, switchUser, useApp } from './store'
@@ -59,9 +58,6 @@ function onMenu(item: string) {
 backend.onMenu(onMenu)
 watchShortcuts(onMenu)
 
-// Come back to fresh values, without asking the device anything while the app is in the background.
-window.addEventListener('focus', () => comeBack())
-
 // The browser's own right-click menu offers Reload and the like. Keep it only where it helps: in text boxes.
 window.addEventListener('contextmenu', (e) => {
   if (!(e.target as Element).closest('input, textarea')) e.preventDefault()
@@ -70,7 +66,8 @@ window.addEventListener('contextmenu', (e) => {
 watchDrags()
 watchDragOut()
 watchBackups()
-restInBackground()
+// Come back to fresh values, without asking the device anything while the app is in the background.
+restInBackground(() => comeBack())
 void loadWallpaper()
 void startUpdates()
 
@@ -79,7 +76,7 @@ void backend.started().then(loadDevices).then(async () => {
   const again = before && useApp.getState().devices?.find((d) => d.id === before.device)
   if (again) {
     useApp.setState({ settingsPage: before.settingsPage })
-    await openDevice(again, before.windows.filter((w) => w.app in APPS)) // an older version may have had another app
+    await openDevice(again, before.windows)
     return void switchUser(before.as)
   }
   const name = await backend.autoOpen()

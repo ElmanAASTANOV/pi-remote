@@ -5,22 +5,28 @@ import { canStay, keepInDock, useCarried, useKept } from '../dock'
 import { closeLauncher, useLauncher } from '../launcher'
 import { calm, glide, lift } from '../lift'
 import { closeWindow, openApp, openFromDock, ownWindows, requestClose, showMenu, useApp, type AppName, type MenuItem } from '../store'
+import { appOf, isThere, titleOfApp, useApps, useThere } from '../apps'
+import { askToDelete, getApp, launchApp, stopApp, updateOf, useUpdates } from '../shop'
 import { newTab } from '../tabs'
-import { APPS, AppIcon, AppsIcon } from './icons'
+import { AppIcon, AppsIcon } from './icons'
 
-const ORDER = Object.keys(APPS) as AppName[]
 const dock = () => document.querySelector<HTMLElement>('.dock')
 
 /** `leave` runs before anything that shows or closes a window. */
 export function menuOf(app: AppName, leave = () => {}): MenuItem[] {
   const open = ownWindows(useApp.getState().windows, app)
   const kept = useKept.getState().apps
+  const coming = useThere.getState().coming[app]
+  const newer = updateOf(app)
+  if (!isThere(app)) return coming?.state === 'failed' ? [{ label: 'Try again', run: () => void getApp(app) }, { label: 'Forget it', run: () => stopApp(app) }] : [{ label: 'Stop', run: () => stopApp(app) }]
   return [
     { label: open.length ? 'Show' : 'Open', run: () => { leave(); openFromDock(app) } },
+    ...(newer && !coming ? [{ label: `Update to ${newer.version}`, run: () => void getApp(app) }] : []),
     ...(app === 'files' || app === 'terminal' ? [{ label: 'New window', run: () => { leave(); openApp(app, true) } }] : []),
     ...(app === 'terminal' ? [{ label: 'New tab', run: () => { leave(); newTab() } }] : []),
     ...(canStay(app) ? [null, { label: kept.includes(app) ? 'Remove from Dock' : 'Keep in Dock', run: () => glide(dock(), 'app', () => keepInDock(app, kept.includes(app) ? null : kept.length)) }] : []),
     ...(open.length ? [null, { label: open.length > 1 ? `Close all ${open.length} windows` : 'Close', run: () => { leave(); closeAll(app) } }] : []),
+    ...(appOf(app) ? [null, { label: 'Delete from the device…', run: () => { leave(); askToDelete(app) } }] : []),
   ]
 }
 
@@ -104,15 +110,19 @@ function useComing(shown: AppName[], carried: AppName | null, landed: AppName | 
 
 export function DockApps() {
   const windows = useApp((s) => s.windows)
-  const kept = useKept((s) => s.apps).filter((app) => app in APPS && canStay(app))
+  const apps = useApps()
+  const updates = useUpdates().length
+  // One that is not on this device waits for one that has it.
+  const kept = useKept((s) => s.apps).filter((app) => apps.includes(app) && canStay(app))
   const all = useLauncher((s) => s.open)
   const { app: carried, at, out, landed } = useCarried()
   // What is open is there as well, after those that stay.
-  const guests = ORDER.filter((app) => !kept.includes(app) && ownWindows(windows, app).length > 0)
+  const guests = apps.filter((app) => !kept.includes(app) && ownWindows(windows, app).length > 0)
   const sign = (app: AppName) => (
-    <button key={app} data-app={app} data-kept={kept.includes(app) || undefined} aria-label={APPS[app].title} onClick={() => openFromDock(app)} onContextMenu={(e) => showMenu(e, menuOf(app))} onPointerDown={(e) => carryApp(e, app)}>
-      <span className="tip">{APPS[app].title}</span>
+    <button key={app} data-app={app} data-kept={kept.includes(app) || undefined} aria-label={titleOfApp(app)} onClick={() => launchApp(app)} onContextMenu={(e) => showMenu(e, menuOf(app))} onPointerDown={(e) => carryApp(e, app)}>
+      <span className="tip">{titleOfApp(app)}</span>
       <AppIcon app={app} />
+      {app === 'store' && updates > 0 && <b className="st-count">{updates}</b>}
       <span className={ownWindows(windows, app).length ? 'dot on' : 'dot'} />
     </button>
   )

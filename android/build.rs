@@ -1,15 +1,6 @@
 use std::path::Path;
 use std::{env, fs};
 
-/// The build of the desktop app also builds Stoker and gets Flue, which both apps carry inside. The app's own part follows from there.
-mod desktop {
-    include!("../src-tauri/build.rs");
-
-    pub fn build() {
-        main();
-    }
-}
-
 /// Three files of the desktop app fit the phone but for a few lines. Rather than keep copies that drift apart, this changes
 /// just those lines. If one of them is no longer there, the build stops and says so. What only a Mac does is left out, also
 /// when the tests run on a Mac.
@@ -37,5 +28,6 @@ fn main() {
     adapt("unpack.rs", &[NO_MAC], None);
     adapt("parcel.rs", &[], Some(("/// Shows the system's window to pick files or folders.", "#[cfg(test)]")));
     println!("cargo:rustc-cfg=phone");
-    desktop::build();
+    println!("cargo:rustc-check-cfg=cfg(phone)");
+    tauri_build::build()
 }

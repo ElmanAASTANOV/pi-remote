@@ -61,6 +61,9 @@ class AwakeArgs { var on: Boolean = false }
 class FetchArgs { var address: String = ""; var version: String = ""; lateinit var part: Channel }
 
 @InvokeArg
+class FileArgs { var address: String = ""; var to: String = ""; var size: Long = 0 }
+
+@InvokeArg
 class PlaceArgs { var asks: Boolean = false }
 
 @InvokeArg
@@ -209,6 +212,22 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
       online { updater.fetch(args.address, args.version) { args.part.send(JSObject().apply { put("part", it) }) } }
       JSObject()
     }
+  }
+
+  /** For the Store: gets one file. `stopFile` ends it. */
+  @Command
+  fun webFile(invoke: Invoke) {
+    val args = invoke.parseArgs(FileArgs::class.java)
+    work(invoke) {
+      online { updater.file(args.address, File(args.to), args.size) }
+      JSObject()
+    }
+  }
+
+  @Command
+  fun stopFile(invoke: Invoke) {
+    updater.stopped = true
+    invoke.resolve()
   }
 
   /** What Java says about a lost network is for nobody to read. */

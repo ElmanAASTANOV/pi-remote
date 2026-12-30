@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::{Bench, Spare};
+use common::{Bench, Programs, Spare};
 use pi_remote::devices::{Device, RunAs};
 use pi_remote::ssh::ErrorKind;
 use pi_remote::upload::Job;
@@ -31,7 +31,7 @@ fn whole_way(b: &Bench, pi: &Device, root: &Device) {
     assert_eq!(b.ssh.stoker_call(pi, &json!({"do": "list"})).unwrap_err().kind, ErrorKind::Missing);
 
     let after = b.ssh.stoker_install(root).unwrap();
-    assert!(after.running && !after.old && after.version.is_some(), "{after:?}");
+    assert!(after.running && after.version.is_some(), "{after:?}");
     let list = b.ssh.stoker_call(pi, &json!({"do": "list"})).unwrap();
     assert_eq!(list["services"], json!([]));
 

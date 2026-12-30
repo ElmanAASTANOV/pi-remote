@@ -8,7 +8,7 @@ LOGS="$(mktemp -d)"
 trap 'rm -rf "$LOGS"' EXIT
 ../scripts/with-rust cargo test --no-run || exit
 part() { ../scripts/with-rust cargo test --no-fail-fast "$@" -- --skip half_a_command_never_runs --skip a_host_on_the_way --skip renames_the_device --skip signs_in_with_a_password_for_every_connection; }
-set -- "lib phone fake_pi login far_away connections backup" "files run_as trash_and_upload monitor clock download bluetooth power" "stoker speed wifi_and_users" "tools flue vpn" "firewall"
+set -- "lib phone fake_pi login far_away connections backup" "files run_as trash_and_upload monitor clock download bluetooth power" "stoker speed wifi_and_users" "tools flue vpn store" "firewall"
 # Each part starts stand-in Pis of its own. The four cores of GitHub's computers are too slow for all at once, and some tests look at the time.
 [ "$(getconf _NPROCESSORS_ONLN)" -ge 8 ] || set -- "$*"
 n=0; pids=

@@ -1,16 +1,13 @@
-//! Stoker, the small program that keeps services running on the device. The app carries it inside, puts it on the
-//! device when asked to, and passes on what the Service Manager and Stoker say to each other.
-//! Stoker's side is in the folder `stoker`. The two share no code, only the JSON in stoker/src/protocol.rs.
+//! Stoker, the small program that keeps services running on the device. It comes from the Store. This puts it on the device
+//! when asked to, and passes on what the Service Manager and Stoker say to each other.
+//! Stoker's side is in the repository pi-remote-apps. The two share no code, only the JSON in protocol.rs there.
 
 use crate::devices::Device;
 use crate::ssh::{ErrorKind, Ssh, SshError};
+use crate::store::{chip, Staged, TAKE};
 use crate::upload::Job;
 use serde::Serialize;
 use serde_json::Value;
-
-const VERSION: &str = env!("STOKER_VERSION");
-const ARM: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/stoker-arm"));
-const ARM64: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/stoker-arm64"));
 
 const STATE: &str = r#"
 echo "machine $(uname -m)"
@@ -25,8 +22,7 @@ exit 0
 const INSTALL: &str = r#"
 mkdir -p /usr/local/bin && t=$(mktemp /usr/local/bin/.stoker-XXXXXX) || exit
 trap 'rm -f -- "$t" "$t.old"' EXIT
-cat > "$t" || exit
-[ "$(wc -c < "$t")" -eq "$1" ] || { echo 'Stoker did not arrive whole. Try again.' >&2; exit 1; }
+take "$1" "$2" "$t" || exit 1
 p=/usr/local/bin/stoker
 [ ! -x $p ] || cp -p $p "$t.old" || exit
 answers() {
@@ -77,19 +73,6 @@ pub struct State {
     pub running: bool,
     /// Why Stoker can't run there, if so.
     pub problem: Option<String>,
-    /// True if the app carries a newer one.
-    pub old: bool,
-    /// The version the app carries.
-    pub newest: &'static str,
-}
-
-/// The build for a kind of processor. 32-bit systems on newer Pis run the one for the first Pi too.
-fn build_for(machine: &str) -> Option<&'static [u8]> {
-    match machine {
-        "aarch64" => Some(ARM64),
-        "armv6l" | "armv7l" | "armv8l" => Some(ARM),
-        _ => None,
-    }
 }
 
 pub(crate) fn is_older(there: &str, here: &str) -> bool {
@@ -102,14 +85,14 @@ fn read_state(text: &str) -> State {
     let has = |name: &str| text.lines().any(|l| l == name);
     let machine = value("machine ").unwrap_or_default();
     let version = value("version ");
-    let problem = if build_for(&machine).is_none() {
+    let problem = if chip(&machine).is_none() {
         Some(format!("Stoker runs on Raspberry Pis and other ARM devices. This one has another processor ({machine})."))
     } else if !has("systemd") {
         Some("Stoker needs systemd, which this system does not use.".into())
     } else {
         None
     };
-    State { old: version.as_ref().is_some_and(|v| is_older(v, VERSION)), running: has("running"), newest: VERSION, machine, version, problem }
+    State { running: has("running"), machine, version, problem }
 }
 
 /// Stoker's answer, or its refusal as one of our errors.
@@ -133,20 +116,10 @@ impl Ssh {
         Ok(read_state(&self.stoker_script(device, STATE, &[], b"")?))
     }
 
-    /// Puts Stoker on the device or brings it up to date. Needs root.
-    pub fn stoker_install(&self, device: &Device) -> Result<State, SshError> {
-        let as_me = Device { run_as: None, ..device.clone() };
-        let state = self.stoker_state(&as_me)?;
-        if let Some(problem) = state.problem {
-            return Err(SshError::other(problem));
-        }
-        self.stoker_put(device, build_for(&state.machine).unwrap())?;
-        self.stoker_state(&as_me)
-    }
-
-    /// Lets this program take the place of the Stoker on the device.
-    pub fn stoker_put(&self, device: &Device, program: &[u8]) -> Result<(), SshError> {
-        self.stoker_script(device, INSTALL, &[&program.len().to_string()], program).map(drop)
+    /// Lets the program that `stage` sent take the place of the Stoker on the device, or puts it there for the first time.
+    /// Needs root.
+    pub fn stoker_take(&self, device: &Device, program: &Staged) -> Result<(), SshError> {
+        self.stoker_script(device, &format!("{TAKE}{INSTALL}"), &[&program.mark, &program.sha256], b"").map(drop)
     }
 
     /// Stops all services and takes Stoker off the device. With `everything`, their files, settings and logs go too.
@@ -216,20 +189,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn carries_a_program_for_each_kind_of_pi() {
-        let machine = |bytes: &[u8]| (bytes[4], u16::from_le_bytes([bytes[18], bytes[19]]));
-        assert_eq!(machine(build_for("armv6l").unwrap()), (1, 40)); // 32 bit, ARM
-        assert_eq!(machine(build_for("aarch64").unwrap()), (2, 183));
-        assert!(build_for("x86_64").is_none());
-    }
-
-    #[test]
     fn reads_the_state() {
         let there = read_state("machine armv6l\nsystemd\nversion 0.0.9\nrunning\n");
-        assert!(there.running && there.old && there.problem.is_none());
+        assert!(there.running && there.problem.is_none());
         assert_eq!(there.version.as_deref(), Some("0.0.9"));
         let fresh = read_state("machine aarch64\nsystemd\n");
-        assert!(!fresh.running && !fresh.old && fresh.version.is_none() && fresh.problem.is_none());
+        assert!(!fresh.running && fresh.version.is_none() && fresh.problem.is_none());
         assert!(read_state("machine x86_64\nsystemd\n").problem.unwrap().contains("x86_64"));
         assert!(read_state("machine aarch64\n").problem.unwrap().contains("systemd"));
     }

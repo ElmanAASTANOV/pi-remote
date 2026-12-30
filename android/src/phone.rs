@@ -37,8 +37,14 @@ struct Paths<'a> {
 struct Picked {
     paths: Vec<PathBuf>,
 }
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 struct Nothing {}
+#[derive(Serialize)]
+struct WebFile<'a> {
+    address: &'a str,
+    to: &'a Path,
+    size: u64,
+}
 #[derive(Serialize)]
 struct Dark {
     dark: bool,
@@ -204,4 +210,26 @@ pub fn fresh(folder: &Path) -> std::io::Result<PathBuf> {
     let place = folder.join(crate::ssh::now_ms().to_string());
     std::fs::create_dir_all(&place)?;
     Ok(place)
+}
+
+/// The way of the phone to the Store. Android knows the certificates and the proxy of the network.
+impl crate::store::Web for Phone {
+    fn text(&self, address: &str) -> Result<String, String> {
+        self.web_text(address)
+    }
+
+    fn file(&self, address: &str, size: u64, to: &Path, job: &crate::upload::Job, got: &dyn Fn(u64)) -> Result<(), String> {
+        job.check().map_err(|e| e.message)?;
+        // It runs over there until it is done, so this looks from time to time how much has arrived and if somebody stopped it.
+        let (phone, address, file) = (self.clone(), address.to_string(), to.to_path_buf());
+        let over = std::thread::spawn(move || phone.ask::<Nothing>("webFile", WebFile { address: &address, to: &file, size }).map(drop));
+        while !over.is_finished() {
+            std::thread::sleep(std::time::Duration::from_millis(80));
+            if job.check().is_err() {
+                let _ = self.ask::<Nothing>("stopFile", Nothing {});
+            }
+            got(std::fs::metadata(to).map_or(0, |m| m.len()));
+        }
+        over.join().unwrap_or_else(|_| Err("The download broke off. Try again.".into()))
+    }
 }

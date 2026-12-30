@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { closeLauncher, useLauncher } from '../launcher'
-import { openFromDock, showMenu, type AppName } from '../store'
+import { titleOfApp, useApps } from '../apps'
+import { launchApp, useUpdates } from '../shop'
+import { showMenu } from '../store'
 import { carryApp, menuOf } from './DockApps'
-import { APPS, AppIcon, Icon } from './icons'
-
-/** All but the Text Editor, which needs a file to open. */
-const SHOWN = (Object.keys(APPS) as AppName[]).filter((app) => app !== 'editor')
+import { AppIcon, Icon } from './icons'
 
 /** All apps on glass in the middle of the screen, as on a Mac. */
 export function Launcher() {
@@ -20,7 +19,9 @@ function Glass() {
   const words = query.trim().toLowerCase()
   // The start of any word counts.
   const fits = (name: string) => ` ${name.toLowerCase()}`.includes(` ${words}`)
-  const apps = SHOWN.filter((app) => fits(APPS[app].title))
+  // All but the Text Editor, which needs a file to open.
+  const apps = useApps().filter((app) => app !== 'editor' && fits(titleOfApp(app)))
+  const updates = useUpdates().length
 
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null
@@ -64,8 +65,8 @@ function Glass() {
         {apps.length > 0 ? (
           <div className="la-grid">
             {apps.map((app, i) => (
-              <button key={app} className={words && i === 0 ? 'first' : ''} style={{ animationDelay: `${30 + i * 18}ms` }} onClick={() => go(() => openFromDock(app))} onPointerDown={(e) => carryApp(e, app)}
-                onContextMenu={(e) => showMenu(e, menuOf(app, closeLauncher))}><AppIcon app={app} /><span>{APPS[app].title}</span></button>
+              <button key={app} className={words && i === 0 ? 'first' : ''} style={{ animationDelay: `${30 + i * 18}ms` }} onClick={() => go(() => launchApp(app))} onPointerDown={(e) => carryApp(e, app)}
+                onContextMenu={(e) => showMenu(e, menuOf(app, closeLauncher))}><span className="la-sign"><AppIcon app={app} />{app === 'store' && updates > 0 && <b className="st-count">{updates}</b>}</span><span>{titleOfApp(app)}</span></button>
             ))}
           </div>
         ) : <p className="la-none">No app is called “{query.trim()}”.</p>}

@@ -12,9 +12,9 @@ const stamp = () => new Date().toISOString().slice(0, 19).replace('T', ' ')
 interface Fake { config: ServiceConfig; active: ServiceConfig; phase: Service['phase']; pid: number | null; since: number; restarts: number; message: string | null; cpu: number; log: string[]; used: { cpu: number; memory: number; read: number; write: number; down: number; up: number } }
 
 /** `makeFolder` puts a folder on the made-up disk. */
-export function demoServices(mayBeRoot: () => boolean, makeFolder: (path: string, owner: string) => void, stopped: (upload: number) => boolean): Pick<Backend, 'stokerState' | 'stokerInstall' | 'stokerUninstall' | 'stokerCall' | 'stokerWatch' | 'stokerLogs' | 'chooseFiles' | 'lookAtFiles' | 'folderSize' | 'openWeb'> & DemoFlue & { stopServiceWatch(watch: number): void; apps(): DemoApp[] } {
+export function demoServices(mayBeRoot: () => boolean, makeFolder: (path: string, owner: string) => void, stopped: (upload: number) => boolean): Pick<Backend, 'stokerState' | 'stokerUninstall' | 'stokerCall' | 'stokerWatch' | 'stokerLogs' | 'chooseFiles' | 'lookAtFiles' | 'folderSize' | 'openWeb'> & DemoFlue & { /** What the Store brought. */ take(name: string, version: string, http: number, https: number): Promise<void>; stopServiceWatch(watch: number): void; apps(): DemoApp[] } {
   const query = new URLSearchParams(location.search)
-  const stoker: StokerState = { machine: 'armv6l', version: query.has('stoker') ? (query.get('stoker') === 'old' ? '0.1.0' : '0.2.2') : null, running: query.has('stoker'), problem: null, old: query.get('stoker') === 'old', newest: '0.2.2' }
+  const stoker: StokerState = { machine: 'armv6l', version: query.has('stoker') ? (query.get('stoker') === 'old' ? '0.1.0' : '0.2.2') : null, running: query.has('stoker'), problem: null }
   const withFlue = query.has('flue') && query.get('flue') !== 'busy'
   const services = new Map<string, Fake>()
   const stops = new Map<number, () => void>()
@@ -103,10 +103,9 @@ export function demoServices(mayBeRoot: () => boolean, makeFolder: (path: string
       await wait(150)
       return { ...stoker }
     },
-    async stokerInstall(on) {
-      await root(on.as)
-      await wait(900)
-      return { ...Object.assign(stoker, { version: '0.2.2', running: true, old: false }) }
+    async take(name, version, http, https) {
+      if (name === 'flue') return flue.takeFlue(version, http, https)
+      Object.assign(stoker, { version, running: true })
     },
     async stokerUninstall(on) {
       await root(on.as)

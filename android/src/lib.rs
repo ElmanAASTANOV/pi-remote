@@ -9,6 +9,7 @@ shared! {
     backup = "../../src-tauri/src/backup.rs",
     bluetooth = "../../src-tauri/src/bluetooth.rs",
     clock = "../../src-tauri/src/clock.rs",
+    closed = "../../src-tauri/src/closed.rs",
     copying = "../../src-tauri/src/copying.rs",
     devices = "../../src-tauri/src/devices.rs",
     download = "../../src-tauri/src/download.rs",
@@ -25,6 +26,7 @@ shared! {
     seats = "../../src-tauri/src/seats.rs",
     speed = "../../src-tauri/src/speed.rs",
     stoker = "../../src-tauri/src/stoker.rs",
+    store = "../../src-tauri/src/store.rs",
     terminal = "../../src-tauri/src/shells.rs",
     tools = "../../src-tauri/src/tools.rs",
     trash = "../../src-tauri/src/trash.rs",
@@ -70,6 +72,11 @@ pub fn private_write(file: &Path, bytes: &[u8]) -> std::io::Result<()> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(phone::plugin())
+        .plugin(closed::plugin())
+        .register_uri_scheme_protocol(closed::SCHEME, |context, request| {
+            let store = std::sync::Arc::clone(&context.app_handle().state::<commands::App>().store);
+            closed::answer(request.uri().path(), |path| store.window_file(path))
+        })
         .setup(|app| {
             let phone = app.state::<phone::Phone>().inner().clone();
             app.manage(commands::App::new(app.path().app_data_dir()?, app.path().app_cache_dir()?, phone)?);
@@ -81,9 +88,10 @@ pub fn run() {
             commands::trust_host_key, commands::disconnect, commands::terminal_open, commands::terminal_write, commands::terminal_resize,
             commands::terminal_close, commands::list_folder, commands::new_file, commands::new_folder, commands::move_items, commands::rename,
             commands::set_mode, commands::read_text, commands::write_text, commands::trash, commands::delete_forever, commands::list_trash,
-            commands::put_back, commands::empty_trash, commands::watch, commands::glance, commands::stoker_state, commands::stoker_install, commands::stoker_uninstall,
+            commands::put_back, commands::empty_trash, commands::watch, commands::glance, commands::stoker_state, commands::stoker_uninstall,
+            commands::store_list, commands::store_there, commands::store_get, commands::store_remove, commands::app_window,
             commands::stoker_call, commands::folder_size, commands::stoker_watch, commands::stoker_logs, commands::look_at_files,
-            commands::flue_state, commands::flue_install, commands::flue_uninstall, commands::flue_call, commands::flue_watch,
+            commands::flue_state, commands::flue_uninstall, commands::flue_call, commands::flue_watch,
             commands::flue_publish, commands::flue_folder, commands::flue_adopt, commands::flue_websites, commands::look_at_site,
             commands::bluetooth, commands::search_bluetooth, commands::change_bluetooth, commands::pair_bluetooth, commands::show_bluetooth,
             commands::tell_watch, commands::tool, commands::find_name, commands::stop_marks, commands::mac_keys, commands::watch_tool, commands::stop_watch, commands::process_details,

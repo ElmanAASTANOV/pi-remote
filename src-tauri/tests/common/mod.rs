@@ -1,9 +1,12 @@
 //! Shared by the tests that need the stand-in Pis. Start them first: `pnpm fake-pi`.
 
 use pi_remote::devices::{from_ssh_config, Device};
-use pi_remote::ssh::{How, Ssh};
+use pi_remote::ssh::{How, Ssh, SshError};
+use pi_remote::store::{Staged, Web};
+use pi_remote::upload::Job;
+use pi_remote::{flue, stoker};
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 fn run_dir() -> PathBuf {
@@ -144,5 +147,76 @@ impl Spare {
 impl Drop for Spare {
     fn drop(&mut self) {
         let _ = std::process::Command::new("docker").args(["rm", "-f", &self.0]).output();
+    }
+}
+
+/// The Store in test/store, which scripts/get-store.mjs fills. No test needs the internet.
+#[allow(dead_code)]
+pub struct Shelf;
+
+#[allow(dead_code)]
+impl Shelf {
+    fn dir() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../test/store").canonicalize().expect("get the Store first: node scripts/get-store.mjs")
+    }
+
+    pub fn read(name: &str) -> Vec<u8> {
+        fs::read(Self::dir().join(name)).unwrap_or_else(|e| panic!("{name}: {e}. Run node scripts/get-store.mjs"))
+    }
+
+    pub fn key() -> String {
+        String::from_utf8(Self::read("store.pub")).unwrap()
+    }
+
+    /// The program for the chip of the mock Pi.
+    pub fn program(id: &str) -> Vec<u8> {
+        let catalog: serde_json::Value = serde_json::from_slice(&Self::read("catalog.json")).unwrap();
+        let list: serde_json::Value = serde_json::from_str(catalog["list"].as_str().unwrap()).unwrap();
+        let app = list["apps"].as_array().unwrap().iter().find(|a| a["id"] == id).unwrap();
+        Self::read(app["files"]["arm64"]["name"].as_str().unwrap())
+    }
+}
+
+impl Web for Shelf {
+    fn text(&self, address: &str) -> Result<String, String> {
+        Ok(String::from_utf8(Self::read(address.rsplit('/').next().unwrap())).unwrap())
+    }
+
+    fn file(&self, address: &str, size: u64, to: &Path, _job: &Job, got: &dyn Fn(u64)) -> Result<(), String> {
+        fs::write(to, Self::read(address.rsplit('/').next().unwrap())).unwrap();
+        got(size);
+        Ok(())
+    }
+}
+
+/// Puts programs on a device without the list, also broken ones.
+#[allow(dead_code)]
+pub trait Programs {
+    fn stoker_install(&self, root: &Device) -> Result<stoker::State, SshError>;
+    fn stoker_put(&self, root: &Device, program: &[u8]) -> Result<(), SshError>;
+    fn flue_install(&self, root: &Device, http: u16, https: u16, moves: &[serde_json::Value]) -> Result<flue::State, SshError>;
+    fn flue_put(&self, root: &Device, program: &[u8], http: u16, https: u16, moves: &[serde_json::Value]) -> Result<(), SshError>;
+}
+
+fn send(ssh: &Ssh, root: &Device, program: &[u8]) -> Result<Staged, SshError> {
+    use sha2::Digest;
+    let sum: String = sha2::Sha256::digest(program).iter().map(|b| format!("{b:02x}")).collect();
+    ssh.stage(&Device { run_as: None, ..root.clone() }, &Job::default(), program, &sum, |_| ())
+}
+
+impl Programs for Ssh {
+    fn stoker_install(&self, root: &Device) -> Result<stoker::State, SshError> {
+        self.stoker_put(root, &Shelf::program("stoker"))?;
+        self.stoker_state(&Device { run_as: None, ..root.clone() })
+    }
+    fn stoker_put(&self, root: &Device, program: &[u8]) -> Result<(), SshError> {
+        self.stoker_take(root, &send(self, root, program)?)
+    }
+    fn flue_install(&self, root: &Device, http: u16, https: u16, moves: &[serde_json::Value]) -> Result<flue::State, SshError> {
+        self.flue_put(root, &Shelf::program("flue"), http, https, moves)?;
+        self.flue_state(&Device { run_as: None, ..root.clone() })
+    }
+    fn flue_put(&self, root: &Device, program: &[u8], http: u16, https: u16, moves: &[serde_json::Value]) -> Result<(), SshError> {
+        self.flue_take(root, &send(self, root, program)?, http, https, moves)
     }
 }

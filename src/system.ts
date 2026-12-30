@@ -8,6 +8,9 @@ export const systemOf = (userAgent: string): System => (/Windows/.test(userAgent
 export const SYSTEM: System = import.meta.env.VITE_DEMO || typeof navigator === 'undefined' ? 'mac' : systemOf(navigator.userAgent)
 export const isMac = SYSTEM === 'mac'
 
+/** Where the windows of apps from the Store come from. See src-tauri/src/closed.rs. */
+export const BOX = SYSTEM === 'windows' || (typeof navigator !== 'undefined' && /Android/.test(navigator.userAgent)) ? 'http://box.localhost' : 'box://localhost'
+
 /** What the app calls the computer it runs on: "this Mac" or "this computer". */
 export const COMPUTER = isMac ? 'Mac' : 'computer'
 /** What shows a file in its folder. */

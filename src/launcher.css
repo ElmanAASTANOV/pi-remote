@@ -6,7 +6,7 @@
 .la-find input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none; font-size: calc(25 * var(--px)); letter-spacing: -.01em; color: var(--text); user-select: text; -webkit-user-select: text; }
 .la-find input::placeholder { color: color-mix(in srgb, var(--text) 62%, transparent); }
 .la-all { flex: 1; min-height: 0; overflow: hidden auto; padding: 0 24px 18px; }
-.la-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(170 * var(--px)), 1fr)); gap: 6px 0; padding: 18px 0; }
+.la-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(150 * var(--px)), 1fr)); gap: 6px 0; padding: 18px 0; }
 .la-grid button { min-width: 0; display: grid; justify-items: center; align-content: start; gap: 9px; padding: 11px 4px 10px; border-radius: 18px; animation: la-in .3s cubic-bezier(.3, 1.4, .5, 1) backwards; }
 @keyframes la-in { from { opacity: 0; transform: translateY(14px) scale(.85); } }
 .la-grid .app-icon { width: calc(104 * var(--px)); height: calc(104 * var(--px)); margin: calc(-3 * var(--px)) 0; filter: drop-shadow(0 4px 6px #0003); }

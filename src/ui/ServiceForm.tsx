@@ -11,6 +11,7 @@ import { useWayIn } from '../reach'
 import { useApp } from '../store'
 import { Choice } from './Monitor'
 import { homeOrDomain } from './manager/Where'
+import { useUpdateOf } from '../shop'
 import { Icon } from './icons'
 import { Copies } from './ServiceCopies'
 import { boxed, Wires, type Wire } from './FlueWires'
@@ -103,7 +104,8 @@ export function Cards({ draft: d, set, fixed = false, entries, needsFolder = fal
 /** Draws the way from visitors to the app and all its copies, with the ports on it, and says if somebody else has one of them. */
 function Ports({ draft: d, set, text, service, host }: { host: string; draft: Draft; set: (part: Partial<Draft>) => void; text: (name: keyof Draft, hint?: string) => object; service: string }) {
   const { own, from, outside, wanted, answer, uses, many, missing, copies, names, ways, led, direct, same } = useWayIn(d, service, host)
-  const { stoker, doing } = useServices()
+  const doing = useServices((s) => s.doing)
+  const newer = useUpdateOf('stoker')
   const { flue, settings, locked, doing: adding } = useFlue()
   const shown = [...names].slice(0, 4)
   const news = useRef<HTMLDivElement>(null)
@@ -144,7 +146,7 @@ function Ports({ draft: d, set, text, service, host }: { host: string; draft: Dr
         {missing && <div className="fl-need"><FlueSign size={24} /><p><b>{many ? 'Copies need Flue' : `Port ${from} needs Flue`}</b><small>{many ? 'It shares the visitors between them.' : 'A small web server that leads visitors to your app.'} About 3 MB of memory.</small></p><button type="button" className="sm-go fl-go" disabled={!!adding} onClick={() => void addFlue(80, 443, false)}>{adding ? <><span className="spinner" /> {adding.step}…</> : 'Add Flue'}</button></div>}
         {many && !missing && !locked && !front && <p className="sm-caution"><Icon name="warning" size={16} /><span>On port {own} itself, visitors only meet the first copy. Fill in a port on the left, so Flue can share them.</span></p>}
         {flue?.version && locked && <p className="sm-caution"><Icon name="key" size={16} /><span>Your password shows which ports Flue passes on.</span><button type="button" className="pill" onClick={unlock}>Show them</button></p>}
-        {typeof answer === 'string' && <p className="sm-caution"><Icon name="warning" size={16} /><span>{answer}</span>{stoker?.old && <button type="button" className="pill" disabled={doing !== null} onClick={() => void installStoker()}>{doing ? 'Updating…' : 'Update now'}</button>}</p>}
+        {typeof answer === 'string' && <p className="sm-caution"><Icon name="warning" size={16} /><span>{answer}</span>{newer && <button type="button" className="pill" disabled={doing !== null} onClick={() => void installStoker()}>{doing ? 'Updating…' : 'Update now'}</button>}</p>}
         {uses?.map((u) => (
           <p key={u.port} className="sm-caution bad"><Icon name="warning" size={16} /><span>Port {u.port} is used by {holderOf(u)}.</span>
             {u.free && <button type="button" className="pill" onClick={() => set(movePort(d, u.port, u.free!))}>Use {u.free}</button>}</p>

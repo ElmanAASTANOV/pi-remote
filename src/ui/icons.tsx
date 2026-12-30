@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { Entry } from '../backend'
 import { kindOf, kindOfName, type Drawing } from '../kinds'
-import type { AppName } from '../store'
+import { isBuiltIn, pictureOf, useThere, type AppName } from '../apps'
 
 const line = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
 
@@ -125,17 +125,26 @@ export const WifiIcon = ({ signal, size = 16 }: { signal: number; size?: number 
   </svg>
 )
 
-export const APPS: Record<AppName, { title: string }> = {
-  files: { title: 'Files' },
-  monitor: { title: 'System Monitor' },
-  tasks: { title: 'Tasks' },
-  editor: { title: 'Text Editor' },
-  settings: { title: 'Settings' },
-  services: { title: 'Service Manager' },
-  terminal: { title: 'Terminal' },
+/** The way of an app to the device as a ring, from 0 to 1. */
+export const Ring = ({ part }: { part: number }) => (
+  <svg className="st-ring" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="14" /><circle className="way" cx="32" cy="32" r="14" pathLength={1} strokeDasharray={1} strokeDashoffset={1 - part} /></svg>
+)
+
+/** An app from the Store brings its own sign. As a picture, nothing in it can run. It is pale until the app is there. */
+export function StoreIcon({ id, icon, plain }: { id: string; icon?: string; plain?: boolean }) {
+  const coming = useThere((s) => s.coming[id])
+  const own = useThere((s) => s.apps.find((a) => a.id === id)?.icon)
+  const there = useThere((s) => !!own || id in s.programs)
+  return (
+    <span className={`app-icon from-store${coming && !there && !plain ? ' pale' : ''}`} aria-hidden="true">
+      <img src={pictureOf(icon ?? own ?? coming?.app.icon)} alt="" draggable={false} />
+      {coming && !plain && (coming.state === 'failed' ? <b className="st-fail">!</b> : <Ring part={coming.part} />)}
+    </span>
+  )
 }
 
 export function AppIcon({ app }: { app: AppName }) {
+  if (!isBuiltIn(app)) return <StoreIcon id={app} />
   return (
     <svg className={`app-icon ${app}`} viewBox="0 0 64 64" aria-hidden="true">
       <rect className="plate" x="3" y="3" width="58" height="58" rx="14" />
@@ -151,10 +160,9 @@ export function AppIcon({ app }: { app: AppName }) {
           <path d="M12 38h8l5-15 8 24 6-17 4 8h9" stroke="#5fd0d6" strokeWidth="4" />
         </g>
       )}
-      {app === 'tasks' && (
-        <g>
-          <g fill="#fff"><rect x="12" y="14" width="11.5" height="30" rx="3.6" opacity=".5" /><rect x="26.2" y="14" width="11.500" height="21" rx="3.600" opacity=".75" /><rect x="40.500" y="14" width="11.500" height="13" rx="3.600" /></g>
-          <circle cx="43" cy="43" r="10.500" fill="#37b679" stroke="#fff" strokeWidth="2.600" /><path d="m38.200 43.300 3.400 3.400 6.200-7" fill="none" stroke="#fff" strokeWidth="3.200" strokeLinecap="round" strokeLinejoin="round" />
+      {app === 'store' && (
+        <g fill="none" stroke="#fff" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M16 25h32l-2.600 21a4 4 0 0 1-4 3.500H22.600a4 4 0 0 1-4-3.500z" fill="#fff" fillOpacity=".22" /><path d="M24 30v-7a8 8 0 0 1 16 0v7" /><path d="M32 33v9M28 38.500l4 4 4-4" stroke="#ffe08a" />
         </g>
       )}
       {app === 'settings' && (

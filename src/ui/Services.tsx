@@ -10,6 +10,7 @@ import { useMonitor } from '../monitor'
 import { openApp, showMenu, useApp } from '../store'
 import { Past, Spark } from './Chart'
 import { FlueSign, FlueUpdate } from './FlueSign'
+import { useUpdateOf } from '../shop'
 import { AppIcon, Icon, type IconName } from './icons'
 import { Choice, PaceBar, useSeen } from './Monitor'
 import { NewService } from './ServiceForm'
@@ -146,6 +147,7 @@ function Dashboard() {
   const shown = use ? services.toSorted((a, b) => (now(b) ? (use.of(now(b)!) ?? 0) : -1) - (now(a) ? (use.of(now(a)!) ?? 0) : -1)) : services.toSorted((a, b) => titleOf(a).localeCompare(titleOf(b)))
   const more = [{ label: 'Show the settings files of Stoker', run: () => openApp('files', true, '/etc/stoker/services', 'root') }, null, ...(hasFlue() ? [{ label: 'Remove Flue from the device…', run: () => void askToRemoveFlue() }] : []), { label: 'Remove Stoker from the device…', run: askToRemoveStoker }]
   const memory = sum((s) => s.memory)
+  const newer = useUpdateOf('stoker')
 
   return (
     <div className="sm-page">
@@ -154,7 +156,7 @@ function Dashboard() {
           <div>
             <h2>{services.length === 0 ? 'Ready for your first app' : trouble ? `${trouble} ${trouble === 1 ? 'service needs' : 'services need'} a look` : running === services.length ? 'All services run' : `${running} of ${services.length} run`}</h2>
             <p>{services.length > 0 && `${services.length} ${services.length === 1 ? 'service' : 'services'}, kept running by `}Stoker {stoker?.version}{services.length === 0 && ' is running'}</p>
-            {stoker?.old && <Update to={stoker.newest} />}
+            {newer && <Update to={newer.version} />}
           </div>
           <button className="sm-go" onClick={() => goTo({ at: 'new' })}><Icon name="plus" size={15} /> New service</button>
           <button className="sm-dots" title="More" aria-label="More" onClick={(e) => showMenu(e, more)}><Icon name="dots" size={17} /></button>

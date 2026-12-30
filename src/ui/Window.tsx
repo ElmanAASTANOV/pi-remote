@@ -1,10 +1,10 @@
 import { useRef, type PointerEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { create } from 'zustand'
+import { titleOfApp } from '../apps'
 import { TRASH } from '../files'
 import { changeWindow, fileName, focusWindow, requestClose, type Side, type Win } from '../store'
 import { menuBar } from '../textSize'
-import { APPS } from './icons'
 
 const MIN_WIDTH = 420
 const MIN_HEIGHT = 260
@@ -49,7 +49,7 @@ function moved(start: Box, edge: string, dx: number, dy: number): Box {
 /** The small sign in a round button. It shows when the pointer is near. */
 const Sign = ({ d, full = false }: { d: string; full?: boolean }) => <svg className={full ? 'full' : undefined} viewBox="0 0 12 12" aria-hidden="true"><path d={d} /></svg>
 
-export function Window({ win, order, active, children }: { win: Win; order: number; active: boolean; children: ReactNode }) {
+export function Window({ win, order, active, gone, children }: { win: Win; order: number; active: boolean; /** Closed, and only here until it is saved. */ gone?: boolean; children: ReactNode }) {
   const box = useRef<HTMLElement>(null)
 
   /** Lets the window slide from its old place to the new one. Its content is laid out only once. */
@@ -104,7 +104,7 @@ export function Window({ win, order, active, children }: { win: Win; order: numb
   }
 
   // A Files window starts without a path, and the top folder and the Trash have no name of their own.
-  const title = win.path === TRASH ? 'Trash' : (win.path && fileName(win.path)) || win.path || APPS[win.app].title
+  const title = win.path === TRASH ? 'Trash' : (win.path && fileName(win.path)) || win.path || titleOfApp(win.app)
   const zoom = () => glide(() => changeWindow(win.id, { zoomed: !win.zoomed }))
   const place = win.zoomed
     ? { left: 0, top: 'var(--menu-bar)', width: '100%', height: 'calc(100% - var(--menu-bar))' }
@@ -112,7 +112,7 @@ export function Window({ win, order, active, children }: { win: Win; order: numb
       : { left: win.x, top: win.y, width: win.width, height: win.height }
   return (
     <section ref={box} aria-label={title} style={{ ...place, zIndex: order + 1 }}
-      className={`window ${active ? 'active' : ''} ${win.zoomed ? 'zoomed' : win.half ? 'half' : ''}`} hidden={win.minimized}
+      className={`window ${active ? 'active' : ''} ${win.zoomed ? 'zoomed' : win.half ? 'half' : ''}`} hidden={win.minimized || gone}
       onPointerDownCapture={() => focusWindow(win.id)}>
       <div className="frame">
         <header className="titlebar" onPointerDown={drag('move')} onDragStart={(e) => e.preventDefault()} onDoubleClick={zoom}>
@@ -121,7 +121,7 @@ export function Window({ win, order, active, children }: { win: Win; order: numb
             <button className="yellow" aria-label="Minimize" onClick={() => changeWindow(win.id, { minimized: true })}><Sign d="M3 6h6" /></button>
             <button className="green" aria-label="Zoom" onClick={zoom}><Sign full d={win.zoomed ? 'M5.7 5.7V2.3L2.3 5.7zM6.3 6.3v3.4l3.4-3.4z' : 'M3.1 3.1h4L3.1 7.1zM8.9 8.9h-4l4-4z'} /></button>
           </span>
-          <span className="title" title={win.path ?? undefined}>{title}{win.as && <small> as {win.as}</small>}{win.unsaved && <small> not saved</small>}</span>
+          <span className="title" title={win.path ?? undefined}>{title}{win.as && <small> as {win.as}</small>}{win.unsaved && win.path && <small> not saved</small>}</span>
         </header>
         <div className="content">{children}</div>
       </div>

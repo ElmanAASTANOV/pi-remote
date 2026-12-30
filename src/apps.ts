@@ -1,0 +1,81 @@
+/** Which apps there are: those that belong to Pi Remote, and those that this device has from the Store. */
+import { create } from 'zustand'
+
+export type BuiltIn = 'files' | 'monitor' | 'settings' | 'services' | 'terminal' | 'editor' | 'store'
+/** One of ours, or the id of an app from the Store. */
+export type AppName = BuiltIn | (string & {})
+
+const BUILT_IN: Record<BuiltIn, { title: string; size: [number, number] }> = {
+  files: { title: 'Files', size: [1040, 620] },
+  monitor: { title: 'System Monitor', size: [1120, 680] },
+  store: { title: 'Store', size: [900, 640] },
+  editor: { title: 'Text Editor', size: [720, 500] },
+  settings: { title: 'Settings', size: [880, 680] },
+  services: { title: 'Service Manager', size: [1060, 700] },
+  terminal: { title: 'Terminal', size: [760, 470] },
+}
+export const isBuiltIn = (app: AppName): app is BuiltIn => Object.hasOwn(BUILT_IN, app)
+
+/** What the Store says about an app, or its app.json on the device. */
+export interface StoreApp {
+  id: string
+  name: string
+  about: string
+  version: string
+  /** `window` is an app with a window. `system` is a program that Pi Remote itself knows, such as Stoker. */
+  type: string
+  'pi-remote': string
+  needs: string[]
+  may: string[]
+  window?: { size: [number, number] }
+  /** An SVG. */
+  icon: string
+  /** Belongs to exactly the files of its window. */
+  sum?: string
+  changes?: string[]
+  files?: Record<string, { name: string; size: number; sha256: string }>
+}
+/** What a device has from the Store. */
+export interface There {
+  /** The processor, as `uname -m` names it. */
+  machine: string
+  apps: StoreApp[]
+  /** The version of each program of the system. */
+  programs: Record<string, string>
+}
+/** An app on its way to the device. */
+export interface Coming {
+  app: StoreApp
+  state: 'waiting' | 'running' | 'failed'
+  /** From 0 to 1, for all of its way. */
+  part: number
+  says: string
+}
+
+export const NOTHING_THERE: There = { machine: '', apps: [], programs: {} }
+/** `known` once this device told. Until then it may be what it had the last time. */
+export const useThere = create<There & { known: boolean; coming: Record<string, Coming> }>(() => ({ ...NOTHING_THERE, known: false, coming: {} }))
+
+export const windowsOf = (there: Pick<There, 'apps'>) => there.apps.filter((a) => a.type === 'window' && a.sum)
+export const appOf = (app: AppName) => useThere.getState().apps.find((a) => a.id === app)
+const known = (app: AppName) => appOf(app) ?? useThere.getState().coming[app]?.app
+export const titleOfApp = (app: AppName) => (isBuiltIn(app) ? BUILT_IN[app].title : (known(app)?.name ?? app))
+export const sizeOfApp = (app: AppName): [number, number] => (isBuiltIn(app) ? BUILT_IN[app].size : (known(app)?.window?.size ?? [800, 600]))
+const BLANK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#8a959d"/></svg>'
+export const pictureOf = (svg = BLANK) => `data:image/svg+xml,${encodeURIComponent(svg)}`
+
+/** All that have a sign: ours, those of this device, and those on their way to it. */
+export function useApps(): AppName[] {
+  const there = useThere()
+  const own = windowsOf(there).map((a) => a.id)
+  const coming = Object.values(there.coming).filter((c) => c.app.type === 'window' && !own.includes(c.app.id)).map((c) => c.app.id)
+  return [...(Object.keys(BUILT_IN) as BuiltIn[]), ...own, ...coming]
+}
+export const isThere = (app: AppName) => isBuiltIn(app) || !!appOf(app)
+
+/** True if `a` is the later version. */
+export function isNewer(a: string, b: string): boolean {
+  const [x, y] = [a, b].map((v) => v.split('.').map(Number))
+  const at = x!.findIndex((n, i) => n !== (y![i] ?? 0))
+  return at >= 0 && x![at]! > (y![at] ?? 0)
+}

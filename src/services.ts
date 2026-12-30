@@ -10,6 +10,7 @@ import { guard, THINK } from './guard'
 import { useMonitor } from './monitor'
 import { balanceOf, FLUE, holderIn, moveApp, portsOf, setPorts, setSite, addressOf, type Balance, type FlueSettings } from './probe/flue'
 import { addReading, copyPorts, sameRun, APPS_FOLDER, folderOf, titleOf, type History, type Parcel, type PortUse, type Service, type ServiceConfig, type ServiceList } from './probe/services'
+import { bring, entryOf, lookAtStore, programGone } from './shop'
 import { ask, askForAdmin, onDevice, openApp, tell, useApp, type Upload } from './store'
 
 const TRY_AGAIN = 4000
@@ -47,7 +48,6 @@ useApp.subscribe((now, before) => {
   if (now.device !== before.device) {
     leaveServices()
     made = null
-    offered = false
     set(NOTHING)
   }
 })
@@ -60,8 +60,6 @@ export function goTo(place: Place) {
 
 let watching: number | null = null
 let retry: ReturnType<typeof setTimeout> | undefined
-/** The app offers an update once per visit. After that, the button at the top of the list does. */
-let offered = false
 
 /** Asks the device about Stoker and then follows the list, until leaveServices. */
 export async function openServices() {
@@ -74,10 +72,6 @@ export async function openServices() {
     const stoker = await backend.stokerState(device.id)
     if (watching !== mine) return
     set({ stoker, problem: null })
-    if (stoker.old && stoker.running && !offered && !useApp.getState().question) {
-      offered = true
-      void askToUpdate()
-    }
     if (!stoker.version || !stoker.running || stoker.problem) return
     await backend.stokerWatch(device.id, mine, useMonitor.getState().every, (list) => {
       if (watching !== mine) return
@@ -104,7 +98,10 @@ export async function installStoker(): Promise<boolean> {
   leaveServices() // an update breaks the running list off
   set({ doing: 'install', problem: null })
   try {
-    const stoker = await onDevice(admin(), (on) => backend.stokerInstall(on))
+    const { id } = here()!
+    await lookAtStore()
+    await bring('stoker')
+    const stoker = await backend.stokerState(id)
     set({ stoker, doing: null })
     if (update) tell({ text: `Stoker is up to date (${stoker.version}).` })
   } catch (e) {
@@ -122,7 +119,9 @@ export async function installStoker(): Promise<boolean> {
 /** True once Stoker is up to date. */
 const askToUpdate = (why = '', onYes?: () => void) =>
   new Promise<boolean>((done) => {
-    const { version, newest } = get().stoker!
+    const { version } = get().stoker!
+    const newest = entryOf('stoker')?.version
+    if (!newest) return done(false)
     ask({
       title: `Update Stoker from ${version} to ${newest}?`,
       text: `${why}The app sends the new version to the device and starts it. Your services keep their settings, files and logs. Those that run now start again, one after the other.`,
@@ -138,6 +137,7 @@ export function askToRemoveStoker() {
     try {
       await onDevice(admin(), (on) => backend.stokerUninstall(on, everything))
       set({ ...NOTHING })
+      programGone('stoker', 'flue')
       tell({ text: 'Stoker is gone from the device.' })
     } catch (e) {
       refused(e)
@@ -233,7 +233,7 @@ export function askToDelete(s: Service) {
 export async function portsInUse(ports: number[], name: string): Promise<PortUse[] | string> {
   if (ports.length === 0) return []
   const stoker = get().stoker
-  if (stoker?.version === '0.1.0') return `Stoker ${stoker.version} can't check ports. Version ${stoker.newest} can.`
+  if (stoker?.version === '0.1.0') return `Stoker ${stoker.version} can't check ports. A newer version from the Store can.`
   try {
     const uses = await callStoker<PortUse[]>({ do: 'ports', ports, name })
     const f = useFlue.getState().settings
@@ -267,11 +267,11 @@ async function tooOld(config: ServiceConfig, more: More, onYes?: () => void): Pr
   const version = stoker?.version ?? ''
   if (more.times > 1 && /^0\.[01]\./.test(version)) {
     if (await askToUpdate('Only the new version runs an app several times. ', onYes)) return null
-    return `Several copies need Stoker ${stoker!.newest}.`
+    return 'Several copies need a newer Stoker. The Store has it.'
   }
   if (!config.title || version !== '0.1.0') return null
   if (await askToUpdate('Only the new version takes any name you like. ', onYes)) return null
-  return `This name needs Stoker ${stoker!.newest}. The one on the device takes only small letters, digits and "-".`
+  return `This name needs a newer Stoker from the Store. The one on the device takes only small letters, digits and "-".`
 }
 
 export const configFor = (s: Service) => callStoker<ServiceConfig>({ do: 'get', name: s.name }, !s.mine)
