@@ -129,6 +129,7 @@ function Dashboard() {
   const { list, history, looking, stoker } = useServices()
   const total = useApp((s) => s.info!.memory?.total)
   const [order, setOrder] = useState<Order>('Name')
+  const newer = useUpdateOf('stoker')
   useEffect(() => { if (knowsFlue()) void loadFlue() }, [])
   if (!list) return <Quiet text="Reading the services…" />
   const { broken } = list
@@ -147,7 +148,6 @@ function Dashboard() {
   const shown = use ? services.toSorted((a, b) => (now(b) ? (use.of(now(b)!) ?? 0) : -1) - (now(a) ? (use.of(now(a)!) ?? 0) : -1)) : services.toSorted((a, b) => titleOf(a).localeCompare(titleOf(b)))
   const more = [{ label: 'Show the settings files of Stoker', run: () => openApp('files', true, '/etc/stoker/services', 'root') }, null, ...(hasFlue() ? [{ label: 'Remove Flue from the device…', run: () => void askToRemoveFlue() }] : []), { label: 'Remove Stoker from the device…', run: askToRemoveStoker }]
   const memory = sum((s) => s.memory)
-  const newer = useUpdateOf('stoker')
 
   return (
     <div className="sm-page">
