@@ -1,7 +1,6 @@
 /**
- * The living side of the wallpaper Volcano, which shows what the device does right now: reads it, and moves the drawing in
- * ui/Volcano.tsx. The volcano is the processor and its heat, the lake is memory, the river and the dam are the disk, and
- * the wind is the network.
+ * The living side of the wallpapers that show what the device does right now: reads it, and moves the drawings in
+ * ui/Volcano.tsx, ui/Harbour.tsx, ui/Station.tsx and ui/Board.tsx.
  */
 import { backend, newWatch, toSshError } from './backend'
 import { useMonitor } from './monitor'
@@ -11,26 +10,22 @@ import { useApp, type Win } from './store'
 
 /** How strong each part of the picture is, from 0 to 1. Each is a CSS variable of the drawing. */
 export interface Levels {
-  /** Smoke and sparks. */
   cpu: number
-  /** The glow, and a red sky. */
   heat: number
+  /** The processor is busy for long: lava, waves over the wall, or an alarm. */
   lava: number
-  /** The dam opens. */
   read: number
-  /** The river runs into the lake. */
   write: number
-  /** Wind close by. */
   down: number
-  /** Wind far away. */
   up: number
-  /** How full the lake is. */
   mem: number
-  /** The lake runs over the dam. */
+  /** Memory runs over. */
   swap: number
+  /** 0 as well when the device can't tell, as on a Pi Zero. */
+  gpu: number
 }
 
-export const CALM: Levels = { cpu: 0.04, heat: 0, lava: 0, read: 0, write: 0, down: 0, up: 0, mem: 0.25, swap: 0 }
+export const CALM: Levels = { cpu: 0.04, heat: 0, lava: 0, read: 0, write: 0, down: 0, up: 0, mem: 0.25, swap: 0, gpu: 0 }
 
 const part = (n: number) => Math.min(1, Math.max(0, n))
 /** Speeds differ by far more than the eye can tell, so each step up takes several times as much. `little` hardly shows. */
@@ -57,6 +52,7 @@ export function levelsOf({ samples, memory, swap }: Pick<Observed, 'samples' | '
     mem,
     // Linux leaves old things in swap long after memory is free again. That says nothing, so only a full lake runs over.
     swap: swap.total ? part((swap.used / swap.total) * 1.5) * part((mem - 0.75) / 0.15) : 0,
+    gpu: part((now.gpu ?? 0) / 100),
   }
 }
 
@@ -74,7 +70,7 @@ const TRY_AGAIN = 15_000
 const KEEP = 20
 
 /** Tells about the device until the function it gives back is called. */
-function follow(device: string, onLevels: (to: Levels) => void): () => void {
+function follow(device: string, onSeen: (now: Observed) => void): () => void {
   let over = false
   let watch = 0
   let retry: ReturnType<typeof setTimeout> | undefined
@@ -92,8 +88,7 @@ function follow(device: string, onLevels: (to: Levels) => void): () => void {
         seen = { ...now, samples: now.samples.slice(-KEEP) }
       }
       text = text.slice(ends + 5)
-      const levels = levelsOf(seen!)
-      if (levels) onLevels(levels)
+      onSeen(seen!)
     }).catch((e) => {
       if (!over && toSshError(e).kind !== 'stopped') retry = setTimeout(start, TRY_AGAIN)
     })
@@ -115,38 +110,26 @@ function follow(device: string, onLevels: (to: Levels) => void): () => void {
 const FEW = 8
 const MANY = 24
 
-/** How fast an animation of the drawing runs, and when nobody sees it. By its name, then by the group it is in. */
-const PACE: Record<string, { rate: (l: Levels, wind: number, water: number) => number; hidden?: (l: Levels, wind: number, water: number) => boolean }> = {
-  'vo-rise': { rate: (l) => 0.55 + l.cpu * 1.4 },
-  'vo-spark': { rate: (l) => 0.7 + l.cpu * 0.6, hidden: (l) => l.cpu < 0.55 },
-  'vo-drift': { rate: (l) => 0.35 + l.up ** 2 * 7 },
-  'vo-flow': { rate: (_, __, water) => 0.4 + water * 3.4, hidden: (_, __, water) => water < 0.02 },
-  'vo-bubble': { rate: () => 1, hidden: (_, __, water) => water < 0.07 },
-  'vo-shine': { rate: () => 1 },
-  'vo-sway': { rate: (_, wind) => 0.5 + wind ** 2 * 2.4 },
-  'vo-gust': { rate: (_, wind) => 0.5 + wind ** 2 * 1.3, hidden: (_, wind) => wind < 0.12 },
-  'vo-come': { rate: (_, wind) => 0.4 + wind ** 2 * 1.1, hidden: (_, wind) => wind < 0.12 },
-  'vo-leave': { rate: (_, wind) => 0.4 + wind ** 2 * 1.1, hidden: (_, wind) => wind < 0.12 },
-  'vo-turn': { rate: () => 1, hidden: (_, wind) => wind < 0.12 },
-}
-const WIND: [string, (l: Levels) => number][] = [['.vo-near', (l) => l.down], ['.vo-away', (l) => l.up]]
-const WATER: [string, (l: Levels) => number][] = [['.vo-in', (l) => l.write], ['.vo-out', (l) => l.read], ['.vo-over', (l) => l.swap]]
+/**
+ * How fast each animation of a drawing runs, by its name, and when nobody sees it. `of` is the level of the group it is in,
+ * which the drawing names with `data-of`.
+ */
+export type Paces = Record<string, { rate: (l: Levels, of: number) => number; hidden?: (l: Levels, of: number) => boolean }>
 
 /** Moves the drawing towards `to`. The CSS animations stand still by themselves, and this sets the time of each. */
-function mover(svg: SVGSVGElement) {
-  const now = { ...CALM }
-  let to = CALM
+function mover(svg: SVGSVGElement, paces: Paces, start = CALM) {
+  const now = { ...start }
+  let to = start
   const show = () => (Object.keys(now) as (keyof Levels)[]).forEach((k) => svg.style.setProperty(`--${k}`, now[k].toFixed(3)))
   const all = svg.getAnimations({ subtree: true }).flatMap((a) => {
-    const at = (a.effect as KeyframeEffect).target!
-    const pace = PACE[(a as CSSAnimation).animationName]
-    const level = (of: typeof WIND) => of.find(([group]) => at.closest(group))?.[1] ?? (() => 0)
-    return pace ? [{ a, pace, wind: level(WIND), water: level(WATER), time: 0 }] : []
+    const pace = paces[(a as CSSAnimation).animationName]
+    const of = ((a.effect as KeyframeEffect).target!.closest('[data-of]') as SVGElement | null)?.dataset.of as keyof Levels | undefined
+    return pace ? [{ a, pace, of, time: 0 }] : []
   })
   let timer: ReturnType<typeof setTimeout> | undefined
   let last = 0
   const next = () => {
-    const most = Math.max(now.cpu - 0.3, now.lava, now.read, now.write, now.down, now.up, now.swap, ...(Object.keys(now) as (keyof Levels)[]).map((k) => Math.abs(to[k] - now[k]) * 3))
+    const most = Math.max(now.cpu - 0.3, now.lava, now.read, now.write, now.down, now.up, now.swap, now.gpu, ...(Object.keys(now) as (keyof Levels)[]).map((k) => Math.abs(to[k] - now[k]) * 3))
     timer = setTimeout(step, 1000 / (FEW + (MANY - FEW) * part(most * 1.5)))
   }
   const step = () => {
@@ -155,16 +138,16 @@ function mover(svg: SVGSVGElement) {
     last = performance.now()
     const soon = 1 - Math.exp(-passed / 800)
     for (const k of Object.keys(now) as (keyof Levels)[]) {
-      // Lava takes 8 seconds to run down, and 25 to cool.
+      // Lava takes 8 seconds to run down, and 25 to cool. So do waves and the alarm.
       const change = k === 'lava' ? Math.max(-passed / 25_000, Math.min(passed / 8000, to.lava - now.lava)) : (to[k] - now[k]) * soon
       if (Math.abs(to[k] - now[k]) < 0.0005) continue
       now[k] += change
       svg.style.setProperty(`--${k}`, now[k].toFixed(3))
     }
     for (const one of all) {
-      const [wind, water] = [one.wind(now), one.water(now)]
-      if (one.pace.hidden?.(now, wind, water)) continue
-      one.a.currentTime = one.time += passed * one.pace.rate(now, wind, water)
+      const of = one.of ? now[one.of] : 0
+      if (one.pace.hidden?.(now, of)) continue
+      one.a.currentTime = one.time += passed * one.pace.rate(now, of)
     }
   }
   show()
@@ -183,32 +166,48 @@ function mover(svg: SVGSVGElement) {
   }
 }
 
+/** Lets the small picture in the settings move, with the levels its styles give it. Nothing asks the device for this. */
+export function preview(svg: SVGSVGElement, paces: Paces): (on: boolean) => void {
+  const styles = getComputedStyle(svg)
+  const levels = Object.fromEntries(Object.keys(CALM).map((k) => [k, Number(styles.getPropertyValue(`--${k}`))])) as unknown as Levels
+  return mover(svg, paces, levels).run
+}
+
+/** Tells a drawing how hot the processor is, for those that show it. Null when nobody knows. */
+export type OnDegrees = (svg: SVGSVGElement, degrees: number | null) => void
+
 /** Lets the drawing follow the device, until the function it gives back is called. */
-export function bringToLife(svg: SVGSVGElement): () => void {
-  const moves = mover(svg)
+export function bringToLife(svg: SVGSVGElement, paces: Paces, onDegrees?: OnDegrees): () => void {
+  const moves = mover(svg, paces)
   const calm = matchMedia('(prefers-reduced-motion: reduce)')
   let following: string | null = null
   let stop: (() => void) | null = null
   let device: string | null = null
+  onDegrees?.(svg, null)
   const aim = (levels: Levels) => moves.aim(levels, calm.matches)
+  const hear = (now: Observed) => {
+    const levels = levelsOf(now)
+    if (!levels) return
+    aim(levels)
+    onDegrees?.(svg, now.samples.at(-1)!.temperature)
+  }
   const check = () => {
     const app = useApp.getState()
     const monitor = useMonitor.getState()
     const here = app.info && app.live && !app.away ? (app.device?.id ?? null) : null
     const seen = !document.hidden && !isResting() && !covers(app.windows)
-    svg.classList.toggle('vo-gone', !here)
-    if (device !== here) aim(CALM)
+    svg.classList.toggle('gone', !here)
+    if (device !== here) { aim(CALM); onDegrees?.(svg, null) }
     device = here
     moves.run(!!here && seen && !calm.matches)
     // While the System Monitor reads, its readings are enough.
     const wanted = here && seen && !monitor.live ? here : null
     if (wanted !== following) {
       stop?.()
-      stop = wanted ? follow(wanted, aim) : null
+      stop = wanted ? follow(wanted, hear) : null
       following = wanted
     }
-    const levels = here && monitor.live && monitor.now ? levelsOf(monitor.now) : null
-    if (levels) aim(levels)
+    if (here && monitor.live && monitor.now) hear(monitor.now)
   }
   check()
   const ends = [useApp.subscribe(check), useMonitor.subscribe(check)]

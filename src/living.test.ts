@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 
 for (const name of ['localStorage', 'sessionStorage']) Object.assign(globalThis, { [name]: { getItem: () => null, setItem: () => {} } })
-const { covers, levelsOf } = await import('./volcano')
+const { covers, levelsOf } = await import('./living')
 const { observe } = await import('./probe/monitor')
 
 /** What pulse.sh says. Counters of the processor, sectors, bytes and KB. */
@@ -59,4 +59,10 @@ test('knows when windows hide the desktop', () => {
   expect(covers([win({}), win({ half: 'left' }), win({ zoomed: true, minimized: true })])).toBe(false)
   expect(covers([win({ zoomed: true }), win({})])).toBe(true)
   expect(covers([win({ half: 'left' }), win({ half: 'right' })])).toBe(true)
+})
+
+test('shows the work of the graphics chip, where the device counts it', () => {
+  const gpu = (at: number, busy: number) => `@time\n${at}.00 1\n@gpustats\nqueue\ttimestamp\tjobs\truntime\nbin\t${at * 1e9}\t1\t0\nrender\t${at * 1e9}\t1\t${busy * 1e9}\n@cpu\ncpu ${at} 0 0 1 0 0 0 0 0 0\n`
+  expect(levelsOf(observe(observe(null, gpu(100, 0)), gpu(110, 7)))!.gpu).toBeCloseTo(0.7)
+  expect(levelsOf(observe(observe(null, pulse(100, {})), pulse(101, { busy: 1 })))!.gpu).toBe(0)
 })

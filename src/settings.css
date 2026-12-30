@@ -307,6 +307,22 @@ button.tile-place:hover > span { filter: brightness(1.16); }
 .settings .tiles button:hover .thumb { transform: translateY(-2px); }
 .settings .tiles [aria-checked=true] .thumb { box-shadow: 0 0 0 2px var(--card), 0 0 0 5px var(--accent), 0 8px 16px -6px #00000080; }
 
+.walls { border-radius: 18px; background: var(--lift); box-shadow: var(--raised); }
+.settings .walls .tiles { background: none; box-shadow: none; }
+.live-tile { position: relative; }
+.live-tile .live-mark { position: absolute; top: 7px; left: 7px; }
+.live-mark { display: flex; align-items: center; gap: 5px; padding: 2.5px 8px 2.5px 6px; border-radius: 10px; color: #fff; background: #0b1622b0; box-shadow: inset 0 0 0 .5px #ffffff40; font-size: calc(11 * var(--px)); font-weight: 620; line-height: 1.35; transition: transform .15s; }
+.live-tile:hover .live-mark { transform: translateY(-2px); }
+.live-mark i { width: 7px; height: 7px; border-radius: 50%; background: #5ee08a; animation: live-beat 1.8s ease-in-out infinite; }
+@keyframes live-beat { 50% { opacity: .35; transform: scale(.7); } }
+.live-cost { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 22px; margin: 0 16px; padding: 14px 2px 15px; border-top: 1px solid var(--rule); }
+.live-cost > div { display: flex; gap: 10px; } .live-cost svg { flex: none; color: var(--accent); }
+.live-cost p { margin: 0; color: var(--dim); font-size: calc(12 * var(--px)); line-height: 1.45; text-wrap: pretty; } .live-cost b { display: block; color: var(--text); font-size: calc(13 * var(--px)); font-weight: 600; }
+.live-cost .live-what { grid-column: 1 / -1; display: flex; align-items: center; gap: 9px; color: var(--text); }
+.live-cost .live-rest { grid-column: 1 / -1; display: flex; align-items: center; gap: 7px; } .live-rest svg { color: inherit; }
+.resting .live-mark i { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .live-mark i { animation: none; } }
+
 .text-sizes { display: flex; align-items: center; gap: 18px; padding: 15px 22px; border-radius: 18px; background: var(--lift); box-shadow: var(--raised); }
 .text-sizes > span { flex: none; font-weight: 550; line-height: 1; color: var(--dim); }
 .text-sizes > span:first-child { font-size: 12px; } .text-sizes > span:last-child { font-size: 23px; }
