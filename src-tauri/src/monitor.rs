@@ -2,12 +2,12 @@
 
 use crate::devices::{Device, RunAs};
 use crate::files::error_for;
-use crate::ssh::{sudo_error, ErrorKind, Ssh, SshError};
+use crate::ssh::{sudo_error, ErrorKind, Ssh, SshError, Use};
 use crate::upload::{read_all, Job};
 use serde::Serialize;
 use std::io::{Read, Write};
 
-// Runs until the connection closes: then the next line it writes ends it. It starts few programs per round, because
+// Runs until its input ends. It starts few programs per round, because
 // each start costs a Zero about a millisecond. src/probe/monitor.ts reads the lines. Names, ports and folders change
 // seldom and cost more, so they come only every $2 rounds. So do the questions to the GPU, since each is a program of
 // its own. What never changes comes once, with the second round, so that the first one is quick.
@@ -61,7 +61,8 @@ while :; do
   echo @end || exit
   n=$((n + 1))
   # Rates need two readings, so the second one comes soon.
-  if [ $n = 1 ]; then sleep 1; else sleep "$1"; fi
+  # Waits for the end of the input meanwhile. Then nobody reads any more, and the session is free for others at once.
+  if [ $n = 1 ]; then t=1; else t=$1; fi; timeout --foreground "$t" cat > /dev/null && exit
 done
 "#;
 /// Seconds between two readings of what changes seldom.
@@ -169,8 +170,8 @@ impl Ssh {
             _ => device.clone(),
         };
         let line = Self::script_line(&settled, script, args);
-        let end = match self.stream_once(&settled, job, &line, true, &mut on_bytes) {
-            Err(e) if e.kind == ErrorKind::Full => self.stream_once(&settled, job, &line, false, &mut on_bytes),
+        let end = match self.stream_once(&settled, job, &line, &mut on_bytes) {
+            Err(e) if e.kind == ErrorKind::Full => self.stream_once(&settled, job, &line, &mut on_bytes),
             result => result,
         };
         if end.as_ref().is_err_and(|e| e.kind != ErrorKind::Stopped) {
@@ -179,9 +180,9 @@ impl Ssh {
         end
     }
 
-    fn stream_once(&self, device: &Device, job: &Job, line: &str, spare: bool, on_bytes: &mut impl FnMut(&[u8])) -> Result<(), SshError> {
+    fn stream_once(&self, device: &Device, job: &Job, line: &str, on_bytes: &mut impl FnMut(&[u8])) -> Result<(), SshError> {
         job.check()?;
-        let (child, start) = self.start(device, line, spare)?;
+        let (child, start) = self.start(device, line, Use::Stay)?;
         let child = job.add(child);
         // The input stays open as long as we read. Its end tells the script that nobody does any more.
         let (mut from, mut says, input) = job.with(child, |c| {
@@ -207,7 +208,13 @@ impl Ssh {
         let says = says.join().unwrap_or_default();
         Err(match sudo_error(status.code(), &says) {
             Some(error) if device.run_as.is_some() => error,
-            _ => SshError::from_stderr(&says),
+            _ => {
+                let error = SshError::from_stderr(&says);
+                if error.kind == ErrorKind::Full {
+                    self.refused(device);
+                }
+                error
+            }
         })
     }
 

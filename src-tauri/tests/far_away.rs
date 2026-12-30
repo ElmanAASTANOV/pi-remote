@@ -4,7 +4,7 @@ mod common;
 
 use common::{on_pi, setup, Bench};
 use pi_remote::devices::Device;
-use pi_remote::ssh::ErrorKind;
+use pi_remote::ssh::{ErrorKind, How, Use};
 use pi_remote::upload::Job;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -87,6 +87,7 @@ fn each_action_goes_there_and_back_once() {
     std::fs::write(&small, "hello").unwrap();
     thread::sleep(PING * 2);
     let upload = trips(|| b.ssh.upload(&d, &Job::default(), &[small], &f, false, false, |_, _| {}).unwrap());
+    println!("small upload: {upload:.2} trips");
     assert!(upload < 3.5, "a small upload took {upload:.1} trips");
 }
 
@@ -134,13 +135,16 @@ fn goes_on_after_the_connection_broke() {
 #[test]
 fn half_a_command_never_runs() {
     let (b, d, f) = setup("half");
+    if b.ssh.how == How::Own {
+        return; // there the device gets the line as a whole, and not as input
+    }
     for name in ["one", "two"] {
         b.ssh.new_file(&d, &f, name).unwrap();
     }
     let line = format!("rm -- '{f}/one' '{f}/two' #whole");
     // The input ends early, at every place. Only the whole line may do something.
     for keep in [0, 4, line.find(" '/").unwrap() + 8 + f.len(), line.len() - 1] {
-        let (mut child, _) = b.ssh.start(&d, "true", true).unwrap();
+        let (mut child, _) = b.ssh.start(&d, "true", Use::Click).unwrap();
         child.stdin.take().unwrap().write_all(format!("{}\n{}", line.len(), &line[..keep]).as_bytes()).unwrap();
         assert!(!child.wait().unwrap().success());
         assert_eq!(b.ssh.list_folder(&d, &f).unwrap().entries.len(), 2, "after {keep} bytes");

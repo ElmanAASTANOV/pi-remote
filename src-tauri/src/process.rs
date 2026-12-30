@@ -1,21 +1,25 @@
-//! A command on a device, with the same handles as a program of this computer has in Rust's own library. The desktop app
-//! runs the system's `ssh` and holds such handles. An Android phone has no `ssh`, so here the commands go over the
-//! connection of the app itself, and the files both apps share need not know.
+//! A command on a device, with the same handles as a program of this computer has in Rust's own library. It is either the
+//! system's `ssh`, or a session on a connection of the app itself: an Android phone has no `ssh`, and the one of Windows
+//! can't share a connection. Whoever runs a command need not know which it is.
 
-use crate::link::{Connection, Session, Way};
+use crate::link::{Connection, Session};
+use crate::seats::Seat;
 use russh::{ChannelMsg, Pty};
 use std::future::Future;
 use std::io::{self, Read, Write};
+#[cfg(unix)]
 use std::os::unix::process::ExitStatusExt;
-use std::process::Output;
+#[cfg(windows)]
+use std::os::windows::process::ExitStatusExt;
+use std::process::{self, Output};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use tokio::runtime::Runtime;
 use tokio::sync::{mpsc, watch, Notify};
 
-pub use std::process::{ExitStatus, Stdio};
+pub use std::process::ExitStatus;
 
 /// What ssh gives back when the connection fails. None of our scripts use it.
-const NO_CONNECTION: i32 = 255;
+const NO_CONNECTION: u8 = 255;
 /// Pieces that may wait for whoever reads. After that the device has to wait too.
 const WAITING: usize = 256;
 const PIECE: usize = 32 * 1024;
@@ -24,6 +28,21 @@ const PLAIN: &[(Pty, u32)] = &[
     (Pty::ECHO, 0), (Pty::ECHONL, 0), (Pty::ICANON, 0), (Pty::ISIG, 0), (Pty::IEXTEN, 0), (Pty::ICRNL, 0), (Pty::INLCR, 0),
     (Pty::IGNCR, 0), (Pty::IXON, 0), (Pty::IXOFF, 0), (Pty::ISTRIP, 0), (Pty::OPOST, 0), (Pty::ONLCR, 0),
 ];
+
+fn ended_with(code: u8) -> ExitStatus {
+    #[cfg(unix)]
+    return ExitStatus::from_raw(i32::from(code) << 8);
+    #[cfg(windows)]
+    ExitStatus::from_raw(code.into())
+}
+
+/// As the system itself reports a program that somebody ended.
+fn killed() -> ExitStatus {
+    #[cfg(unix)]
+    return ExitStatus::from_raw(9);
+    #[cfg(windows)]
+    ExitStatus::from_raw(1)
+}
 
 /// Where all connections live.
 pub(crate) fn runtime() -> &'static Runtime {
@@ -45,18 +64,50 @@ pub struct Child {
     pub stdin: Option<ChildStdin>,
     pub stdout: Option<ChildOutput>,
     pub stderr: Option<ChildOutput>,
-    end: Arc<End>,
+    runs: Runs,
+    /// Given back as soon as somebody sees that it has ended.
+    seat: Option<Seat>,
 }
 
-pub struct ChildStdin(mpsc::Sender<Vec<u8>>);
+enum Runs {
+    /// A program of this computer.
+    Here(process::Child),
+    /// A session on a connection of the app.
+    There(Arc<End>),
+}
 
-pub struct ChildOutput {
-    from: mpsc::Receiver<Vec<u8>>,
-    piece: Vec<u8>,
-    read: usize,
+pub struct ChildStdin(To);
+
+enum To {
+    Program(process::ChildStdin),
+    Session(mpsc::Sender<Vec<u8>>),
+}
+
+pub struct ChildOutput(Source);
+
+enum Source {
+    Out(process::ChildStdout),
+    Err(process::ChildStderr),
+    Session { from: mpsc::Receiver<Vec<u8>>, piece: Vec<u8>, read: usize },
+}
+
+impl From<process::Child> for Child {
+    fn from(mut child: process::Child) -> Self {
+        Child {
+            stdin: child.stdin.take().map(|to| ChildStdin(To::Program(to))),
+            stdout: child.stdout.take().map(|from| ChildOutput(Source::Out(from))),
+            stderr: child.stderr.take().map(|from| ChildOutput(Source::Err(from))),
+            runs: Runs::Here(child),
+            seat: None,
+        }
+    }
 }
 
 impl Child {
+    pub(crate) fn with(self, seat: Seat) -> Self {
+        Child { seat: Some(seat), ..self }
+    }
+
     /// Runs a command line in the session that `open` brings. If it brings none, that looks as if ssh had failed: the
     /// error is on stderr. So it does when `left` turns true, however the connection is doing.
     pub(crate) fn run(open: impl Future<Output = Result<Opened, String>> + Send + 'static, line: String, terminal: bool, mut left: watch::Receiver<bool>) -> Self {
@@ -66,8 +117,7 @@ impl Child {
         let end = Arc::<End>::default();
         let ended = Arc::clone(&end);
         runtime().spawn(async move {
-            let killed = ExitStatus::from_raw(9);
-            let failed = ExitStatus::from_raw(NO_CONNECTION << 8);
+            let (killed, failed) = (killed(), ended_with(NO_CONNECTION));
             let opened = tokio::select! {
                 opened = open => Some(opened),
                 () = ended.kill.notified() => None,
@@ -104,7 +154,7 @@ impl Child {
                                 // Nobody wants the rest, as when a program writes to a closed pipe.
                                 ChannelMsg::Data { data } if out.send(data.to_vec()).await.is_err() => return Some(killed),
                                 ChannelMsg::ExtendedData { data, .. } => drop(err.send(data.to_vec()).await),
-                                ChannelMsg::ExitStatus { exit_status } => status = Some(ExitStatus::from_raw((exit_status as i32 & 0xff) << 8)),
+                                ChannelMsg::ExitStatus { exit_status } => status = Some(ended_with(exit_status as u8)),
                                 ChannelMsg::ExitSignal { .. } => status = Some(killed),
                                 ChannelMsg::Close => break,
                                 _ => {}
@@ -132,23 +182,39 @@ impl Child {
             *ended.status.lock().unwrap() = Some(status);
             ended.came.notify_all();
         });
-        let output = |from| Some(ChildOutput { from, piece: Vec::new(), read: 0 });
-        Child { stdin: Some(ChildStdin(stdin)), stdout: output(stdout), stderr: output(stderr), end }
+        let output = |from| Some(ChildOutput(Source::Session { from, piece: Vec::new(), read: 0 }));
+        Child { stdin: Some(ChildStdin(To::Session(stdin))), stdout: output(stdout), stderr: output(stderr), runs: Runs::There(end), seat: None }
     }
 
     pub fn kill(&mut self) -> io::Result<()> {
-        self.end.kill.notify_one();
-        Ok(())
+        match &mut self.runs {
+            Runs::Here(child) => child.kill(),
+            Runs::There(end) => {
+                end.kill.notify_one();
+                Ok(())
+            }
+        }
     }
 
     pub fn try_wait(&mut self) -> io::Result<Option<ExitStatus>> {
-        Ok(*self.end.status.lock().unwrap())
+        let status = match &mut self.runs {
+            Runs::Here(child) => child.try_wait()?,
+            Runs::There(end) => *end.status.lock().unwrap(),
+        };
+        if status.is_some() {
+            self.seat.take();
+        }
+        Ok(status)
     }
 
     pub fn wait(&mut self) -> io::Result<ExitStatus> {
         self.stdin.take();
-        let status = self.end.came.wait_while(self.end.status.lock().unwrap(), |s| s.is_none()).unwrap();
-        Ok(status.expect("it has ended"))
+        let status = match &mut self.runs {
+            Runs::Here(child) => child.wait()?,
+            Runs::There(end) => end.came.wait_while(end.status.lock().unwrap(), |s| s.is_none()).unwrap().expect("it has ended"),
+        };
+        self.seat.take();
+        Ok(status)
     }
 
     pub fn wait_with_output(mut self) -> io::Result<Output> {
@@ -165,77 +231,41 @@ impl Child {
 
 impl Write for ChildStdin {
     fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        let piece = &bytes[..bytes.len().min(PIECE)];
-        if !piece.is_empty() {
-            self.0.blocking_send(piece.to_vec()).map_err(|_| io::ErrorKind::BrokenPipe)?;
+        match &mut self.0 {
+            To::Program(to) => to.write(bytes),
+            To::Session(to) => {
+                let piece = &bytes[..bytes.len().min(PIECE)];
+                if !piece.is_empty() {
+                    to.blocking_send(piece.to_vec()).map_err(|_| io::ErrorKind::BrokenPipe)?;
+                }
+                Ok(piece.len())
+            }
         }
-        Ok(piece.len())
     }
 
     fn flush(&mut self) -> io::Result<()> {
-        Ok(())
+        match &mut self.0 {
+            To::Program(to) => to.flush(),
+            To::Session(_) => Ok(()),
+        }
     }
 }
 
 impl Read for ChildOutput {
     fn read(&mut self, into: &mut [u8]) -> io::Result<usize> {
-        if self.read == self.piece.len() {
-            let Some(piece) = self.from.blocking_recv() else { return Ok(0) };
-            (self.piece, self.read) = (piece, 0);
+        match &mut self.0 {
+            Source::Out(from) => from.read(into),
+            Source::Err(from) => from.read(into),
+            Source::Session { from, piece, read } => {
+                if *read == piece.len() {
+                    let Some(next) = from.blocking_recv() else { return Ok(0) };
+                    (*piece, *read) = (next, 0);
+                }
+                let n = into.len().min(piece.len() - *read);
+                into[..n].copy_from_slice(&piece[*read..*read + n]);
+                *read += n;
+                Ok(n)
+            }
         }
-        let n = into.len().min(self.piece.len() - self.read);
-        into[..n].copy_from_slice(&self.piece[self.read..self.read + n]);
-        self.read += n;
-        Ok(n)
-    }
-}
-
-/// A command with a connection of its own, ready to start.
-pub struct Command {
-    way: Result<Way, String>,
-    line: String,
-    terminal: bool,
-}
-
-impl Command {
-    pub(crate) fn new(way: Result<Way, String>) -> Self {
-        Command { way, line: String::new(), terminal: false }
-    }
-
-    /// Runs it in a terminal. What it says as an error then comes with the rest.
-    pub(crate) fn in_terminal(&mut self) -> &mut Self {
-        self.terminal = true;
-        self
-    }
-
-    /// Joined with a space, as ssh does it.
-    pub fn arg(&mut self, word: impl AsRef<str>) -> &mut Self {
-        if !self.line.is_empty() {
-            self.line.push(' ');
-        }
-        self.line += word.as_ref();
-        self
-    }
-
-    // A child always has all three. What nobody takes just ends with it.
-    pub fn stdin(&mut self, _: Stdio) -> &mut Self {
-        self
-    }
-
-    pub fn stdout(&mut self, _: Stdio) -> &mut Self {
-        self
-    }
-
-    pub fn stderr(&mut self, _: Stdio) -> &mut Self {
-        self
-    }
-
-    pub fn spawn(&mut self) -> io::Result<Child> {
-        let (way, line, terminal) = (self.way.clone(), self.line.clone(), self.terminal);
-        Ok(Child::run(async move { Connection::with_session(&way?).await }, line, terminal, watch::channel(false).1))
-    }
-
-    pub fn output(&mut self) -> io::Result<Output> {
-        self.spawn()?.wait_with_output()
     }
 }

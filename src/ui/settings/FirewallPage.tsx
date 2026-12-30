@@ -3,6 +3,7 @@ import { askToStart, askToStop, flipPort, loadFirewall, removeRule, saveRule, ca
 import { asApp, doorsIn, inOf, keyOf, PLACES, placesOf, portsText, spareDoors, toggled, whereTo, whoIn, type Door, type Firewall, type NetApp, type Place, type Rule, type Way } from '../../probe/firewall'
 import { useApp } from '../../store'
 import { Icon } from '../icons'
+import { useSeen } from '../Monitor'
 import { RunnerTile } from '../ServiceParts'
 import { Choices, Panel, PLACE_SIGNS, PortLabel } from './FirewallParts'
 import { Scene } from './FirewallScene'
@@ -18,12 +19,14 @@ export function FirewallPage() {
   const { firewall: f, problem, refused, until } = useFirewall()
   const [near, setNear] = useState<string | null>(null)
   const [chosen, setChosen] = useState<string | null>(null)
+  const seen = useSeen('settings')
   useEffect(() => {
+    if (!seen) return
     void loadFirewall()
     // Programs come and go, and so do their ports.
-    const timer = setInterval(() => { if (!document.hidden) void loadFirewall() }, 5000)
+    const timer = setInterval(() => void loadFirewall(), 5000)
     return () => clearInterval(timer)
-  }, [])
+  }, [seen])
   const [draft, setDraft] = useState<Rule | null>(null)
   const model = useApp((s) => s.info!.model)
   const open = f ? doorsIn(f).filter((d) => d.open.length > 0).length : 0

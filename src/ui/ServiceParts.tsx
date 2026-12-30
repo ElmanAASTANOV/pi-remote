@@ -6,7 +6,7 @@ import { askToDelete, change, followLog, goTo, useServices } from '../services'
 import { openApp, useApp, type MenuItem } from '../store'
 import { Icon, type IconName } from './icons'
 import { CODES, kindOf } from './LogView'
-import { usePageVisible } from './Monitor'
+import { useSeen } from './Monitor'
 import { Tile, type Tint } from './settings/parts'
 
 export const RUNNERS: Record<Runner, { name: string; icon: IconName; tint: Tint }> = {
@@ -68,8 +68,7 @@ export function LiveLog({ service: { name, mine }, tools }: { service: Pick<Serv
   const [words, setWords] = useState('')
   const [following, setFollowing] = useState(true)
   const box = useRef<HTMLDivElement>(null)
-  const minimized = useApp((s) => !s.windows.some((w) => w.app === 'services' && !w.minimized))
-  const seen = usePageVisible() && !minimized
+  const seen = useSeen('services')
   useEffect(() => {
     if (!seen) return // it would hold a session on the device for nothing
     // Nothing comes from an empty log, so after a while say so.

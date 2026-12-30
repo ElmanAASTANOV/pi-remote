@@ -5,17 +5,20 @@ import { COMPUTER } from '../../system'
 import { askToRemove, connect, disconnect, loadVpns, openLink, setAuto, signIn, useVpn } from '../../vpn'
 import { canSwitch, factsOf, isOn, listOf, mainOf, missing as missingIn, sayState, sayWay, SIGNS, sorted } from '../../vpnWords'
 import { Icon } from '../icons'
+import { useSeen } from '../Monitor'
 import { Copy, Page, Switch } from './parts'
 
 /** The VPNs of the device and the networks it is in. This is about the device, not about this computer. */
 export function VpnPage() {
   const { vpns, problem, link } = useVpn()
-  useEffect(() => void loadVpns(), [])
+  const seen = useSeen('settings')
+  useEffect(() => { if (seen) void loadVpns() }, [seen])
   // Sooner while somebody signs in elsewhere.
   useEffect(() => {
-    const timer = setInterval(() => { if (!document.hidden && !useVpn.getState().busy) void loadVpns() }, link ? 3000 : 10_000)
+    if (!seen) return
+    const timer = setInterval(() => { if (!useVpn.getState().busy) void loadVpns() }, link ? 3000 : 10_000)
     return () => clearInterval(timer)
-  }, [link])
+  }, [link, seen])
   const on = connected(vpns)
   const { own, nets } = sorted(vpns)
   return (

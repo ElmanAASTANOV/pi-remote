@@ -4,7 +4,7 @@ import { changeJournal, exportLog, followJournal, readFacts, useManager } from '
 import { ALL_LOGS, heights, type LogFilter, type LogLine, type Severity } from '../../probe/journal'
 import { showMenu, useApp } from '../../store'
 import { Icon } from '../icons'
-import { Choice, usePageVisible } from '../Monitor'
+import { Choice, useSeen } from '../Monitor'
 
 const MOST = 4000
 const LEAST: { value: Severity; name: string }[] = [{ value: 'debug', name: 'All' }, { value: 'info', name: 'No chatter' }, { value: 'warn', name: 'Warnings' }, { value: 'bad', name: 'Errors' }]
@@ -22,7 +22,7 @@ export function Logs() {
   const [problem, setProblem] = useState<string | null>(null)
   const [following, setFollowing] = useState(true)
   const box = useRef<HTMLDivElement>(null)
-  const seen = usePageVisible()
+  const seen = useSeen('services')
   const change = (part: Partial<LogFilter>) => setFilter((f) => ({ ...f, ...part }))
 
   useEffect(() => void readFacts(), [])

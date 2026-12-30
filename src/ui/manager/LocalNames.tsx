@@ -10,7 +10,7 @@ import { leaveServices, openServices, openUrl, useServices } from '../../service
 import { ask, showMenu, useApp } from '../../store'
 import { COMPUTER } from '../../system'
 import { Icon } from '../icons'
-import { usePageVisible } from '../Monitor'
+import { useSeen } from '../Monitor'
 import { RunnerTile } from '../ServiceParts'
 import { Copy } from '../settings/parts'
 import { NameSheets } from './NameSheet'
@@ -35,7 +35,7 @@ export function LocalNames() {
   const model = useApp((s) => (s.info?.model ? shortModel(s.info.model) : 'This Pi'))
   const cards = useApp((s) => s.info?.network?.cards)
   const adapters = adaptersOf(cards ?? [])
-  const seen = usePageVisible()
+  const seen = useSeen('services')
   const [asked, setAsked] = useState<{ name: string; turn: number } | null>(null)
   useReading(loadNames, EVERY)
   useEffect(() => {

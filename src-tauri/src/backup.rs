@@ -6,7 +6,7 @@
 use crate::devices::Device;
 use crate::download::{numbered, on_this_computer, rename_new, Downloaded, Landing};
 use crate::files::{check_name, check_path, error_for, DENY};
-use crate::ssh::{now_ms, sudo_error, ErrorKind, Ssh, SshError};
+use crate::ssh::{now_ms, sudo_error, ErrorKind, Ssh, SshError, Use};
 use crate::system::{can_keep, private_file, set_mode};
 use crate::trash::full_path;
 use crate::upload::{read_all, Goal, Job};
@@ -17,7 +17,6 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::{self, File};
 use std::io::{BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
@@ -574,11 +573,9 @@ impl Ssh {
         let places: HashMap<String, usize> = wanted.iter().map(|n| (items[*n].path.trim_start_matches('/').to_string(), *n)).collect();
         let line = Self::script_line(device, &format!("{DENY}{GENTLY}{SEND}"), &[]);
         let (send, start) = if total <= SMALL {
-            self.start(device, &line, true)?
+            self.start(device, &line, Use::Click)?
         } else {
-            let mut command = self.own_connection(device, &[]);
-            command.arg(line).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
-            (command.spawn().map_err(|e| SshError::other(format!("Can't start the backup: {e}")))?, Vec::new())
+            self.transfer(device, job, &line)?
         };
         let sender = job.add(send);
         let (from, mut says, mut input) = job.with(sender, |c| (c.stdout.take().unwrap(), c.stderr.take().unwrap(), c.stdin.take().unwrap()));

@@ -2,12 +2,11 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { useManager } from '../../manager'
 import { useApp } from '../../store'
 import { Icon, type IconName } from '../icons'
-import { usePageVisible } from '../Monitor'
+import { useSeen } from '../Monitor'
 
 /** Reads now and then again every few seconds, as long as somebody can see it. */
 export function useReading(read: () => Promise<unknown>, seconds: number) {
-  const hidden = useApp((s) => !s.windows.some((w) => w.app === 'services' && !w.minimized))
-  const seen = usePageVisible() && !hidden
+  const seen = useSeen('services')
   const device = useApp((s) => s.device?.id)
   const run = useRef(read)
   run.current = read

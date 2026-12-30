@@ -4,7 +4,7 @@ import { RATES, setEvery, showPage, showProcess, startWatching, stopWatching, us
 import { gpuOf } from '../probe/graphics'
 import type { Observed, Process, Rate, Sample } from '../probe/monitor'
 import { useSpace } from '../space'
-import { openSettings, useApp, type Win } from '../store'
+import { openSettings, useApp, type AppName } from '../store'
 import { shortModel } from '../board/boards'
 import { BoardView } from './BoardView'
 import { Chart, Legend, Ring, Spark, Stick, type Part, type Series } from './Chart'
@@ -16,8 +16,8 @@ import { Processes } from './Processes'
 
 const RANGES = [{ seconds: 120, name: '2 min' }, { seconds: 300, name: '5 min' }, { seconds: 600, name: '10 min' }]
 
-/** Tells whether this page can be seen at all, so the device rests when nobody looks. */
-export function usePageVisible() {
+/** Tells whether this page can be seen at all. */
+function usePageVisible() {
   const [visible, setVisible] = useState(!document.hidden)
   useEffect(() => {
     const change = () => setVisible(!document.hidden)
@@ -27,17 +27,24 @@ export function usePageVisible() {
   return visible
 }
 
+/** Tells whether somebody can see a window of this app. Whatever reads from the device again and again stops when not, so
+ *  that the device rests. */
+export function useSeen(app: AppName) {
+  const open = useApp((s) => s.windows.some((w) => w.app === app && !w.minimized))
+  return usePageVisible() && open
+}
+
 /** Always in MHz, so that small changes show. */
 export const mhz = (n: number) => `${Math.round(n)} MHz`
 
-export function Monitor({ win, active }: { win: Win; active: boolean }) {
+export function Monitor({ active }: { active: boolean }) {
   const { now, page: chosen, paused, limited, problem, log } = useMonitor()
   const board = useApp((s) => s.info?.model ?? null)
   const withGpu = hasGpu(board, now)
   // The page is kept from the last device, which may have had one.
   const page = chosen === 'gpu' && now && !withGpu ? 'overview' : chosen
   const device = useApp((s) => s.device!.id)
-  const watching = usePageVisible() && !win.minimized && !paused
+  const watching = useSeen('monitor') && !paused
   useEffect(() => {
     if (!watching) return
     startWatching()

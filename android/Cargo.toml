@@ -19,6 +19,9 @@ path = "../src-tauri/tests/bluetooth.rs"
 name = "clock"
 path = "../src-tauri/tests/clock.rs"
 [[test]]
+name = "connections"
+path = "../src-tauri/tests/connections.rs"
+[[test]]
 name = "download"
 path = "../src-tauri/tests/download.rs"
 [[test]]

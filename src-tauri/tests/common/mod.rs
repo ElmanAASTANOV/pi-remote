@@ -1,7 +1,7 @@
 //! Shared by the tests that need the stand-in Pis. Start them first: `pnpm fake-pi`.
 
 use pi_remote::devices::{from_ssh_config, Device};
-use pi_remote::ssh::Ssh;
+use pi_remote::ssh::{How, Ssh};
 use std::fs;
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -39,8 +39,12 @@ impl Bench {
         fs::write(dir.join("config"), config.replace(&shared, &own)).unwrap();
         let mut ssh = Ssh::new(Some(dir.join("config")), dir.join("s")).unwrap();
         ssh.logins.helper = env!("CARGO_BIN_EXE_pi-remote").into();
-        // Tries the way of Windows, where sessions can't share a connection.
-        ssh.shares &= std::env::var_os("PI_REMOTE_TEST_APART").is_none();
+        // Tries the ways of the other systems: the client inside the app, and a connection for each session.
+        for (name, how) in [("PI_REMOTE_TEST_OWN", How::Own), ("PI_REMOTE_TEST_APART", How::Apart)] {
+            if std::env::var_os(name).is_some() {
+                ssh.how = how;
+            }
+        }
         Bench { dir, ssh, litter: Mutex::default() }
     }
 

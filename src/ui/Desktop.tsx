@@ -54,9 +54,9 @@ export function Desktop() {
           <Safe name={APPS[w.app].title}>
             {w.app === 'files' && <Files win={w} active={w.id === front?.id} />}
             {w.app === 'editor' && <Editor win={w} active={w.id === front?.id} />}
-            {w.app === 'monitor' && <Monitor win={w} active={w.id === front?.id} />}
+            {w.app === 'monitor' && <Monitor active={w.id === front?.id} />}
             {w.app === 'settings' && <Settings />}
-            {w.app === 'services' && <Services win={w} />}
+            {w.app === 'services' && <Services />}
             {w.app === 'tasks' && <Tasks win={w} active={w.id === front?.id} />}
             {w.app === 'terminal' && <Terminal win={w} active={w.id === front?.id} />}
           </Safe>

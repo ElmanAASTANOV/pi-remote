@@ -3,7 +3,7 @@
 use crate::find::addresses;
 use crate::process::Opened;
 use russh::client::{self, AuthResult, DisconnectReason, Handle, KeyboardInteractiveAuthResponse, Msg};
-use russh::keys::{known_hosts::known_host_keys_path, load_secret_key, PrivateKeyWithHashAlg, PublicKey, PublicKeyOrCertificate};
+use russh::keys::{known_hosts::known_host_keys_path, load_secret_key, Algorithm, PrivateKeyWithHashAlg, PublicKey, PublicKeyOrCertificate};
 use russh::{compression, Channel, Disconnect, Error, MethodKind, MethodSet};
 use std::borrow::Cow;
 use std::io::ErrorKind;
@@ -12,6 +12,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::net::TcpStream;
+use tokio::sync::OwnedSemaphorePermit;
 use tokio::time::{sleep, timeout};
 
 /// How often to knock when sshd turns us away before anybody could sign in. It does that with some when many come at once.
@@ -87,20 +88,29 @@ pub(crate) struct Connection {
 pub(crate) struct Session {
     pub channel: Channel<Msg>,
     silent: Silent,
+    /// Its part of what the connection takes, if somebody counts.
+    room: Option<OwnedSemaphorePermit>,
 }
 
 impl Session {
+    pub fn within(self, room: OwnedSemaphorePermit) -> Self {
+        Session { room: Some(room), ..self }
+    }
+
     pub fn parts(self) -> (Channel<Msg>, Ending) {
-        (self.channel, Ending(self.silent))
+        (self.channel, Ending { silent: self.silent, _room: self.room })
     }
 }
 
 /// Knows why a session ended early.
-pub(crate) struct Ending(Silent);
+pub(crate) struct Ending {
+    silent: Silent,
+    _room: Option<OwnedSemaphorePermit>,
+}
 
 impl Ending {
     pub fn why(&self) -> &'static str {
-        if self.0.load(Ordering::Acquire) { "Connection timed out: the device stopped answering" } else { "Connection closed by the device" }
+        if self.silent.load(Ordering::Acquire) { "Connection timed out: the device stopped answering" } else { "Connection closed by the device" }
     }
 }
 
@@ -123,6 +133,7 @@ impl Connection {
         Ok(Connection { handle, silent })
     }
 
+    #[allow(dead_code)] // only the phone needs it
     pub async fn with_session(way: &Way) -> Result<Opened, String> {
         let connection = Self::open(way).await?;
         let session = connection.session().await.map_err(|e| says(e, way))?;
@@ -131,7 +142,7 @@ impl Connection {
 
     pub async fn session(&self) -> Result<Session, Error> {
         match self.handle.channel_open_session().await {
-            Ok(channel) => Ok(Session { channel, silent: Arc::clone(&self.silent) }),
+            Ok(channel) => Ok(Session { channel, silent: Arc::clone(&self.silent), room: None }),
             Err(_) if self.silent.load(Ordering::Acquire) => Err(Error::KeepaliveTimeout),
             Err(e) => Err(e),
         }
@@ -141,12 +152,18 @@ impl Connection {
         !self.handle.is_closed()
     }
 
+    /// Says if no session is left. Each of them holds on to `silent`, as do this and the door.
+    pub fn is_idle(&self) -> bool {
+        Arc::strong_count(&self.silent) <= 2
+    }
+
     pub async fn close(&self) {
         let _ = timeout(Duration::from_secs(1), self.handle.disconnect(Disconnect::ByApplication, "", "")).await;
     }
 }
 
 /// The key a device shows, without signing in.
+#[allow(dead_code)] // only the phone needs it
 pub(crate) async fn look(way: &Way) -> Result<PublicKey, String> {
     let looked = timeout(way.patience, knock(way, None)).await;
     match looked.map_err(|_| "Operation timed out".to_string())? {
@@ -179,6 +196,9 @@ async fn knock(way: &Way, trusted: Option<Vec<PublicKey>>) -> Result<(Handle<Doo
     let mut config = client::Config { keepalive_interval: Some(way.alive), keepalive_max: 3, ..Default::default() };
     // Most of what comes back is text, and packs to a fifth or less.
     config.preferred.compression = Cow::Borrowed(if way.compress { &[compression::ZLIB_LEGACY, compression::NONE] } else { &[compression::NONE] });
+    // A device has keys of several kinds. As ssh does, ask first for one of a kind that the user already trusts.
+    let known = |kind: &Algorithm| trusted.iter().flatten().any(|key| key.algorithm() == *kind || key.algorithm().is_rsa() && kind.clone().is_rsa());
+    config.preferred.key.to_mut().sort_by_key(|kind| !known(kind));
     let seen = Arc::<Mutex<Seen>>::default();
     let silent = Silent::default();
     let door = Door { seen: Arc::clone(&seen), trusted, silent: Arc::clone(&silent) };

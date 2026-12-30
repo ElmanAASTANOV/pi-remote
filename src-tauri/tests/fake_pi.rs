@@ -4,7 +4,7 @@ mod common;
 
 use common::{on_pi, setup, Bench};
 use pi_remote::devices::{Device, RunAs};
-use pi_remote::ssh::ErrorKind;
+use pi_remote::ssh::{ErrorKind, How};
 use pi_remote::terminal::{Event, Terminals};
 use std::fs;
 use std::net::{Shutdown, TcpListener, TcpStream};
@@ -78,7 +78,7 @@ fn terminal_runs_a_shell_and_reports_its_end() {
     bench.ssh.probe(&device).unwrap();
     let terminals = Terminals::default();
     let (send, receive) = mpsc::channel();
-    let id = terminals.open(bench.ssh.shell_args(&device, None, true), vec![], 91, 27, move |e| drop(send.send(e))).unwrap();
+    let id = terminals.open(bench.ssh.shell(&device, None).unwrap(), 91, 27, move |e| drop(send.send(e))).unwrap();
     terminals.write(id, b"stty size; echo $((6*7))-ok; exit 3\n").unwrap();
 
     let (mut seen, mut code) = (String::new(), None);
@@ -105,9 +105,7 @@ fn eight_shells_run_at_once_and_files_stay_quick() {
     let ids: Vec<u32> = (0..8)
         .map(|i| {
             let send = send.clone();
-            // As `terminal_open` does it.
-            let args = bench.ssh.shell_args(&device, None, terminals.count() < 3);
-            let id = terminals.open(args, vec![], 80, 24, move |e| drop(send.send((i, e)))).unwrap();
+            let id = terminals.open(bench.ssh.shell(&device, None).unwrap(), 80, 24, move |e| drop(send.send((i, e)))).unwrap();
             terminals.write(id, format!("echo shell-$(({i}+100))\n").as_bytes()).unwrap();
             id
         })
@@ -154,7 +152,7 @@ fn door(turns_away: Arc<AtomicUsize>) -> u16 {
 #[test]
 fn a_shell_that_is_turned_away_knocks_again() {
     let mut bench = Bench::new("knock");
-    bench.ssh.shares = false; // only a new connection can be turned away
+    bench.ssh.how = How::Apart; // only a new connection can be turned away
     let mut device = bench.trusted("fake-pi");
     let folder = on_pi(&bench, "\nmktemp -d /tmp/pi-remote-test-XXXXXX", &[]);
     bench.litter.lock().unwrap().push(folder.clone());
@@ -165,7 +163,7 @@ fn a_shell_that_is_turned_away_knocks_again() {
     let run = |away: usize, typed: &str| {
         turns_away.store(away, SeqCst);
         let (send, receive) = mpsc::channel();
-        let id = terminals.open(bench.ssh.shell_args(&device, None, true), vec![], 80, 24, move |e| drop(send.send(e))).unwrap();
+        let id = terminals.open(bench.ssh.shell(&device, None).unwrap(), 80, 24, move |e| drop(send.send(e))).unwrap();
         terminals.write(id, typed.as_bytes()).unwrap();
         std::thread::sleep(Duration::from_millis(100));
         terminals.resize(id, 91, 27); // before it gets in

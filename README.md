@@ -242,7 +242,7 @@ On Linux this makes an AppImage and a `.deb` in `src-tauri/target/release/bundle
 - Saved passwords go into your keyring on Linux, such as GNOME Keyring or KWallet, and into the Credential Manager on Windows. Without a keyring, the app works but can't save a password.
 - Dragging files out of the window works on the Mac only. Elsewhere, right-click and choose "Save to this computer…".
 - Windows can't keep links or names with characters such as `:` and `?`. When you save files there, the app leaves those out and says so.
-- The app uses the `ssh` of the system. The one of Windows can't share a connection, so each action opens its own and takes a little longer. If you turn SSH off from Windows, the app can't turn it on again.
+- The `ssh` of Windows can't share a connection, so the app brings an SSH client of its own there. It reads the same SSH config. For a device behind another host, or a key that needs an agent or a password, the app falls back to the `ssh` of Windows. Then each action opens its own connection and takes a little longer. If you turn SSH off from Windows, the app can't turn it on again.
 - The app keeps its device list and the last values in `~/.local/share/dev.piremote.desktop` on Linux and `%APPDATA%\dev.piremote.desktop` on Windows.
 
 ### Android
@@ -603,7 +603,7 @@ It puts the key and its password into `~/.tauri/pi-remote-android.p12` and `~/.t
 | `pnpm check` | Types |
 | `pnpm test` | Reading the device's answers, the System Monitor's sums and process tree, Wi-Fi, Bluetooth, VPNs and their files, users, disks, kinds, order and groups of files, favourites, the folder map, changes that wait for the device, cron schedules, permissions, line ends |
 | `PI_REMOTE_VM=2250 pnpm test:ssh --test firewall -- --ignored` | Where apps may go, and a restart with the firewall on. Docker can't do that, so it takes a machine of its own, such as Debian in QEMU, with its SSH on this port of the Mac. Everything on it may get lost |
-| `pnpm fake-pi`, then `pnpm test:ssh` | SSH, host keys, signing in with a password, the terminal, file actions, copies to another disk, Trash, uploads, downloads, backups, acting as others, live readings, logs, ending processes, Wi-Fi, users, date and time, restarting, Bluetooth, VPNs, the processor speed, the firewall, Stoker and Flue, against the mock Pis. `far_away` puts a line with 400 ms delay in between and counts the trips. It empties the Trash on `fake-pi` |
+| `pnpm fake-pi`, then `pnpm test:ssh` | SSH, host keys, signing in with a password, the terminal, file actions, copies to another disk, Trash, uploads, downloads, backups, acting as others, live readings, logs, ending processes, Wi-Fi, users, date and time, restarting, Bluetooth, VPNs, the processor speed, the firewall, Stoker and Flue, against the mock Pis. `far_away` puts a line with 400 ms delay in between and counts the trips. `connections` counts how many connections the app opens. It empties the Trash on `fake-pi` |
 | `pnpm --dir android test:ssh` | The same against the SSH client of the phone app, and that it gets through a network that loses answers |
 | `scripts/test-stoker` | Stoker, the program in `stoker/` that keeps services running, on the running `fake-pi` |
 | `PI_REMOTE_OPEN=fake-pi pnpm try` | Opens that device at once and prints the timings |
@@ -626,7 +626,9 @@ Their WireGuard, Tailscale and ZeroTier are made up as well. A WireGuard file wh
 ## Where things are
 
 - `src-tauri/src/probe.sh`: the script that runs on the device at connect
-- `src-tauri/src/ssh.rs`: the shared SSH connection and host key checks
+- `src-tauri/src/ssh.rs`: the shared SSH connections and host key checks. Only this part opens connections. Whatever else needs the device asks it: `script` for an answer, `stream` for news as they come, `start` for a command of its own, `transfer` for large files and `shell` for a terminal
+- `src-tauri/src/seats.rs`: how many connections and sessions there may be. `src-tauri/tests/connections.rs` fails if there are more, or if another file opens one
+- `src-tauri/src/own.rs`, `link.rs`, `process.rs`, `find.rs` and `shells.rs`: the SSH client inside the app, for Windows and the phone
 - `src-tauri/src/keychain.rs`: saves passwords in the Mac's keychain, the keyring of Linux or the Credential Manager of Windows
 - `src-tauri/src/system.rs` and `src/system.ts`: what Mac, Linux and Windows do differently
 - `src-tauri/src/tools/`: the small scripts behind the pages of Service Manager, one file each
@@ -681,7 +683,7 @@ Their WireGuard, Tailscale and ZeroTier are made up as well. A WireGuard file wh
 
 - The app signs in with your SSH key. If the device does not take it, the app asks for your password. You can also type it when you add a device. Once it worked, the app saves it in the Mac's keychain, unless you untick that. Without that, it stays in memory until you disconnect, and the app asks again next time. The pen next to a device shows its settings and the saved password, and lets you change or delete both. A host of your SSH config keeps its place in the file: changes stay in the app. macOS may ask if Pi Remote may use the keychain after you build the app anew. Codes from a second step, such as an authenticator app, are not supported.
 - The editor opens text files up to 2 MB. If a file changed on the device since you opened it, saving asks first.
-- Everything runs over one SSH connection. A device allows 10 sessions on it, and the app needs 2, plus one for each terminal, live list or log you can see. A second connection opens only for a fourth terminal, or if the first one is full. Large uploads and Wi-Fi changes get one of their own.
+- The app shares its SSH connections, because each new one costs a small Pi time and memory. Everything runs over the first one, where the device allows 10 sessions. The app needs 2, plus one for each terminal, live list or log you can see. The second connection opens for the sixth of those, or if the first one is full. Large files share a third one, up to four at a time. With 18 terminals, lists and logs open, the app says that there is no room for more. Nothing reads in a minimized window. Checks that you still get in, as after a change of Wi-Fi or SSH, open a short connection of their own.
 - File actions run as your own user, until you click "Act as root" or "Open as anna". Then that one window uses `sudo` on the device. If the device asks for your password, the app keeps it in memory until you disconnect.
 - Saving as root asks first and keeps the old version in `/var/backups/pi-remote` on the device. Markdown files are the exception, because Tasks saves one after each change.
 - The desktop shows `~/Desktop` on the device. The app creates that folder when you first put something there.

@@ -2,36 +2,36 @@
 //! offers, so all that builds on it is the same code in both apps. The scripts and errors must stay the same too: the tests
 //! of the desktop app run against this one.
 //!
-//! The first command opens one shared connection. Later commands and terminals reuse it. What counts is how often
+//! The first command opens one shared connection. Later commands and terminals reuse it, see own.rs and seats.rs. What counts is how often
 //! something has to go there and back. Opening a session takes one trip, so the app keeps a few of them open. A session that
 //! waits costs the device next to nothing: no program runs in it yet.
 
+use crate::command::Command;
 use crate::devices::{Device, RunAs};
 use crate::find::addresses;
-use crate::link::{look, says, Connection, Session, Way};
+use crate::link::{look, Connection, Way};
 use crate::login::Logins;
-use crate::process::{runtime, Child, Command, Opened};
+use crate::own::Own;
+use crate::process::{runtime, Child};
+use crate::seats::Seats;
 use crate::system::private_folder;
+use crate::terminal::Start;
+use crate::upload::Job;
 use russh::keys::HashAlg;
 use serde::Serialize;
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::Write;
 use std::path::PathBuf;
 use std::process::Output;
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use tokio::sync::watch;
+
+pub use crate::seats::{How, Use};
 
 const PROBE: &str = include_str!("../../src-tauri/src/probe.sh");
 const AFTER_PASSWORD: &str = "pi-remote-input-starts";
 const PASSWORD_NOT_USED: i32 = 30;
-/// Sessions kept open ahead of time.
-const SPARES: usize = 2;
-/// How long to leave the shared connection alone after it was full.
-const FULL_FOR: Duration = Duration::from_secs(20);
-/// Commands that run at the same time. sshd allows 10 sessions, and terminals, readings and spare ones need some too.
-const AT_ONCE: usize = 4;
 const PATIENCE: Duration = Duration::from_secs(15);
 /// How long a device that let us in may take for its first answer, before the app looks into it.
 const FIRST_ANSWER: Duration = Duration::from_secs(5);
@@ -89,9 +89,16 @@ impl SshError {
         Self::new(ErrorKind::Other, message)
     }
 
+    /// All seats are taken. See seats.rs.
+    fn full() -> Self {
+        Self::new(ErrorKind::Full, "Too much is open on this device at the same time. Close a page or a terminal and try again")
+    }
+
     pub(crate) fn from_stderr(stderr: &str) -> Self {
         let has = |s: &str| stderr.contains(s);
-        let kind = if has("REMOTE HOST IDENTIFICATION HAS CHANGED") {
+        let kind = if has("Session open refused by peer") {
+            ErrorKind::Full
+        } else if has("REMOTE HOST IDENTIFICATION HAS CHANGED") {
             ErrorKind::HostKeyChanged
         } else if has("Host key verification failed") {
             ErrorKind::HostKeyUnknown
@@ -178,8 +185,8 @@ impl Place {
 }
 
 pub struct Ssh {
-    /// Whether sessions share one connection. Only tests turn it off.
-    pub shares: bool,
+    /// Whether sessions share a connection. Only tests set it.
+    pub how: How,
     /// An SSH config to read hosts from. Only tests have one.
     config: Option<PathBuf>,
     /// Holds the key of this phone and the list of trusted devices.
@@ -188,108 +195,18 @@ pub struct Ssh {
     pub logins: Logins,
     /// By the id of the device: its name in the local network, if the plain one leads nowhere.
     local_names: Mutex<HashMap<String, String>>,
-    lines: Mutex<HashMap<String, Arc<Line>>>,
+    lines: Mutex<HashMap<String, Arc<Own>>>,
     /// Devices whose answers get lost, unless the command runs in a terminal. See `loses_answers`.
     lost: Mutex<HashSet<String>>,
     /// By the device and the user to act as: the password that was right, and whether sudo asked for it at all. To check one
     /// takes a small Pi seconds of its only core, so nothing checks twice.
     settled: Mutex<HashMap<(String, String), (String, bool)>>,
-    running: Mutex<usize>,
-    one_ended: Condvar,
-}
-
-/// The connections to one device.
-struct Line {
-    shared: tokio::sync::Mutex<Slot>,
-    /// For when the shared one takes no more sessions. Most of the time there is none.
-    backup: tokio::sync::Mutex<Slot>,
-    spares: Mutex<VecDeque<Session>>,
-    /// When the device last refused a session. The backup connection takes over for a while then.
-    full: Mutex<Option<Instant>>,
-    /// Turns true when somebody disconnects. Then everything on the way ends, also on a connection that hangs.
-    left: watch::Sender<bool>,
-}
-
-#[derive(Default)]
-struct Slot {
-    connection: Option<Arc<Connection>>,
-    /// How the last try ended, and when. For those that waited for it.
-    failed: Option<(Instant, String)>,
-}
-
-impl Default for Line {
-    fn default() -> Self {
-        Line { shared: Default::default(), backup: Default::default(), spares: Default::default(), full: Default::default(), left: watch::channel(false).0 }
-    }
-}
-
-impl Line {
-    fn is_full(&self) -> bool {
-        self.full.lock().unwrap().is_some_and(|t| t.elapsed() < FULL_FOR)
-    }
-
-    /// If the connection does not stand yet, the first one to come here opens it. The others wait and share the result,
-    /// so that five clicks don't open five connections, or wait for five that fail one after the other.
-    async fn connection(&self, slot: &tokio::sync::Mutex<Slot>, way: &Way) -> Result<Arc<Connection>, String> {
-        let came = Instant::now();
-        let mut slot = slot.lock().await;
-        if let Some(connection) = slot.connection.as_ref().filter(|c| c.stands()) {
-            return Ok(Arc::clone(connection));
-        }
-        if let Some((_, why)) = slot.failed.as_ref().filter(|(when, _)| *when > came) {
-            return Err(why.clone());
-        }
-        self.spares.lock().unwrap().clear();
-        match Connection::open(way).await {
-            Ok(connection) => {
-                let connection = Arc::new(connection);
-                *slot = Slot { connection: Some(Arc::clone(&connection)), failed: None };
-                Ok(connection)
-            }
-            Err(why) => {
-                *slot = Slot { connection: None, failed: Some((Instant::now(), why.clone())) };
-                Err(why)
-            }
-        }
-    }
-
-    async fn session(self: &Arc<Self>, way: &Way) -> Result<Session, String> {
-        if !self.is_full() {
-            let shared = self.connection(&self.shared, way).await?;
-            let spare = self.spares.lock().unwrap().pop_front();
-            let opened = match spare {
-                Some(spare) => Ok(spare),
-                None => shared.session().await,
-            };
-            self.keep_spares(shared);
-            match opened {
-                Ok(session) => return Ok(session),
-                Err(russh::Error::ChannelOpenFailure(_)) => *self.full.lock().unwrap() = Some(Instant::now()),
-                Err(e) => return Err(says(e, way)),
-            }
-        }
-        self.connection(&self.backup, way).await?.session().await.map_err(|e| says(e, way))
-    }
-
-    /// Opens sessions ahead of time.
-    fn keep_spares(self: &Arc<Self>, on: Arc<Connection>) {
-        let line = Arc::clone(self);
-        runtime().spawn(async move {
-            while line.spares.lock().unwrap().len() < SPARES && !line.is_full() && !*line.left.borrow() {
-                match on.session().await {
-                    Ok(session) if on.stands() => line.spares.lock().unwrap().push_back(session),
-                    Err(russh::Error::ChannelOpenFailure(_)) => *line.full.lock().unwrap() = Some(Instant::now()),
-                    _ => return,
-                }
-            }
-        });
-    }
 }
 
 impl Ssh {
     pub fn new(config: Option<PathBuf>, folder: PathBuf) -> std::io::Result<Self> {
         private_folder(&folder)?;
-        Ok(Ssh { shares: true, config, folder, logins: Logins::default(), local_names: Mutex::default(), lines: Mutex::default(), lost: Mutex::default(), settled: Mutex::default(), running: Mutex::new(0), one_ended: Condvar::new() })
+        Ok(Ssh { how: How::Own, config, folder, logins: Logins::default(), local_names: Mutex::default(), lines: Mutex::default(), lost: Mutex::default(), settled: Mutex::default() })
     }
 
     pub(crate) fn place_of(&self, device: &Device) -> Place {
@@ -322,44 +239,52 @@ impl Ssh {
         }
     }
 
-    fn line(&self, device: &Device) -> Arc<Line> {
-        Arc::clone(self.lines.lock().unwrap().entry(device.id.clone()).or_default())
+    fn line(&self, device: &Device) -> Arc<Own> {
+        Arc::clone(self.lines.lock().unwrap().entry(device.id.clone()).or_insert_with(|| Arc::new(Own::new(Arc::<Seats>::default()))))
     }
 
-    /// Brings a session: on the shared connection, or with `apart` on one of its own.
-    pub(crate) fn open(&self, device: &Device, apart: bool) -> impl std::future::Future<Output = Result<Opened, String>> + Send + 'static {
-        let (line, way) = (self.line(device), self.way(device));
-        async move {
-            let mut left = line.left.subscribe();
-            tokio::select! {
-                opened = async { if apart { Connection::with_session(&way).await } else { line.session(&way).await.map(|s| (s, None)) } } => opened,
-                _ = left.wait_for(|left| *left) => Err(format!("Connection closed by {}", way.host)),
-            }
-        }
-    }
-
-    /// Runs a command line in a session on the shared connection. The bytes that come with it belong before the input. Here
+    /// Runs a command line in a session on a shared connection. The bytes that come with it belong before the input. Here
     /// there are none, since the session takes the line itself.
-    pub fn start(&self, device: &Device, command_line: &str, _spare: bool) -> Result<(Child, Vec<u8>), SshError> {
-        Ok((self.child(device, !self.shares, command_line), Vec::new()))
+    pub fn start(&self, device: &Device, command_line: &str, what: Use) -> Result<(Child, Vec<u8>), SshError> {
+        self.start_while(device, command_line, what, || true)
     }
 
-    fn child(&self, device: &Device, apart: bool, command_line: &str) -> Child {
-        Child::run(self.open(device, apart), command_line.to_string(), false, self.line(device).left.subscribe())
+    /// The same for large files, on a connection that all of them share, so that they don't hold up clicks. May wait for
+    /// others to end.
+    pub(crate) fn transfer(&self, device: &Device, job: &Job, command_line: &str) -> Result<(Child, Vec<u8>), SshError> {
+        let started = self.start_while(device, command_line, Use::Files, || job.check().is_ok());
+        started.map_err(|e| job.check().err().unwrap_or(e))
+    }
+
+    fn start_while(&self, device: &Device, command_line: &str, what: Use, go_on: impl Fn() -> bool) -> Result<(Child, Vec<u8>), SshError> {
+        let (line, way) = (self.line(device), self.way(device));
+        let seat = line.seats.take(what, go_on).ok_or_else(SshError::full)?;
+        let child = match self.how {
+            How::Apart => Child::run(async move { Connection::with_session(&way).await }, command_line.to_string(), false, line.left.subscribe()).with(seat),
+            _ => line.run(way, seat, command_line),
+        };
+        Ok((child, Vec::new()))
+    }
+
+    /// The device took no more sessions where it should have. Next time the second connection gets them.
+    pub(crate) fn refused(&self, device: &Device) {
+        self.line(device).seats.refused();
+    }
+
+    /// An interactive shell. For another user, sudo itself asks for the password there if it wants one.
+    pub fn shell(&self, device: &Device, user: Option<&str>) -> Result<Start, SshError> {
+        let (line, way) = (self.line(device), self.way(device));
+        let seat = line.seats.take(Use::Stay, || false).ok_or_else(SshError::full)?;
+        let command = user.map(|u| format!("sudo -i -u {}", quote(u)));
+        Ok(match self.how {
+            How::Apart => Start::new(async move { Connection::with_session(&way).await }, command, Some(seat)),
+            _ => Start::new(line.open(way, seat.place), command, Some(seat)),
+        })
     }
 
     /// Runs a command line to its end. If many come at once, some wait for their turn.
     fn run_line(&self, device: &Device, command_line: &str, input: &[u8]) -> Result<Output, SshError> {
-        struct Turn<'a>(&'a Ssh);
-        impl Drop for Turn<'_> {
-            fn drop(&mut self) {
-                *self.0.running.lock().unwrap() -= 1;
-                self.0.one_ended.notify_one();
-            }
-        }
-        *self.one_ended.wait_while(self.running.lock().unwrap(), |n| *n >= AT_ONCE).unwrap() += 1;
-        let _turn = Turn(self);
-        let mut child = self.child(device, !self.shares, command_line);
+        let (mut child, _) = self.start(device, command_line, Use::Click)?;
         let stdin = child.stdin.take();
         std::thread::scope(|scope| {
             // Write on the side while reading, so a long text can't block both ends.
@@ -368,10 +293,10 @@ impl Ssh {
         })
     }
 
-    /// A connection of its own for long transfers, so they don't hold up clicks on the shared one.
-    /// `options` are those of ssh, as far as the app uses them.
+    /// A connection of its own, for checks that prove nothing on one that stands: whether this phone still gets in, or
+    /// whether the device is back. Never for data. `options` are those of ssh, as far as the app uses them.
     pub(crate) fn own_connection(&self, device: &Device, options: &[&str]) -> Command {
-        let mut way = Way { compress: false, ..self.way(device) };
+        let mut way = self.way(device);
         for (key, value) in options.iter().filter(|o| **o != "-o").filter_map(|o| o.split_once('=')) {
             let seconds = value.parse().map(Duration::from_secs);
             match (key, seconds) {
@@ -528,7 +453,7 @@ impl Ssh {
     }
 
     fn is_inside(&self, device: &Device) -> bool {
-        self.line(device).shared.try_lock().is_ok_and(|slot| slot.connection.as_ref().is_some_and(|c| c.stands()))
+        self.line(device).stands()
     }
 
     /// sshd marks its packets as urgent for a terminal, and as something for the background for plain commands. Some Wi-Fi
@@ -656,17 +581,8 @@ impl Ssh {
 
     /// Closes the connections. It's fine if there are none.
     pub fn disconnect(&self, device: &Device) {
-        let Some(line) = self.lines.lock().unwrap().remove(&device.id) else { return };
-        line.left.send_replace(true);
-        line.spares.lock().unwrap().clear();
-        runtime().block_on(async {
-            for slot in [&line.shared, &line.backup] {
-                // If it is held, somebody was just opening it. They have been told to stop.
-                if let Ok(Some(connection)) = tokio::time::timeout(Duration::from_secs(1), slot.lock()).await.map(|mut s| s.connection.take()) {
-                    connection.close().await;
-                }
-            }
-        });
+        let line = self.lines.lock().unwrap().remove(&device.id);
+        line.inspect(|line| line.close());
     }
 }
 
