@@ -4,6 +4,8 @@ import { create } from 'zustand'
 import type { Entry } from '../../src/backend'
 import { newApp, useFlue } from '../../src/flue'
 import { goToPage, useManager } from '../../src/manager'
+import { useMonitor, type MonitorPage } from '../../src/monitor'
+import type { Job } from '../../src/probe/read'
 import { useServices } from '../../src/services'
 import { useApp, type SettingsPage } from '../../src/store'
 import type { AppId } from './apps'
@@ -11,9 +13,13 @@ import { openWindows } from './windows'
 
 export type Page =
   | { is: 'monitor' }
+  /** One part of the device in Monitor, and one process. */
+  | { is: 'part'; part: 'cpu' | 'gpu' | 'memory' | 'storage' } | { is: 'process'; pid: number; start: number }
   | { is: 'service'; name: string }
   | { is: 'folder'; path: string; as: string | null }
   | { is: 'file'; folder: string; entry: Entry; as: string | null }
+  /** Where a file or folder lies, and who may do what with it. */
+  | { is: 'details'; folder: string; entry: Entry; as: string | null }
   | { is: 'trash' }
   | { is: 'network' } | { is: 'bluetooth' } | { is: 'vpn' } | { is: 'firewall' } | { is: 'ssh' } | { is: 'users' } | { is: 'time' } | { is: 'zones' } | { is: 'hardware' } | { is: 'https' } | { is: 'storage' }
   | { is: 'person'; name: string }
@@ -23,7 +29,7 @@ export type Page =
   /** The addresses Flue leads visitors by, the form for one of them, and keys for programs. */
   | { is: 'requests'; name: string }
   | { is: 'web' } | { is: 'site' } | { is: 'keys' }
-  | { is: 'units' } | { is: 'jobs' } | { is: 'cron' } | { is: 'look' } | { is: 'wallpaper' } | { is: 'updates' } | { is: 'new-service' }
+  | { is: 'names' } | { is: 'units' } | { is: 'jobs' } | { is: 'cron'; /** Changes this one instead of adding one. */ line?: Job } | { is: 'look' } | { is: 'about' } | { is: 'wallpaper' } | { is: 'updates' } | { is: 'new-service' } | { is: 'task-file' }
   | { is: 'unit'; name: string }
   | { is: 'logs'; unit: string }
   | { is: 'job'; kind: 'job' | 'startup'; id: string | null }
@@ -32,13 +38,13 @@ export type Page =
   | { is: 'editor'; path: string; as: string | null }
 
 /** These are the first pages of apps of their own. */
-const FIRST: Partial<Record<Page['is'], AppId>> = { monitor: 'monitor', trash: 'trash', backup: 'backup', web: 'web', jobs: 'schedule' }
+const FIRST: Partial<Record<Page['is'], AppId>> = { monitor: 'monitor', trash: 'trash', backup: 'backup', web: 'web', jobs: 'schedule', names: 'names' }
 /** Where all others belong when you come to them from outside of any app. */
 const OWNER: Partial<Record<Page['is'], AppId>> = {
-  service: 'services', 'new-service': 'services', 'service-settings': 'services', 'new-version': 'services', requests: 'services', units: 'services', unit: 'services', logs: 'services',
-  folder: 'files', file: 'files', editor: 'files', site: 'web', keys: 'web', https: 'web', job: 'schedule', cron: 'schedule',
+  service: 'services', 'new-service': 'services', 'service-settings': 'services', 'new-version': 'services', requests: 'services', 'task-file': 'tasks', part: 'monitor', process: 'monitor', units: 'services', unit: 'services', logs: 'services',
+  folder: 'files', file: 'files', details: 'files', editor: 'files', site: 'web', keys: 'web', https: 'web', job: 'schedule', cron: 'schedule',
 }
-const firstOf = (p: Page) => (p.is === 'backup' && p.at !== undefined ? undefined : FIRST[p.is])
+const firstOf = (p: Page) => (p.is === 'backup' && p.at !== undefined ? undefined : p.is === 'logs' && !p.unit ? 'logs' : FIRST[p.is])
 
 /** Where something is on the screen, for a page that grows out of it. */
 export interface Spot { x: number; y: number; w: number; h: number }
@@ -156,6 +162,16 @@ export function drop(is: Page['is']) {
   set((s) => ({ stacks: Object.fromEntries(Object.entries(s.stacks).map(([a, pages]) => [a, pages.filter((p) => p.is !== is)])) }))
 }
 
+export type MonitorTab = 'overview' | 'processes' | 'network'
+export const useMonitorTab = create<{ tab: MonitorTab }>(() => ({ tab: 'overview' }))
+/** A page of Monitor, from anywhere in the app. */
+export function openMonitor(page: MonitorPage, from?: Spot) {
+  if (page === 'cpu' || page === 'gpu' || page === 'memory' || page === 'storage') return open({ is: 'part', part: page }, get().app === 'monitor' ? undefined : 'monitor', from)
+  useMonitorTab.setState({ tab: page })
+  if (get().app === 'monitor') cutTo(0)
+  else open({ is: 'monitor' }, undefined, from)
+}
+
 /** The form for a new app, as it was left if it is open already. */
 function showForm() {
   const pages = stackOf('services')
@@ -252,7 +268,7 @@ openWindows((app, path, as) => {
   if (app === 'services') place.at === 'service' ? open({ is: 'service', name: place.name }, 'services') : openApp('services')
   if (app === 'settings') open(SETTINGS[useApp.getState().settingsPage] ?? { is: 'look' }, 'settings')
   if (app === 'editor' && path) open({ is: 'editor', path, as })
-  if (app === 'monitor') open({ is: 'monitor' })
+  if (app === 'monitor') openMonitor(useMonitor.getState().page)
   if (app === 'terminal') openApp('terminal')
   if (app === 'files' && path) open({ is: 'folder', path, as }, 'files')
 })

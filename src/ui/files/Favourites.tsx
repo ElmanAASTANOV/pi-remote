@@ -1,30 +1,9 @@
 import { useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { useCarried } from '../../carry'
 import { opensAs, TRASH } from '../../files'
-import { reorder, savePins, usePins, usualPins } from '../../pins'
-import { fileName, tell, useApp, type MenuItem } from '../../store'
+import { addPins, pinName as nameOf, pinSign, removePin, reorder, savePins, usePins, usualPins } from '../../pins'
+import { useApp, type MenuItem } from '../../store'
 import { Icon, type IconName } from '../icons'
-
-const SIGNS: Record<string, IconName> = { desktop: 'desktop', pictures: 'picture', photos: 'picture', downloads: 'download', logs: 'log', log: 'log', etc: 'gear' }
-const NAMES: Record<string, string> = { '/etc': 'Configuration', '/var/log': 'Logs' }
-
-/** Adds folders to the end of the favourites. */
-export function addPins(paths: string[]) {
-  const { device, home } = useApp.getState()
-  if (!device) return
-  const old = usePins.getState().all[device.id] ?? usualPins(home)
-  const fresh = paths.filter((p) => !old.includes(p))
-  if (!fresh.length) return tell({ text: `${paths.length === 1 ? fileName(paths[0]!) || paths[0] : 'All of them'} ${paths.length === 1 ? 'is' : 'are'} already in the sidebar.` })
-  savePins(device.id, [...old, ...fresh])
-}
-
-export function removePin(path: string) {
-  const { device, home } = useApp.getState()
-  if (!device) return
-  const old = usePins.getState().all[device.id] ?? usualPins(home)
-  savePins(device.id, old.filter((p) => p !== path))
-  tell({ text: `${NAMES[path] ?? (fileName(path) || path)} is no longer in the sidebar. The folder itself stays.`, action: { label: 'Undo', run: () => savePins(device.id, old) } })
-}
 
 /** The folders you chose. Drag a folder in to add it, up or down to order them, and out to take it away. */
 export function Favourites({ here, home, place }: { here: string; home: string | null; place: (name: string, icon: IconName, path: string, extra: ReactNode, menu: MenuItem[]) => ReactNode }) {
@@ -36,8 +15,7 @@ export function Favourites({ here, home, place }: { here: string; home: string |
   const box = useRef<HTMLDivElement>(null)
   /** Shows on every row how to take it away or move it, and below them what you could add. */
   const [editing, setEditing] = useState(false)
-  const nameOf = (path: string) => NAMES[path] ?? (fileName(path) || path)
-  const signOf = (path: string): IconName => (path === home ? 'home' : (SIGNS[fileName(path).toLowerCase()] ?? 'folder'))
+  const signOf = (path: string) => pinSign(path, home)
   const isNew = here !== TRASH && !pins.includes(here)
   const more = [...new Set([...(isNew ? [here] : []), ...usualPins(home)])].filter((p) => !pins.includes(p))
   const [drag, setDrag] = useState<{ from: number; to: number; y: number; high: number; out: boolean } | null>(null)

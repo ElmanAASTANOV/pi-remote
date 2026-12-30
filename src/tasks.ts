@@ -163,8 +163,10 @@ export async function keepTasksIn(key: string, to: string, how: 'move' | 'new' |
   return problem
 }
 
-/** The board of whoever the desktop belongs to. It is read again each time its window comes to the front, or files changed. */
-export function useBoard(active: boolean): [string, Board | null] {
+/** When each board was read last, and for which files. */
+const readAt = new Map<string, { at: number; files: number; place: string | undefined }>()
+/** The board of whoever the desktop belongs to. It is read again each time its window comes to the front, or files changed. For `fresh` milliseconds after that, coming back alone is no reason. */
+export function useBoard(active: boolean, fresh = 0): [string, Board | null] {
   const device = useApp((s) => s.device!.id)
   const as = useApp((s) => s.as)
   const home = useApp((s) => s.home)
@@ -177,8 +179,11 @@ export function useBoard(active: boolean): [string, Board | null] {
   useEffect(() => {
     if (!home || !live || !wanted) return
     if (!get().all[key]) set((s) => ({ all: { ...s.all, [key]: { as, usual: usualPlace(home), path: place ?? usualPlace(home), doc: null, version: null, waiting: [], tasks: [], gone: false, locked: null, trouble: null } } }))
+    const last = readAt.get(key)
+    if (get().all[key]!.doc && !get().all[key]!.trouble && last && Date.now() - last.at < fresh && last.files === files && last.place === place) return
+    readAt.set(key, { at: Date.now(), files, place })
     loadTasks(key)
-  }, [key, home, live, wanted, files, place])
+  }, [key, home, live, wanted, files, place, fresh])
   return [key, board]
 }
 

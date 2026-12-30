@@ -8,7 +8,7 @@ import { backend, type Entry } from './backend'
 import { together } from './clipboard'
 import { mark, ours } from './drag'
 import { isWithin, joinPath, opensAs, parentOf } from './files'
-import { addPins } from './ui/files/Favourites'
+import { addPins } from './pins'
 import { fileName, useApp } from './store'
 import { isMac } from './system'
 

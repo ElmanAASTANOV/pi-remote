@@ -5,7 +5,9 @@ import { bytes } from './format'
 import { guard, refused, type Danger } from './guard'
 import { admin } from './manager'
 import { readDiskFacts, type DiskDetails, type DiskFacts, type DiskPart, type FileSystem, type Gap } from './probe/disks'
-import { onDevice, refresh, tell, useApp } from './store'
+import type { DeviceInfo, Volume } from './probe/read'
+import { fileName, onDevice, refresh, tell, useApp } from './store'
+import type { IconName } from './ui/icons'
 
 interface State {
   facts: DiskFacts | null
@@ -108,3 +110,21 @@ export async function openPart(name: string): Promise<string | null> {
   if (!part) return tell({ bad: true, text: get().problem ?? 'This disk is no longer there.' }), null
   return part.mount ?? ((await mountPart(part)) ? (find()?.mount ?? null) : null)
 }
+
+// ---- the places in Files
+
+interface Mounted { volume: Volume; name: string; icon: IconName; /** The disk to eject. */ eject: string | null }
+
+/** Each disk under the name its owner gave it. The part that only starts the system stays out: it is a folder of the main disk. */
+export function mounted(info: DeviceInfo): Mounted[] {
+  return info.volumes.filter((v) => v.mount !== '/' && !v.mount.startsWith('/boot')).map((volume) => {
+    const disk = info.disks.find((d) => d.parts.some((p) => p.mount === volume.mount) || volume.source === `/dev/${d.name}`)
+    const label = disk?.parts.find((p) => p.mount === volume.mount)?.label
+    // The disk that the system runs from stays.
+    const loose = disk && !disk.parts.some((p) => p.mount === '/' || p.mount?.startsWith('/boot'))
+    return { volume, name: label || fileName(volume.mount), icon: loose ? 'usb' : 'storage', eject: loose ? disk.name : null }
+  })
+}
+
+/** Parts of plugged in disks that nobody opened yet. */
+export const closedParts = (info: DeviceInfo) => info.disks.filter((d) => d.kind !== 'card' && !d.parts.some((p) => p.mount === '/' || p.mount?.startsWith('/boot'))).flatMap((d) => d.parts.filter((p) => p.type && !p.mount && p.type !== 'swap'))

@@ -87,6 +87,44 @@ export function Switch({ on, label, disabled, onChange }: { on: boolean; label: 
   return <button type="button" className="switch" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => { buzz(); onChange(!on) }}><i /></button>
 }
 
+/** What lies below `row`, or on its page if that does not scroll, comes in from the side it turns to. */
+function turnPage(row: Element, way: number) {
+  const scroll = row.closest('.scroll')
+  let mine: Element = row
+  while (scroll && mine.parentElement !== scroll) mine = mine.parentElement!
+  const all = [...(scroll ?? row.closest('.page')?.querySelector('.scroll'))?.children ?? []]
+  const below = (scroll ? all.slice(all.indexOf(mine) + 1) : all).filter((e) => !e.classList.contains('refresh'))
+  void whileMoving(below.slice(0, 7).map((e) => move(e, [{ transform: `translateX(${way * 56}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], 340)))
+}
+
+/** The bar at the lower end of an app that has several sides. */
+export function Tabs<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; name: string; icon: IconName }[]; onChange: (value: T) => void }) {
+  const bar = useRef<HTMLElement>(null)
+  const at = options.findIndex((o) => o.value === value)
+  const was = useRef(at)
+  useLayoutEffect(() => {
+    const way = Math.sign(at - was.current)
+    was.current = at
+    if (way) turnPage(bar.current!, way)
+  }, [at])
+  return (
+    <nav ref={bar} className="tabs" aria-label={label} style={{ '--at': at, '--of': options.length } as CSSProperties}>
+      <i aria-hidden="true" />
+      {options.map((o) => <button key={o.value} type="button" aria-current={o.value === value ? 'page' : undefined} onClick={() => { buzz(6); onChange(o.value) }}><Icon name={o.icon} size={20} />{o.name}</button>)}
+    </nav>
+  )
+}
+
+/** One of two or three, side by side. */
+export function Segments<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; name: string }[]; onChange: (value: T) => void }) {
+  return (
+    <div className="segments" role="radiogroup" aria-label={label} style={{ '--at': options.findIndex((o) => o.value === value), '--of': options.length } as CSSProperties}>
+      <i aria-hidden="true" />
+      {options.map((o) => <button key={o.value} type="button" role="radio" aria-checked={o.value === value} onClick={() => { buzz(6); onChange(o.value) }}>{o.name}</button>)}
+    </div>
+  )
+}
+
 /** Chips to choose one of a few. They scroll sideways when there are more than fit. */
 export function Chips<T extends string>({ label, value, options, onChange, turns = false }: { label: string; value: T; /** What lies below is another page for each of them, and comes in from their side. */ turns?: boolean; options: { value: T; name: string; icon?: IconName }[]; onChange: (value: T) => void }) {
   const here = useRef<HTMLButtonElement>(null)
@@ -97,12 +135,7 @@ export function Chips<T extends string>({ label, value, options, onChange, turns
     was.current = at
     const row = here.current?.parentElement
     if (!turns || !way || !row) return
-    const scroll = row.closest('.scroll')
-    let mine: Element = row
-    while (scroll && mine.parentElement !== scroll) mine = mine.parentElement!
-    const all = [...(scroll ?? row.closest('.page')?.querySelector('.scroll'))?.children ?? []]
-    const below = (scroll ? all.slice(all.indexOf(mine) + 1) : all).filter((e) => !e.classList.contains('refresh'))
-    void whileMoving(below.slice(0, 7).map((e) => move(e, [{ transform: `translateX(${way * 56}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], 340)))
+    turnPage(row, way)
   }, [at, turns])
   // Only sideways: scrollIntoView would move the page too.
   useEffect(() => {
@@ -153,6 +186,8 @@ export function usePress(tap: () => void, long: () => void) {
     onPointerMove: (e: Touch) => { if (Math.hypot(e.clientX - from.current[0], e.clientY - from.current[1]) > 10) stop() },
     onPointerUp: stop,
     onPointerCancel: stop,
+    // Else a tap would follow, and hit what the long press has just opened.
+    onTouchEnd: (e: TouchEvent) => { if (done.current && e.cancelable) e.preventDefault() },
     onContextMenu: (e: { preventDefault(): void }) => e.preventDefault(),
     onClick: () => { if (!done.current) tap(); done.current = false },
   }
@@ -330,7 +365,7 @@ export function useCountdown(seconds: number) {
 /** A form in a sheet. `run` gets the button that was pressed and gives back what is wrong, or null when all is done. */
 export function FormSheet({ title, text, sign, button, other, off, wait = 0, start = null, onClose, run, children }: {
   title: string; text?: ReactNode; sign?: ReactNode; button: string; other?: string; off?: boolean; /** Seconds before the button works. */ wait?: number; /** What was wrong before it opened. */ start?: string | null
-  onClose: () => void; run: (button: string) => string | null | undefined | void | Promise<string | null | undefined | void>; children?: ReactNode
+  onClose: () => void; /** False keeps it open without a word. */ run: (button: string) => string | null | undefined | void | false | Promise<string | null | undefined | void | false>; children?: ReactNode
 }) {
   const [problem, setProblem] = useState(start)
   const [busy, setBusy] = useState<string | null>(null)
@@ -341,6 +376,7 @@ export function FormSheet({ title, text, sign, button, other, off, wait = 0, sta
     const answer = run(pressed)
     let wrong = answer
     if (answer instanceof Promise) { setProblem(null); setBusy(pressed); wrong = await answer; setBusy(null) }
+    if (wrong === false) return
     if (!wrong) return onClose()
     buzz(40)
     setProblem(wrong as string)

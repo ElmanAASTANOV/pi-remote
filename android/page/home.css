@@ -26,6 +26,7 @@
 /* The drawings are 1600 by 1000. This keeps the part around --mid in sight, however narrow the screen is. */
 .scenery { position: absolute; inset: 0; overflow: hidden; container-type: size; }
 .scenery > svg { --w: max(100cqw, 160cqh); position: absolute; bottom: 0; width: var(--w); height: calc(var(--w) / 1.6); max-width: none; border-radius: 0; box-shadow: none; left: clamp(calc(100cqw - var(--w)), calc(50cqw - var(--w) * var(--mid)), 0px); }
+.scenery > svg.tall { left: 0; width: 100%; height: 100%; }
 .own-wall { width: 100%; height: 100%; object-fit: cover; }
 
 .home-face { max-width: 620px; margin: 0 auto; display: flex; flex-direction: column; padding: calc(var(--top) + 12px) 14px calc(var(--bottom) + 12px); }
@@ -137,9 +138,10 @@
 /* The buttons at the end of a page keep clear of the bar of Android by themselves, so what lies above them need not. */
 .page:has(.thumb, .tools, .putdown) .scroll { padding-bottom: 24px; } .page:has(.thumb, .tools, .putdown) .log { margin-bottom: 10px; }
 .board-view { height: 100%; max-width: 100%; object-fit: contain; filter: drop-shadow(0 8px 8px #0000003d); }
-.device-card { padding: 14px 16px; display: flex; align-items: center; gap: 16px; } .device-card > div { flex: none; width: 92px; height: 66px; display: grid; place-items: center; } .device-card p { min-width: 0; display: grid; } .device-card b { font-size: 19px; font-weight: 700; }
+.device-card { padding: 14px 16px; display: flex; align-items: center; gap: 16px; } .device-card > div { flex: none; width: 92px; height: 66px; display: grid; place-items: center; } .device-card { width: 100%; text-align: left; } .device-card p { flex: 1; min-width: 0; display: grid; } .device-card b { font-size: 19px; font-weight: 700; }
 .me { width: 100%; padding: 14px 16px; display: flex; align-items: center; gap: 15px; text-align: left; } .me:active { background: var(--press); } .me b { font-size: 18px; }
 .walls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 12px; } .walls.two-wide { grid-template-columns: repeat(2, minmax(0, 1fr)); } .walls button { display: grid; align-content: start; gap: 2px; text-align: left; } .walls button > span { position: relative; display: block; aspect-ratio: 3 / 4; margin-bottom: 6px; border-radius: 26px; overflow: hidden; background: var(--soft); transition: box-shadow .25s; } .walls :is(b, small) { padding: 0 6px; } .walls b { font-weight: 550; } .walls img { width: 100%; height: 100%; object-fit: cover; }
+.walls.two-wide button > span { aspect-ratio: 9 / 16; }
 .walls [aria-checked="true"] > span { box-shadow: 0 0 0 3px var(--window), 0 0 0 6px var(--accent); } .walls button > span > i { position: absolute; right: 10px; top: 10px; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); opacity: 0; scale: .3; transition: opacity .2s, scale .4s cubic-bezier(.2, 1.7, .4, 1); } .walls [aria-checked="true"] > span > i { opacity: 1; scale: 1; } .walls .add { display: grid !important; place-items: center; color: var(--accent); }
 .typing .home-find, .typing .icons { visibility: hidden; }
 /* What the app says lies above the search, so that the dock stays free. */

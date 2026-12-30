@@ -4,11 +4,13 @@ import { useCovered } from '../../src/living'
 import { useApp } from '../../src/store'
 import { useWallpaper } from '../../src/wallpaper'
 import { ALL, type AppId } from './apps'
+import { AboutPage } from './About'
 import { BackupFolder, BackupPage } from './Backup'
 import { BluetoothPage } from './Bluetooth'
 import { Devices } from './Devices'
 import { EditorPage } from './Editor'
-import { FilePage, FilesHome, Folder, TrashPage } from './Files'
+import { DetailsPage, FilePage } from './FileDetails'
+import { FilesHome, Folder } from './Files'
 import { FirewallPage } from './Firewall'
 import { FindLayer } from './Find'
 import { HardwarePage } from './Hardware'
@@ -19,14 +21,17 @@ import { KeysPage } from './Keys'
 import { begin, follow, settle } from './launch'
 import { clearLayers, resetLayers, useLayers } from './layers'
 import { groundOf, useLook } from './theme'
+import { LogsHome, LogsPage } from './Logs'
 import { LookPage, WallpaperPage } from './Look'
-import { MonitorPageView } from './Monitor'
+import { MonitorHome, PartPage } from './Monitor'
 import { onMoving, whileMoving } from './move'
 import { forgetGone, Leaving, resetNav, startWith, useNav, type Page } from './nav'
+import { NamesPage } from './Names'
 import { NetworkPage } from './Network'
 import { NewServicePage, NewVersion, ServiceSettings } from './NewService'
 import { OpenApps } from './OpenApps'
 import { ActionSheet, IsFirst } from './parts'
+import { ProcessPage } from './Processes'
 import { QuickLayer } from './Quick'
 import { RequestsPage } from './Requests'
 import { ServicePage, ServicesHome } from './Services'
@@ -35,9 +40,11 @@ import { Notes, Sheets } from './Sheets'
 import { SitePage } from './Site'
 import { PersonPage, SshPage, UsersPage } from './Ssh'
 import { DiskPage, StoragePage } from './Storage'
+import { TaskFilePage, TasksPage } from './Tasks'
 import { TerminalPage } from './Terminal'
 import { TimePage, ZonesPage } from './Time'
-import { LogsPage, UnitPage, UnitsPage } from './Units'
+import { TrashPage } from './Trash'
+import { UnitPage, UnitsPage } from './Units'
 import { VpnPage } from './Vpn'
 import { AllowSheet, UpdatesPage } from './Updates'
 import { isDarkWall } from './Wall'
@@ -45,10 +52,14 @@ import { WebPage } from './Web'
 
 function show(page: Page): ReactNode {
   switch (page.is) {
-    case 'monitor': return <MonitorPageView />
+    case 'monitor': return <MonitorHome />
+    case 'part': return <PartPage part={page.part} />
+    case 'process': return <ProcessPage pid={page.pid} start={page.start} />
     case 'service': return <ServicePage name={page.name} />
     case 'folder': return <Folder path={page.path} as={page.as} />
     case 'file': return <FilePage {...page} />
+    case 'details': return <DetailsPage {...page} />
+    case 'about': return <AboutPage />
     case 'trash': return <TrashPage />
     case 'network': return <NetworkPage />
     case 'bluetooth': return <BluetoothPage />
@@ -68,15 +79,17 @@ function show(page: Page): ReactNode {
     case 'storage': return <StoragePage />
     case 'disk': return <DiskPage name={page.name} />
     case 'backup': return page.at === undefined ? <BackupPage /> : <BackupFolder at={page.at} path={page.path ?? '/'} />
+    case 'names': return <NamesPage />
     case 'units': return <UnitsPage />
     case 'unit': return <UnitPage id={page.name} />
     case 'logs': return <LogsPage unit={page.unit} />
     case 'jobs': return <JobsPage />
     case 'job': return <JobForm kind={page.kind} id={page.id} />
-    case 'cron': return <CronForm />
+    case 'cron': return <CronForm line={page.line} />
     case 'look': return <LookPage />
     case 'wallpaper': return <WallpaperPage />
     case 'updates': return <UpdatesPage />
+    case 'task-file': return <TaskFilePage />
     case 'new-service': return <NewServicePage />
     case 'service-settings': return <ServiceSettings name={page.name} />
     case 'new-version': return <NewVersion name={page.name} />
@@ -84,7 +97,7 @@ function show(page: Page): ReactNode {
   }
 }
 const FIRST: Record<Exclude<AppId, 'terminal'>, () => ReactNode> = {
-  files: FilesHome, monitor: MonitorPageView, services: ServicesHome, settings: SettingsHome, web: WebPage, schedule: JobsPage, backup: BackupPage, trash: TrashPage,
+  files: FilesHome, monitor: MonitorHome, services: ServicesHome, settings: SettingsHome, web: WebPage, schedule: JobsPage, backup: BackupPage, trash: TrashPage, tasks: TasksPage, names: NamesPage, logs: LogsHome,
 }
 const keyOf = (p: Page) => (p.is === 'file' ? `${p.folder}/${p.entry.name}` : Object.values(p).join(':'))
 const keyAt = (app: AppId, at: number, page?: Page) => (page ? `${app}/${at}${page.is}${keyOf(page)}` : `${app}/`)
