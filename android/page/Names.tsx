@@ -123,7 +123,8 @@ function Name({ name, note, found, to, icon = 'tag', run }: { name: string; note
   )
 }
 
-const Says = ({ free, name, wrong }: { free: Free; name: string; wrong: ReactNode }) => {
+/** Whether a name is free at home. */
+export const Says = ({ free, name, wrong }: { free: Free; name: string; wrong: ReactNode }) => {
   if (wrong) return <p className="free-sign bad" role="alert"><Icon name="warning" size={18} />{wrong}</p>
   if (free.is === 'asking') return <p className="free-sign" role="status"><i className="spinner small" />Asking at home who has {name}…</p>
   if (free.is === 'free') return <p className="free-sign good" role="status"><Icon name="check" size={18} />It is free. Nobody at home answers to it</p>

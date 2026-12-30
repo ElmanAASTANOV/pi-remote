@@ -2,7 +2,8 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { askToDropSite, chooseWebsite, closeSite, nameOf, useFlue, type SiteAsk } from '../../src/flue'
 import { bytes } from '../../src/format'
-import { BALANCES, fullHost, websiteName, WEBSITES, type Balance, type FlueSettings } from '../../src/probe/flue'
+import { useFree } from '../../src/freeName'
+import { BALANCES, fullHost, hostTrouble, websiteName, WEBSITES, type Balance, type FlueSettings } from '../../src/probe/flue'
 import { titleOf, type Service } from '../../src/probe/services'
 import { stopSending, webHost } from '../../src/services'
 import { FRESH, last, useSite, type Wrong } from '../../src/site'
@@ -10,7 +11,9 @@ import { openApp, tell, useApp } from '../../src/store'
 import { Icon } from '../../src/ui/icons'
 import { Scheme } from '../../src/ui/Scheme'
 import { useWalk } from '../../src/walk'
-import { openNewApp, useBack } from './nav'
+import { DomainCheck, Where } from './DomainCheck'
+import { Says } from './Names'
+import { openApp as openOwn, openNewApp, useBack } from './nav'
 import { Badge, Bar, buzz, Chips, Field, Group, IconButton, Next, Row, Scroll, Spinner, SwitchRow, TextButton } from './parts'
 import { useList } from './Services'
 import { AppBadge, Linked, SiteBadge, Target, useApps } from './WebParts'
@@ -32,10 +35,13 @@ const Choose = ({ lead, title, note, on, disabled, onClick }: { lead: ReactNode;
 function Site({ f, asked, apps }: { f: FlueSettings; asked: SiteAsk; apps: Service[] }) {
   const {
     site, root, leads, lead, to, pick, web, chosen, at, websites, links, online, names, first, spare, moving, setMoving,
-    host, name, type, typed, home, safe, url, mayBeAll, holds, idle, same, hint, offered, free,
+    host, name, type, typed, home, real, where, fit, safe, url, mayBeAll, holds, idle, same, hint, offered, free: spot,
     certificates, setCertificate, pages, take, looking, onPi, fromPi, folder, setFolder, usePi, copy, otherFolder, single, setSingle,
     more, setMore, balance, setBalance, key, setKey, cache, setCache, limit, setLimit, size, setSize, health, setHealth, wrong, busy, save, button,
-  } = useSite(f, asked, apps)
+  } = useSite(f, asked, apps, () => openOwn('names'))
+  // An answer from the Pi itself takes no name away from anybody.
+  const ours = useApp((s) => s.info?.network?.cards.flatMap((c) => c.ipv4).join() ?? '').split(',')
+  const free = useFree(name, !home || !name || !!site || !!holds || idle || !!hostTrouble(name), ours)
   const says = useRef<HTMLParagraphElement>(null)
   useBack(true, () => (busy ? tell({ text: 'One moment, it is still at work.' }) : closeSite()))
   useEffect(() => {
@@ -61,8 +67,8 @@ function Site({ f, asked, apps }: { f: FlueSettings; asked: SiteAsk; apps: Servi
                 : <button type="button" className="pick-files" onClick={() => newer(true)}><span><Icon name="upload" size={30} /></span><b>Choose your website</b><small>A folder with an index.html, or a single page</small></button>}
       {bad('files')}
       {!busy && chosen === null && <p className="hint">{onPi
-        ? !folder ? 'The files stay in the folder you choose.' : copy ? `Flue may not read this folder, so it gets a copy in ${free(last(folder).replace(/[^a-zA-Z0-9]/g, '-'))}, without hidden files.` : 'The files stay there. What you change in that folder shows at once.'
-        : `Your files go to the Pi, into ${pages ? free(pages.name) : `${WEBSITES}/ and a folder with their name`}.`}</p>}
+        ? !folder ? 'The files stay in the folder you choose.' : copy ? `Flue may not read this folder, so it gets a copy in ${spot(last(folder).replace(/[^a-zA-Z0-9]/g, '-'))}, without hidden files.` : 'The files stay there. What you change in that folder shows at once.'
+        : `Your files go to the Pi, into ${pages ? spot(pages.name) : `${WEBSITES}/ and a folder with their name`}.`}</p>}
       {pages && chosen && websiteName(chosen) && <p className="hint">They take the place of the files in {last(chosen)}.</p>}
       {!busy && !pages && !moving && site?.files && <TextButton onClick={otherFolder}>{chosen ? 'Use another folder' : 'Keep the folder it has'}</TextButton>}
       {(pages || at) && (name || !spare) && <div className="card list"><SwitchRow title="One page for all addresses" note="For sites made with React, Vue and the like" on={single} onChange={setSingle} /></div>}
@@ -92,19 +98,21 @@ function Site({ f, asked, apps }: { f: FlueSettings; asked: SiteAsk; apps: Servi
   const full = name || !spare
   const naming = (
     <Group key="name" title={first ? 'Name' : 'Its address'} note={spare ? 'Not needed now. You can connect one later.' : undefined}>
+      <Where real={real && name !== '*'} set={where} disabled={!!busy} />
       {name === '*' ? <div className="card list"><Row lead={<Badge icon="board" tint="teal" />} title={webHost()} note="The name of the Pi itself" end={<TextButton onClick={() => type(lead?.s.name ?? pages?.name ?? '')}>Change</TextButton>} /></div>
-        : <div className={host.trim().includes('.') ? '' : 'with-ending'}><Field label="Name" kind="url" value={host} onChange={type} hint={web ? 'my-site' : 'weather'} end={!host.trim().includes('.') && <span className="ending">.local</span>} /></div>}
+        : <div className={real || host.trim().includes('.') ? '' : 'with-ending'}><Field label={real ? 'Your domain' : 'Name'} kind="url" value={host} onChange={type} hint={real ? 'photos.example.com' : web ? 'my-site' : 'weather'} end={!real && !host.trim().includes('.') && <span className="ending">.local</span>} /></div>}
       {spare && (pages || folder) && !name && <TextButton onClick={() => type(offered)}>Use {fullHost(offered)}</TextButton>}
       {bad('name') || (idle ? <p className="hint">{nameOf(name)} is there already and opens nothing yet.</p>
         : holds ? <p className="strip caution"><Icon name="warning" size={22} /><span>{same ? `${nameOf(name)} opens this already. Choose another name.` : `${nameOf(name)} opens ${holds.name} now. Move it here, or type another name.`}</span></p>
-          : full && <p className="hint under">{hint}</p>)}
-      {name !== '*' && mayBeAll && full && <TextButton onClick={() => type('*')}>Use the Pi's own name, {webHost()}</TextButton>}
-      {f.https > 0 && name !== '*' && full && (
+          : home && free.is !== 'nothing' && free.is !== 'unknown' ? <Says free={free} name={name} wrong={null} /> : full && <p className="hint under">{hint}</p>)}
+      {real && name !== '*' && <DomainCheck f={f} name={hostTrouble(name) ? '' : name} safe={!!safe} fit={!!fit} />}
+      {!real && name !== '*' && mayBeAll && full && <TextButton onClick={() => type('*')}>Use the Pi's own name, {webHost()}</TextButton>}
+      {f.https > 0 && name !== '*' && full && (!real || certificates.length > 0) && (
         <div className="card list">
-          <SwitchRow lead={<Badge icon="lock" tint={safe ? 'green' : 'slate'} />} title="Encrypt it with https" note={home ? 'Also called TLS. Each device has to trust it once' : certificates.length ? 'With a certificate of yours' : 'Add your certificate first, under Secure addresses'} on={!!safe} disabled={!home && !certificates.length} onChange={(on) => setCertificate(on ? (home ? 'home' : certificates[0]!.name) : '')} />
+          <SwitchRow lead={<Badge icon="lock" tint={safe ? 'green' : 'slate'} />} title="Encrypt it with https" note={home ? 'Also called TLS. Each device has to trust it once' : fit ? 'With a certificate of yours' : 'None of your certificates is for this domain'} on={!!safe} disabled={!home && !fit && !safe} onChange={(on) => setCertificate(on ? (home ? 'home' : fit!) : '')} />
         </div>
       )}
-      {safe && certificates.length > 0 && <><p className="label inset">Certificate</p><Chips label="Certificate" value={safe} options={[...(home ? [{ value: 'home', name: 'Made by Flue' }] : []), ...certificates.map((c) => ({ value: c.name, name: c.name }))]} onChange={setCertificate} /></>}
+      {safe && certificates.length > 0 && <><p className="label inset">Certificate</p><Chips label="Certificate" value={safe} options={[...(home ? [{ value: 'home', name: 'Made by Flue' }] : []), ...certificates.map((c) => ({ value: c.name, name: c.hosts[0] ? `${c.name}, for ${c.hosts[0]}` : c.name }))]} onChange={setCertificate} /></>}
     </Group>
   )
   const target = web ? { lead: <SiteBadge />, title: chosen ? last(chosen) : (pages?.name ?? (last(at) || 'New website')), note: pages ? `${pages.files} ${pages.files === 1 ? 'file' : 'files'}` : at ? 'Website' : 'No files yet' }

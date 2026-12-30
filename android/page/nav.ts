@@ -29,7 +29,7 @@ export type Page =
   /** The addresses Flue leads visitors by, the form for one of them, and keys for programs. */
   | { is: 'requests'; name: string }
   | { is: 'web' } | { is: 'site' } | { is: 'keys' }
-  | { is: 'names' } | { is: 'units' } | { is: 'jobs' } | { is: 'cron'; /** Changes this one instead of adding one. */ line?: Job } | { is: 'look' } | { is: 'wallpaper' } | { is: 'updates' } | { is: 'new-service' } | { is: 'task-file' }
+  | { is: 'names' } | { is: 'units' } | { is: 'jobs' } | { is: 'cron'; /** Changes this one instead of adding one. */ line?: Job } | { is: 'look' } | { is: 'about' } | { is: 'wallpaper' } | { is: 'updates' } | { is: 'new-service' } | { is: 'task-file' }
   | { is: 'unit'; name: string }
   | { is: 'logs'; unit: string }
   | { is: 'job'; kind: 'job' | 'startup'; id: string | null }

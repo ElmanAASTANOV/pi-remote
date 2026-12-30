@@ -4,6 +4,7 @@ import { useCovered } from '../../src/living'
 import { useApp } from '../../src/store'
 import { useWallpaper } from '../../src/wallpaper'
 import { ALL, type AppId } from './apps'
+import { AboutPage } from './About'
 import { BackupFolder, BackupPage } from './Backup'
 import { BluetoothPage } from './Bluetooth'
 import { Devices } from './Devices'
@@ -58,6 +59,7 @@ function show(page: Page): ReactNode {
     case 'folder': return <Folder path={page.path} as={page.as} />
     case 'file': return <FilePage {...page} />
     case 'details': return <DetailsPage {...page} />
+    case 'about': return <AboutPage />
     case 'trash': return <TrashPage />
     case 'network': return <NetworkPage />
     case 'bluetooth': return <BluetoothPage />

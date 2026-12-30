@@ -62,7 +62,7 @@ export function SettingsHome() {
       <Bar title="Settings"><IconButton icon="search" label="Search" className="round" onClick={() => showFind(true)} /></Bar>
       <Scroll>
         <div className="stack">
-          <div className="card device-card"><div><BoardView model={info.model} /></div><p><b>{info.host}</b><small>{info.model?.replace(/ Rev [\d.]+$/, '') ?? info.os}</small><small>{address}</small></p></div>
+          <button className="card device-card" onClick={() => open({ is: 'about' })}><div><BoardView model={info.model} /></div><p><b>{info.host}</b><small>{info.model?.replace(/ Rev [\d.]+$/, '') ?? info.os}</small><small>{address}</small></p><Next /></button>
           <button className="card me" onClick={() => open({ is: 'users' })}><Avatar name={me.name} about={me.about} size={52} /><span className="row-text"><b>{me.about || me.name}</b><small>{me.name}@{info.host}, {me.role.toLowerCase()}</small></span><Next /></button>
           {groups.map((g, i) => <div key={i} className="card list">{g.map(([icon, tint, title, note, to]) => <Row key={title} lead={<Badge icon={icon} tint={tint} />} title={title} note={note} end={<Next />} onClick={() => open(to)} />)}</div>)}
           <div className="card list">
