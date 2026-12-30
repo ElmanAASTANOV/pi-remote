@@ -7,11 +7,11 @@ import { appOf, isNewer, isThere, NOTHING_THERE, titleOfApp, useThere, type Comi
 import { backend, toSshError, type StoreRequest } from './backend'
 import { forgetKept } from './box'
 import { addFlue, askToRemoveFlue, updateFlue, useFlue } from './flue'
-import { refused } from './guard'
+import { askToRemoveApp, refused } from './guard'
 import { goToPage } from './manager'
 import { readThere } from './probe/there'
 import { askToRemoveStoker, installStoker, useServices } from './services'
-import { ask, closeWindow, onDevice, openApp, openFromDock, tell, useApp } from './store'
+import { closeWindow, onDevice, openApp, openFromDock, tell, useApp } from './store'
 
 interface State {
   /** Null until GitHub answered once. */
@@ -22,8 +22,10 @@ interface State {
   lookedAt: number
   /** The version of Pi Remote. */
   version: string
+  /** The app whose page the Store shows. A phone has pages of its own for that. */
+  page: string | null
 }
-export const useShop = create<State>(() => ({ list: null, looking: false, problem: null, lookedAt: 0, version: '' }))
+export const useShop = create<State>(() => ({ list: null, looking: false, problem: null, lookedAt: 0, version: '', page: null }))
 const { getState: get, setState: set } = useShop
 const here = () => useApp.getState().device
 const admin = () => (useApp.getState().info?.user === 'root' ? null : 'root')
@@ -233,7 +235,8 @@ export async function updateAll(ids: string[]) {
   for (const id of ids.toSorted((a, b) => Number(b === 'stoker') - Number(a === 'stoker'))) if (!(await getApp(id)) && !here()) return
 }
 
-export function askToDelete(id: string) {
+/** Only the page of an app in the Store asks this. Everywhere else, `showInStore` leads there. */
+export function askToRemove(id: string) {
   if (id === 'stoker') return askToRemoveStoker()
   if (id === 'flue') return askToRemoveFlue()
   const device = here()!.id
@@ -252,11 +255,7 @@ export function askToDelete(id: string) {
     if (here()?.id === device) learn({ ...useThere.getState(), apps: useThere.getState().apps.filter((a) => a.id !== id) }, true)
     tell({ text: `${name} is gone from the device.` })
   }
-  ask({
-    title: `Remove ${titleOfApp(id)} from the device?`,
-    text: `You can get it again from the Store.${files.length ? ` What you made with it stays in ${files.join(' and ')}.` : ''}`,
-    answers: [{ label: 'Remove', run: () => void go() }, { label: 'Cancel' }],
-  })
+  askToRemoveApp(titleOfApp(id), files.length ? `What you made with it stays in ${files.join(' and ')}.` : 'It keeps nothing on the device.', go)
 }
 
 // ---- Tasks was a part of Pi Remote until version 0.20
@@ -281,6 +280,11 @@ async function tasksFromNowOn() {
   } catch { /* the next time, then */ }
 }
 
+/** Opens the Store with the page of one app. */
+export function showInStore(id: string) {
+  set({ page: id })
+  openApp('store')
+}
 /** A click on the sign of an app: opens it, or gets it if it did not come through. */
 export function launchApp(id: string) {
   if (isThere(id)) return openFromDock(id)

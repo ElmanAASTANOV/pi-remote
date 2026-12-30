@@ -1,6 +1,6 @@
 /** Names, websites and ports that Flue leads visitors by. */
 import { useState } from 'react'
-import { askToDisconnect, askToDropPort, askToDropSite, askToMove, askToRemoveFlue, askToTrashWebsite, addFlue, chooseWebsite, openFlue, openSite, unlock, useFlue } from '../../src/flue'
+import { askToDisconnect, askToDropPort, askToDropSite, askToMove, askToTrashWebsite, chooseWebsite, openFlue, openSite, unlock, useFlue } from '../../src/flue'
 import { bytes, percent } from '../../src/format'
 import { addressOf, BALANCES, balanceOf, keyOfPort, opensNothing, paceText, shownBy, urlOf, type FlueSettings, type Shown } from '../../src/probe/flue'
 import { copyPorts, shortSpan, titleOf, type Service } from '../../src/probe/services'
@@ -50,7 +50,7 @@ function Setup({ kept, busy, problem }: { kept: boolean; busy: string | null; pr
         <div className="card list">{GOOD_FOR.map(([icon, title, text]) => <div key={title} className="row"><Badge icon={icon} tint="teal" /><span className="row-text full"><b>{title}</b><small>{text.replace('Drop a folder with pages here', 'Send a folder with pages')}</small></span></div>)}</div>
         <p className="footnote">{kept ? 'Your settings from last time are still there. ' : ''}About 3 MB of disk and 3 MB of memory.{stoker && !stoker.version ? ' It comes with Stoker, which keeps it running.' : ''} You can remove it here at any time.</p>
       </Scroll>
-      <footer className="thumb">{problem && <p className="problem" role="alert">{problem}</p>}<button className="strong wide" disabled={!!busy} onClick={() => void addFlue(80, 443, false)}>{busy ? <><i className="spinner" />{busy}…</> : 'Add Flue'}</button></footer>
+      <footer className="thumb">{problem && <p className="problem" role="alert">{problem}</p>}<button className="strong wide" disabled={!!busy} onClick={() => open({ is: 'store-app', id: 'flue' }, 'store')}>{busy ? <><i className="spinner" />{busy}…</> : 'Get Flue from the Store'}</button></footer>
     </>
   )
 }
@@ -80,7 +80,7 @@ function Open({ f }: { f: FlueSettings }) {
     { label: 'What it uses, and its log', icon: 'gauge', run: () => open({ is: 'service', name: 'flue' }) },
     { label: 'Its settings file', icon: 'folder', run: () => openApp('files', true, '/etc/flue', 'root') },
     null,
-    { label: 'Remove Flue', icon: 'trash', bad: true, run: () => void askToRemoveFlue() },
+    { label: 'Show Flue in the Store', icon: 'store', run: () => open({ is: 'store-app', id: 'flue' }, 'store') },
   ] })
 
   const pace = (key: string, to: string[]) => ({ pace: paces[key]?.at(-1)?.requests, dead: to.length > 0 && to.every((t) => status?.targets.find((x) => x.address === t)?.down) })

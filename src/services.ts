@@ -6,12 +6,12 @@ import { chooseHere } from './choose'
 import { joinPath } from './files'
 import { openFor, useFirewall } from './firewall'
 import { forgetApp, hasFlue, knowsFlue, loadFlue, saveFlue, useFlue } from './flue'
-import { guard, THINK } from './guard'
+import { askToRemoveApp, guard } from './guard'
 import { useMonitor } from './monitor'
 import { balanceOf, FLUE, holderIn, moveApp, portsOf, setPorts, setSite, addressOf, type Balance, type FlueSettings } from './probe/flue'
 import { addReading, copyPorts, sameRun, APPS_FOLDER, folderOf, titleOf, type History, type Parcel, type PortUse, type Service, type ServiceConfig, type ServiceList } from './probe/services'
 import { bring, entryOf, knowApp, programGone } from './shop'
-import { ask, askForAdmin, onDevice, openApp, tell, useApp, type Upload } from './store'
+import { ask, onDevice, openApp, tell, useApp, type Upload } from './store'
 
 const TRY_AGAIN = 4000
 
@@ -130,8 +130,9 @@ const askToUpdate = (why = '', onYes?: () => void) =>
     })
   })
 
-export function askToRemoveStoker() {
-  const count = get().list?.services.length ?? 0
+export async function askToRemoveStoker() {
+  // From the Store, the list may not be here yet. If the device does not tell, there may be some.
+  const count = get().list?.services.length ?? (await callStoker<{ services: Service[] }>({ do: 'list' }).then((l) => l.services.length, () => null))
   const go = async (everything: boolean) => {
     const followed = watching !== null
     leaveServices()
@@ -147,18 +148,8 @@ export function askToRemoveStoker() {
     set({ doing: null })
     if (followed) void openServices()
   }
-  // What nobody can bring back asks once more.
-  const sure = async (everything: boolean) => {
-    if (everything ? await guard({
-      title: 'Remove Stoker and all apps?', button: 'Delete all of it', ...(count > 0 && { type: 'delete' }),
-      points: [...(count ? [`${count === 1 ? 'Your app stops' : `All ${count} apps stop`}, and nothing starts them again.`] : []), 'Settings, logs and files of the apps are gone for good.'],
-    }) : await askForAdmin()) await go(everything)
-  }
-  ask({
-    title: 'Remove Stoker from the device?',
-    text: `${count ? `${count === 1 ? 'The service stops' : `All ${count} services stop`}. ` : ''}You can keep the settings, logs and files of the services for later. If you delete them, they are gone for good.`,
-    answers: [{ label: 'Remove and delete all', wait: THINK, run: () => void sure(true) }, { label: 'Remove, keep files', wait: THINK, run: () => void sure(false) }, { label: 'Cancel' }],
-  })
+  const stops = `${count === 0 ? 'It keeps no app running now.' : count === null ? 'All services stop.' : count === 1 ? 'The service stops.' : `All ${count} services stop.`}${hasFlue() ? ' Flue stops too, since it runs in Stoker.' : ''}`
+  askToRemoveApp('Stoker', `${stops} Their settings, logs and files stay.`.replace('now. Their', 'now. Its'), go, [stops, 'The settings, logs and files of all services are gone for good.'])
 }
 
 // ---- services ----

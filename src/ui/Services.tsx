@@ -1,16 +1,16 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { takers } from '../drag'
 import { bytes, percent, rate } from '../format'
-import { addressesOf, askToRemoveFlue, hasFlue, knowsFlue, loadFlue, useFlue, useKnown } from '../flue'
+import { addressesOf, hasFlue, knowsFlue, loadFlue, useFlue, useKnown } from '../flue'
 import { FLUE } from '../probe/flue'
 import { copyPorts, shortSpan, titleOf, USES, type Sample, type Service, type Use } from '../probe/services'
-import { askToRemoveStoker, chooseFiles, goTo, installStoker, leaveServices, openServices, openUrl, takeFiles, useServices, webAddress } from '../services'
+import { chooseFiles, goTo, installStoker, leaveServices, openServices, openUrl, takeFiles, useServices, webAddress } from '../services'
 import { goToPage, useManager, type ManagerPage } from '../manager'
 import { useMonitor } from '../monitor'
 import { openApp, showMenu, useApp } from '../store'
 import { Past, Spark } from './Chart'
 import { FlueSign, FlueUpdate } from './FlueSign'
-import { useUpdateOf } from '../shop'
+import { showInStore, useUpdateOf } from '../shop'
 import { AppIcon, Icon, type IconName } from './icons'
 import { Choice, PaceBar, useSeen } from './Monitor'
 import { NewService } from './ServiceForm'
@@ -111,10 +111,10 @@ function Setup({ problem, busy }: { problem: string | null; busy: boolean }) {
     <div className={busy ? 'sm-stage setup busy' : 'sm-stage setup'}>
       <span className="sm-ember"><AppIcon app="services" /></span>
       <h2>Run your apps on {host}</h2>
-      <p>Service Manager needs Stoker, a small program on your Pi. Shall the app install it?</p>
+      <p>Service Manager needs Stoker, a small program that runs on your Pi. It is in the Store.</p>
       <ul>{GOOD_FOR.map(([icon, title, text]) => <li key={title}><Icon name={icon} size={20} /><b>{title}</b><small>{text}</small></li>)}</ul>
       {problem && <p className="problem" role="alert">{problem}</p>}
-      <button className="sm-go" autoFocus disabled={busy} onClick={() => void installStoker()}>{busy ? <><span className="spinner" /> Installing Stoker…</> : 'Install Stoker'}</button>
+      <button className="sm-go" autoFocus disabled={busy} onClick={() => showInStore('stoker')}>{busy ? <><span className="spinner" /> Installing Stoker…</> : 'Get Stoker from the Store'}</button>
       <small>About 1 MB of disk and 1 MB of memory. You can remove it here at any time.</small>
     </div>
   )
@@ -146,7 +146,7 @@ function Dashboard() {
   const trouble = services.filter((s) => s.phase === 'failed' || (s.phase === 'waiting' && s.retry_in_s !== null)).length
   const use = USES.find((u) => u.name === order)
   const shown = use ? services.toSorted((a, b) => (now(b) ? (use.of(now(b)!) ?? 0) : -1) - (now(a) ? (use.of(now(a)!) ?? 0) : -1)) : services.toSorted((a, b) => titleOf(a).localeCompare(titleOf(b)))
-  const more = [{ label: 'Show the settings files of Stoker', run: () => openApp('files', true, '/etc/stoker/services', 'root') }, null, ...(hasFlue() ? [{ label: 'Remove Flue from the device…', run: () => void askToRemoveFlue() }] : []), { label: 'Remove Stoker from the device…', run: askToRemoveStoker }]
+  const more = [{ label: 'Show the settings files of Stoker', run: () => openApp('files', true, '/etc/stoker/services', 'root') }, null, ...(hasFlue() ? [{ label: 'Show Flue in the Store', run: () => showInStore('flue') }] : []), { label: 'Show Stoker in the Store', run: () => showInStore('stoker') }]
   const memory = sum((s) => s.memory)
 
   return (

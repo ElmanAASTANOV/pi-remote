@@ -384,8 +384,8 @@ The Store has apps that you can add to your Pi: Tasks, Stoker and Flue so far. I
 - Its sign shows at once, pale and with a ring that says how far it is. If the connection breaks, the app waits and tries again. If it does not get through, a click tries once more.
 - The apps lie on the Pi, in `/usr/local/lib/pi-remote/apps`. So each computer and phone that opens this Pi has them.
 - A number on the sign of the Store says how many have a newer version. "Update all" gets them.
-- Click an app to see its page: a picture, what it is good for, what it may do, its size and what is new. "Open" and "Remove" are at the top. What you made with an app stays when you remove it.
-- "Remove from the device…" is also in the menu of its sign.
+- Click an app to see its page: a picture, what it is good for, what it may do, its size and what is new. "Open" and "Remove" are at the top.
+- You remove every app there, and in the same way. Its data stays. For Stoker and Flue you can choose to delete that too, and then the app asks once more. In all other places, "Show in the Store" leads to that page.
 - The window of an app runs in a closed box on your computer. It has no network, and reaches neither your computer nor the Pi. It can only ask Pi Remote for what its page in the Store lists, such as one file.
 - Apps share the one connection to the Pi. Each asks one thing at a time, at most 30 in a minute, and reads nothing while you don't see it.
 - Tasks was a part of Pi Remote until version 0.20. If you have tasks on a Pi, the app gets Tasks from the Store once by itself.
@@ -420,7 +420,7 @@ Tasks comes from the [Store](#store). It keeps everything in one Markdown file o
 
 ## Service Manager and Stoker
 
-Service Manager keeps your own apps running on the Pi. When you open it the first time, it asks if it may get Stoker from the [Store](#store), a small program written in Rust that starts your apps with the Pi and starts them again when they fail.
+Service Manager keeps your own apps running on the Pi. When you open it the first time, it leads you to the [Store](#store) to get Stoker, a small program written in Rust that starts your apps with the Pi and starts them again when they fail.
 
 - It needs a Raspberry Pi or another ARM device, 32-bit or 64-bit, with systemd.
 - It runs Node apps and finished programs, from Rust, Go or C for example. Nothing is built on the Pi: a Node app arrives with its `node_modules`, a program is built for the Pi's chip. The app warns you about files that were made for a Mac or another chip.
@@ -437,7 +437,7 @@ Service Manager keeps your own apps running on the Pi. When you open it the firs
 - The settings are files in `/etc/stoker/services`, one per service. On the Pi, `stoker help` shows how to do the same from a shell. See [Settings of a service](#settings-of-a-service).
 - When the Store has a newer Stoker, Service Manager offers to update the one on the Pi. Services keep their settings, files and logs. What ran runs again, what was stopped stays so. If the new one does not start, the old one comes back.
 - After an update, and when the Pi starts, services start one after the other: the next one waits until the last has calmed down, 20 seconds at most.
-- "Remove Stoker from the device…" is in the menu with the three dots. It asks whether to keep the settings, logs and files of your services. From a shell, `sudo stoker uninstall` keeps them and `sudo stoker uninstall --everything` deletes them.
+- You remove Stoker on its page in the Store. The settings, logs and files of your services stay, unless you choose to delete them. From a shell, `sudo stoker uninstall` keeps them and `sudo stoker uninstall --everything` deletes them.
 
 ### Settings of a service
 
@@ -502,7 +502,7 @@ Stoker reads the files in `/etc/stoker/services` only when it starts itself. If 
 
 ### Web addresses and Flue
 
-The page Web of Service Manager gives apps and websites an address such as `photos.local`, which works on the computers and phones at home without a domain. [Flue](https://github.com/ElmanAASTANOV/pi-remote-apps/tree/main/apps/flue), a small web server from the [Store](#store), does the work. It is not on the Pi until you click "Add Flue", and Stoker keeps it running. In the Android app, this is the app Web.
+The page Web of Service Manager gives apps and websites an address such as `photos.local`, which works on the computers and phones at home without a domain. [Flue](https://github.com/ElmanAASTANOV/pi-remote-apps/tree/main/apps/flue), a small web server from the [Store](#store), does the work. It is not on the Pi until you get it there, and Stoker keeps it running. In the Android app, this is the app Web.
 
 - Each address has an arrow to what it opens. Pull the arrow to another app or website to change it. On a phone, tap the address and choose "Connect to something else". The app asks first, and "Undo" takes it back.
 - Click an app to see its requests on their way: from the address on the left to the copy on the right that answers. "Show each request" lists them instead and follows the newest one until you scroll up. On a phone, tap the app and choose "Show its requests". Flue remembers the last 60 requests, in memory and only while you look. It leaves out what comes after the `?` in an address.
@@ -516,7 +516,7 @@ The page Web of Service Manager gives apps and websites an address such as `phot
 - Flue needs port 80. If Stoker passes it on for one of your apps, it moves to Flue and the app keeps running. If another program has it, the app names it and asks: stop it, or let Flue use 8080 and 8443. It never offers to stop SSH, the network or containers.
 - "My apps" shows what Flue itself uses, under "Behind your apps".
 - When the Store has a newer Flue, the page Web offers to update the one on the Pi. The new one takes over the open ports, so visitors still get answers. This works from Flue 0.1.2 on. If the new one does not start, the old one comes back.
-- "Remove Flue from the device…" is in the menu with the three dots on the page Web. It asks whether to keep settings and certificates. Your apps and the folders of your websites stay in any case.
+- You remove Flue on its page in the Store. Its settings and certificates stay, unless you choose to delete them. Your apps and the folders of your websites stay in any case.
 
 ### Local names
 

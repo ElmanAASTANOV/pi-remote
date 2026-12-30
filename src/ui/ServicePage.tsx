@@ -1,12 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { bytes, percent, rate } from '../format'
-import { addressesOf, askToRemoveFlue, knowsFlue, loadFlue, openSite, useFlue, useKnown } from '../flue'
+import { addressesOf, knowsFlue, loadFlue, openSite, useFlue, useKnown } from '../flue'
 import { FLUE, waysTo } from '../probe/flue'
 import { configOf, copyKey, copyPorts, draftOf, sameRun, shortSpan, titleOf, type Draft, type Sample, type Service } from '../probe/services'
 import { change, chooseFiles, goTo, openUrl, portTrouble, replaceFiles, saveChanges, setupOf, sizeOf, stopSending, useServices, webAddress } from '../services'
 import { loadHttps, openPage, setHttps, useHttps } from '../https'
 import { goToPage } from '../manager'
 import { FlueSign, FlueUpdate } from './FlueSign'
+import { showInStore } from '../shop'
 import { showMenu, useApp } from '../store'
 import { Chart, type Series, type Tone } from './Chart'
 import { Icon } from './icons'
@@ -51,7 +52,7 @@ export function ServicePage({ service: s }: { service: Service }) {
             <p><Phase service={s} />{s.uptime_s !== null && <> for {shortSpan(s.uptime_s)}</>} · {RUNNERS[s.runner].name} as {s.user}{(s.copies?.length ?? 0) > 1 && ` · ${s.copies!.length} copies`}{s.restarts > 0 && ` · ${s.restarts} ${s.restarts === 1 ? 'restart' : 'restarts'}`}</p>
           </div>
           <Controls service={s} words />
-          <button className="sm-dots" title="More" aria-label="More" onClick={(e) => showMenu(e, own ? [{ label: 'Remove Flue from the device…', run: () => void askToRemoveFlue() }] : menuFor(s).slice(-1))}><Icon name="dots" size={17} /></button>
+          <button className="sm-dots" title="More" aria-label="More" onClick={(e) => showMenu(e, own ? [{ label: 'Show Flue in the Store', run: () => showInStore('flue') }] : menuFor(s).slice(-1))}><Icon name="dots" size={17} /></button>
         </div>
         <Addresses service={s} />
       </header>

@@ -2,7 +2,7 @@
 import { useRef, useState } from 'react'
 import { useThere, type StoreApp } from '../../src/apps'
 import { bytes } from '../../src/format'
-import { askToDelete, colorOf, getApp, lookAtStore, rightsOf, sizeOf, starOf, stopApp, updateAll, usePicture, useShop, useStoreList, useUpdateOf, useUpdates, versionThere, whyNot } from '../../src/shop'
+import { askToRemove, colorOf, getApp, lookAtStore, rightsOf, sizeOf, starOf, stopApp, updateAll, usePicture, useShop, useStoreList, useUpdateOf, useUpdates, versionThere, whyNot } from '../../src/shop'
 import { Icon, StoreIcon } from '../../src/ui/icons'
 import { buzz } from './buzz'
 import { open, openApp } from './nav'
@@ -108,7 +108,7 @@ export function StoreAppPage({ id }: { id: string }) {
           <h2>{app.name}</h2>
           <p>{app.about}</p>
           {coming?.state === 'failed' && <p className="shop-wrong" role="alert"><Icon name="warning" size={18} />{coming.says}</p>}
-          <div className="shop-row"><Do app={app} wide />{has && !coming && <button className="shop-glass" onClick={() => { buzz(); askToDelete(id) }}><Icon name="trash" size={18} />Remove</button>}</div>
+          <div className="shop-row"><Do app={app} wide />{has && !coming && <button className="shop-glass" onClick={() => { buzz(); void askToRemove(id) }}><Icon name="trash" size={18} />Remove</button>}</div>
           <Shot app={app} />
         </section>
         <dl className="shop-facts">

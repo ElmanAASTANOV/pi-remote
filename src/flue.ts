@@ -3,7 +3,7 @@ import { create } from 'zustand'
 import { newUpload } from './actions'
 import { backend, newWatch, toSshError, type FlueState, type HomeTrust } from './backend'
 import { chooseHere } from './choose'
-import { guard, refused, THINK } from './guard'
+import { askToRemoveApp, guard, refused } from './guard'
 import { hasFirewall, loadFirewall, setPorts as setDoors, useFirewall } from './firewall'
 import { goToPage } from './manager'
 import { useMonitor } from './monitor'
@@ -561,11 +561,6 @@ export async function askToRemoveFlue() {
     'Your apps keep running.',
   ]
   const go = async (everything: boolean) => {
-    // What nobody can bring back asks once more.
-    const sure = everything
-      ? await guard({ title: 'Remove Flue and all it knows?', button: 'Delete all of it', type: 'delete', points: [...points, 'Settings, certificates and API keys are gone for good.'] })
-      : await askForAdmin()
-    if (!sure) return
     leaveFlue()
     step('remove', 'Removing Flue')
     try {
@@ -588,11 +583,7 @@ export async function askToRemoveFlue() {
     }
     void openFlue()
   }
-  ask({
-    title: 'Remove Flue from the device?',
-    text: `${points.join(' ')} The folders of your websites stay, and you can keep the settings and certificates for later.`,
-    answers: [{ label: 'Delete all of it', wait: THINK, run: () => void go(true) }, { label: 'Remove, keep settings', wait: THINK, run: () => void go(false) }, { label: 'Cancel' }],
-  })
+  askToRemoveApp('Flue', `${points.join(' ')} Its settings and certificates stay, and so do the folders of your websites.`, go, [...points, 'Settings, certificates and API keys are gone for good.'])
 }
 
 // ---- for the pages of the apps ----

@@ -1,8 +1,8 @@
 /** The Store: all apps there are, and one of them in full. */
-import { useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type PointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type PointerEvent } from 'react'
 import { useThere, type StoreApp } from '../apps'
 import { bytes } from '../format'
-import { askToDelete, colorOf, getApp, lookAtStore, openStoreApp, rightsOf, sizeOf, starOf, stopApp, updateAll, updateOf, usePicture, useShop, useStoreList, useUpdateOf, useUpdates, versionThere, whyNot } from '../shop'
+import { askToRemove, colorOf, getApp, lookAtStore, openStoreApp, rightsOf, sizeOf, starOf, stopApp, updateAll, updateOf, usePicture, useShop, useStoreList, useUpdateOf, useUpdates, versionThere, whyNot } from '../shop'
 import { showMenu } from '../store'
 import { Icon, StoreIcon } from './icons'
 
@@ -30,7 +30,9 @@ export function Store() {
   const updates = useUpdates()
   const coming = useThere((s) => s.coming)
   const known = useThere((s) => s.known)
-  const [open, setOpen] = useState<string | null>(null)
+  const open = useShop((s) => s.page)
+  const setOpen = (page: string | null) => useShop.setState({ page })
+  useEffect(() => () => useShop.setState({ page: null }), [])
   const top = useRef(0)
   const page = useRef<HTMLDivElement>(null)
   // It keeps its place while its app is on the way.
@@ -92,7 +94,6 @@ const itemsOf = (app: StoreApp, about: () => void) => {
     has ? { label: 'Open', run: () => openStoreApp(app.id) } : { label: 'Get', disabled: !!whyNot(app) || !!useThere.getState().coming[app.id], run: () => void getApp(app.id) },
     ...(updateOf(app.id) ? [{ label: 'Update', run: () => void getApp(app.id) }] : []),
     { label: `About ${app.name}`, run: about },
-    ...(has ? [null, { label: 'Remove from the device…', run: () => askToDelete(app.id) }] : []),
   ]
 }
 
@@ -162,7 +163,7 @@ function Page({ app, back, show }: { app: StoreApp; back: (sign?: Element | null
           <Gliding key={app.id} app={app} />
           <h2>{app.name}</h2>
           <p>{app.about}</p>
-          <div className="st-row"><Do app={app} large />{has && <button className="st-glass" onClick={() => askToDelete(app.id)}><Icon name="trash" size={15} />Remove</button>}</div>
+          <div className="st-row"><Do app={app} large />{has && <button className="st-glass" onClick={() => void askToRemove(app.id)}><Icon name="trash" size={15} />Remove</button>}</div>
         </div>
         <Shot app={app} />
       </header>
