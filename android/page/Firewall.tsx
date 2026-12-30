@@ -153,7 +153,8 @@ function Ways({ f, id, onClose, onEdit }: { f: Firewall; id: string; onClose: ()
   )
 }
 
-function AppWays({ app: a, places }: { app: NetApp; places: Place[] }) {
+/** Also on the page of a service. */
+export function AppWays({ app: a, places }: { app: NetApp; places: Place[] }) {
   // The port behind another one stays closed. Nobody needs it.
   const front = (d: Door) => a.doors.find((x) => x.to === d.port)
   return (

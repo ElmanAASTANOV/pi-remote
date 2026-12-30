@@ -1,11 +1,12 @@
 /** Your apps on the device, kept running by Stoker. */
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { create } from 'zustand'
 import { addressesOf, askToRemoveFlue, knowsFlue, loadFlue, openSite, useFlue, useKnown } from '../../src/flue'
 import { bytes, percent, rate } from '../../src/format'
 import { useMonitor } from '../../src/monitor'
 import { BALANCES, balanceOf, FLUE, listed, waysTo } from '../../src/probe/flue'
-import { copyKey, copyPorts, phaseText, shortSpan, titleOf, type Sample, type Service } from '../../src/probe/services'
-import { askToRemoveStoker, change, followLog, installStoker, leaveServices, openServices, openUrl, useServices, webAddress } from '../../src/services'
+import { copyKey, copyPorts, phaseText, shortSpan, titleOf, USES, type Sample, type Service, type Use } from '../../src/probe/services'
+import { askToRemoveStoker, change, followLog, installStoker, leaveServices, openServices, sizeOf, useServices, webAddress } from '../../src/services'
 import { useApp } from '../../src/store'
 import { Chart, Legend, Spark, type Series, type Tone } from '../../src/ui/Chart'
 import { Icon, type IconName } from '../../src/ui/icons'
@@ -13,12 +14,15 @@ import { CODES, kindOf } from '../../src/ui/LogView'
 import { Fan, toneOf } from '../../src/ui/ServiceCopies'
 import { askToDeleteService, askToStopService } from './careful'
 import { back, open } from './nav'
-import { Badge, Bar, buzz, Chips, copy, Empty, Group, IconButton, Next, Restarting, Row, Scroll, showActions, Spinner, TextButton } from './parts'
+import { Badge, Bar, buzz, Chips, Empty, Group, IconButton, Next, Restarting, Row, Scroll, showActions, Spinner, Tabs } from './parts'
 import { RefreshBar } from './Refresh'
+import { Access, Address } from './ServiceAccess'
+import { UnitsPage } from './Units'
 import { FlueBadge, UpdateStrip } from './WebParts'
 
 const isOn = (s: Service) => s.pid !== null || s.phase === 'waiting' || !!s.copies?.some((c) => c.pid !== null)
 const NONE: Sample[] = []
+const STOKER = '/etc/stoker/services'
 
 /** The list comes in as long as a page of this kind is in sight. A page with a button to pause stops once it has one. */
 export function useList(mayPause = false) {
@@ -38,19 +42,33 @@ function useAddresses() {
   useEffect(() => { if (live && knowsFlue()) void loadFlue() }, [live])
 }
 
+const useSide = create<{ side: 'apps' | 'system'; order: Order }>(() => ({ side: 'apps', order: 'Needs a look' }))
+type Order = 'Needs a look' | 'Name' | Use
+const ORDERS: Order[] = ['Needs a look', 'Name', ...USES.map((u) => u.name)]
+
 export function ServicesHome() {
+  const side = useSide((s) => s.side)
+  return (
+    <>
+      {side === 'apps' ? <Apps /> : <UnitsPage />}
+      <Tabs label="Whose services" value={side} options={[{ value: 'apps', name: 'My apps', icon: 'program' }, { value: 'system', name: 'System', icon: 'gear' }]} onChange={(to) => useSide.setState({ side: to })} />
+    </>
+  )
+}
+
+function Apps() {
   useList()
   useAddresses()
   const { stoker, list, problem, doing } = useServices()
   const away = useApp((s) => !!s.away)
-  const more = () => showActions({ title: 'Service Manager', note: stoker?.version ? `Stoker ${stoker.version}` : undefined, items: [
-    ...(stoker?.old ? [{ label: `Update Stoker to ${stoker.newest}`, icon: 'upload' as const, run: () => void installStoker() }] : []),
-    { label: 'Remove Stoker', icon: 'trash', bad: true, run: askToRemoveStoker },
-  ] })
+  const more = () => showActions({ title: 'Service Manager', note: stoker?.version ? `Stoker ${stoker.version}` : undefined, items: [{ label: 'Remove Stoker', icon: 'trash', bad: true, run: askToRemoveStoker }] })
   const ready = stoker?.version && stoker.running && !stoker.problem
+  const mine = list?.services.filter((s) => s.name !== FLUE) ?? []
+  const bad = mine.filter(needsLook).length
+  const on = mine.filter((s) => s.phase === 'running').length
   return (
     <>
-      <Bar title="Services">{ready && <IconButton icon="dots" label="More" onClick={more} />}</Bar>
+      <Bar title="Services" note={!ready || !mine.length || away ? undefined : bad ? `${bad} ${bad === 1 ? 'needs' : 'need'} a look` : on === mine.length ? 'All run' : `${on} of ${mine.length} run`}>{ready && <IconButton icon="dots" label="More" onClick={more} />}</Bar>
       <Scroll onRefresh={openServicesOnce}>
         {away ? <Restarting /> : !stoker ? problem ? <Empty icon="warning" title="No answer yet" text={`${problem} The app keeps trying.`} /> : <Spinner text="Asking the device…" />
           : stoker.problem ? <Empty icon="warning" title="Not on this device" text={stoker.problem} />
@@ -61,6 +79,7 @@ export function ServicesHome() {
     </>
   )
 }
+const needsLook = (s: Service) => s.phase === 'failed' || (s.phase === 'waiting' && s.retry_in_s !== null)
 const openServicesOnce = () => Promise.race([openServices(), new Promise((done) => setTimeout(done, 900))])
 
 function Setup({ stopped, busy, problem }: { stopped: boolean; busy: boolean; problem: string | null }) {
@@ -80,26 +99,36 @@ function List() {
   const services = list!.services.filter((s) => s.name !== FLUE)
   const flue = list!.services.find((s) => s.name === FLUE)
   const f = useFlue((s) => s.settings)
-  const bad = services.filter((s) => s.phase === 'failed' || (s.phase === 'waiting' && s.retry_in_s !== null))
-  const on = services.filter((s) => s.phase === 'running')
+  const { order } = useSide()
+  const { stoker, doing } = useServices()
   const last = (s: Service) => history[s.name]?.at(-1)
-  const sum = (of: (s: Sample) => number) => services.reduce((all, s) => all + (last(s) ? of(last(s)!) : 0), 0)
+  /** What all of them use together, once the first numbers are in. */
+  const all = (of: (s: Sample) => number, show: (n: number) => string) => (services.some(last) ? show(services.reduce((n, s) => n + (last(s) ? of(last(s)!) : 0), 0)) : '…')
+  const use = USES.find((u) => u.name === order)
+  const byName = (a: Service, b: Service) => titleOf(a).localeCompare(titleOf(b))
+  const uses = (s: Service) => (last(s) ? (use!.of(last(s)!) ?? 0) : -1)
+  const shown = services.toSorted((a, b) => (use ? uses(b) - uses(a) : order === 'Name' ? 0 : Number(needsLook(b)) - Number(needsLook(a))) || byName(a, b))
   const behind = flue && (
     <Group title="Behind your apps"><div className="card list"><Row lead={<FlueBadge />} title="Web addresses" note={flue.phase !== 'running' ? <><i className={`dot is-${flue.phase}`} /> Flue: {phaseText(flue)}</> : `${f ? `${(f.site?.length ?? 0) + (f.forward?.length ?? 0)} addresses, ` : ''}Flue uses ${bytes(flue.memory, 1024)}`} end={<Next />} onClick={() => open({ is: 'web' })} /></div></Group>
   )
   if (!services.length) return <><Empty icon="program" title="Ready for your first app" text="Tap New to send an app from your phone. A larger one is easier to send from the desktop app." />{behind}</>
   return (
     <>
-      <p className={bad.length ? 'verdict bad' : 'verdict'}>
-        <b>{bad.length ? `${bad.length} ${bad.length === 1 ? 'needs' : 'need'} a look` : on.length === services.length ? 'All run' : `${on.length} of ${services.length} run`}</b>
-        <span>{percent(sum((s) => s.cpu))} CPU, {bytes(sum((s) => s.memory), 1024)} memory</span>
-      </p>
+      <dl className="card totals">
+        <div><dt>CPU</dt><dd>{all((s) => s.cpu, percent)}</dd></div><div><dt>Memory</dt><dd>{all((s) => s.memory, (n) => bytes(n, 1024))}</dd></div>
+        <div><dt>Network</dt><dd>{all((s) => (s.down ?? 0) + (s.up ?? 0), rate)}</dd></div><div><dt>Disk</dt><dd>{all((s) => s.read + s.write, rate)}</dd></div>
+      </dl>
       <RefreshBar />
-      <ul className="services">
-        {services.toSorted((a, b) => Number(bad.includes(b)) - Number(bad.includes(a)) || titleOf(a).localeCompare(titleOf(b))).map((s) => <Card key={s.name} service={s} samples={history[s.name] ?? NONE} />)}
-      </ul>
+      {services.length > 1 && <Chips label="Sort by" value={order} options={ORDERS.map((o) => ({ value: o, name: o }))} onChange={(to) => useSide.setState({ order: to })} />}
+      <ul className="services">{shown.map((s) => <Card key={s.name} service={s} samples={history[s.name] ?? NONE} />)}</ul>
       {behind}
       {broken.map(([file, why]) => <p key={file} className="problem">{file} can't be used: {why}</p>)}
+      <Group title="Stoker" note="Keeps your apps running">
+        <div className="card list">
+          {stoker?.old && <div className="row"><Badge icon="download" tint="teal" /><span className="row-text"><b>Version {stoker.newest} is out</b><small>Apps that run start again, one after the other</small></span><button className="soft" disabled={!!doing} onClick={() => void installStoker()}>{doing && <i className="spinner" />}Update</button></div>}
+          <Row lead={<Badge icon="gear" tint="slate" />} title="Its settings files" note={STOKER} end={<Next />} onClick={() => open({ is: 'folder', path: STOKER, as: 'root' }, 'files')} />
+        </div>
+      </Group>
     </>
   )
 }
@@ -122,14 +151,22 @@ function Card({ service: s, samples }: { service: Service; samples: Sample[] }) 
         <div className="service-use">
           <span><small>CPU</small><b>{last ? percent(last.cpu) : '…'}</b><Spark values={samples.slice(-40).map((x) => x.cpu)} max={Math.max(5, ...samples.slice(-40).map((x) => x.cpu)) * 1.15} width={64} height={22} /></span>
           <span><small>Memory</small><b>{last ? bytes(last.memory, 1024) : '…'}</b></span>
+          {last && last.down !== null && last.up !== null && <span><small>Network</small><b>{rate(last.down + last.up)}</b></span>}
           {named ? <span className="service-at"><Icon name={named.url.startsWith('https') ? 'lock' : 'network'} size={17} /><b>{named.url.replace(/^https?:\/\//, '')}</b></span> : ways[0] && <span><small>Port</small><b>{[...new Set(ways.map((d) => d.port))].join(', ')}</b></span>}
         </div>
       ) : s.message && <p className="service-why">{s.message}</p>}
+      <OldSettings service={s} />
     </li>
   )
 }
 
-type Look = 'log' | 'use' | 'facts'
+/** After a change that only counts from the next start. */
+function OldSettings({ service: s }: { service: Service }) {
+  const busy = useServices((x) => x.busy.has(s.name))
+  return s.changed && s.pid !== null ? <div className="old-settings"><Icon name="refresh" size={20} /><span>It still runs with the old settings</span><button className="text-button" disabled={busy} onClick={() => { buzz(); void change(s, 'restart') }}>{busy ? <i className="spinner small" /> : 'Restart'}</button></div> : null
+}
+
+type Look = 'log' | 'use' | 'access' | 'facts'
 export function ServicePage({ name }: { name: string }) {
   const [look, setLook] = useState<Look>('log')
   useList(look === 'use')
@@ -173,28 +210,35 @@ export function ServicePage({ name }: { name: string }) {
       </Bar>
       <div className="service-head">
         {s.message && s.phase !== 'running' && <p className="problem">{s.message}</p>}
+        <OldSettings service={s} />
         {own && <UpdateStrip />}
-        {own ? <div className="card list flue-to"><Row lead={<FlueBadge />} title="Show its addresses" note="And what each of them opens" end={<Next />} onClick={() => open({ is: 'web' })} /></div> : ways.slice(0, 3).map(({ key, url, inside, way }) => (
-          <div key={key} className="address">
-            <button disabled={!on} onClick={() => openUrl(url)}><Icon name={url.startsWith('https') ? 'lock' : 'network'} size={20} /><span className="row-text"><b>{url.replace(/^https?:\/\//, '')}</b>{inside !== null && <small>{copies.length && way ? `goes to ${copies.length} copies` : `goes to port ${inside}`}</small>}</span></button>
-            <IconButton icon="copy" label={`Copy ${url}`} onClick={() => copy(url, 'Address copied')} />
-            {way?.at === 'site' && <IconButton icon="edit" label={`Change ${url}`} onClick={() => void openSite({ host: way.site.host })} />}
-          </div>
-        ))}
-        {!own && ways.length > 3 && <TextButton onClick={() => open({ is: 'web' })}>{ways.length - 3} more</TextButton>}
-        <Chips turns label="Show" value={look} onChange={setLook} options={[{ value: 'log', name: 'Log', icon: 'log' }, { value: 'use', name: 'Usage', icon: 'gauge' }, { value: 'facts', name: 'Details', icon: 'list' }]} />
+        {own ? <div className="card list flue-to"><Row lead={<FlueBadge />} title="Show its addresses" note="And what each of them opens" end={<Next />} onClick={() => open({ is: 'web' })} /></div> : ways[0] && <Address address={named ? ways.find((w) => w.way?.at === 'site' && w.way.site.host !== '*') ?? ways[0] : ways[0]} on={on} copies={copies.length} more={ways.length - 1} show={() => setLook('access')} />}
+        <Chips turns label="Show" value={look} onChange={setLook} options={[{ value: 'log', name: 'Log', icon: 'log' }, { value: 'use', name: 'Usage', icon: 'gauge' }, ...(own ? [] : [{ value: 'access' as const, name: 'Access', icon: 'shield' as const }]), { value: 'facts', name: 'Details', icon: 'list' }]} />
       </div>
       {look === 'log' ? <>{copies.length > 0 && <Chips label="Whose log" value={String(copies[at]!.port)} options={copies.map((c) => ({ value: String(c.port), name: `Port ${c.port}` }))} onChange={(p) => setLogged(Number(p))} />}<Log key={log} service={{ name: log, mine: s.mine }} /></>
-        : <Scroll>{look === 'use' ? <><RefreshBar />{copies.length > 0 && <CopiesNow service={s} chosen={picked} choose={setPicked} />}{copies.some((c) => picked.includes(c.port)) ? <CopyUsage lines={copies.flatMap((c, i) => (picked.includes(c.port) ? [{ name: `Port ${c.port}`, tone: toneOf(i), samples: history[copyKey(s.name, c.port)] ?? NONE, on: c.pid !== null }] : []))} /> : <Usage samples={history[s.name] ?? NONE} on={on} />}</> : <Facts service={s} />}</Scroll>}
+        : <Scroll>{look === 'use' ? <><RefreshBar />{copies.length > 0 && <CopiesNow service={s} chosen={picked} choose={setPicked} />}{copies.some((c) => picked.includes(c.port)) ? <CopyUsage lines={copies.flatMap((c, i) => (picked.includes(c.port) ? [{ name: `Port ${c.port}`, tone: toneOf(i), samples: history[copyKey(s.name, c.port)] ?? NONE, on: c.pid !== null }] : []))} /> : <Usage samples={history[s.name] ?? NONE} on={on} />}</> : look === 'access' ? <Access service={s} on={on} give={give} /> : <Facts service={s} />}</Scroll>}
       <footer className="thumb two">{on ? <>{act('stop', 'stop', 'Stop')}{act('restart', 'refresh', 'Restart', true)}</> : act('start', 'play', 'Start', true)}</footer>
     </>
   )
 }
 
+/** The device has to look at every file for it, so it is asked for once. It is never worth a password. */
+function useSize(s: Service) {
+  const [size, setSize] = useState<number | null>(null)
+  useEffect(() => {
+    let current = true
+    if (s.mine) sizeOf(s).then((n) => current && setSize(n), () => {})
+    return () => void (current = false)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- each reading brings a new object of the same service
+  }, [s.name, s.mine])
+  return size
+}
+
 function Facts({ service: s }: { service: Service }) {
+  const size = useSize(s)
   const facts: [string, string][] = [
     ['Runs as', s.user], ['Kind', s.runner === 'node' ? 'Node app' : 'Program'], ['Starts with the device', s.autostart ? 'Yes' : 'No'], ['Restarts since', String(s.restarts)],
-    ...(s.copies && s.copies.length > 1 ? [['Copies on', listed(s.copies.map((c) => String(c.port)))] as [string, string]] : []), ['Folder', s.dir], ...(s.pid ? [['Process', String(s.pid)] as [string, string]] : []),
+    ...(s.copies && s.copies.length > 1 ? [['Copies on', listed(s.copies.map((c) => String(c.port)))] as [string, string]] : []), ['Folder', s.dir], ...(size !== null ? [['Size of its files', bytes(size)] as [string, string]] : []), ...(s.pid ? [['Process', String(s.pid)] as [string, string]] : []),
   ]
   return <dl className="facts">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
 }

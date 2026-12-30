@@ -1,7 +1,6 @@
 /** Pieces that more than one screen of the Service Manager shows. */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
-import { bytes, percent, rate } from '../format'
-import { phaseText, titleOf, type Runner, type Sample, type Service } from '../probe/services'
+import { phaseText, titleOf, type Runner, type Service } from '../probe/services'
 import { askToDelete, change, followLog, goTo, useServices } from '../services'
 import { openApp, useApp, type MenuItem } from '../store'
 import { Icon, type IconName } from './icons'
@@ -16,15 +15,6 @@ export const RUNNERS: Record<Runner, { name: string; icon: IconName; tint: Tint 
 export const RunnerTile = ({ runner, size }: { runner: Runner; size: number }) => <Tile icon={RUNNERS[runner].icon} tint={RUNNERS[runner].tint} size={size} />
 
 export const Phase = ({ service: s }: { service: Service }) => <span className={`sm-phase is-${s.phase}`}><i />{phaseText(s)}</span>
-
-/** The four things a service uses, in the order they show everywhere. Null where the device can't tell. */
-export const USES = [
-  { name: 'CPU', of: (s: Sample) => s.cpu, show: (s: Sample) => percent(s.cpu), atLeast: 5 },
-  { name: 'Memory', of: (s: Sample) => s.memory, show: (s: Sample) => bytes(s.memory, 1024), atLeast: 1 },
-  { name: 'Network', of: (s: Sample) => (s.down === null || s.up === null ? null : s.down + s.up), show: (s: Sample) => (s.down === null || s.up === null ? '–' : rate(s.down + s.up)), atLeast: 1000 },
-  { name: 'Disk', of: (s: Sample) => s.read + s.write, show: (s: Sample) => rate(s.read + s.write), atLeast: 1000 },
-] as const
-export type Use = (typeof USES)[number]['name']
 
 export const openFolder = (s: Service) => openApp('files', true, s.dir, s.user === useApp.getState().info!.user ? null : s.user)
 export const isOn = (s: Service) => s.pid !== null || s.phase === 'waiting'
