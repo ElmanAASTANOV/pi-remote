@@ -8,7 +8,7 @@ export type AppName = BuiltIn | (string & {})
 const BUILT_IN: Record<BuiltIn, { title: string; size: [number, number] }> = {
   files: { title: 'Files', size: [1040, 620] },
   monitor: { title: 'System Monitor', size: [1120, 680] },
-  store: { title: 'Store', size: [900, 640] },
+  store: { title: 'Store', size: [980, 700] },
   editor: { title: 'Text Editor', size: [720, 500] },
   settings: { title: 'Settings', size: [880, 680] },
   services: { title: 'Service Manager', size: [1060, 700] },
@@ -33,6 +33,10 @@ export interface StoreApp {
   /** Belongs to exactly the files of its window. */
   sum?: string
   changes?: string[]
+  /** How the Store shows it: its colour, such as #4d5bd1, what it is good for, and what it looks like. Not known to a device. */
+  color?: string
+  points?: string[]
+  pictures?: Partial<Record<'light' | 'dark', { name: string; size: number; sha256: string }>>
   files?: Record<string, { name: string; size: number; sha256: string }>
 }
 /** What a device has from the Store. */

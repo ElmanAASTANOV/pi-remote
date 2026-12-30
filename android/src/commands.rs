@@ -393,6 +393,12 @@ pub async fn store_there(app: State<'_, App>, id: String) -> Result<String, SshE
     on_device(app, id, None, |ssh, d| ssh.store_text(d)).await
 }
 
+#[tauri::command]
+pub async fn store_picture(app: State<'_, App>, name: String, look: String) -> Result<String, SshError> {
+    let store = Arc::clone(&app.store);
+    blocking(move || store.picture(&name, &look)).await?
+}
+
 /// What Flue needs to know before it starts for the first time.
 #[derive(serde::Deserialize)]
 pub struct FlueWish {

@@ -458,6 +458,8 @@ export interface Backend {
   storeList(fresh: boolean): Promise<{ apps: StoreApp[]; /** Why this is the list from the last time, if so. */ problem: string | null; /** GitHub sent it just now. */ newest: boolean }>
   /** What the device has from the Store, for probe/there.ts. */
   storeThere(id: string): Promise<string>
+  /** What an app looks like, as an address for a picture. It comes from GitHub once, and then from this computer. */
+  storePicture(name: string, look: 'light' | 'dark'): Promise<string>
   /** Gets an app, or a newer version of it, onto the device. stopUpload stops it. Fails with "exists" and changes nothing if another program has one of the ports of Flue. */
   storeGet(on: Target, request: StoreRequest, onStep: (step: StoreStep) => void): Promise<void>
   storeRemove(on: Target, name: string): Promise<void>
@@ -683,6 +685,7 @@ async function tauri(): Promise<Backend> {
     stokerState: (id) => invoke('stoker_state', { id }),
     storeList: (fresh) => invoke('store_list', { fresh }),
     storeThere: (id) => invoke('store_there', { id }),
+    storePicture: (name, look) => invoke('store_picture', { name, look }),
     storeGet(on, request, onStep) {
       const steps = new Channel<StoreStep>()
       steps.onmessage = onStep

@@ -13,7 +13,7 @@ interface Around {
   take(name: string, version: string, http: number, https: number): Promise<void>
 }
 
-export function demoStore(around: Around): Pick<Backend, 'storeList' | 'storeThere' | 'storeGet' | 'storeRemove' | 'appWindow'> {
+export function demoStore(around: Around): Pick<Backend, 'storeList' | 'storeThere' | 'storePicture' | 'storeGet' | 'storeRemove' | 'appWindow'> {
   const query = new URLSearchParams(location.search)
   const list = fetch('store/list.json').then((r) => r.json() as Promise<{ apps: StoreApp[] }>)
   const there = new Map<string, StoreApp>()
@@ -30,6 +30,10 @@ export function demoStore(around: Around): Pick<Backend, 'storeList' | 'storeThe
       await ready
       const programs = Object.entries(await around.programs()).flatMap(([name, version]) => (version ? [`@${name} ${version}`] : []))
       return ['@machine armv6l', ...[...there.values()].map((a) => JSON.stringify(a)), ...programs].join('\n')
+    },
+    async storePicture(name, look) {
+      const { pictures } = (await list).apps.find((a) => a.id === name)!
+      return `store/${(pictures![look] ?? pictures!.light)!.name}`
     },
     async storeGet(on, { upload, name, flue }, onStep) {
       await around.mayBeRoot(on.as)

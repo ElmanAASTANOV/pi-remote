@@ -354,7 +354,7 @@ The page is [`site/index.html`](site/index.html), with its styles in [`site/styl
 | See what each service uses, or its log | Service Manager. Click a service for charts, log and settings |
 | Open a service in the browser, or copy its address | Its address is under its name in Service Manager, with a button to copy it. On the service's page, click the address to open it |
 | Put a new version of your app on the Pi | Service Manager, click the service, then "Upload new version" |
-| Add an app to the Pi, update it or delete it | Store. The sign of the Store shows how many have a newer version |
+| Add an app to the Pi, update it or remove it | Store. The sign of the Store shows how many have a newer version |
 | Update Stoker | The Store, or "Update now" at the top of Service Manager. It shows only when there is a newer one |
 | Start, stop or restart a service of the system | Service Manager, System services |
 | Run a script every day or every few minutes | Service Manager, Scheduled, "New job". Choose a cron job or a systemd timer there. "Check the file" says if the script is there and may run |
@@ -384,7 +384,8 @@ The Store has apps that you can add to your Pi: Tasks, Stoker and Flue so far. I
 - Its sign shows at once, pale and with a ring that says how far it is. If the connection breaks, the app waits and tries again. If it does not get through, a click tries once more.
 - The apps lie on the Pi, in `/usr/local/lib/pi-remote/apps`. So each computer and phone that opens this Pi has them.
 - A number on the sign of the Store says how many have a newer version. "Update all" gets them.
-- "Delete from the device…" is on the page of an app and in the menu of its sign. What you made with it stays.
+- Click an app to see its page: a picture, what it is good for, what it may do, its size and what is new. "Open" and "Remove" are at the top. What you made with an app stays when you remove it.
+- "Remove from the device…" is also in the menu of its sign.
 - The window of an app runs in a closed box on your computer. It has no network, and reaches neither your computer nor the Pi. It can only ask Pi Remote for what its page in the Store lists, such as one file.
 - Apps share the one connection to the Pi. Each asks one thing at a time, at most 30 in a minute, and reads nothing while you don't see it.
 - Tasks was a part of Pi Remote until version 0.20. If you have tasks on a Pi, the app gets Tasks from the Store once by itself.

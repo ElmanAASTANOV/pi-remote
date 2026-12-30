@@ -121,7 +121,8 @@ fn a_broken_connection_and_a_stop_leave_nothing_behind() {
     let cut = AtomicBool::new(false);
     let result = store.get(&b.ssh, &me, &Job::default(), "stoker", None, &|s| {
         if matches!(s, Step::Send(p) if p > 0.3) && !cut.swap(true, Ordering::SeqCst) {
-            docker(&["exec", &spare.0, "sh", "-c", "pkill -f '[s]shd-session: pi'; true"]);
+            // More than once, as a connection that just begins may start a process that the first round did not see.
+            docker(&["exec", &spare.0, "sh", "-c", "pkill -KILL -f '[s]shd-session' || exit; for i in 1 2 3 4; do sleep .1; pkill -KILL -f '[s]shd-session'; done; true"]);
         }
     });
     let error = result.unwrap_err();
@@ -167,4 +168,18 @@ fn a_file_that_is_not_the_right_one_never_gets_in() {
     assert_eq!(left(&b, &pi), "");
     assert!(b.ssh.stoker_state(&pi).unwrap().version.is_none());
     assert!(b.ssh.stoker_install(&me).unwrap().running);
+}
+
+#[test]
+fn a_picture_comes_once_and_then_from_this_computer() {
+    let b = Bench::new("store-picture");
+    let store = shop(&b);
+    let light = store.picture("tasks", "light").unwrap();
+    assert!(light.starts_with("data:image/webp;base64,UklGR"), "{}", &light[..40]);
+    assert_ne!(store.picture("tasks", "dark").unwrap(), light);
+    // A look that nobody made is the light one, and what is here needs no internet.
+    std::fs::remove_dir_all(b.dir.join("store/files")).ok();
+    assert_eq!(store.picture("tasks", "sepia").unwrap(), light);
+    assert_eq!(std::fs::read_dir(b.dir.join("store/pictures")).unwrap().count(), 2);
+    assert!(store.picture("nobody", "light").is_err());
 }

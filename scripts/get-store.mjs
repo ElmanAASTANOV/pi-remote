@@ -36,7 +36,8 @@ const { list, signature } = JSON.parse(catalog)
 const known = createPublicKey({ key: Buffer.concat([Buffer.from('302a300506032b6570032100', 'hex'), Buffer.from(key, 'base64')]), format: 'der', type: 'spki' })
 if (!verify(null, Buffer.from(list), known, Buffer.from(signature, 'base64'))) throw new Error('The list is not signed with the key of the Store')
 const { apps } = JSON.parse(list)
-for (const file of apps.flatMap((a) => Object.values(a.files))) {
+const all = apps.flatMap((a) => [...Object.values(a.files), ...Object.values(a.pictures ?? {})])
+for (const file of all) {
   const at = path.join(to, file.name)
   const fits = (bytes) => createHash('sha256').update(bytes).digest('hex') === file.sha256
   if (fs.existsSync(at) && fits(fs.readFileSync(at))) continue
@@ -44,8 +45,8 @@ for (const file of apps.flatMap((a) => Object.values(a.files))) {
   if (!fits(bytes)) throw new Error(`${file.name} is not the one the list names`)
   fs.writeFileSync(at, bytes)
 }
-const names = apps.flatMap((a) => Object.values(a.files).map((f) => f.name))
-for (const old of fs.readdirSync(to)) if (/-[0-9a-f]{8}(\.tar\.gz)?$/.test(old) && !names.includes(old)) fs.rmSync(path.join(to, old))
+const names = all.map((f) => f.name)
+for (const old of fs.readdirSync(to)) if (/-[0-9a-f]{8}(\.tar\.gz|\.webp)?$/.test(old) && !names.includes(old)) fs.rmSync(path.join(to, old))
 fs.writeFileSync(path.join(to, 'catalog.json'), catalog)
 fs.writeFileSync(path.join(to, 'store.pub'), key)
 console.log(`test/store has ${apps.map((a) => `${a.name} ${a.version}`).join(', ')}, from ${online ? 'GitHub' : near}`)

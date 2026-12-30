@@ -455,6 +455,12 @@ async fn store_there(app: State<'_, App>, id: String) -> Result<String, SshError
     on_device(app, id, None, |ssh, d| ssh.store_text(d)).await
 }
 
+#[tauri::command]
+async fn store_picture(app: State<'_, App>, name: String, look: String) -> Result<String, SshError> {
+    let store = Arc::clone(&app.store);
+    blocking(move || store.picture(&name, &look)).await?
+}
+
 /// What Flue needs to know before it starts for the first time.
 #[derive(serde::Deserialize)]
 struct FlueWish {
@@ -1297,7 +1303,7 @@ pub fn run() {
             set_unsaved, quit, trash, delete_forever, list_trash, put_back, empty_trash, upload, stop_upload,
             bluetooth, search_bluetooth, change_bluetooth, pair_bluetooth, show_bluetooth, tell_watch, watch, stop_watch, process_details, process_log, end_processes, wifi, wifi_details, wifi_password, edit_wifi, save_wifi, set_wifi_password, change_wifi, join_wifi,
             users, add_user, set_user_password, set_admin, delete_user, time_facts, set_time_zone, set_auto_time, set_clock, power, came_back, firewall, set_firewall, tool, watch_tool, find_name, mac_keys, save_text, home_trust, set_home_trust, speed, try_speed, test_speed, settle_speed, space, give_password, screen_started, save_wallpaper, load_wallpaper,
-            look, set_look, store_list, store_there, store_get, store_remove, app_window, stoker_state, stoker_uninstall, stoker_call, stoker_watch, stoker_logs, flue_state, flue_uninstall, flue_call, flue_watch, flue_publish, flue_folder, flue_adopt, flue_websites, look_at_site, folder_size, open_web, look_at_files, choose_files, choose_folder, download, show_in_finder, drag_out, dragged_out, backups, set_backup_plan, back_up, backup_folder, save_from_backup, put_back_from_backup, delete_backup,
+            look, set_look, store_list, store_there, store_picture, store_get, store_remove, app_window, stoker_state, stoker_uninstall, stoker_call, stoker_watch, stoker_logs, flue_state, flue_uninstall, flue_call, flue_watch, flue_publish, flue_folder, flue_adopt, flue_websites, look_at_site, folder_size, open_web, look_at_files, choose_files, choose_folder, download, show_in_finder, drag_out, dragged_out, backups, set_backup_plan, back_up, backup_folder, save_from_backup, put_back_from_backup, delete_backup,
             update::app_version, update::look_for_update, update::install_update, update::restart_app
         ])
         .build(context)
