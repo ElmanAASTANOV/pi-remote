@@ -54,6 +54,9 @@ export interface Coming {
   /** From 0 to 1, for all of its way. */
   part: number
   says: string
+  /** 0 is the download, 1 the way to the device, 2 setting it up there. None of them before it starts. `at` is how far that step is. */
+  step?: 0 | 1 | 2 | undefined
+  at?: number | undefined
 }
 
 export const NOTHING_THERE: There = { machine: '', apps: [], programs: {} }

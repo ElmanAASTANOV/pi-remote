@@ -381,7 +381,7 @@ The page is [`site/index.html`](site/index.html), with its styles in [`site/styl
 The Store has apps that you can add to your Pi: Tasks, Stoker and Flue so far. It lists what is in [pi-remote-apps](https://github.com/ElmanAASTANOV/pi-remote-apps), where a [guide](https://github.com/ElmanAASTANOV/pi-remote-apps/blob/main/GUIDE.md) says how to make one of your own.
 
 - Your computer or phone gets an app from GitHub, checks that it is signed, and brings it to the Pi. The Pi needs no internet for that.
-- Its sign shows at once, pale and with a ring that says how far it is. If the connection breaks, the app waits and tries again. If it does not get through, a click tries once more.
+- Its page shows the three steps: the download, the way to the Pi, and setting it up there. Its sign shows at once too, pale and with a ring that says how far it is. If the connection breaks, the app waits and tries again. If it does not get through, a click tries once more.
 - The apps lie on the Pi, in `/usr/local/lib/pi-remote/apps`. So each computer and phone that opens this Pi has them.
 - A number on the sign of the Store says how many have a newer version. "Update all" gets them.
 - Click an app to see its page: a picture, what it is good for, what it may do, its size and what is new. "Open" and "Remove" are at the top.

@@ -1,16 +1,18 @@
 /** The Store: which apps there are, which of them the device has, and getting, updating and deleting them. */
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { create } from 'zustand'
 import { newUpload } from './actions'
 import { forgetFiles } from './appFiles'
 import { appOf, isNewer, isThere, NOTHING_THERE, titleOfApp, useThere, type Coming, type StoreApp, type There } from './apps'
 import { backend, toSshError, type StoreRequest } from './backend'
 import { forgetKept } from './box'
+import { bytes } from './format'
 import { addFlue, askToRemoveFlue, updateFlue, useFlue } from './flue'
 import { askToRemoveApp, refused } from './guard'
 import { goToPage } from './manager'
 import { readThere } from './probe/there'
 import { askToRemoveStoker, installStoker, useServices } from './services'
+import { COMPUTER } from './system'
 import { ask, closeWindow, onDevice, openApp, openFromDock, tell, useApp } from './store'
 
 interface State {
@@ -161,6 +163,38 @@ export function starOf(list: StoreApp[], there: There = useThere.getState()): St
   return list.find((a) => updateOf(a.id, there)) ?? list.find((a) => !versionThere(a.id, there) && !whyNot(a, there.machine)) ?? list.find((a) => a.type === 'window') ?? list[0]
 }
 
+/** How far the step is, to be put behind its name. */
+export const percent = (c: Coming) => (c.step !== undefined && c.step < 2 && c.at ? ` ${Math.round(c.at * 100)}%` : '')
+/** The way of an app onto the device, step by step, while it comes and for a moment after that. Null at all other times. */
+export function useSteps(app: StoreApp): { title: string; says: string; is: 'done' | 'now' | 'next'; at: number }[] | null {
+  const coming = useThere((s) => s.coming[app.id])
+  const has = useThere((s) => versionThere(app.id, s))
+  const name = useApp((s) => s.device?.name ?? '')
+  const [came, setCame] = useState(false)
+  const was = useRef(false)
+  const now = !!coming && coming.state !== 'failed'
+  useEffect(() => {
+    const done = was.current && !now && !!has
+    was.current = now
+    setCame(done)
+    if (!done) return
+    const timer = setTimeout(() => setCame(false), 2500)
+    return () => clearTimeout(timer)
+  }, [now])
+  if (!now && !came) return null
+  const at = now ? (coming.step ?? -1) : 3
+  const size = sizeOf(app)
+  return [
+    { title: 'Download', says: `GitHub to this ${COMPUTER}` },
+    { title: 'Send', says: `This ${COMPUTER} to ${name}` },
+    { title: 'Set up', says: `On ${name}` },
+  ].map((s, i) => {
+    const is = i < at ? 'done' : i === at ? 'now' : 'next'
+    const far = is === 'now' ? (coming?.at ?? 0) : 0
+    return { ...s, is, at: far, says: is === 'now' && i < 2 && size ? `${bytes(Math.round(size * far))} of ${bytes(size)}` : s.says }
+  })
+}
+
 // ---- getting them
 
 const put = (id: string, change: Partial<Coming> | null) =>
@@ -199,12 +233,13 @@ export function bring(id: string, flue: StoreRequest['flue'] = null, quiet = fal
   const gone = () => stopped || here()?.id !== device.id
   stops.set(id, () => { stopped = true; if (upload) backend.stopUpload(upload); wake() })
   put(id, { app, state: 'waiting', part: 0, says: 'Waits for its turn' })
-  // The download and the way to the device count for half each.
-  const half = (part: number, says: string) => { if (!gone()) put(id, { state: 'running', part, says }) }
+  const waits = (says: string) => { if (!gone()) put(id, { state: 'running', part: 0, says, step: undefined, at: 0 }) }
+  const steps = ['Downloading', `Sending to ${device.name}`, `Setting up on ${device.name}`] as const
+  const goes = (step: 0 | 1 | 2, at: number) => { if (!gone()) put(id, { state: 'running', part: Math.min(1, step * 0.45 + at * 0.45), says: steps[step], step, at }) }
   const once = () => {
     upload = newUpload()
-    half(0, 'Downloading')
-    const run = (on: { id: string; as: string | null }) => backend.storeGet(on, { upload, name: id, flue }, (s) => (s.step === 'setup' ? half(1, 'Setting up') : half((s.step === 'send' ? 0.5 : 0) + s.part / 2, s.step === 'send' ? 'On its way to the device' : 'Downloading')))
+    waits(`Asking ${device.name}`)
+    const run = (on: { id: string; as: string | null }) => backend.storeGet(on, { upload, name: id, flue }, (s) => (s.step === 'setup' ? goes(2, 0) : goes(s.step === 'send' ? 1 : 0, s.part)))
     return quiet ? run({ id: device.id, as: admin() }) : onDevice(admin(), run)
   }
   const work = line.then(async () => {
@@ -216,7 +251,7 @@ export function bring(id: string, flue: StoreRequest['flue'] = null, quiet = fal
           break
         } catch (e) {
           if (gone() || !isCut(e) || n >= PAUSES.length) throw e
-          half(0, 'Waits for the device')
+          waits(`Waits for ${device.name}`)
           await new Promise<void>((done) => { wake = done; setTimeout(done, PAUSES[n]! * 1000) })
         }
       }

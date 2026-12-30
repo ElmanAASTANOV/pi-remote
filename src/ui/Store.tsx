@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type PointerEvent } from 'react'
 import { useThere, type StoreApp } from '../apps'
 import { bytes } from '../format'
-import { askToRemove, colorOf, getApp, lookAtStore, openStoreApp, rightsOf, sizeOf, starOf, stopApp, updateAll, updateOf, usePicture, useShop, useStoreList, useUpdateOf, useUpdates, tiesOf, versionThere, wantApp, whyNot } from '../shop'
+import { askToRemove, colorOf, getApp, lookAtStore, openStoreApp, percent, rightsOf, sizeOf, starOf, stopApp, updateAll, updateOf, usePicture, useShop, useStoreList, useSteps, useUpdateOf, useUpdates, tiesOf, versionThere, wantApp, whyNot } from '../shop'
 import { showMenu } from '../store'
 import { Icon, StoreIcon } from './icons'
 
@@ -133,12 +133,12 @@ function Do({ app, large }: { app: StoreApp; large?: boolean }) {
   if (coming?.state === 'failed') return <span className="st-do bad"><small title={coming.says}>{coming.says}</small><button className="st-get" onClick={() => void getApp(app.id)}>Try again</button></span>
   if (coming && large) return (
     <span className="st-do" role="status">
-      <button className="st-way" aria-label={`Stop getting ${app.name}`} title="Stop" onClick={() => stopApp(app.id)}><i style={{ transform: `scaleX(${coming.part})` }} /><span>{coming.says}</span><b>Stop</b></button>
+      <button className="st-way" aria-label={`Stop getting ${app.name}`} title="Stop" onClick={() => stopApp(app.id)}><i style={{ transform: `scaleX(${coming.part})` }} /><span>{coming.says}{percent(coming)}</span><b>Stop</b></button>
     </span>
   )
   if (coming) return (
     <span className="st-do" role="status">
-      <small>{coming.says}</small>
+      <small>{coming.says}{percent(coming)}</small>
       <button className="st-stop" aria-label={`Stop getting ${app.name}`} title="Stop" onClick={() => stopApp(app.id)}>
         <svg viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="14" /><circle className="way" cx="17" cy="17" r="14" pathLength={1} strokeDasharray={1} strokeDashoffset={1 - coming.part} /><rect x="12.500" y="12.500" width="9" height="9" rx="2" /></svg>
       </button>
@@ -155,6 +155,7 @@ function Page({ app, back, show }: { app: StoreApp; back: (sign?: Element | null
   const list = useShop((s) => s.list)
   const page = useRef<HTMLDivElement>(null)
   const size = sizeOf(app)
+  const steps = useSteps(app)
   useLayoutEffect(() => { page.current!.scrollTop = 0 }, [app.id])
   return (
     <div className="st-app st-page" ref={page} style={colorOf(app)} onKeyDown={(e) => { if (e.key === 'Escape') back(page.current?.querySelector('.st-sign')) }}>
@@ -169,12 +170,12 @@ function Page({ app, back, show }: { app: StoreApp; back: (sign?: Element | null
         </div>
         <Shot app={app} />
       </header>
-      <dl className="st-facts">
+      {steps ? <Steps steps={steps} /> : <dl className="st-facts">
         <div><dt>On your device</dt><dd>{has ?? 'Not yet'}</dd></div>
         <div><dt>Newest version</dt><dd>{app.version}</dd></div>
         {size !== undefined && <div><dt>Size</dt><dd>{bytes(size)}</dd></div>}
         <div><dt>Needs</dt><dd>{app.needs.length ? app.needs.map((n) => <button key={n} onClick={() => show(n)}>{list?.find((a) => a.id === n)?.name ?? n}</button>) : 'Nothing else'}</dd></div>
-      </dl>
+      </dl>}
       <Ties app={app} show={show} />
       {!!app.points?.length && <ul className="st-points">{app.points.map((p) => <li key={p}><i><Icon name="check" size={16} /></i>{p}</li>)}</ul>}
       <div className="st-cards">
@@ -190,4 +191,19 @@ function Ties({ app, show }: { app: StoreApp; show: (id: string) => void }) {
   const there = useThere()
   const ties = tiesOf(app, useShop((s) => s.list) ?? [], there)
   return ties.length > 0 && <div className="st-ties">{ties.map(({ a, title, says }) => <button key={a.id} style={colorOf(a)} onClick={() => show(a.id)}><span className="st-sign"><StoreIcon id={a.id} icon={a.icon} plain /></span><span><b>{title}</b><small>{says}</small></span><Icon name="chevron" size={15} /></button>)}</div>
+}
+
+/** Where an app is on its way: from GitHub to this computer, on to the device, and into its place there. */
+function Steps({ steps }: { steps: NonNullable<ReturnType<typeof useSteps>> }) {
+  return (
+    <ol className="st-steps">
+      {steps.map((s, i) => (
+        <li key={s.title} className={s.is} aria-current={s.is === 'now' ? 'step' : undefined}>
+          <i>{s.is === 'done' ? <Icon name="check" size={17} /> : <Icon name={(['download', 'upload', 'gear'] as const)[i]!} size={17} />}</i>
+          <span><b>{s.title}</b><small>{s.says}</small></span>
+          <em><u style={{ transform: `scaleX(${s.is === 'done' ? 1 : s.is === 'now' ? Math.max(s.at, 0.04) : 0})` }} className={s.is === 'now' && i === 2 ? 'open' : ''} /></em>
+        </li>
+      ))}
+    </ol>
+  )
 }
