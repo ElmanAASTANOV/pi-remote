@@ -429,8 +429,8 @@ async fn on_and_on(app: State<'_, App>, id: String, run_as: Option<String>, watc
 }
 
 #[tauri::command]
-async fn watch(app: State<'_, App>, id: String, run_as: Option<String>, watch: u32, seconds: u32, readings: Channel<String>) -> Result<(), SshError> {
-    on_and_on(app, id, run_as, watch, move |ssh, d, job| ssh.watch(d, job, seconds, |text| drop(readings.send(text)))).await
+async fn watch(app: State<'_, App>, id: String, run_as: Option<String>, watch: u32, seconds: u32, page: String, readings: Channel<String>) -> Result<(), SshError> {
+    on_and_on(app, id, run_as, watch, move |ssh, d, job| ssh.watch(d, job, seconds, &page, |text| drop(readings.send(text)))).await
 }
 
 #[tauri::command]

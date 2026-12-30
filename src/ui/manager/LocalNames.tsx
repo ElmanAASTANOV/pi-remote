@@ -18,9 +18,6 @@ import { NamesScene, type Asked, type Talk } from './NamesScene'
 import { Hero, Loading, useReading } from './shared'
 import { SiteTile } from './WebParts'
 
-/** How often the page reads again, in seconds. Names change seldom. */
-const EVERY = 20
-
 /** The addresses that Flue tells the home network, with the device's own name left out. */
 export const namesOfFlue = (f: FlueSettings | null, own: string) => (f?.site ?? []).filter((s) => s.host.endsWith(LOCAL) && !s.host.startsWith('*') && s.host !== `${own}${LOCAL}`)
 const NO_APPS: Service[] = []
@@ -37,7 +34,7 @@ export function LocalNames() {
   const adapters = adaptersOf(cards ?? [])
   const seen = useSeen('services')
   const [asked, setAsked] = useState<{ name: string; turn: number } | null>(null)
-  useReading(loadNames, EVERY)
+  const pace = useReading('names', loadNames)
   useEffect(() => {
     if (!seen) return
     void openServices()
@@ -58,7 +55,7 @@ export function LocalNames() {
     if (seen) for (const name of all) if (!useNames.getState().found[name]) void findName(name)
   }, [seen, all.join()]) // eslint-disable-line react-hooks/exhaustive-deps -- the names are what counts
 
-  if (!facts) return <div className="sm-page">{problem ? <p className="sm-strip bad" role="alert"><Icon name="warning" size={16} /><span>{problem}</span></p> : <Loading text="Asking which names there are…" />}</div>
+  if (!facts) return <>{pace}<div className="sm-page">{problem ? <p className="sm-strip bad" role="alert"><Icon name="warning" size={16} /><span>{problem}</span></p> : <Loading text="Asking which names there are…" />}</div></>
 
   /** Asks once more and shows it on top. The next click or a while later, the picture goes on by itself. */
   function test(name: string) {
@@ -78,39 +75,42 @@ export function LocalNames() {
   const clash = facts.avahi === 'on' && facts.called !== null && facts.called !== `${facts.own}${LOCAL}`
   const row = (name: string) => ({ name, found: found[name], test: () => test(name) })
   return (
-    <div className="sm-page nm">
-      <Hero tone="berry" icon="tag"
-        title={all.length ? <><b className="mg-count">{all.length - lost}</b> {lost ? `of ${all.length} names work` : all.length === 1 ? 'name works' : 'names work'} at home</> : 'No names yet'}
-        about="Names instead of numbers, on every phone and computer at home."
-        below={<NamesScene talks={talks} asked={question} silent={all.length === 0} />}>
-        <button className="sm-go mg-light" onClick={() => openNameSheet({ at: 'new' })}><Icon name="plus" size={15} /> New name</button>
-      </Hero>
-      {problem && <p className="sm-strip bad" role="alert"><Icon name="warning" size={16} /><span>{problem}</span></p>}
-      {facts.avahi === 'off' && <p className="sm-strip bad" role="alert"><Icon name="warning" size={16} /><span>Avahi is stopped. It tells the home network the name of this Pi, so {own} does not work now.</span><button onClick={() => void startAvahi()}>Start it</button></p>}
-      {facts.avahi === 'missing' && <p className="sm-strip"><Icon name="warning" size={16} /><span>This Pi has no Avahi, the program that tells the home network its name. To add it, type <code>sudo apt install avahi-daemon</code> in the Terminal.</span></p>}
-      {clash && <p className="sm-strip bad" role="alert"><Icon name="warning" size={16} /><span>Another device at home is called {facts.own}{LOCAL} too, so this Pi goes by <b>{facts.called}</b> for now. Give one of them another name.</span><button onClick={() => openNameSheet({ at: 'own' })}>Change the name</button></p>}
+    <>
+      {pace}
+      <div className="sm-page nm">
+        <Hero tone="berry" icon="tag"
+          title={all.length ? <><b className="mg-count">{all.length - lost}</b> {lost ? `of ${all.length} names work` : all.length === 1 ? 'name works' : 'names work'} at home</> : 'No names yet'}
+          about="Names instead of numbers, on every phone and computer at home."
+          below={<NamesScene talks={talks} asked={question} silent={all.length === 0} />}>
+          <button className="sm-go mg-light" onClick={() => openNameSheet({ at: 'new' })}><Icon name="plus" size={15} /> New name</button>
+        </Hero>
+        {problem && <p className="sm-strip bad" role="alert"><Icon name="warning" size={16} /><span>{problem}</span></p>}
+        {facts.avahi === 'off' && <p className="sm-strip bad" role="alert"><Icon name="warning" size={16} /><span>Avahi is stopped. It tells the home network the name of this Pi, so {own} does not work now.</span><button onClick={() => void startAvahi()}>Start it</button></p>}
+        {facts.avahi === 'missing' && <p className="sm-strip"><Icon name="warning" size={16} /><span>This Pi has no Avahi, the program that tells the home network its name. To add it, type <code>sudo apt install avahi-daemon</code> in the Terminal.</span></p>}
+        {clash && <p className="sm-strip bad" role="alert"><Icon name="warning" size={16} /><span>Another device at home is called {facts.own}{LOCAL} too, so this Pi goes by <b>{facts.called}</b> for now. Give one of them another name.</span><button onClick={() => openNameSheet({ at: 'own' })}>Change the name</button></p>}
 
-      {own !== '' && <section className="fl-things">
-        <header><h3>This Pi</h3><small>Its own name</small></header>
-        <Row {...row(own)} url={`http://${own}`} note={facts.address ?? 'its own name'} change={() => openNameSheet({ at: 'own' })} hint="Change the name" pen drops={web === false}>
-          <span className="nm-tile"><Icon name="board" size={22} /></span>
-          <div><b>{model}</b><p>{web === false ? <><i /><span>Nothing listens here</span></> : web ? <><i className="up" /><span>Answers here</span></> : <span>The Pi itself</span>}</p></div>
-        </Row>
-      </section>}
+        {own !== '' && <section className="fl-things">
+          <header><h3>This Pi</h3><small>Its own name</small></header>
+          <Row {...row(own)} url={`http://${own}`} note={facts.address ?? 'its own name'} change={() => openNameSheet({ at: 'own' })} hint="Change the name" pen drops={web === false}>
+            <span className="nm-tile"><Icon name="board" size={22} /></span>
+            <div><b>{model}</b><p>{web === false ? <><i /><span>Nothing listens here</span></> : web ? <><i className="up" /><span>Answers here</span></> : <span>The Pi itself</span>}</p></div>
+          </Row>
+        </section>}
 
-      {sites.length > 0 && <section className="fl-things">
-        <header><h3>Apps and websites</h3><small>You set these up on the page Web</small><button className="pill" onClick={() => goToPage('web')}>Open Web</button></header>
-        {!told && sites.length > 0 && <p className="sm-strip"><Icon name="warning" size={16} /><span>Flue does not tell anybody these names, so they only work where somebody set them up by hand.</span><button onClick={() => void changeFlue((f) => ({ ...f, names: true }), 'Flue tells your home these names now.')}>Tell them</button></p>}
-        {sites.map((s) => <SiteRow key={s.host} f={known!} site={s} apps={apps} row={row(s.host)} locked={locked} />)}
-      </section>}
+        {sites.length > 0 && <section className="fl-things">
+          <header><h3>Apps and websites</h3><small>You set these up on the page Web</small><button className="pill" onClick={() => goToPage('web')}>Open Web</button></header>
+          {!told && sites.length > 0 && <p className="sm-strip"><Icon name="warning" size={16} /><span>Flue does not tell anybody these names, so they only work where somebody set them up by hand.</span><button onClick={() => void changeFlue((f) => ({ ...f, names: true }), 'Flue tells your home these names now.')}>Tell them</button></p>}
+          {sites.map((s) => <SiteRow key={s.host} f={known!} site={s} apps={apps} row={row(s.host)} locked={locked} />)}
+        </section>}
 
-      <section className="fl-things">
-        <header><h3>Names you added</h3><small>They work while the Pi is on</small></header>
-        {hand.map((h) => <HandRow key={`${h.name} ${h.address}`} hand={h} row={row(h.name)} facts={facts} adapter={adapterOf(h)} mine={onPi(h)} web={answers(h.name)} />)}
-        {hand.length === 0 && <button className="fl-drop nm-drop" disabled={facts.avahi === 'missing'} onClick={() => openNameSheet({ at: 'new' })}><Icon name="printer" size={26} /><span><b>Add a name</b><small>For a printer, a camera or this Pi, so nobody types 192.168.1.8 again.</small></span></button>}
-      </section>
-      <NameSheets facts={facts} />
-    </div>
+        <section className="fl-things">
+          <header><h3>Names you added</h3><small>They work while the Pi is on</small></header>
+          {hand.map((h) => <HandRow key={`${h.name} ${h.address}`} hand={h} row={row(h.name)} facts={facts} adapter={adapterOf(h)} mine={onPi(h)} web={answers(h.name)} />)}
+          {hand.length === 0 && <button className="fl-drop nm-drop" disabled={facts.avahi === 'missing'} onClick={() => openNameSheet({ at: 'new' })}><Icon name="printer" size={26} /><span><b>Add a name</b><small>For a printer, a camera or this Pi, so nobody types 192.168.1.8 again.</small></span></button>}
+        </section>
+        <NameSheets facts={facts} />
+      </div>
+    </>
   )
 }
 

@@ -66,7 +66,20 @@ export function showProcess(pid: number) {
 /** Who to ask as. Root sees all processes in full. Null when that is not possible or not needed. */
 const viewer = () => (get().limited || useApp.getState().info?.user === 'root' ? null : 'root')
 
+/** What the script on the device calls the pages. It reads only what the open one shows. */
+const LETTERS: Record<MonitorPage, string> = { overview: 'o', cpu: 'c', gpu: 'g', memory: 'm', storage: 's', network: 'n', processes: 'p' }
+const letter = () => LETTERS[get().page] ?? LETTERS.processes
+
 let watching: number | null = null
+/** When the script was told of another page. It takes a moment until a reading shows that. */
+let toldAt = 0
+function tellPage() {
+  if (watching === null) return
+  toldAt = Date.now()
+  void backend.tellWatch(watching, letter()).catch(() => {})
+}
+useMonitor.subscribe((now, before) => { if (now.page !== before.page) tellPage() })
+
 let watchedDevice: string | null = null
 let retry: ReturnType<typeof setTimeout> | undefined
 
@@ -80,8 +93,11 @@ export function startWatching(insist = false) {
   const mine = (watching = newWatch())
   const as = insist && useApp.getState().info?.user !== 'root' ? 'root' : viewer()
   const run = (on: { id: string; as: string | null }) =>
-    backend.watch(on, mine, get().every, (text) => {
-      if (watching === mine) set({ now: observe(get().now, text), readAt: Date.now(), live: true, problem: null, ...(as && { limited: false }) })
+    backend.watch(on, mine, get().every, letter(), (text) => {
+      if (watching !== mine) return
+      // The page may have changed before the script could listen.
+      if (!text.includes(`@page ${letter()}\n`) && Date.now() - toldAt > 3000) tellPage()
+      set({ now: observe(get().now, text), readAt: Date.now(), live: true, problem: null, ...(as && { limited: false }) })
     })
   ;(insist ? onDevice(as, run) : run({ id: device.id, as })).catch((e) => {
     if (watching !== mine) return

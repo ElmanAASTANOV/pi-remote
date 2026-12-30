@@ -18,7 +18,7 @@ export function Startup() {
   const { tasks, boot } = useManager()
   const [form, setForm] = useState<Task | 'new' | null>(null)
   const [line, setLine] = useState<Job | null>(null)
-  useReading(readAllTasks, 15)
+  const pace = useReading('startup', readAllTasks)
   useEffect(() => void readLastBoot(), [])
   const now = info.clock.now + (useNow(5_000) - takenAt)
   if (line) return <JobForm line={line} close={() => setLine(null)} />
@@ -27,25 +27,28 @@ export function Startup() {
   const lines = jobsAt(info, now).filter((j) => j.schedule === '@reboot')
   const total = boot?.parts.reduce((all, p) => all + p.seconds, 0) ?? 0
   return (
-    <div className="sm-page">
-      <Trouble />
-      <Hero tone="green" icon="power" title={total ? <>The Pi was ready in <b className="mg-count">{seconds(total)}</b></> : 'When the Pi starts'} about="These scripts run by themselves at every start."
-        below={boot && total > 0 && <Rail boot={boot} total={total} />}>
-        <button className="sm-go mg-light" onClick={() => setForm('new')}><Icon name="plus" size={15} /> New script</button>
-      </Hero>
-      {!tasks ? <Loading text="Reading the scripts…" /> : (
-        <>
-          <div className="sm-bar"><h3>Your scripts</h3></div>
-          {mine.length === 0 ? <Empty icon="power" title="Nothing runs at startup yet" text="Turn on the lights, connect a disk or send yourself the address of the Pi."><button className="sm-go" onClick={() => setForm('new')}>Add a script</button></Empty>
-            : <ul className="mg-cards">{mine.map((t) => <TaskCard key={t.id} task={t} now={now} edit={() => setForm(t)} />)}</ul>}
-          {lines.length > 0 && <><div className="sm-bar"><h3>In cron</h3></div><ul className="mg-list">{lines.map((j) => <CronRow key={j.id} job={j} now={now} edit={() => setLine(j)} />)}</ul></>}
-          {boot && boot.rc.length > 0 && (
-            <div className="sm-strip"><Icon name="file" size={16} /><span>The old file /etc/rc.local runs {boot.rc.length} {boot.rc.length === 1 ? 'line' : 'lines'} too.</span><button onClick={() => openApp('editor', false, '/etc/rc.local', 'root')}>Edit</button></div>
-          )}
-          {boot && boot.slowest.length > 0 && <Slowest boot={boot} />}
-        </>
-      )}
-    </div>
+    <>
+      {pace}
+      <div className="sm-page">
+        <Trouble />
+        <Hero tone="green" icon="power" title={total ? <>The Pi was ready in <b className="mg-count">{seconds(total)}</b></> : 'When the Pi starts'} about="These scripts run by themselves at every start."
+          below={boot && total > 0 && <Rail boot={boot} total={total} />}>
+          <button className="sm-go mg-light" onClick={() => setForm('new')}><Icon name="plus" size={15} /> New script</button>
+        </Hero>
+        {!tasks ? <Loading text="Reading the scripts…" /> : (
+          <>
+            <div className="sm-bar"><h3>Your scripts</h3></div>
+            {mine.length === 0 ? <Empty icon="power" title="Nothing runs at startup yet" text="Turn on the lights, connect a disk or send yourself the address of the Pi."><button className="sm-go" onClick={() => setForm('new')}>Add a script</button></Empty>
+              : <ul className="mg-cards">{mine.map((t) => <TaskCard key={t.id} task={t} now={now} edit={() => setForm(t)} />)}</ul>}
+            {lines.length > 0 && <><div className="sm-bar"><h3>In cron</h3></div><ul className="mg-list">{lines.map((j) => <CronRow key={j.id} job={j} now={now} edit={() => setLine(j)} />)}</ul></>}
+            {boot && boot.rc.length > 0 && (
+              <div className="sm-strip"><Icon name="file" size={16} /><span>The old file /etc/rc.local runs {boot.rc.length} {boot.rc.length === 1 ? 'line' : 'lines'} too.</span><button onClick={() => openApp('editor', false, '/etc/rc.local', 'root')}>Edit</button></div>
+            )}
+            {boot && boot.slowest.length > 0 && <Slowest boot={boot} />}
+          </>
+        )}
+      </div>
+    </>
   )
 }
 

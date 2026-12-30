@@ -18,7 +18,7 @@ fn readings(b: &Bench, device: &Device, count: usize) -> Vec<String> {
     let job = Arc::new(Job::default());
     let (tx, rx) = mpsc::channel();
     std::thread::scope(|scope| {
-        let watching = scope.spawn(|| b.ssh.watch(device, &job, 1, move |text| drop(tx.send(text))));
+        let watching = scope.spawn(|| b.ssh.watch(device, &job, 1, "p", move |text| drop(tx.send(text))));
         let got = (0..count).map(|_| rx.recv_timeout(Duration::from_secs(8)).expect("a reading")).collect();
         job.stop();
         assert_eq!(watching.join().unwrap().unwrap_err().kind, ErrorKind::Stopped);
@@ -26,8 +26,17 @@ fn readings(b: &Bench, device: &Device, count: usize) -> Vec<String> {
     })
 }
 
+/// The lines of a part. What comes from a file has its name before it, as `head -v` writes it.
 fn part<'a>(reading: &'a str, name: &str) -> Vec<&'a str> {
-    reading.lines().skip_while(|l| *l != format!("@{name}")).skip(1).take_while(|l| !l.starts_with('@')).collect()
+    let file = match name {
+        "cpu" => "==> /proc/stat <==",
+        "mem" => "==> /proc/meminfo <==",
+        "net" => "==> /proc/net/dev <==",
+        "disk" => "==> /proc/diskstats <==",
+        _ => "",
+    };
+    let start = |l: &str| l == format!("@{name}") || l == file && !file.is_empty();
+    reading.lines().skip_while(|l| !start(l)).skip(1).take_while(|l| !l.starts_with('@') && !l.starts_with("==> ")).filter(|l| !l.is_empty()).collect()
 }
 
 /// "<number>:<start time>" for a process on the device.
@@ -42,10 +51,10 @@ fn streams_readings_and_leaves_nothing_running() {
     for device in [&pi, &root(&pi, None), &root(&pi, Some("not needed")), &root(&old, Some("raspberry"))] {
         let got = readings(&b, device, 2);
         let own = got[0].lines().next().unwrap().split(' ').nth(1).unwrap().to_string();
-        assert!(got[0].starts_with("@start ") && !got[1].contains("@names"), "names come once in three rounds");
+        assert!(got[0].starts_with("@start ") && !got[1].contains("@names"), "names come seldom");
         for reading in &got {
             assert!(part(reading, "cpu").len() > 1 && part(reading, "mem").len() > 3 && !part(reading, "net").is_empty());
-            assert!(part(reading, "procs").iter().any(|l| l.starts_with("1 (systemd) ")), "{reading}");
+            assert!(reading.lines().any(|l| l.starts_with("1 (systemd) ")), "{reading}");
         }
         assert!(part(&got[0], "names").iter().any(|l| l.contains("weather: sensor")));
         assert!(part(&got[0], "units").iter().any(|l| l.ends_with("/system.slice/weather.service")));
@@ -69,7 +78,48 @@ fn streams_readings_and_leaves_nothing_running() {
         let alive = b.ssh.script(&Device { run_as: None, ..device.clone() }, "\n[ -d \"/proc/$1\" ]", &[&own], b"").unwrap();
         assert!(!alive.status.success(), "the script still runs on {}", device.name);
     }
-    assert_eq!(b.ssh.watch(&root(&old, None), &Job::default(), 1, |_| {}).unwrap_err().kind, ErrorKind::NeedsPassword);
+    assert_eq!(b.ssh.watch(&root(&old, None), &Job::default(), 1, "p", |_| {}).unwrap_err().kind, ErrorKind::NeedsPassword);
+}
+
+/// Each page costs the device only what it shows. A click on another one reaches the script that runs already.
+#[test]
+fn reads_only_what_the_page_shows() {
+    let (b, pi, _) = setup("pages");
+    let root = root(&pi, None);
+    const SOME: [&str; 8] = ["sockets", "io", "ports", "places", "units", "df", "power", "screens"];
+    let (job, (say, heard)) = (Job::default(), mpsc::channel());
+    std::thread::scope(|s| {
+        let watching = s.spawn(|| b.ssh.watch(&root, &job, 30, "c", move |text| drop(say.send(text))));
+        let next = |page: &str| {
+            for _ in 0..4 {
+                let text = heard.recv_timeout(Duration::from_secs(8)).expect("a reading");
+                if text.contains(&format!("@page {page}\n")) {
+                    return text;
+                }
+            }
+            panic!("no reading for page {page}");
+        };
+        let mut script = String::new();
+        for (page, gets) in [
+            ("c", &["power"][..]), ("m", &[]), ("s", &["io", "df"]), ("n", &["sockets", "ports"]), ("o", &["sockets", "df", "power"]), ("g", &["screens"]),
+            ("p", &["sockets", "io", "ports", "places", "units"]),
+        ] {
+            if page != "c" {
+                job.say(page);
+            }
+            let text = next(page);
+            let got: Vec<&str> = SOME.into_iter().filter(|name| text.contains(&format!("\n@{name}\n"))).collect();
+            assert!(gets.iter().all(|g| got.contains(g)) && got.len() == gets.len(), "page {page} gets {got:?} and not {gets:?}");
+            // The sidebar and its charts need these on every page.
+            assert!(["cpu", "mem", "net", "disk"].iter().all(|name| !part(&text, name).is_empty()) && text.contains("\n1 (systemd) "), "{text}");
+            if let Some(start) = text.lines().find_map(|l| l.strip_prefix("@start ")) {
+                script = start.split(' ').next().unwrap().to_string();
+            }
+        }
+        assert!(b.ssh.script(&pi, "\n[ -d \"/proc/$1\" ]", &[&script], b"").unwrap().status.success(), "it is one script all the time");
+        job.stop();
+        assert_eq!(watching.join().unwrap().unwrap_err().kind, ErrorKind::Stopped);
+    });
 }
 
 /// The wallpaper asks all the time, so it must ask for little. The other tests run scripts like it, so this looks for its
@@ -124,7 +174,7 @@ fn checks_the_password_once() {
     readings(&b, &pi, 1);
     assert_eq!(checks(), before, "the password was right already");
     // Another password is another matter, and so is one that nobody tried since the app forgot the device.
-    assert_eq!(b.ssh.watch(&root(&old, Some("nope")), &Job::default(), 1, |_| {}).unwrap_err().kind, ErrorKind::WrongPassword);
+    assert_eq!(b.ssh.watch(&root(&old, Some("nope")), &Job::default(), 1, "p", |_| {}).unwrap_err().kind, ErrorKind::WrongPassword);
     b.ssh.forget(&old.id);
     let before = checks();
     readings(&b, &pi, 1);

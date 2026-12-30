@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { bytes, percent, rate, span } from '../format'
+import { age, bytes, percent, rate, span } from '../format'
 import { RATES, setEvery, showPage, showProcess, startWatching, stopWatching, useMonitor, type MonitorPage } from '../monitor'
 import { gpuOf } from '../probe/graphics'
 import type { Observed, Process, Rate, Sample } from '../probe/monitor'
@@ -113,8 +113,12 @@ function Pace() {
 }
 
 /** Above every page with live numbers: how often the device is read, which counts for all of them, and if it still answers. */
-export function PaceBar({ readAt, live, paused = false, children }: { readAt: number; live: boolean; paused?: boolean; children?: ReactNode }) {
-  const every = useMonitor((s) => s.every)
+const paceName = (seconds: number) => (seconds < 60 ? `${seconds} s` : `${seconds / 60} min`)
+
+/** `own` is for a page that reads seldom and has a choice of its own. All others share one. */
+export function PaceBar({ readAt, live, paused = false, own, children }: { readAt: number; live: boolean; paused?: boolean; own?: { rates: number[]; every: number; choose: (every: number) => void }; children?: ReactNode }) {
+  const shared = useMonitor((s) => s.every)
+  const every = own?.every ?? shared
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000)
@@ -123,12 +127,12 @@ export function PaceBar({ readAt, live, paused = false, children }: { readAt: nu
   const quiet = Math.max(0, Math.round((now - readAt) / 1000))
   // A slow line only shifts the readings. A gap means that nothing comes through.
   const late = !paused && readAt > 0 && quiet > every * 2 + 3
-  const state = paused ? 'Paused' : !readAt || !live ? 'Asking the device…' : late ? `Nothing new for ${quiet} s` : 'Live'
+  const state = paused ? 'Paused' : !readAt || !live ? 'Asking the device…' : late ? `Nothing new for ${quiet} s` : own ? `Read ${age(quiet * 1000)}` : 'Live'
   return (
     <div className="pace">
       <span className={paused ? 'beat' : late ? 'beat late' : live ? 'beat live' : 'beat'} role="status">{!paused && !live ? <span className="spinner" /> : <i key={readAt} />}{state}</span>
       <span className="pace-name">Refresh every</span>
-      <Choice label="Refresh every" value={every} options={RATES.map((r) => ({ value: r, name: `${r} s` }))} onChange={setEvery} />
+      <Choice label="Refresh every" value={every} options={(own?.rates ?? RATES).map((r) => ({ value: r, name: paceName(r) }))} onChange={own?.choose ?? setEvery} />
       {children}
     </div>
   )

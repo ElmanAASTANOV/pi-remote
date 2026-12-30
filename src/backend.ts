@@ -374,7 +374,7 @@ export interface Backend {
   /** Fails with "wrongPassword", or keeps it in memory until you disconnect. */
   givePassword(on: Target, password: string): Promise<void>
   /** Sends text for observe() until it is stopped. Then it fails with "stopped". */
-  watch(on: Target, watch: number, seconds: number, onReading: (text: string) => void): Promise<void>
+  watch(on: Target, watch: number, seconds: number, page: string, onReading: (text: string) => void): Promise<void>
   stopWatch(watch: number): void
   /** The text for readDetails. A process is given as "<number>:<start>". */
   processDetails(on: Target, process: string): Promise<string>
@@ -605,10 +605,10 @@ async function tauri(): Promise<Backend> {
     },
     peek: (on, path, most, whole) => invoke('peek', { ...at(on), path, most, whole }),
     givePassword: (on, password) => invoke('give_password', { ...at(on), password }),
-    watch(on, watch, seconds, onReading) {
+    watch(on, watch, seconds, page, onReading) {
       const readings = new Channel<string>()
       readings.onmessage = onReading
-      return invoke('watch', { ...at(on), watch, seconds, readings })
+      return invoke('watch', { ...at(on), watch, seconds, page, readings })
     },
     stopWatch: (watch) => void invoke('stop_watch', { watch }),
     processDetails: (on, process) => invoke('process_details', { ...at(on), process }),

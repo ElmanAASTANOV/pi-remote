@@ -24,7 +24,7 @@ export function SystemServices() {
   const [view, setView] = useState<View>('running')
   const [words, setWords] = useState('')
   const [open, setOpen] = useState<string | null>(null)
-  useReading(readAllUnits, 10)
+  const pace = useReading('units', readAllUnits)
   const find = words.trim().toLowerCase()
   const shown = useMemo(() => (units ?? []).filter((u) =>
     (find ? `${u.name} ${u.title} ${knownFor(u.name)?.is ?? ''}`.toLowerCase().includes(find) : VIEWS.find((v) => v.id === view)!.of(u))), [units, view, find])
@@ -32,23 +32,26 @@ export function SystemServices() {
   const failed = count(VIEWS[1].of)
   const most = Math.max(1, ...shown.map((u) => u.memory ?? 0))
   return (
-    <div className="sm-page">
-      <Trouble />
-      <Hero tone={failed ? 'red' : 'slate'} icon="gear" title={!units ? 'Services of the system' : failed ? `${failed} ${failed === 1 ? 'service' : 'services'} failed` : 'The system is healthy'}
-        about={units ? `${count(VIEWS[0].of)} services run in the background. Most of them came with the system.` : 'Reading what runs in the background…'}
-        below={units && <Pulse units={units} pick={(name) => { setWords(''); setView('all'); setOpen(name); requestAnimationFrame(() => document.getElementById(`unit-${name}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })) }} />} />
-      <div className="mg-bar">
-        <div className="mg-chips" role="tablist" aria-label="Which services">
-          {VIEWS.map((v) => <button key={v.id} role="tab" aria-selected={!find && view === v.id} className={v.id === 'failed' && failed ? 'bad' : undefined} onClick={() => { setWords(''); setView(v.id) }}>{v.name}<small>{count(v.of)}</small></button>)}
+    <>
+      {pace}
+      <div className="sm-page">
+        <Trouble />
+        <Hero tone={failed ? 'red' : 'slate'} icon="gear" title={!units ? 'Services of the system' : failed ? `${failed} ${failed === 1 ? 'service' : 'services'} failed` : 'The system is healthy'}
+          about={units ? `${count(VIEWS[0].of)} services run in the background. Most of them came with the system.` : 'Reading what runs in the background…'}
+          below={units && <Pulse units={units} pick={(name) => { setWords(''); setView('all'); setOpen(name); requestAnimationFrame(() => document.getElementById(`unit-${name}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })) }} />} />
+        <div className="mg-bar">
+          <div className="mg-chips" role="tablist" aria-label="Which services">
+            {VIEWS.map((v) => <button key={v.id} role="tab" aria-selected={!find && view === v.id} className={v.id === 'failed' && failed ? 'bad' : undefined} onClick={() => { setWords(''); setView(v.id) }}>{v.name}<small>{count(v.of)}</small></button>)}
+          </div>
+          <label className="search"><Icon name="search" size={15} /><input type="search" placeholder="Search services" value={words} onChange={(e) => setWords(e.target.value)} /></label>
         </div>
-        <label className="search"><Icon name="search" size={15} /><input type="search" placeholder="Search services" value={words} onChange={(e) => setWords(e.target.value)} /></label>
+        {!units ? <Loading text="Reading the services…" /> : shown.length === 0 ? (
+          <Empty icon={view === 'failed' && !find ? 'check' : 'search'} title={find ? 'No service matches' : view === 'failed' ? 'Nothing failed' : 'Nothing here'} text={find ? 'Try another word.' : view === 'added' ? 'Services that somebody adds in /etc/systemd/system show up here.' : 'All is as it should be.'} />
+        ) : (
+          <ul className="mg-list">{shown.map((u) => <Row key={u.id} unit={u} most={most} open={open === u.name} toggle={() => setOpen(open === u.name ? null : u.name)} />)}</ul>
+        )}
       </div>
-      {!units ? <Loading text="Reading the services…" /> : shown.length === 0 ? (
-        <Empty icon={view === 'failed' && !find ? 'check' : 'search'} title={find ? 'No service matches' : view === 'failed' ? 'Nothing failed' : 'Nothing here'} text={find ? 'Try another word.' : view === 'added' ? 'Services that somebody adds in /etc/systemd/system show up here.' : 'All is as it should be.'} />
-      ) : (
-        <ul className="mg-list">{shown.map((u) => <Row key={u.id} unit={u} most={most} open={open === u.name} toggle={() => setOpen(open === u.name ? null : u.name)} />)}</ul>
-      )}
-    </div>
+    </>
   )
 }
 

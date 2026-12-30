@@ -161,7 +161,7 @@ fn the_monitor_stoker_flue_and_a_terminal_use_one_connection() {
     std::thread::scope(|scope| {
         let (b, pi, root, jobs) = (&b, &pi, &root, &jobs);
         let (monitor, stoker, flue) = (tell.clone(), tell.clone(), tell);
-        scope.spawn(move || b.ssh.watch(pi, &jobs[0], 1, |_| monitor.send(0).unwrap_or(())));
+        scope.spawn(move || b.ssh.watch(pi, &jobs[0], 1, "p", |_| monitor.send(0).unwrap_or(())));
         scope.spawn(move || b.ssh.stoker_watch(pi, &jobs[1], 1, |_| stoker.send(1).unwrap_or(())));
         scope.spawn(move || b.ssh.flue_watch(root, &jobs[2], 1, |_| flue.send(2).unwrap_or(())));
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
