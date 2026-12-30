@@ -10,7 +10,7 @@ import { guard, THINK } from './guard'
 import { useMonitor } from './monitor'
 import { balanceOf, FLUE, holderIn, moveApp, portsOf, setPorts, setSite, addressOf, type Balance, type FlueSettings } from './probe/flue'
 import { addReading, copyPorts, sameRun, APPS_FOLDER, folderOf, titleOf, type History, type Parcel, type PortUse, type Service, type ServiceConfig, type ServiceList } from './probe/services'
-import { bring, entryOf, lookAtStore, programGone } from './shop'
+import { bring, entryOf, knowApp, programGone } from './shop'
 import { ask, askForAdmin, onDevice, openApp, tell, useApp, type Upload } from './store'
 
 const TRY_AGAIN = 4000
@@ -100,7 +100,7 @@ export async function installStoker(): Promise<boolean> {
   set({ doing: 'install', problem: null })
   try {
     const { id } = here()!
-    await lookAtStore()
+    await knowApp('stoker')
     await bring('stoker')
     const stoker = await backend.stokerState(id)
     set({ stoker, doing: null })

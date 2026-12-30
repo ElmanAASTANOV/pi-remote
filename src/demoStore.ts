@@ -24,7 +24,7 @@ export function demoStore(around: Around): Pick<Backend, 'storeList' | 'storeThe
     async storeList() {
       await wait(200)
       if (query.get('store') === 'offline') throw 'Can’t reach GitHub. Look if this computer is online.'
-      return { ...(await list), problem: null }
+      return { ...(await list), problem: null, newest: true }
     },
     async storeThere() {
       await ready

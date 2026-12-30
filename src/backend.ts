@@ -454,8 +454,8 @@ export interface Backend {
   /** Stops an upload, a download or a copy. */
   stopUpload(upload: number): void
   stokerState(id: string): Promise<StokerState>
-  /** All apps there are. Asks GitHub only if `fresh`, or if nobody asked since the start. */
-  storeList(fresh: boolean): Promise<{ apps: StoreApp[]; /** Why this is the list from the last time, if so. */ problem: string | null }>
+  /** All apps there are, as known here. Asks GitHub only if `fresh`, or if nothing is known. */
+  storeList(fresh: boolean): Promise<{ apps: StoreApp[]; /** Why this is the list from the last time, if so. */ problem: string | null; /** GitHub sent it just now. */ newest: boolean }>
   /** What the device has from the Store, for probe/there.ts. */
   storeThere(id: string): Promise<string>
   /** Gets an app, or a newer version of it, onto the device. stopUpload stops it. Fails with "exists" and changes nothing if another program has one of the ports of Flue. */

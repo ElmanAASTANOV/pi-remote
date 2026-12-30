@@ -13,7 +13,7 @@ import { daysLeft } from './probe/https'
 import { copyPorts, idFor, titleOf, type Service, type ServiceConfig } from './probe/services'
 import { callStoker, configFor, goTo, installStoker, useServices, webHost } from './services'
 import { COMPUTER } from './system'
-import { bring, lookAtStore, programGone, updateOf } from './shop'
+import { bring, hold, knowApp, programGone, updateOf } from './shop'
 import { ask, askForAdmin, onDevice, tell, useApp, type Upload } from './store'
 
 const TRY_AGAIN = 4000
@@ -387,11 +387,13 @@ const step = (what: 'install' | 'remove', text: string) => set({ doing: { what, 
 export async function addFlue(http = 80, https = 443, show = true): Promise<void> {
   if (get().doing) return
   step('install', 'Looking at the device')
+  const wait = hold('flue', 'Waits for Stoker', 'stoker')
   try {
-    const { stoker } = useServices.getState()
+    // Nobody may have opened the services yet. Setting Stoker up once more would start all apps again.
+    const stoker = useServices.getState().stoker ?? (await backend.stokerState(here()!.id))
     if (!stoker?.version || !stoker.running || updateOf('stoker')) {
       step('install', stoker?.version ? 'Updating Stoker' : 'Adding Stoker')
-      if (!(await installStoker())) return set({ doing: null, problem: useServices.getState().problem ?? 'Flue needs Stoker, which could not be set up.' })
+      if (!(await installStoker())) return set({ doing: null, problem: wait.stopped ? null : (useServices.getState().problem ?? 'Flue needs Stoker, which could not be set up.') })
     }
     const before = ((await callStoker<{ services: Service[] }>({ do: 'list' })).services).filter((s) => s.forward.length > 0)
     // An app that has port 443 as a whole keeps it.
@@ -400,7 +402,8 @@ export async function addFlue(http = 80, https = 443, show = true): Promise<void
     for (const s of before) moves.push(await callStoker<ServiceConfig>({ do: 'get', name: s.name }, !s.mine))
     step('install', 'Sending Flue')
     const { id } = here()!
-    await lookAtStore()
+    await knowApp('flue')
+    if (wait.stopped) throw { kind: 'stopped', message: 'You stopped it' }
     await bring('flue', { http, https: safe, moves })
     set({ flue: await backend.flueState!(id) })
     const answers = await loadFlue(true)
@@ -431,6 +434,8 @@ export async function addFlue(http = 80, https = 443, show = true): Promise<void
         answers: [{ label: 'Cancel' }, ...(by ? [{ label: `Stop ${by.title}…`, run: () => void makeRoom(by, port, () => addFlue(http, https, show)) }] : []), ...(other ? [other] : [])],
       })
     } else if (kind !== 'stopped') set({ problem: message })
+  } finally {
+    wait.end()
   }
 }
 

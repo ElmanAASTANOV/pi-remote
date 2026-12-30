@@ -6,11 +6,11 @@ import { forgetFiles } from './appFiles'
 import { appOf, isNewer, isThere, NOTHING_THERE, titleOfApp, useThere, type Coming, type StoreApp, type There } from './apps'
 import { backend, toSshError, type StoreRequest } from './backend'
 import { forgetKept } from './box'
-import { addFlue, askToRemoveFlue, updateFlue } from './flue'
+import { addFlue, askToRemoveFlue, updateFlue, useFlue } from './flue'
 import { refused } from './guard'
 import { goToPage } from './manager'
 import { readThere } from './probe/there'
-import { askToRemoveStoker, installStoker } from './services'
+import { askToRemoveStoker, installStoker, useServices } from './services'
 import { ask, closeWindow, onDevice, openApp, openFromDock, tell, useApp } from './store'
 
 interface State {
@@ -37,12 +37,19 @@ export function lookAtStore(byHand = false): Promise<void> {
   if (!looks && !byHand && Date.now() - get().lookedAt < AGAIN) return Promise.resolve()
   return (looks ??= look(byHand).finally(() => { looks = null }))
 }
+/** Waits only if this app is not on the list yet. */
+export const knowApp = async (id: string) => { if (!entryOf(id)) await lookAtStore() }
 async function look(byHand: boolean) {
   set({ looking: true, problem: null })
   try {
     const version = get().version || (await backend.appVersion())
-    const { apps, problem } = await backend.storeList(byHand || get().lookedAt > 0)
-    set({ list: apps, problem, version, lookedAt: problem ? 0 : Date.now() })
+    let now = await backend.storeList(byHand)
+    // The one from the last time shows until a newer one is here.
+    if (!byHand && !now.newest) {
+      set({ list: now.apps, version })
+      now = await backend.storeList(true)
+    }
+    set({ list: now.apps, problem: now.problem, version, lookedAt: now.newest ? Date.now() : 0 })
   } catch (e) {
     set({ problem: toSshError(e).message })
   } finally {
@@ -115,6 +122,18 @@ let line: Promise<unknown> = Promise.resolve()
 const stops = new Map<string, () => void>()
 export const stopApp = (id: string) => (stops.get(id) ?? (() => put(id, null)))()
 
+/** Shows an app as on its way while something else has to be done first. It ends with `bring` or with `end`. */
+export function hold(id: string, says: string, first: string) {
+  const app = entryOf(id)
+  const now = { stopped: false, end: () => { if (stops.get(id) === stop) { stops.delete(id); put(id, null) } } }
+  const stop = () => { now.stopped = true; stops.get(first)?.(); now.end() }
+  if (app) {
+    stops.set(id, stop)
+    put(id, { app, state: 'waiting', part: 0, says })
+  }
+  return now
+}
+
 /** The connection may come back soon. A download that is here already is not repeated. */
 const PAUSES = [3, 10, 30, 60, 60, 60]
 const isCut = (e: unknown) => ['dropped', 'unreachable'].includes(toSshError(e).kind)
@@ -167,10 +186,12 @@ export async function getApp(id: string, quiet = false): Promise<boolean> {
   const app = entryOf(id)
   const update = versionThere(id) !== null
   try {
-    if (id === 'stoker') return await installStoker()
-    if (id === 'flue') {
-      await (update ? updateFlue() : addFlue())
-      return versionThere(id) !== null
+    if (id === 'stoker' || id === 'flue') {
+      const ok = id === 'stoker' ? await installStoker() : await (update ? updateFlue() : addFlue()).then(() => versionThere(id) !== null)
+      // Their own pages say what went wrong, and so does the Store.
+      const problem = ok ? null : (id === 'stoker' ? useServices : useFlue).getState().problem
+      if (problem) throw { kind: 'other', message: problem }
+      return ok
     }
     await bring(id, null, quiet)
     if (!quiet) tell({ text: update ? `${app!.name} is up to date (${app!.version}).` : `${app!.name} is ready.`, action: { label: 'Open', run: () => openApp(id) } })
@@ -226,7 +247,7 @@ async function tasksFromNowOn() {
     const places = JSON.parse(localStorage.getItem('appFiles') ?? '{}')
     const used = Object.keys(places).some((k) => k.startsWith(`${device.id}/`) && k.endsWith('/tasks')) || (await backend.listFolder({ id: device.id, as: null }, info.home)).entries.some((e) => e.name === 'Tasks.md')
     if (!used) return settle()
-    await lookAtStore()
+    await knowApp('tasks')
     if (here() !== device || !entryOf('tasks') || whyNot(entryOf('tasks')!)) return
     if (await getApp('tasks', true)) return settle()
     const failed = useThere.getState().coming.tasks

@@ -151,6 +151,8 @@ pub struct Shown {
     pub apps: Vec<Entry>,
     /// Why this is the list from the last time, if so.
     pub problem: Option<String>,
+    /// GitHub sent it just now.
+    pub newest: bool,
 }
 
 #[derive(Debug, Default, PartialEq, Serialize)]
@@ -300,12 +302,15 @@ impl Store {
         open_list(&fs::read_to_string(self.folder.join("catalog.json")).ok()?, &self.key).ok()
     }
 
-    /// The newest list, or the one from the last time if there is no internet. With `fresh` it asks again.
+    /// What is known here already, without a word to GitHub if there is anything. With `fresh` it asks for a newer one, and
+    /// gives the one from the last time if that fails.
     pub fn list(&self, fresh: bool) -> Result<Shown, String> {
-        if let Some(list) = self.list.lock().unwrap().as_ref().filter(|_| !fresh) {
-            return Ok(Shown { apps: list.apps.clone(), problem: None });
+        let known = self.list.lock().unwrap().clone();
+        let kept = known.or_else(|| self.kept());
+        if let Some(list) = kept.as_ref().filter(|_| !fresh) {
+            *self.list.lock().unwrap() = Some(list.clone());
+            return Ok(Shown { apps: list.apps.clone(), problem: None, newest: false });
         }
-        let kept = self.kept();
         let new = self.web.text(&format!("{}catalog.json", self.address)).and_then(|text| {
             let list = open_list(&text, &self.key)?;
             // Somebody could offer an old list, with an app that has a known hole.
@@ -320,9 +325,8 @@ impl Store {
             (Err(problem), Some(kept)) => (kept, Some(problem)),
             (Err(problem), None) => return Err(problem),
         };
-        // After a failure, the next one who asks may have more luck.
-        *self.list.lock().unwrap() = problem.is_none().then(|| list.clone());
-        Ok(Shown { apps: list.apps, problem })
+        *self.list.lock().unwrap() = Some(list.clone());
+        Ok(Shown { apps: list.apps, newest: problem.is_none(), problem })
     }
 
     fn entry(&self, id: &str) -> Result<Entry, SshError> {
