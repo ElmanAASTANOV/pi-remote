@@ -25,6 +25,8 @@
 .st-app .app-icon { width: 100%; height: 100%; } .st-sign { flex: none; display: block; filter: drop-shadow(0 6px 10px #0000003d); }
 @keyframes st-in { from { opacity: 0; transform: translateY(14px); } }
 
+.st-none { --c: #25806b; display: grid; justify-items: center; gap: 8px; padding: calc(84 * var(--px)) 20px; text-align: center; } .st-none > svg { color: var(--dim); } .st-none h3 { font-size: calc(19 * var(--px)); font-weight: 690; } .st-none p { max-width: 44ch; color: var(--dim); text-wrap: balance; } .st-none .st-get { margin-top: 8px; padding: calc(8 * var(--px)) 22px; }
+
 /* its colour, for the large place and the page of an app */
 .st-ground { position: relative; overflow: hidden; color: #fff; background: radial-gradient(56% 130% at 88% -10%, color-mix(in srgb, var(--c) 52%, #fff), transparent 72%), radial-gradient(50% 90% at 0 110%, color-mix(in srgb, var(--c) 78%, #ffb36b), transparent 70%), linear-gradient(128deg, color-mix(in srgb, var(--c) 90%, #000), color-mix(in srgb, var(--c) 48%, #0a0f14)); }
 .st-ground .st-sign { filter: drop-shadow(0 0 .7px #ffffffb0) drop-shadow(0 8px 14px #00000059); }

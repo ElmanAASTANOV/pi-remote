@@ -112,7 +112,13 @@ export function useUpdateOf(id: string): StoreApp | null {
 /** Stoker and Flue leave in their own ways. */
 export const programGone = (...ids: string[]) => useThere.setState((s) => ({ programs: Object.fromEntries(Object.entries(s.programs).filter(([id]) => !ids.includes(id))) }))
 /** Reads the list while the Store shows. */
-export const useStoreList = () => useEffect(() => { void lookAtStore() }, [])
+export const useStoreList = () => useEffect(() => {
+  // Also once the internet is back.
+  const look = () => void lookAtStore()
+  look()
+  addEventListener('online', look)
+  return () => removeEventListener('online', look)
+}, [])
 
 // ---- how they look
 

@@ -50,7 +50,8 @@ export function Store() {
         <h2>Apps for your device</h2>
         <button title="Look for new apps" aria-label="Look for new apps" disabled={looking} onClick={() => void lookAtStore(true)}>{looking ? <span className="spinner" /> : <Icon name="refresh" size={17} />}</button>
       </header>
-      {problem && <p className="st-note" role="alert"><Icon name="warning" size={16} /><span>{problem}{list && ' You see the list from the last time.'}</span></p>}
+      {problem && !list && <div className="st-none" role="alert"><Icon name="network" size={34} /><h3>The Store does not answer</h3><p>{problem}</p><button className="st-get" disabled={looking} onClick={() => void lookAtStore(true)}>{looking ? 'Looking…' : 'Try again'}</button></div>}
+      {problem && list && <p className="st-note" role="alert"><Icon name="warning" size={16} /><span>{problem} You see the list from the last time.</span></p>}
       {waiting.length > 0 && <p className="st-note new"><Icon name="download" size={16} /><span><b>{waiting.length === 1 ? '1 app has' : `${waiting.length} apps have`}</b> a newer version.</span><button onClick={() => void updateAll(waiting)}>{waiting.length === 1 ? 'Update' : 'Update all'}</button></p>}
       {!list ? !problem && <p className="st-wait"><span className="spinner" /> Looking at the Store…</p> : <>
         {first && <Star app={first} show={(e) => show(first.id, e.currentTarget.closest('.st-star')?.querySelector('.st-sign'))} />}
