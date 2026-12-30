@@ -115,6 +115,16 @@ export function Tabs<T extends string>({ label, value, options, onChange }: { la
   )
 }
 
+/** One of two or three, side by side. */
+export function Segments<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; name: string }[]; onChange: (value: T) => void }) {
+  return (
+    <div className="segments" role="radiogroup" aria-label={label} style={{ '--at': options.findIndex((o) => o.value === value), '--of': options.length } as CSSProperties}>
+      <i aria-hidden="true" />
+      {options.map((o) => <button key={o.value} type="button" role="radio" aria-checked={o.value === value} onClick={() => { buzz(6); onChange(o.value) }}>{o.name}</button>)}
+    </div>
+  )
+}
+
 /** Chips to choose one of a few. They scroll sideways when there are more than fit. */
 export function Chips<T extends string>({ label, value, options, onChange, turns = false }: { label: string; value: T; /** What lies below is another page for each of them, and comes in from their side. */ turns?: boolean; options: { value: T; name: string; icon?: IconName }[]; onChange: (value: T) => void }) {
   const here = useRef<HTMLButtonElement>(null)

@@ -1,5 +1,6 @@
 import './base.css'
 import './pages.css'
+import './files.css'
 import './settings.css'
 import './web.css'
 import './tasks.css'

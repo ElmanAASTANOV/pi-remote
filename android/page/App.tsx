@@ -8,7 +8,8 @@ import { BackupFolder, BackupPage } from './Backup'
 import { BluetoothPage } from './Bluetooth'
 import { Devices } from './Devices'
 import { EditorPage } from './Editor'
-import { FilePage, FilesHome, Folder, TrashPage } from './Files'
+import { DetailsPage, FilePage } from './FileDetails'
+import { FilesHome, Folder } from './Files'
 import { FirewallPage } from './Firewall'
 import { FindLayer } from './Find'
 import { HardwarePage } from './Hardware'
@@ -41,6 +42,7 @@ import { DiskPage, StoragePage } from './Storage'
 import { TaskFilePage, TasksPage } from './Tasks'
 import { TerminalPage } from './Terminal'
 import { TimePage, ZonesPage } from './Time'
+import { TrashPage } from './Trash'
 import { UnitPage, UnitsPage } from './Units'
 import { VpnPage } from './Vpn'
 import { AllowSheet, UpdatesPage } from './Updates'
@@ -55,6 +57,7 @@ function show(page: Page): ReactNode {
     case 'service': return <ServicePage name={page.name} />
     case 'folder': return <Folder path={page.path} as={page.as} />
     case 'file': return <FilePage {...page} />
+    case 'details': return <DetailsPage {...page} />
     case 'trash': return <TrashPage />
     case 'network': return <NetworkPage />
     case 'bluetooth': return <BluetoothPage />

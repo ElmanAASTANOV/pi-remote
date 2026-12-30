@@ -17,6 +17,8 @@ export type Page =
   | { is: 'service'; name: string }
   | { is: 'folder'; path: string; as: string | null }
   | { is: 'file'; folder: string; entry: Entry; as: string | null }
+  /** Where a file or folder lies, and who may do what with it. */
+  | { is: 'details'; folder: string; entry: Entry; as: string | null }
   | { is: 'trash' }
   | { is: 'network' } | { is: 'bluetooth' } | { is: 'vpn' } | { is: 'firewall' } | { is: 'ssh' } | { is: 'users' } | { is: 'time' } | { is: 'zones' } | { is: 'hardware' } | { is: 'https' } | { is: 'storage' }
   | { is: 'person'; name: string }
@@ -39,7 +41,7 @@ const FIRST: Partial<Record<Page['is'], AppId>> = { monitor: 'monitor', trash: '
 /** Where all others belong when you come to them from outside of any app. */
 const OWNER: Partial<Record<Page['is'], AppId>> = {
   service: 'services', 'new-service': 'services', 'service-settings': 'services', 'new-version': 'services', requests: 'services', 'task-file': 'tasks', part: 'monitor', process: 'monitor', units: 'services', unit: 'services', logs: 'services',
-  folder: 'files', file: 'files', editor: 'files', site: 'web', keys: 'web', https: 'web', job: 'schedule', cron: 'schedule',
+  folder: 'files', file: 'files', details: 'files', editor: 'files', site: 'web', keys: 'web', https: 'web', job: 'schedule', cron: 'schedule',
 }
 const firstOf = (p: Page) => (p.is === 'backup' && p.at !== undefined ? undefined : p.is === 'logs' && !p.unit ? 'logs' : FIRST[p.is])
 

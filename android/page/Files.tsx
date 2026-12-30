@@ -1,69 +1,160 @@
-/** Files of the device: one folder per page, a long press to mark, and what you do with the marked ones at the bottom. */
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { create } from 'zustand'
-import { createItem, openEntry, putBack, renameItem, saveToMac, sendItems, startUpload, trashItems, type How } from '../../src/actions'
+/** Files of the device: favourites, disks and what you opened last, then one page for each folder. */
+import { useEffect, useMemo, useRef, useState, type PointerEvent as Touch, type ReactNode } from 'react'
+import { createItem, openEntry, saveToMac, sendItems, startUpload, trashItems, type How } from '../../src/actions'
+import { arrange } from '../../src/arrange'
 import { backend, toSshError, type Entry, type SshError } from '../../src/backend'
-import { crumbs, joinPath, modeText, opensAs, parentOf, sortEntries, type SortKey } from '../../src/files'
+import { closedParts, ejectByName, mounted, openPart, useDisks } from '../../src/disks'
+import { crumbs, joinPath, opensAs, parentOf } from '../../src/files'
+import { useFilesView } from '../../src/filesView'
 import { readFolder, readTrash, useFolder, useTrash } from '../../src/folders'
-import { bytes, deviceTime } from '../../src/format'
-import { kindOf } from '../../src/kinds'
-import { canPeek, usePeek } from '../../src/preview'
-import { pinsOf, savePins, usePins } from '../../src/pins'
+import { bytes } from '../../src/format'
+import { kindOfName } from '../../src/kinds'
+import { addPins, pinName, removePin, reorder, savePins, usualPins } from '../../src/pins'
+import type { Volume } from '../../src/probe/read'
 import { fileName, tell, useApp } from '../../src/store'
-import { EntryIcon, Icon, type IconName } from '../../src/ui/icons'
-import { askToEmpty } from './careful'
-import { RightsSheet } from './Editor'
-import { cutTo, open, useBack, useNav } from './nav'
-import { Bar, copy, Empty, IconButton, NameSheet, Row, Scroll, Sheet, showActions, Spinner, usePress } from './parts'
+import { Icon, ItemIcon, type IconName } from '../../src/ui/icons'
+import { carry, drop, goInto, useCarry, type As } from './carry'
+import { duplicate, useItemMenu, usePinsHere } from './FileDetails'
+import { Gallery, Ghosts, Items, ViewSheet, type Shelf } from './FileItems'
+import { openAgain, useLately } from './lately'
+import { cutTo, open, useBack } from './nav'
+import { Badge, Bar, buzz, copy, Empty, Group, IconButton, NameSheet, Next, Row, Scroll, showActions, TextButton, type Tint } from './parts'
 
-type As = string | null
-/** Files on their way to another folder: you go there, then put them down. */
-const useCarry = create<{ load: { how: How; folder: string; names: string[]; as: As } | null }>(() => ({ load: null }))
 /** Android hands its files over one by one, which takes a while for large ones. */
 const fromPhone = (folders: boolean, path: string, as: As) =>
   void backend.chooseFiles(folders).then((paths) => (paths.length ? startUpload(paths, path, as) : undefined)).catch((e) => tell({ bad: true, text: toSshError(e).message }))
-const drop = () => useCarry.setState({ load: null })
-useApp.subscribe((now, before) => now.device !== before.device && drop())
 
-const SORTS: { value: SortKey; name: string }[] = [{ value: 'name', name: 'Name' }, { value: 'modified', name: 'Date' }, { value: 'size', name: 'Size' }, { value: 'kind', name: 'Kind' }]
-const LOOK = 'phone-files'
-interface Look { sort: SortKey; down: boolean; hidden: boolean; grid: boolean }
-const useLook = create<Look>(() => ({ sort: 'name', down: false, hidden: false, grid: false, ...JSON.parse(localStorage.getItem(LOOK) ?? '{}') }))
-useLook.subscribe((s) => localStorage.setItem(LOOK, JSON.stringify(s)))
+// ---- the first page
+
+const FolderIcon = ({ path, home }: { path: string; home: string | null }) => <span className="fav-icon"><ItemIcon name={path === home ? '~' : fileName(path)} drawing="folder" filled /></span>
 
 export function FilesHome() {
-  const home = useApp((s) => s.home)
   const as = useApp((s) => s.as)
-  if (!home) return <><Bar title="Files" /><Spinner text="Looking for your folder…" /></>
-  return <Folder path={home} as={as} />
+  const version = useApp((s) => s.filesVersion)
+  const device = useApp((s) => s.device?.id ?? '')
+  const { pins, home } = usePinsHere()
+  const [editing, setEditing] = useState(false)
+  useBack(editing, () => setEditing(false))
+  const trash = useTrash(as)
+  const lately = useLately((s) => s[device])
+  const { load } = useCarry()
+  useEffect(() => void readTrash(as).catch(() => {}), [as, version])
+  return (
+    <>
+      <Bar title="Files" note={as ? `as ${as}` : undefined} />
+      <Scroll>
+        <Group title="Favourites" action={<TextButton onClick={() => setEditing(!editing)}>{editing ? 'Done' : 'Edit'}</TextButton>}>
+          {editing ? <EditPins /> : (
+            <div className="fav-tiles">
+              {pins.map((p) => <button key={p} className="card" onClick={() => goInto(p, as)}><FolderIcon path={p} home={home} /><b>{p === home ? 'Home' : pinName(p)}</b></button>)}
+              {!pins.length && <p className="hint">Tap Edit to choose folders for this place.</p>}
+            </div>
+          )}
+        </Group>
+        <Disks as={as} />
+        {!!lately?.length && (
+          <Group title="Lately">
+            <div className="card list">{lately.slice(0, 4).map((o) => (
+              <Row key={o.path} lead={<span className="lately-icon"><ItemIcon name={fileName(o.path)} drawing={kindOfName(fileName(o.path)).drawing} /></span>} title={fileName(o.path)} note={`${pinName(parentOf(o.path))}, ${when(o.at)}`} onClick={() => void openAgain(o)} />
+            ))}</div>
+          </Group>
+        )}
+        <div className="card list after-map"><Row lead={<Badge icon="trash" tint="slate" />} title="Trash" note={!trash ? undefined : trash.length ? `${trash.length} ${trash.length === 1 ? 'item' : 'items'}` : 'Empty'} end={<Next />} onClick={() => open({ is: 'trash' })} /></div>
+      </Scroll>
+      {load && <PutDown note="Choose a folder" />}
+    </>
+  )
 }
 
-const day = (e: Entry) => {
-  const { info } = useApp.getState()
-  return info ? deviceTime(e.modified, info.clock, { day: 'numeric', month: 'short', year: 'numeric' }) : ''
+/** By the phone's clock, since it was this phone that opened it. */
+function when(at: number) {
+  const days = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / 86_400_000 + 0.5)
+  return days < 1 ? new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' }).format(at) : days === 1 ? 'yesterday' : new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(at)
 }
-const noteOf = (e: Entry) => [opensAs(e) === 'folder' ? null : bytes(e.size), day(e)].filter(Boolean).join(', ')
 
-function goInto(path: string, as: As) {
-  const { stacks, app } = useNav.getState()
-  const pages = (app === 'files' && stacks.files) || []
-  const at = pages.findIndex((p) => p.is === 'folder' && p.path === path && p.as === as)
-  if (app === 'files' && path === useApp.getState().home && as === useApp.getState().as) return cutTo(0)
-  if (at >= 0) return cutTo(at + 1)
-  open({ is: 'folder', path, as }, 'files')
+const TINTS: Partial<Record<IconName, Tint>> = { board: 'amber', usb: 'violet', storage: 'teal' }
+function Disks({ as }: { as: As }) {
+  const info = useApp((s) => s.info!)
+  const busy = useDisks((s) => s.busy)
+  const main = info.volumes.find((v) => v.mount === '/')
+  const disk = (v: Volume, name: string, icon: IconName, eject: string | null) => (
+    <div key={v.mount} className="disk-row">
+      <button className="row" onClick={() => goInto(v.mount, as)}>
+        <Badge icon={icon} tint={TINTS[icon] ?? 'teal'} />
+        <span className="disk-room"><span><b>{name}</b><small>{bytes(v.free)} free of {bytes(v.size)}</small></span><span className={v.used / v.size > 0.9 ? 'meter high' : 'meter'}><i style={{ width: `${Math.min(100, (v.used / v.size) * 100)}%` }} /></span></span>
+      </button>
+      {eject && (busy?.name === eject ? <i className="spinner" /> : <IconButton icon="eject" label={`Eject ${name}`} className="round" onClick={() => void ejectByName(eject)} />)}
+    </div>
+  )
+  return (
+    <Group title="Disks">
+      <div className="card list">
+        {main && disk(main, info.host, 'board', null)}
+        {mounted(info).map((d) => disk(d.volume, d.name, d.icon, d.eject))}
+        {closedParts(info).map((p) => (
+          <div key={p.name} className="row"><Badge icon="usb" tint="slate" /><span className="row-text"><b>{p.label || p.name}</b><small>Plugged in, but closed</small></span>
+            <button className="soft" disabled={!!busy} onClick={() => void openPart(p.name).then((path) => path && goInto(path, as))}>{busy?.name === p.name && <i className="spinner" />}Open</button></div>
+        ))}
+      </div>
+    </Group>
+  )
 }
+
+/** Take favourites away, hold the lines on the right to move one, or add what is offered below. */
+function EditPins() {
+  const device = useApp((s) => s.device!.id)
+  const { pins, own, home } = usePinsHere()
+  const [drag, setDrag] = useState<{ from: number; to: number; y: number; high: number } | null>(null)
+  const start = useRef(0)
+  const offers = [...new Set([...usualPins(home), ...(home ? ['Documents', 'Downloads', 'Pictures'].map((n) => joinPath(home, n)) : [])])].filter((p) => !pins.includes(p))
+  const grip = (from: number) => ({
+    onPointerDown: (e: Touch<HTMLElement>) => {
+      e.currentTarget.setPointerCapture(e.pointerId)
+      start.current = e.clientY
+      buzz(12)
+      setDrag({ from, to: from, y: 0, high: e.currentTarget.parentElement!.offsetHeight })
+    },
+    onPointerMove: (e: Touch) => setDrag((d) => {
+      if (!d) return d
+      const y = e.clientY - start.current
+      const to = Math.max(0, Math.min(pins.length - 1, from + Math.round(y / d.high)))
+      if (to !== d.to) buzz(5)
+      return { ...d, y, to }
+    }),
+    onPointerUp: () => { if (drag && drag.to !== drag.from) savePins(device, reorder(pins, drag.from, drag.to)); setDrag(null) },
+    onPointerCancel: () => setDrag(null),
+  })
+  const shift = (i: number) => (!drag ? 0 : i === drag.from ? drag.y : i > drag.from && i <= drag.to ? -drag.high : i < drag.from && i >= drag.to ? drag.high : 0)
+  const row = (path: string, sign: ReactNode, end?: ReactNode, i = -1) => (
+    <div key={path} className={i >= 0 && drag?.from === i ? 'pin-row held' : 'pin-row'} style={i >= 0 && shift(i) ? { transform: `translateY(${shift(i)}px)` } : undefined}>
+      {sign}<FolderIcon path={path} home={home} /><span className="row-text"><b>{path === home ? 'Home' : pinName(path)}</b><small>{path}</small></span>{end}
+    </div>
+  )
+  return (
+    <>
+      <div className={drag ? 'card list pin-list moving' : 'card list pin-list'}>
+        {pins.map((p, i) => row(p, <button className="pin-less" aria-label={`Remove ${pinName(p)}`} onClick={() => removePin(p)}><i /></button>, <span className="pin-grip" aria-hidden="true" {...grip(i)}><Icon name="list" size={20} /></span>, i))}
+      </div>
+      {offers.length > 0 && <div className="card list pin-list">{offers.map((p) => row(p, <button className="pin-more" aria-label={`Add ${pinName(p)}`} onClick={() => addPins([p])}><Icon name="plus" size={16} /></button>))}</div>}
+      <p className="hint fav-hint">Any folder can go here: open its menu and tap Add to favourites.</p>
+      {own && <TextButton onClick={() => savePins(device, null)}>Back to the usual ones</TextButton>}
+    </>
+  )
+}
+
+// ---- one folder
 
 export function Folder({ path, as }: { path: string; as: As }) {
   const folder = useFolder(as, path)
   const version = useApp((s) => s.filesVersion)
-  const user = useApp((s) => s.info?.user)
-  const home = useApp((s) => s.home)
-  const look = useLook()
+  const info = useApp((s) => s.info)
+  const look = useFilesView()
+  const { pins, home } = usePinsHere()
   const { load } = useCarry()
   const [problem, setProblem] = useState<SshError | null>(null)
   const [marked, setMarked] = useState<ReadonlySet<string> | null>(null)
   const [words, setWords] = useState<string | null>(null)
-  const [sheet, setSheet] = useState<'places' | 'file' | 'folder' | { rename: Entry } | { rights: Entry } | null>(null)
+  const [sheet, setSheet] = useState<'file' | 'folder' | 'view' | null>(null)
   useBack(marked !== null, () => setMarked(null))
   useBack(words !== null && marked === null, () => setWords(null))
 
@@ -71,39 +162,29 @@ export function Folder({ path, as }: { path: string; as: As }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `read` is new each time
   useEffect(() => void read(), [as, path, version])
 
-  const entries = useMemo(() => {
+  const clock = info?.clock
+  const groups = useMemo(() => {
     const find = words?.trim().toLowerCase()
-    const all = (folder?.entries ?? []).filter((e) => (look.hidden || !e.name.startsWith('.')) && (!find || e.name.toLowerCase().includes(find)))
-    return sortEntries(all, look.sort, look.down)
-  }, [folder, look.hidden, look.sort, look.down, words])
+    const some = (folder?.entries ?? []).filter((e) => (look.hidden || !e.name.startsWith('.')) && (!find || e.name.toLowerCase().includes(find)))
+    return some.length ? arrange(some, look.sort, look.group, look.foldersFirst, clock?.now ?? Date.now(), clock?.offsetMinutes ?? 0) : []
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- each reading brings a new clock, but no new order
+  }, [folder, look.hidden, look.sort, look.group, look.foldersFirst, words])
+  const entries = useMemo(() => groups.flatMap((g) => g.entries), [groups])
   const chosen = marked ? entries.filter((e) => marked.has(e.name)) : []
-  const names = chosen.map((e) => e.name)
+  const names = chosen.filter((e) => e.usable).map((e) => e.name)
 
-  const toggle = (e: Entry) => setMarked((old) => {
+  const toggle = (e: Entry) => { buzz(6); setMarked((old) => {
     const next = new Set(old)
     if (!next.delete(e.name)) next.add(e.name)
     return next.size ? next : null
-  })
-  const tap = (e: Entry) => {
-    if (marked) return toggle(e)
+  }) }
+  const openIt = (e: Entry) => {
     if (e.usable && opensAs(e) === 'file') return open({ is: 'file', folder: path, entry: e, as })
     openEntry(path, e, as, (to) => goInto(to, as))
   }
-  const carry = (how: How, which: string[]) => { useCarry.setState({ load: { how, folder: path, names: which, as } }); setMarked(null) }
-  const more = (e: Entry) => showActions({
-    title: e.name, note: noteOf(e), lead: <span className="sheet-icon"><EntryIcon entry={e} /></span>,
-    items: [
-      { label: 'Save to this phone', icon: 'download', run: () => void saveToMac(path, [e], as) },
-      { label: 'Copy to…', icon: 'copy', run: () => carry('copy', [e.name]) },
-      { label: 'Move to…', icon: 'folder', run: () => carry('move', [e.name]) },
-      { label: 'Rename', icon: 'edit', run: () => setSheet({ rename: e }) },
-      ...(e.kind === 'link' ? [] : [{ label: 'Rights', icon: 'lock' as const, note: modeText(e.mode), run: () => setSheet({ rights: e }) }]),
-      { label: 'Copy its path', icon: 'link', run: () => copy(joinPath(path, e.name), 'Path copied') },
-      { label: 'Mark several', icon: 'check', run: () => setMarked(new Set([e.name])) },
-      null,
-      { label: 'Move to the Trash', icon: 'trash', bad: true, run: () => void trashItems(path, [e.name], as) },
-    ],
-  })
+  const tap = (e: Entry) => (marked ? toggle(e) : openIt(e))
+  const { menu, sheet: naming } = useItemMenu(path, as, { openIt, mark: toggle, details: true })
+  const away = (how: How) => { carry(how, path, names, as); setMarked(null) }
   const add = () => showActions({
     title: 'Add here', note: path,
     items: [
@@ -113,26 +194,29 @@ export function Folder({ path, as }: { path: string; as: As }) {
       { label: 'Upload a folder', icon: 'upload', note: 'From this phone', run: () => fromPhone(true, path, as) },
     ],
   })
-  const view = () => showActions({
-    title: 'Show',
+  const isPin = pins.includes(path)
+  const user = info?.user
+  const more = () => showActions({
+    title: fileName(path) || 'Whole device', note: folder ? `${folder.entries.length} ${folder.entries.length === 1 ? 'item' : 'items'}` : undefined,
     items: [
-      { label: look.grid ? 'As a list' : 'As pictures', icon: look.grid ? 'list' : 'icons', run: () => useLook.setState({ grid: !look.grid }) },
-      { label: look.hidden ? 'Hide hidden files' : 'Show hidden files', icon: 'eye', run: () => useLook.setState({ hidden: !look.hidden }) },
       { label: 'Mark several', icon: 'check', disabled: !entries.length, run: () => setMarked(new Set()) },
+      { label: isPin ? 'Remove from favourites' : 'Add to favourites', icon: isPin ? 'close' : 'plus', run: () => (isPin ? removePin(path) : addPins([path])) },
+      { label: 'Copy its path', icon: 'link', run: () => copy(path, 'Path copied') },
       { label: 'Read again', icon: 'refresh', run: () => void read() },
-      null,
-      { label: 'Trash', icon: 'trash', run: () => open({ is: 'trash' }) },
+      ...((as ?? user) !== 'root' ? [{ label: 'Act as root here', icon: 'shield' as const, note: 'You may change everything, so take care', run: () => open({ is: 'folder', path, as: 'root' }) }] : as ? [{ label: `Act as ${user} here`, icon: 'person' as const, run: () => open({ is: 'folder', path, as: null }) }] : []),
     ],
   })
-  const here = load && !(load.folder === path && load.how === 'move') && !load.names.some((n) => path.startsWith(joinPath(load.folder, n)))
-  const title = path === home ? 'Files' : fileName(path) || 'Whole device'
+  const here = load && !(load.folder === path && load.how === 'move') && !load.names.some((n) => path === joinPath(load.folder, n) || path.startsWith(`${joinPath(load.folder, n)}/`))
+  const title = path === home ? 'Home' : pinName(path) === '/' ? 'Whole device' : pinName(path)
+  const shelf: Shelf = { path, as, groups, waiting: folder?.waiting ?? new Set(), marked, tap, long: toggle, more: menu }
+  const gallery = look.view === 'gallery' && !marked
 
   return (
     <>
       {marked ? (
         <header className="bar marking">
           <IconButton icon="close" label="Stop marking" onClick={() => setMarked(null)} />
-          <div className="bar-title"><h1>{marked.size} marked</h1></div>
+          <div className="bar-title"><h1>{marked.size} marked</h1><small>{bytes(chosen.reduce((sum, e) => sum + (opensAs(e) === 'folder' ? 0 : e.size), 0))} in files</small></div>
           <button className="text-button" onClick={() => setMarked(marked.size === entries.length ? new Set() : new Set(entries.map((e) => e.name)))}>{marked.size === entries.length ? 'None' : 'All'}</button>
         </header>
       ) : words !== null ? (
@@ -143,14 +227,15 @@ export function Folder({ path, as }: { path: string; as: As }) {
       ) : (
         <Bar title={title} note={as && as !== user ? `as ${as}` : undefined}>
           <IconButton icon="search" label="Search" onClick={() => setWords('')} />
-          <IconButton icon="dots" label="View and more" onClick={view} />
+          <IconButton icon={look.view === 'gallery' ? 'gallery' : look.view === 'icons' ? 'icons' : 'list'} label="Show it as" onClick={() => setSheet('view')} />
+          <IconButton icon="dots" label="More" onClick={more} />
         </Bar>
       )}
       <nav className="crumbs" aria-label="Where you are">
-        <button className="places-button" onClick={() => setSheet('places')} aria-label="Favourites and disks"><Icon name="tree" size={18} /> Places</button>
+        <button className="places-button" onClick={() => cutTo(0)} aria-label="Favourites and disks"><Icon name="home" size={18} /> Files</button>
         <Crumbs path={path} as={as} />
       </nav>
-      <Scroll className="files" onRefresh={read}>
+      <Scroll className={gallery ? 'files as-gallery' : 'files'} onRefresh={gallery ? undefined : read}>
         {problem && (
           <div className="problem" role="alert">
             <b>{problem.kind === 'denied' ? 'You may not look in here' : "Can't read this folder"}</b><p>{problem.message}</p>
@@ -158,64 +243,43 @@ export function Folder({ path, as }: { path: string; as: As }) {
           </div>
         )}
         {!folder && !problem && <Ghosts />}
-        {!!folder?.entries.length && <Sorter />}
         {folder && !entries.length && !problem && <Empty icon={words ? 'search' : 'folder'} title={words ? 'Nothing matches' : 'Nothing in here'} text={words ? undefined : 'Tap + to add something.'} />}
-        <ul className={look.grid ? 'entries grid' : 'entries'} role={marked ? 'listbox' : undefined} aria-multiselectable={marked ? true : undefined}>
-          {entries.map((e) => <Item key={e.name} entry={e} waits={folder!.waiting.has(e.name)} on={marked ? marked.has(e.name) : null} tap={() => tap(e)} long={() => toggle(e)} more={() => more(e)} />)}
-        </ul>
-        {folder?.more && <p className="footnote">This folder holds more than the app shows.</p>}
+        {entries.length > 0 && (gallery ? <Gallery {...shelf} /> : <Items shelf={shelf} icons={look.view === 'icons' || look.view === 'gallery'} />)}
+        {folder?.more && !gallery && <p className="footnote">This folder holds more than the app shows.</p>}
       </Scroll>
-      {!marked && !load && folder?.writable && <button className="fab" aria-label="Add here" onClick={add}><Icon name="plus" size={28} /></button>}
+      {!marked && !load && !gallery && folder?.writable && <button className="fab" aria-label="Add here" onClick={add}><Icon name="plus" size={28} /></button>}
       {marked && (
         <div className="tools" role="toolbar" aria-label="With the marked files">
-          {chosen.length === 1 && <Tool icon="dots" name="More" off={false} run={() => more(chosen[0]!)} />}
-          <Tool icon="copy" name="Copy" off={!names.length} run={() => carry('copy', names)} />
-          <Tool icon="folder" name="Move" off={!names.length} run={() => carry('move', names)} />
+          <Tool icon="copy" name="Copy" off={!names.length} run={() => away('copy')} />
+          <Tool icon="cut" name="Move" off={!names.length} run={() => away('move')} />
+          <Tool icon="newFile" name="Duplicate" off={!names.length || !folder?.writable} run={() => { duplicate(path, names, as); setMarked(null) }} />
           <Tool icon="download" name="Save" off={!names.length} run={() => { void saveToMac(path, chosen, as); setMarked(null) }} />
           <Tool icon="trash" name="Trash" off={!names.length} bad run={() => { void trashItems(path, names, as); setMarked(null) }} />
         </div>
       )}
-      {load && !marked && (
-        <div className="putdown">
-          <span><b>{load.names.length === 1 ? load.names[0] : `${load.names.length} items`}</b><small>{here ? `Put ${load.names.length === 1 ? 'it' : 'them'} into ${title}` : 'Go to another folder'}</small></span>
-          <button className="soft" onClick={drop}>Cancel</button>
-          <button className="strong" disabled={!here || !folder?.writable} onClick={() => { void sendItems(load.how, load.folder, load.names, path, load.as); drop() }}>{load.how === 'move' ? 'Move here' : 'Copy here'}</button>
-        </div>
-      )}
-      {sheet === 'places' && <Places as={as} here={path} onClose={() => setSheet(null)} />}
+      {load && !marked && <PutDown note={here ? `Put ${load.names.length === 1 ? 'it' : 'them'} into ${title}` : 'Go to another folder'} off={!here || !folder?.writable} put={() => { void sendItems(load.how, load.folder, load.names, path, load.as); drop() }} />}
+      {sheet === 'view' && <ViewSheet onClose={() => setSheet(null)} />}
       {(sheet === 'file' || sheet === 'folder') && <NameSheet title={sheet === 'file' ? 'New file' : 'New folder'} button="Create" onClose={() => setSheet(null)} check={(n) => createItem(path, sheet, n, as)} />}
-      {sheet && typeof sheet === 'object' && 'rights' in sheet && <RightsSheet entry={sheet.rights} path={joinPath(path, sheet.rights.name)} as={as} onClose={() => setSheet(null)} />}
-      {sheet && typeof sheet === 'object' && 'rename' in sheet && <NameSheet title={`Rename ${opensAs(sheet.rename) === 'folder' ? 'the folder' : 'the file'}`} start={sheet.rename.name} button="Rename" onClose={() => setSheet(null)} check={(n) => renameItem(path, sheet.rename.name, n, as)} />}
+      {naming}
     </>
+  )
+}
+
+/** Stays at the bottom while files are on their way, so you can look for the place. */
+function PutDown({ note, off = true, put }: { note: string; off?: boolean; put?: () => void }) {
+  const { load } = useCarry()
+  return load && (
+    <div className="putdown">
+      <span><b>{load.names.length === 1 ? load.names[0] : `${load.names.length} items`}</b><small>{note}</small></span>
+      <button className="soft" onClick={drop}>Cancel</button>
+      {put && <button className="strong" disabled={off} onClick={put}>{load.how === 'move' ? 'Move here' : 'Copy here'}</button>}
+    </div>
   )
 }
 
 const Tool = ({ icon, name, run, off, bad }: { icon: IconName; name: string; run: () => void; off: boolean; bad?: boolean }) => (
   <button className={bad ? 'bad' : ''} disabled={off} onClick={run}><Icon name={icon} size={24} />{name}</button>
 )
-
-function Item({ entry: e, on, waits, tap, long, more }: { entry: Entry; on: boolean | null; waits: boolean; tap: () => void; long: () => void; more: () => void }) {
-  const press = usePress(tap, long)
-  return (
-    <li className={`${on ? 'on' : ''}${waits ? ' waits' : ''}${e.name.startsWith('.') ? ' faint' : ''}`}>
-      <button className="entry" {...press} role={on === null ? undefined : 'option'} aria-selected={on ?? undefined}>
-        <span className="entry-icon">{on ? <span className="tick"><Icon name="check" size={24} /></span> : <EntryIcon entry={e} />}</span>
-        <span className="row-text"><b>{e.name}</b><small>{noteOf(e)}</small></span>
-      </button>
-      {on === null && <IconButton icon="dots" label={`More for ${e.name}`} onClick={more} />}
-    </li>
-  )
-}
-
-function Sorter() {
-  const { sort, down } = useLook()
-  return (
-    <div className="sorter">
-      <button onClick={() => showActions({ title: 'Sort by', items: SORTS.map((s) => ({ label: s.name, icon: s.value === sort ? 'check' : 'list', run: () => useLook.setState({ sort: s.value, down: s.value !== 'name' && s.value !== 'kind' }) })) })}>{SORTS.find((s) => s.value === sort)!.name}</button>
-      <button className={down ? 'turn down' : 'turn'} aria-label={down ? 'Largest or newest first. Turn around' : 'Smallest or oldest first. Turn around'} onClick={() => useLook.setState({ down: !down })}><Icon name="up" size={18} /></button>
-    </div>
-  )
-}
 
 /** The path, the folder you are in at the right end, in sight. */
 function Crumbs({ path, as }: { path: string; as: As }) {
@@ -224,101 +288,5 @@ function Crumbs({ path, as }: { path: string; as: As }) {
     <ol ref={(box) => { if (box) box.scrollLeft = box.scrollWidth }}>
       {all.map((c, i) => <li key={c.path}>{i > 1 && <i>/</i>}<button aria-current={i === all.length - 1 ? 'page' : undefined} onClick={() => i < all.length - 1 && goInto(c.path, as)}>{c.name}</button></li>)}
     </ol>
-  )
-}
-
-const Ghosts = () => <ul className="ghosts" aria-label="Reading the folder">{[62, 44, 71, 38, 55, 66].map((w) => <li key={w}><i /><span style={{ width: `${w}%` }} /></li>)}</ul>
-
-function Places({ as, here, onClose }: { as: As; here: string; onClose: () => void }) {
-  const { device, home, info } = useApp()
-  usePins()
-  const pins = pinsOf(device!.id, home)
-  const go = (path: string) => { onClose(); goInto(path, as) }
-  const isPin = pins.includes(here)
-  const row = (path: string, icon: IconName, title: string, note?: string, end?: ReactNode) => <Row key={path} lead={<span className="row-sign"><Icon name={icon} size={22} /></span>} title={title} note={note} end={end} onClick={() => go(path)} />
-  return (
-    <Sheet label="Places" onClose={onClose}>
-      <header className="sheet-head"><div><h2>Places</h2></div>
-        <button className="text-button" onClick={() => savePins(device!.id, isPin ? pins.filter((p) => p !== here) : [...pins, here])}>{isPin ? 'Remove this folder' : 'Add this folder'}</button>
-      </header>
-      <div className="actions">
-        {pins.map((p) => row(p, p === home ? 'home' : p.endsWith('/Desktop') ? 'desktop' : 'folder', p === home ? 'Home' : fileName(p) || p, p))}
-        <hr />
-        {info!.volumes.map((v) => row(v.mount, v.mount === '/' ? 'board' : 'storage', v.mount === '/' ? 'Whole device' : fileName(v.mount), `${bytes(v.free)} free of ${bytes(v.size)}`))}
-      </div>
-    </Sheet>
-  )
-}
-
-// ---- one file
-
-export function FilePage({ folder, entry, as }: { folder: string; entry: Entry; as: As }) {
-  const version = useApp((s) => s.filesVersion)
-  const [rights, setRights] = useState(false)
-  // It may have changed since, for example in the editor.
-  const e = useFolder(as, folder)?.entries.find((x) => x.name === entry.name) ?? entry
-  useEffect(() => void readFolder(as, folder).catch(() => {}), [as, folder, version])
-  const peek = usePeek(folder, e, as)
-  const path = joinPath(folder, e.name)
-  const kind = kindOf(e)
-  return (
-    <>
-      <Bar title={e.name} note={kind.name}>
-        {(peek.is === 'text' || e.size === 0) && <IconButton icon="edit" label="Edit" onClick={() => open({ is: 'editor', path, as })} />}
-        <IconButton icon="download" label="Save to this phone" onClick={() => void saveToMac(folder, [e], as)} />
-      </Bar>
-      <Scroll className="file-page">
-        {peek.is === 'picture' && <img className="shown-picture" src={peek.url} alt={e.name} />}
-        {peek.is === 'text' && <pre className="shown-text">{peek.text}{peek.more && '\n…'}</pre>}
-        {peek.is === 'loading' && <div className="shown-wait"><Spinner text="Fetching it…" /></div>}
-        {peek.is === 'failed' && <p className="problem">{peek.why}</p>}
-        {(peek.is === 'none' || !canPeek(e)) && <div className="shown-icon"><EntryIcon entry={e} /><p>The app can't show this kind of file. Save it to your phone to open it there.</p></div>}
-        <dl className="facts">
-          <div><dt>Size</dt><dd>{bytes(e.size)}</dd></div>
-          <div><dt>Changed</dt><dd>{day(e)}</dd></div>
-          <div><dt>Owner</dt><dd>{e.owner}</dd></div>
-          <div><dt>Rights</dt><dd><button className="link" onClick={() => setRights(true)}><code>{modeText(e.mode)}</code></button></dd></div>
-          <div><dt>Folder</dt><dd><button className="link" onClick={() => copy(path, 'Path copied')}>{parentOf(path)}</button></dd></div>
-        </dl>
-        {!peek.is.match(/text|loading/) && e.size < 1_000_000 && <button className="text-button" onClick={() => open({ is: 'editor', path, as })}>Open as text</button>}
-      </Scroll>
-      {rights && <RightsSheet entry={e} path={path} as={as} onClose={() => setRights(false)} />}
-    </>
-  )
-}
-
-// ---- the Trash
-
-export function TrashPage() {
-  const as = useApp((s) => s.as)
-  const version = useApp((s) => s.filesVersion)
-  const items = useTrash(as)
-  const read = () => readTrash(as).catch((e) => tell({ bad: true, text: `Can't read the Trash. ${toSshError(e).message}` }))
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- `read` is new each time
-  useEffect(() => void read(), [as, version])
-  return (
-    <>
-      <Bar title="Trash" note={items?.length ? `${items.length} ${items.length === 1 ? 'item' : 'items'}` : undefined}>
-        {!!items?.length && <button className="text-button bad" onClick={() => askToEmpty(null, items.length, as)}>Empty</button>}
-      </Bar>
-      <Scroll onRefresh={read}>
-        {!items && <Ghosts />}
-        {items?.length === 0 && <Empty icon="trash" title="The Trash is empty" />}
-        <ul className="entries">
-          {items?.map((i) => (
-            <li key={i.trashName}>
-              <button className="entry" onClick={() => showActions({ title: fileName(i.from), note: `from ${parentOf(i.from)}`, items: [
-                { label: 'Put back', icon: 'putBack', run: () => void putBack([i], as) },
-                { label: 'Delete for good', icon: 'trash', bad: true, run: () => askToEmpty([i], 1, as) },
-              ] })}>
-                <span className="row-sign"><Icon name={i.isFolder ? 'folder' : 'file'} size={24} /></span>
-                <span className="row-text"><b>{fileName(i.from)}</b><small>from {parentOf(i.from)}</small></span>
-              </button>
-              <IconButton icon="putBack" label={`Put ${fileName(i.from)} back`} onClick={() => void putBack([i], as)} />
-            </li>
-          ))}
-        </ul>
-      </Scroll>
-    </>
   )
 }
