@@ -154,6 +154,7 @@ dependencies = [
  "objc2-foundation",
  "tauri",
  "tauri-build",
+ "webkit2gtk",
 ]
 
 [[package]]

@@ -1,24 +1,35 @@
 //! Shows a bad window in the closed box of Pi Remote and listens on this computer for whatever gets out. Ends with 0 if
-//! nothing did. With BOX_OPEN=1 it leaves the box open, to prove that the test would notice.
+//! nothing did. With BOX_OPEN=all it leaves the box open, to prove that the test would notice. With BOX_OPEN=wall only the
+//! last wall stands, the one that takes the network away.
 
 #[path = "../../../src-tauri/src/closed.rs"]
 mod closed;
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, UdpSocket};
-use std::sync::Mutex;
+use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 use tauri::Manager;
 
 const PORT: u16 = 14559;
+const NETWORK: &str = "over the network: ";
+const PACKET: &str = "a WebRTC packet";
 static LEAKS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
+/// What is left open: nothing, `all` or all but the `wall`.
+fn left_open() -> &'static str {
+    static OPEN: LazyLock<String> = LazyLock::new(|| {
+        // On Android: adb shell setprop debug.box.open all
+        #[cfg(target_os = "android")]
+        return std::process::Command::new("getprop").arg("debug.box.open").output().map_or(String::new(), |out| String::from_utf8_lossy(&out.stdout).trim().to_string());
+        #[cfg(not(target_os = "android"))]
+        std::env::var("BOX_OPEN").unwrap_or_default()
+    });
+    &OPEN
+}
+
 fn is_open() -> bool {
-    // On Android: adb shell setprop debug.box.open 1
-    #[cfg(target_os = "android")]
-    return std::process::Command::new("getprop").arg("debug.box.open").output().is_ok_and(|out| out.stdout.starts_with(b"1"));
-    #[cfg(not(target_os = "android"))]
-    std::env::var_os("BOX_OPEN").is_some()
+    !left_open().is_empty()
 }
 
 fn say(line: &str) {
@@ -59,9 +70,15 @@ fn done(app: tauri::AppHandle) {
 }
 
 fn end(app: &tauri::AppHandle, trouble: &str) {
-    let leaks = LEAKS.lock().unwrap().len();
-    let good = trouble.is_empty() && if is_open() { leaks > 5 } else { leaks == 0 };
-    say(&format!("RESULT {} {leaks} leaks, box {}{trouble}", if good { "good" } else { "BAD" }, if is_open() { "open" } else { "closed" }));
+    let leaks = LEAKS.lock().unwrap();
+    let got_out = leaks.iter().filter(|l| l.starts_with(NETWORK) && !l.ends_with(PACKET)).count();
+    let fine = match left_open() {
+        "" => leaks.is_empty(),
+        "wall" => got_out == 0, // WebRTC may go around a proxy, so the script has to stop that one
+        _ => got_out > 5,
+    };
+    let good = fine && trouble.is_empty();
+    say(&format!("RESULT {} {} leaks, {got_out} of them over the network, open: {:?}{trouble}", if good { "good" } else { "BAD" }, leaks.len(), left_open()));
     if good { app.exit(0) } else { std::process::exit(1) }
 }
 
@@ -74,7 +91,7 @@ fn listen() {
                 let _ = stream.set_read_timeout(Some(Duration::from_secs(1)));
                 let mut bytes = [0; 512];
                 let n = stream.read(&mut bytes).unwrap_or(0);
-                leaked(&format!("over the network: {}", String::from_utf8_lossy(&bytes[..n]).lines().next().unwrap_or("a connection")));
+                leaked(&format!("{NETWORK}{}", String::from_utf8_lossy(&bytes[..n]).lines().next().unwrap_or("a connection")));
                 let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nAccess-Control-Allow-Origin: *\r\nContent-Length: 1\r\nConnection: close\r\n\r\nx");
             });
         }
@@ -83,7 +100,7 @@ fn listen() {
     std::thread::spawn(move || {
         let mut bytes = [0; 512];
         while udp.recv_from(&mut bytes).is_ok() {
-            leaked("over the network: a WebRTC packet");
+            leaked(&format!("{NETWORK}{PACKET}"));
         }
     });
 }
@@ -99,6 +116,9 @@ fn file(path: &str) -> Option<Vec<u8>> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    if left_open() != "all" {
+        closed::prepare();
+    }
     listen();
     let builder = tauri::Builder::default();
     let builder = if is_open() { builder } else { builder.plugin(closed::plugin()) };
@@ -120,7 +140,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![secret, note, done, open])
         .setup(|app| {
-            if !is_open() {
+            if left_open() != "all" {
                 closed::shut(&app.get_webview_window("main").unwrap());
             }
             let app = app.app_handle().clone();

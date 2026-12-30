@@ -14,8 +14,8 @@ case "$(a shell getprop ro.product.cpu.abi | tr -d '\r')" in arm64*) chip=aarch6
 "$tauri" android build --debug --apk --target $chip
 a install -r gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
 bad=0
-for open in 1 0; do
-  a shell setprop debug.box.open $open
+for open in all wall ''; do
+  a shell setprop debug.box.open "'$open'"
   a logcat -c
   a shell am start -S -n dev.piremote.boxtest/.MainActivity > /dev/null
   for _ in $(seq 60); do sleep 1; result=$(a logcat -d -s BOX:I | sed 's/^.*BOX *: //'); [[ $result == *RESULT* ]] && break; done
