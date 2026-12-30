@@ -2,7 +2,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useApp } from '../../src/store'
 import { change, useServices } from '../../src/services'
-import { useMonitor, type MonitorPage } from '../../src/monitor'
+import type { MonitorPage } from '../../src/monitor'
 import { titleOf } from '../../src/probe/services'
 import { Icon, type IconName } from '../../src/ui/icons'
 import { APPS, AppSign, isApp, type AppId } from './apps'
@@ -10,13 +10,13 @@ import { backUp } from '../../src/backup'
 import { buzz } from './buzz'
 import { useLayers } from './layers'
 import { move, moveAway, OUT, SPRING, whileMoving } from './move'
-import { endApp, open, openApp, useBack, useNav } from './nav'
+import { endApp, open, openApp, openMonitor, useBack, useNav } from './nav'
 import { arrange, isGroup, rename, split, takeOut, usePlaces, type GroupId, type Item } from './places'
 import { newTask } from './Tasks'
 import { addShell } from './Terminal'
 
 interface Entry { icon: IconName; label: string; run: () => void }
-const monitor = (icon: IconName, label: string, page: MonitorPage): Entry => ({ icon, label, run: () => { useMonitor.setState({ page, log: null }); openApp('monitor') } })
+const monitor = (icon: IconName, label: string, page: MonitorPage): Entry => ({ icon, label, run: () => openMonitor(page) })
 /** What people do most with an app, without opening it first. */
 function quickOf(app: AppId): Entry[] {
   switch (app) {

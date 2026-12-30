@@ -87,6 +87,34 @@ export function Switch({ on, label, disabled, onChange }: { on: boolean; label: 
   return <button type="button" className="switch" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => { buzz(); onChange(!on) }}><i /></button>
 }
 
+/** What lies below `row`, or on its page if that does not scroll, comes in from the side it turns to. */
+function turnPage(row: Element, way: number) {
+  const scroll = row.closest('.scroll')
+  let mine: Element = row
+  while (scroll && mine.parentElement !== scroll) mine = mine.parentElement!
+  const all = [...(scroll ?? row.closest('.page')?.querySelector('.scroll'))?.children ?? []]
+  const below = (scroll ? all.slice(all.indexOf(mine) + 1) : all).filter((e) => !e.classList.contains('refresh'))
+  void whileMoving(below.slice(0, 7).map((e) => move(e, [{ transform: `translateX(${way * 56}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], 340)))
+}
+
+/** The bar at the lower end of an app that has several sides. */
+export function Tabs<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; name: string; icon: IconName }[]; onChange: (value: T) => void }) {
+  const bar = useRef<HTMLElement>(null)
+  const at = options.findIndex((o) => o.value === value)
+  const was = useRef(at)
+  useLayoutEffect(() => {
+    const way = Math.sign(at - was.current)
+    was.current = at
+    if (way) turnPage(bar.current!, way)
+  }, [at])
+  return (
+    <nav ref={bar} className="tabs" aria-label={label} style={{ '--at': at, '--of': options.length } as CSSProperties}>
+      <i aria-hidden="true" />
+      {options.map((o) => <button key={o.value} type="button" aria-current={o.value === value ? 'page' : undefined} onClick={() => { buzz(6); onChange(o.value) }}><Icon name={o.icon} size={20} />{o.name}</button>)}
+    </nav>
+  )
+}
+
 /** Chips to choose one of a few. They scroll sideways when there are more than fit. */
 export function Chips<T extends string>({ label, value, options, onChange, turns = false }: { label: string; value: T; /** What lies below is another page for each of them, and comes in from their side. */ turns?: boolean; options: { value: T; name: string; icon?: IconName }[]; onChange: (value: T) => void }) {
   const here = useRef<HTMLButtonElement>(null)
@@ -97,12 +125,7 @@ export function Chips<T extends string>({ label, value, options, onChange, turns
     was.current = at
     const row = here.current?.parentElement
     if (!turns || !way || !row) return
-    const scroll = row.closest('.scroll')
-    let mine: Element = row
-    while (scroll && mine.parentElement !== scroll) mine = mine.parentElement!
-    const all = [...(scroll ?? row.closest('.page')?.querySelector('.scroll'))?.children ?? []]
-    const below = (scroll ? all.slice(all.indexOf(mine) + 1) : all).filter((e) => !e.classList.contains('refresh'))
-    void whileMoving(below.slice(0, 7).map((e) => move(e, [{ transform: `translateX(${way * 56}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], 340)))
+    turnPage(row, way)
   }, [at, turns])
   // Only sideways: scrollIntoView would move the page too.
   useEffect(() => {

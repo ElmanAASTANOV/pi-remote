@@ -19,7 +19,7 @@ import { askToRestart, askToShutDown, askToTurnBluetoothOff, askToTurnFirewallOf
 import { useGlance } from './glance'
 import { pulls, showQuick, useLayers } from './layers'
 import { move, OUT, whileMoving } from './move'
-import { open, openApp, useBack, type Page } from './nav'
+import { open, openApp, openMonitor, useBack, type Page } from './nav'
 import { IconButton, showActions, usePress } from './parts'
 import { chooseLook, useLook } from './theme'
 import { useNews, useUpdates } from './versions'
@@ -238,7 +238,7 @@ export function useNotices(): Note[] {
   const heat = useGlance((s) => s.now?.heat ?? null)
   const disk = useGlance((s) => s.now?.disk)
   const list = useServices((s) => s.list?.services)
-  const monitor = (page: 'cpu' | 'storage') => () => { useMonitor.setState({ page, log: null }); openApp('monitor') }
+  const monitor = (page: 'cpu' | 'storage') => () => openMonitor(page)
   const update = useNews()
   const ready = useUpdates((s) => s.step === 'ready')
   const notes: Note[] = []

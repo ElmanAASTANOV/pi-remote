@@ -7,17 +7,17 @@ import { phaseText, titleOf } from '../../src/probe/services'
 import { useServices } from '../../src/services'
 import { useApp } from '../../src/store'
 import { Icon, type IconName } from '../../src/ui/icons'
-import { useMonitor, type MonitorPage } from '../../src/monitor'
+import type { MonitorPage } from '../../src/monitor'
 import { ALL, APPS, AppSign, type AppId } from './apps'
 import { buzz } from './buzz'
 import { pulls, showFind, useLayers } from './layers'
 import { move, OUT, whileMoving } from './move'
-import { open, openApp, useBack, useNav, type Page, type Spot } from './nav'
+import { open, openApp, openMonitor, useBack, useNav, type Page, type Spot } from './nav'
 import { Badge, IconButton, Next, type Tint } from './parts'
 
 interface Found { key: string; lead: ReactNode; title: string; note: string; words?: string; run: (from: Spot) => void }
 const page = (icon: IconName, tint: Tint, title: string, note: string, to: Page, words = ''): Found => ({ key: `page:${title}`, lead: <Badge icon={icon} tint={tint} />, title, note, words, run: (from) => open(to, undefined, from) })
-const watch = (icon: IconName, tint: Tint, title: string, to: MonitorPage, words: string): Found => ({ key: `watch:${title}`, lead: <Badge icon={icon} tint={tint} />, title, note: 'In Monitor', words, run: (from) => { useMonitor.setState({ page: to, log: null }); openApp('monitor', from) } })
+const watch = (icon: IconName, tint: Tint, title: string, to: MonitorPage, words: string): Found => ({ key: `watch:${title}`, lead: <Badge icon={icon} tint={tint} />, title, note: 'In Monitor', words, run: (from) => openMonitor(to, from) })
 
 const SETTINGS = [
   page('wifi', 'blue', 'Wi-Fi and network', 'Networks in reach, addresses', { is: 'network' }, 'router dns ip password wlan'),
@@ -37,6 +37,7 @@ const SETTINGS = [
   page('log', 'teal', 'Log of the system', 'All that the device wrote down', { is: 'logs', unit: '' }, 'journal errors messages'),
   page('lock', 'green', 'Secure addresses', 'https for your apps', { is: 'https' }, 'certificate tls'),
   watch('heat', 'brick', 'Heat and processor', 'cpu', 'temperature cores cpu load fan'),
+  watch('gpu', 'violet', 'Graphics', 'gpu', 'gpu video screens hdmi 3d codec'),
   watch('memory', 'teal', 'Memory', 'memory', 'ram swap'),
   watch('list', 'teal', 'Processes', 'processes', 'programs tasks end kill'),
   watch('network', 'teal', 'Traffic', 'network', 'download upload speed'),

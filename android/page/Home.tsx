@@ -18,7 +18,7 @@ import { GroupPanel, HoldMenu } from './HomeMenus'
 import { showFind, showQuick, showRecents, useLayers } from './layers'
 import { useLook } from './theme'
 import { isMoving, move, SPRING } from './move'
-import { open, openApp } from './nav'
+import { open, openMonitor } from './nav'
 import { losesAnswers } from './phone'
 import { COLUMNS, DOCK, isGroup, PLACES, usePlaces, type Item } from './places'
 import { useList } from './Services'
@@ -140,7 +140,7 @@ function Gauge({ name, amount, unit = '%', part, high = 0.9, to }: { name: strin
     void move(wave.current, [{ transform: 'none' }, { transform: 'translateX(-50%)' }], 2600, 'cubic-bezier(.2, .5, .5, 1)')
   }, [full])
   return (
-    <button className={bad ? 'cup high' : 'cup'} style={{ '--part': full } as CSSProperties} aria-label={`${name}: ${off || shown === null ? 'no reading' : shown + unit}${bad ? ', high' : ''}. Show more`} onClick={() => { buzz(8); useMonitor.setState({ page: to, log: null }); openApp('monitor') }}>
+    <button className={bad ? 'cup high' : 'cup'} style={{ '--part': full } as CSSProperties} aria-label={`${name}: ${off || shown === null ? 'no reading' : shown + unit}${bad ? ', high' : ''}. Show more`} onClick={() => { buzz(8); openMonitor(to) }}>
       <span className="drop"><i className="water"><svg ref={wave} viewBox="0 0 200 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 7q25-9 50 0t50 0 50 0 50 0V100H0z" /></svg></i>
         {shown === null ? <b>–</b> : <b className="rolls" style={{ '--n': shown } as CSSProperties}><small>{unit}</small></b>}</span>
       {name}
