@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { takers } from '../drag'
 import { bytes, percent, rate } from '../format'
-import { addressesOf, hasFlue, knowsFlue, loadFlue, useFlue, useKnown } from '../flue'
+import { addressesOf, knowsFlue, loadFlue, useFlue, useKnown } from '../flue'
 import { FLUE } from '../probe/flue'
 import { copyPorts, shortSpan, titleOf, USES, type Sample, type Service, type Use } from '../probe/services'
 import { chooseFiles, goTo, installStoker, leaveServices, openServices, openUrl, takeFiles, useServices, webAddress } from '../services'
@@ -146,7 +146,7 @@ function Dashboard() {
   const trouble = services.filter((s) => s.phase === 'failed' || (s.phase === 'waiting' && s.retry_in_s !== null)).length
   const use = USES.find((u) => u.name === order)
   const shown = use ? services.toSorted((a, b) => (now(b) ? (use.of(now(b)!) ?? 0) : -1) - (now(a) ? (use.of(now(a)!) ?? 0) : -1)) : services.toSorted((a, b) => titleOf(a).localeCompare(titleOf(b)))
-  const more = [{ label: 'Show the settings files of Stoker', run: () => openApp('files', true, '/etc/stoker/services', 'root') }, null, ...(hasFlue() ? [{ label: 'Show Flue in the Store', run: () => showInStore('flue') }] : []), { label: 'Show Stoker in the Store', run: () => showInStore('stoker') }]
+  const more = [{ label: 'Show the settings files of Stoker', run: () => openApp('files', true, '/etc/stoker/services', 'root') }, null, { label: 'Show Stoker in the Store', run: () => showInStore('stoker') }]
   const memory = sum((s) => s.memory)
 
   return (
