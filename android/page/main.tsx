@@ -1,7 +1,10 @@
 import './base.css'
 import './pages.css'
+import './files.css'
 import './settings.css'
 import './web.css'
+import './tasks.css'
+import './monitor.css'
 import '../../src/living.css'
 import '../../src/volcano.css'
 import '../../src/harbour.css'
@@ -11,6 +14,8 @@ import './home.css'
 import { createRoot } from 'react-dom/client'
 import { backend } from '../../src/backend'
 import { watchBackups } from '../../src/backup'
+import { useCovered } from '../../src/living'
+import { useMonitor } from '../../src/monitor'
 import { restInBackground } from '../../src/rest'
 import { isActive, loadDevices, openDevice, refresh, useApp } from '../../src/store'
 import { Safe } from '../../src/ui/Safe'
@@ -20,9 +25,14 @@ import { App } from './App'
 import { watchBackGesture } from './nav'
 import { awake, keepClearOfBars } from './phone'
 import { watchLook } from './theme'
+import { startUpdates, useUpdates } from './versions'
+import { wallMoves } from './Wall'
 
 keepClearOfBars()
 watchLook()
+useCovered.setState({ rests: !wallMoves() })
+// A phone has less to give than a computer, and a small Pi too. The user can choose any other time.
+if (!localStorage.getItem('monitor-every')) useMonitor.setState({ every: 5 })
 useWallpaper.setState({ id: 'volcano' }) // until somebody chooses another one
 createRoot(document.getElementById('root')!).render(<Safe><App /></Safe>)
 
@@ -35,11 +45,13 @@ document.addEventListener('visibilitychange', () => {
 restInBackground()
 watchBackups()
 // Android stops an app soon after the screen goes dark. A transfer would stop with it, and the device would take a VPN back, since nobody says that it still answers.
-const working = () => useApp.getState().uploads.some(isActive) || useVpn.getState().busy !== null
+const working = () => useApp.getState().uploads.some(isActive) || useVpn.getState().busy !== null || useUpdates.getState().step === 'loading'
 let lit = false
 const light = () => { if (working() !== lit) awake((lit = !lit)) }
 useApp.subscribe(light)
 useVpn.subscribe(light)
+useUpdates.subscribe(light)
+void startUpdates()
 void loadWallpaper()
 void watchBackGesture()
 void loadDevices().then(async () => {

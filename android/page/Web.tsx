@@ -140,6 +140,8 @@ function Open({ f }: { f: FlueSettings }) {
         <section className="flue-hero">
           <header><span><FlueSign size={26} /></span><div><h2>{count ? <><b key={count}>{count}</b> {count === 1 ? 'address is' : 'addresses are'} online</> : 'Ready for the first address'}</h2><p>{all.length ? `${paceText(all.at(-1)!)}${all.at(-1) ? '' : ' requests'} right now` : 'Counting the visitors…'}</p></div></header>
           <span className="flue-spark" aria-hidden="true">{all.length > 1 && <Spark values={all} max={Math.max(1, ...all) * 1.15} width={320} height={44} />}</span>
+          {!!total?.requests && <div className="flue-total"><p><b>{total.requests.toLocaleString('en')}</b><span>{total.requests === 1 ? 'request' : 'requests'} in {shortSpan(status!.uptime_s)}</span><small>{percent((total.cached / total.requests) * 100)} answered from memory</small></p>
+            <svg viewBox="0 0 104 104" aria-hidden="true"><circle cx="52" cy="52" r="42" /><circle className="part" cx="52" cy="52" r="42" pathLength="100" strokeDasharray={`${(total.cached / total.requests) * 100} 100`} /></svg></div>}
           <dl>
             <div><dt>Connections</dt><dd>{status?.connections ?? '…'}</dd></div>
             <div className={total?.errors ? 'bad' : ''}><dt>Errors</dt><dd>{total ? total.errors.toLocaleString() : '…'}</dd></div>

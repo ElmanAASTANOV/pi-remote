@@ -17,6 +17,7 @@ import { showFind } from './layers'
 import { open, type Page } from './nav'
 import { Badge, Bar, IconButton, Next, Row, Scroll, type Tint } from './parts'
 import { useLook } from './theme'
+import { useNews, useUpdates } from './versions'
 
 type Item = [IconName, Tint, title: string, note: string, Page]
 
@@ -29,6 +30,8 @@ export function SettingsHome() {
   const picture = useWallpaper((s) => s.id)
   const { look, dark } = useLook()
   const me = useMe()
+  const newer = useNews()
+  const version = useUpdates((s) => s.version)
   const disk = info.volumes.find((v) => v.mount === '/') ?? info.volumes[0]
   const used = bluetooth?.devices.filter((d) => d.connected).length ?? 0
   const address = info.network?.cards.find((c) => c.up && c.ipv4.length && c.kind !== 'other')?.ipv4[0]?.replace(/\/.*/, '')
@@ -51,6 +54,7 @@ export function SettingsHome() {
     [
       ['picture', 'violet', 'Wallpaper', [...LIVING, ...BUILT_IN].find((w) => w.id === picture)?.name ?? 'Your picture', { is: 'wallpaper' }],
       ['halfMoon', 'slate', 'Look and safety', `${look === 'auto' ? 'As the phone' : dark ? 'Dark' : 'Light'}, and your fingerprint`, { is: 'look' }],
+      ['download', 'green', 'App updates', newer ? `${newer.version} is out` : version ? `You have ${version}` : 'New versions of Pi Remote', { is: 'updates' }],
     ],
   ]
   return (
@@ -58,7 +62,7 @@ export function SettingsHome() {
       <Bar title="Settings"><IconButton icon="search" label="Search" className="round" onClick={() => showFind(true)} /></Bar>
       <Scroll>
         <div className="stack">
-          <div className="card device-card"><div><BoardView model={info.model} /></div><p><b>{info.host}</b><small>{info.model?.replace(/ Rev [\d.]+$/, '') ?? info.os}</small><small>{address}</small></p></div>
+          <button className="card device-card" onClick={() => open({ is: 'about' })}><div><BoardView model={info.model} /></div><p><b>{info.host}</b><small>{info.model?.replace(/ Rev [\d.]+$/, '') ?? info.os}</small><small>{address}</small></p><Next /></button>
           <button className="card me" onClick={() => open({ is: 'users' })}><Avatar name={me.name} about={me.about} size={52} /><span className="row-text"><b>{me.about || me.name}</b><small>{me.name}@{info.host}, {me.role.toLowerCase()}</small></span><Next /></button>
           {groups.map((g, i) => <div key={i} className="card list">{g.map(([icon, tint, title, note, to]) => <Row key={title} lead={<Badge icon={icon} tint={tint} />} title={title} note={note} end={<Next />} onClick={() => open(to)} />)}</div>)}
           <div className="card list">

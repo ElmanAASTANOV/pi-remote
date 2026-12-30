@@ -48,6 +48,7 @@ pub mod login;
 pub mod phone;
 pub mod ssh;
 pub mod system;
+pub mod update;
 
 use std::fs;
 use std::io::Write;
@@ -96,6 +97,7 @@ pub fn run() {
             commands::stop_upload, commands::screen_started, commands::look, commands::set_look, commands::save_wallpaper, commands::load_wallpaper,
             commands::app_version, commands::choose_files, commands::choose_folder, commands::open_web, commands::pasted, commands::report, commands::bars,
             commands::ground, commands::awake, commands::owner, commands::save_text, commands::set_unsaved,
+            update::newest_version, update::update_facts, update::fetch_version, update::place_version, update::allow_installs,
         ])
         .run(tauri::generate_context!())
         .expect("the app could not start");

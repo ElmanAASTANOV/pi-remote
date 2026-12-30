@@ -9,7 +9,7 @@ import { tell } from '../../src/store'
 import { APPS, isApp, type AppId } from './apps'
 import { buzz } from './buzz'
 import { pulls, showFind, showQuick, useLayers } from './layers'
-import { move, SPRING } from './move'
+import { move, SPRING, underFinger } from './move'
 import { openApp } from './nav'
 import { arrange, isGroup, itemAt, join, MOST_GROUPS, moveTo, takeOut, usePlaces, type Item } from './places'
 
@@ -111,6 +111,7 @@ export function useHomeTouch(ref: RefObject<HTMLElement | null>, active: boolean
 
     on('pointerdown', (e) => {
       if (e.button || finger) return
+      underFinger()
       used = false
       const t = e.target as Element
       const item = t.closest<HTMLElement>('.app')
@@ -129,6 +130,7 @@ export function useHomeTouch(ref: RefObject<HTMLElement | null>, active: boolean
     })
     on('pointermove', (e) => {
       if (!finger || e.pointerId !== finger.id || finger.kind === 'no') return
+      underFinger()
       const [dx, dy] = [e.clientX - finger.x, e.clientY - finger.y]
       if (!finger.kind) {
         if (Math.hypot(dx, dy) < 10) return

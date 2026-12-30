@@ -4,6 +4,8 @@ import { create } from 'zustand'
 import type { Entry } from '../../src/backend'
 import { newApp, useFlue } from '../../src/flue'
 import { goToPage, useManager } from '../../src/manager'
+import { useMonitor, type MonitorPage } from '../../src/monitor'
+import type { Job } from '../../src/probe/read'
 import { useServices } from '../../src/services'
 import { useApp, type SettingsPage } from '../../src/store'
 import type { AppId } from './apps'
@@ -11,9 +13,13 @@ import { openWindows } from './windows'
 
 export type Page =
   | { is: 'monitor' }
+  /** One part of the device in Monitor, and one process. */
+  | { is: 'part'; part: 'cpu' | 'gpu' | 'memory' | 'storage' } | { is: 'process'; pid: number; start: number }
   | { is: 'service'; name: string }
   | { is: 'folder'; path: string; as: string | null }
   | { is: 'file'; folder: string; entry: Entry; as: string | null }
+  /** Where a file or folder lies, and who may do what with it. */
+  | { is: 'details'; folder: string; entry: Entry; as: string | null }
   | { is: 'trash' }
   | { is: 'network' } | { is: 'bluetooth' } | { is: 'vpn' } | { is: 'firewall' } | { is: 'ssh' } | { is: 'users' } | { is: 'time' } | { is: 'zones' } | { is: 'hardware' } | { is: 'https' } | { is: 'storage' }
   | { is: 'person'; name: string }
@@ -23,7 +29,7 @@ export type Page =
   /** The addresses Flue leads visitors by, the form for one of them, and keys for programs. */
   | { is: 'requests'; name: string }
   | { is: 'web' } | { is: 'site' } | { is: 'keys' }
-  | { is: 'units' } | { is: 'jobs' } | { is: 'cron' } | { is: 'look' } | { is: 'wallpaper' } | { is: 'new-service' }
+  | { is: 'names' } | { is: 'units' } | { is: 'jobs' } | { is: 'cron'; /** Changes this one instead of adding one. */ line?: Job } | { is: 'look' } | { is: 'about' } | { is: 'wallpaper' } | { is: 'updates' } | { is: 'new-service' } | { is: 'task-file' }
   | { is: 'unit'; name: string }
   | { is: 'logs'; unit: string }
   | { is: 'job'; kind: 'job' | 'startup'; id: string | null }
@@ -32,13 +38,13 @@ export type Page =
   | { is: 'editor'; path: string; as: string | null }
 
 /** These are the first pages of apps of their own. */
-const FIRST: Partial<Record<Page['is'], AppId>> = { monitor: 'monitor', trash: 'trash', backup: 'backup', web: 'web', jobs: 'schedule' }
+const FIRST: Partial<Record<Page['is'], AppId>> = { monitor: 'monitor', trash: 'trash', backup: 'backup', web: 'web', jobs: 'schedule', names: 'names' }
 /** Where all others belong when you come to them from outside of any app. */
 const OWNER: Partial<Record<Page['is'], AppId>> = {
-  service: 'services', 'new-service': 'services', 'service-settings': 'services', 'new-version': 'services', requests: 'services', units: 'services', unit: 'services', logs: 'services',
-  folder: 'files', file: 'files', editor: 'files', site: 'web', keys: 'web', https: 'web', job: 'schedule', cron: 'schedule',
+  service: 'services', 'new-service': 'services', 'service-settings': 'services', 'new-version': 'services', requests: 'services', 'task-file': 'tasks', part: 'monitor', process: 'monitor', units: 'services', unit: 'services', logs: 'services',
+  folder: 'files', file: 'files', details: 'files', editor: 'files', site: 'web', keys: 'web', https: 'web', job: 'schedule', cron: 'schedule',
 }
-const firstOf = (p: Page) => (p.is === 'backup' && p.at !== undefined ? undefined : FIRST[p.is])
+const firstOf = (p: Page) => (p.is === 'backup' && p.at !== undefined ? undefined : p.is === 'logs' && !p.unit ? 'logs' : FIRST[p.is])
 
 /** Where something is on the screen, for a page that grows out of it. */
 export interface Spot { x: number; y: number; w: number; h: number }
@@ -77,8 +83,17 @@ const cameFrom = (app: AppId, had: number): Nav['via'] => {
   return from && from !== app ? { ...others, [app]: { from, had } } : others
 }
 
+/** Moves something at once, and does the rest a moment later. The page sets it, see launch.ts. */
+let ahead: (way: Way, app: AppId | null, from: Spot | undefined, go: () => void) => void = (_way, _app, _from, go) => go()
+export const startWith = (run: typeof ahead) => { ahead = run }
+
 /** Shows an app as it was left. `from` is the place it grows out of, without one that is its sign on the home screen. */
 export function openApp(app: AppId, from?: Spot, way?: Way) {
+  if (get().app === app) return
+  if (way === 'cut') return showApp(app, from, way)
+  ahead(way ?? (get().app ? 'switch' : 'open'), app, from, () => showApp(app, from, way))
+}
+function showApp(app: AppId, from?: Spot, way?: Way) {
   const { app: now, order } = get()
   if (now === app) return
   set({ app, order: [app, ...order.filter((a) => a !== app)], gone: null, via: cameFrom(app, -1), step: step(way ?? (now ? 'switch' : 'open'), from) })
@@ -86,7 +101,7 @@ export function openApp(app: AppId, from?: Spot, way?: Way) {
 
 /** Shows a page: in the app you are in, or else in the one it belongs to. */
 export function open(page: Page, to?: AppId, from?: Spot) {
-  const { app: now, order, stacks } = get()
+  const { app: now, stacks } = get()
   const first = to ? undefined : firstOf(page)
   if (first) {
     const pages = stackOf(first)
@@ -94,6 +109,10 @@ export function open(page: Page, to?: AppId, from?: Spot) {
     return openApp(first, from)
   }
   const app = to ?? now ?? OWNER[page.is] ?? 'settings'
+  ahead(app === now ? 'in' : now ? 'switch' : 'open', app, from, () => showPage(app, page, from))
+}
+function showPage(app: AppId, page: Page, from?: Spot) {
+  const { app: now, order, stacks } = get()
   const pages = stackOf(app)
   const at = app === now ? -1 : pages.findIndex((p) => same(p, page))
   set({
@@ -103,7 +122,10 @@ export function open(page: Page, to?: AppId, from?: Spot) {
 }
 
 export function goHome(way: Way = 'home') {
-  if (get().app) set({ app: null, gone: null, via: {}, step: step(way) })
+  const { app } = get()
+  const go = () => { if (get().app) set({ app: null, gone: null, via: {}, step: step(way) }) }
+  if (!app || way === 'cut') go()
+  else ahead(way, app, undefined, go)
 }
 
 /** Ends an app, as a swipe in the view of all open ones does. */
@@ -129,7 +151,7 @@ const without = (via: Nav['via'], app: AppId) => { const { [app]: _, ...others }
 export const forgetGone = () => { if (get().gone) set({ gone: null }) }
 
 /** Takes the page you see away, whatever asks before the back gesture. */
-export const leavePage = () => cutTo(stackOf(get().app!).length - 1)
+export const leavePage = () => { const { app } = get(); if (app) cutTo(stackOf(app).length - 1) }
 
 /** Takes all pages of one kind away, wherever they lie. */
 export function drop(is: Page['is']) {
@@ -138,6 +160,16 @@ export function drop(is: Page['is']) {
   if (top && top.is === is) leavePage()
   if (!Object.values(get().stacks).some((pages) => pages.some((p) => p.is === is))) return
   set((s) => ({ stacks: Object.fromEntries(Object.entries(s.stacks).map(([a, pages]) => [a, pages.filter((p) => p.is !== is)])) }))
+}
+
+export type MonitorTab = 'overview' | 'processes' | 'network'
+export const useMonitorTab = create<{ tab: MonitorTab }>(() => ({ tab: 'overview' }))
+/** A page of Monitor, from anywhere in the app. */
+export function openMonitor(page: MonitorPage, from?: Spot) {
+  if (page === 'cpu' || page === 'gpu' || page === 'memory' || page === 'storage') return open({ is: 'part', part: page }, get().app === 'monitor' ? undefined : 'monitor', from)
+  useMonitorTab.setState({ tab: page })
+  if (get().app === 'monitor') cutTo(0)
+  else open({ is: 'monitor' }, undefined, from)
 }
 
 /** The form for a new app, as it was left if it is open already. */
@@ -189,10 +221,10 @@ export function back() {
   const top = layers.at(-1)
   const { app } = get()
   if (top) top.close()
-  else if (app && stackOf(app).length) leavePage()
+  else if (app && stackOf(app).length) ahead('out', app, undefined, leavePage)
   else if (app && get().via[app]) {
     const { from } = get().via[app]!
-    set((s) => ({ app: from, gone: null, via: without(s.via, app), order: [from, ...s.order.filter((a) => a !== from)], step: step('out') }))
+    ahead('out', app, undefined, () => set((s) => ({ app: from, gone: null, via: without(s.via, app), order: [from, ...s.order.filter((a) => a !== from)], step: step('out') })))
   } else goHome()
 }
 
@@ -236,7 +268,7 @@ openWindows((app, path, as) => {
   if (app === 'services') place.at === 'service' ? open({ is: 'service', name: place.name }, 'services') : openApp('services')
   if (app === 'settings') open(SETTINGS[useApp.getState().settingsPage] ?? { is: 'look' }, 'settings')
   if (app === 'editor' && path) open({ is: 'editor', path, as })
-  if (app === 'monitor') open({ is: 'monitor' })
+  if (app === 'monitor') openMonitor(useMonitor.getState().page)
   if (app === 'terminal') openApp('terminal')
   if (app === 'files' && path) open({ is: 'folder', path, as }, 'files')
 })

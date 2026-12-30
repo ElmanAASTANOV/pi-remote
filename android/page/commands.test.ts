@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import { expect, test } from 'vitest'
 
 const read = (file: string) => readFileSync(resolve(import.meta.dirname, '..', file), 'utf8')
-/** A phone has no Finder, no windows to drag out of, no way to quit, and gets new versions another way. A new certificate only its own settings can trust. */
+/** A phone has no Finder, no windows to drag out of, no way to quit, and gets new versions another way, see versions.ts. A new certificate only its own settings can trust. */
 const NOT_HERE = ['auto_open', 'drag_out', 'dragged_out', 'home_trust', 'install_update', 'look_for_update', 'quit', 'restart_app', 'set_home_trust', 'show_in_finder']
 
 test('knows every command of the shared page', () => {

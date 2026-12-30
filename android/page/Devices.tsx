@@ -9,12 +9,18 @@ import { Picture } from '../../src/ui/Picture'
 import { useBack } from './nav'
 import { buzz, Field, IconButton, PasswordField, Scroll, Spinner, Switch } from './parts'
 import { losesAnswers, stopMarks } from './phone'
+import { UpdatesPage } from './Updates'
+import { useNews, useUpdates } from './versions'
 
 export function Devices() {
   const { devices, listError, device: opening, reading, error, hostKey, login } = useApp()
   const wallpaper = useWallpaper((s) => s.id)
   const [form, setForm] = useState<Device | 'new' | null>(null)
   const problem = error && !hostKey && !login && !reading && opening ? explain(error, opening) : null
+  const news = useNews()
+  const version = useUpdates((s) => s.version)
+  const [updates, setUpdates] = useState(false)
+  if (updates) return <main className="page"><UpdatesPage onClose={() => setUpdates(false)} /></main>
   if (form) return <DeviceForm device={form === 'new' ? null : form} onDone={() => setForm(null)} />
   return (
     <main className="devices-page">
@@ -50,6 +56,7 @@ export function Devices() {
             })}
           </ul>
           {!devices && <Spinner text="Reading your devices…" />}
+          {version && <button className="text-button version-line" onClick={() => setUpdates(true)}>Pi Remote {version}{news && `, ${news.version} is out`}</button>}
         </div>
       </Scroll>
       <footer className="thumb"><button className="strong wide" disabled={reading} onClick={() => setForm('new')}><Icon name="plus" size={22} /> Add a device</button></footer>

@@ -63,8 +63,14 @@ export const covers = (windows: Pick<Win, 'minimized' | 'zoomed' | 'half'>[]) =>
   return shown.some((w) => w.zoomed) || (shown.some((w) => w.half === 'left') && shown.some((w) => w.half === 'right'))
 }
 
-/** `covered` while something else than a window lies over the picture, as an app does on a phone. `still` while it shall stand still for a moment. */
-export const useCovered = create<{ covered: boolean; still: boolean }>(() => ({ covered: false, still: false }))
+/**
+ * `covered` while something else than a window lies over the picture, as an app does on a phone. `still` while it shall stand
+ * still for a moment, and `rests` while it shall not move at all, nor ask the device for anything.
+ */
+export const useCovered = create<{ covered: boolean; still: boolean; rests: boolean }>(() => ({ covered: false, still: false, rests: false }))
+
+/** What a picture that rests shows, for an app that knows it already. It asks the device for nothing. */
+export const useSeen = create<{ seen: { levels: Levels; degrees: number | null } | null }>(() => ({ seen: null }))
 
 // ---- what the device says
 
@@ -126,12 +132,21 @@ export type Paces = Record<string, { rate: (l: Levels, of: number) => number; hi
 function mover(svg: SVGSVGElement, paces: Paces, start = CALM) {
   const now = { ...start }
   let to = start
-  const show = () => (Object.keys(now) as (keyof Levels)[]).forEach((k) => svg.style.setProperty(`--${k}`, now[k].toFixed(3)))
+  // Each change of a level makes the browser look at the whole drawing again, so only one that somebody can see gets there.
+  const drawn = {} as Levels
+  const draw = (k: keyof Levels) => { drawn[k] = now[k]; svg.style.setProperty(`--${k}`, now[k].toFixed(3)) }
+  const show = () => { (Object.keys(now) as (keyof Levels)[]).forEach(draw); for (const one of all) see(one) }
   const all = svg.getAnimations({ subtree: true }).flatMap((a) => {
     const pace = paces[(a as CSSAnimation).animationName]
     const of = ((a.effect as KeyframeEffect).target!.closest('[data-of]') as SVGElement | null)?.dataset.of as keyof Levels | undefined
-    return pace ? [{ a, pace, of, time: 0 }] : []
+    return pace ? [{ a, pace, of, time: 0, gone: false }] : []
   })
+  /** Tells if somebody can see it. What nobody sees costs nothing to draw either. */
+  const see = (one: (typeof all)[number]) => {
+    const gone = one.pace.hidden?.(now, one.of ? now[one.of] : 0) ?? false
+    if (gone !== one.gone) ((one.a.effect as KeyframeEffect).target as SVGElement).style.visibility = (one.gone = gone) ? 'hidden' : ''
+    return !gone
+  }
   let timer: ReturnType<typeof setTimeout> | undefined
   let last = 0
   const next = () => {
@@ -146,14 +161,12 @@ function mover(svg: SVGSVGElement, paces: Paces, start = CALM) {
     for (const k of Object.keys(now) as (keyof Levels)[]) {
       // Lava takes 8 seconds to run down, and 25 to cool. So do waves and the alarm.
       const change = k === 'lava' ? Math.max(-passed / 25_000, Math.min(passed / 8000, to.lava - now.lava)) : (to[k] - now[k]) * soon
-      if (Math.abs(to[k] - now[k]) < 0.0005) continue
-      now[k] += change
-      svg.style.setProperty(`--${k}`, now[k].toFixed(3))
+      if (Math.abs(to[k] - now[k]) < 0.004) now[k] = to[k]
+      else now[k] += change
+      if (Math.abs(now[k] - drawn[k]) > 0.012 || (now[k] === to[k] && drawn[k] !== to[k] && Math.abs(to[k] - drawn[k]) > 0.004)) draw(k)
     }
     for (const one of all) {
-      const of = one.of ? now[one.of] : 0
-      if (one.pace.hidden?.(now, of)) continue
-      one.a.currentTime = one.time += passed * one.pace.rate(now, of)
+      if (see(one)) one.a.currentTime = one.time += passed * one.pace.rate(now, one.of ? now[one.of] : 0)
     }
   }
   show()
@@ -199,12 +212,18 @@ export function bringToLife(svg: SVGSVGElement, paces: Paces, onDegrees?: OnDegr
     onDegrees?.(svg, now.samples.at(-1)!.temperature)
   }
   const end = () => { stop?.(); stop = following = null; ending = undefined }
+  let shown: ReturnType<typeof useSeen.getState>['seen'] = null
+  const look = () => {
+    const seen = useCovered.getState().rests && device ? useSeen.getState().seen : null
+    if (seen && seen !== shown) { moves.aim(seen.levels, true); onDegrees?.(svg, seen.degrees) }
+    shown = seen
+  }
   const check = () => {
     const app = useApp.getState()
     const monitor = useMonitor.getState()
     const here = app.info && app.live && !app.away ? (app.device?.id ?? null) : null
-    const { covered, still } = useCovered.getState()
-    const open = !document.hidden && !isResting() && !covers(app.windows)
+    const { covered, still, rests } = useCovered.getState()
+    const open = !rests && !document.hidden && !isResting() && !covers(app.windows)
     svg.classList.toggle('gone', !here)
     if (device !== here) { aim(CALM); onDegrees?.(svg, null) }
     device = here
@@ -219,10 +238,11 @@ export function bringToLife(svg: SVGSVGElement, paces: Paces, onDegrees?: OnDegr
     }
     if (covered && following) ending ??= setTimeout(end, SOON)
     else { clearTimeout(ending); ending = undefined }
-    if (here && monitor.live && monitor.now) hear(monitor.now)
+    if (here && !rests && monitor.live && monitor.now) hear(monitor.now)
+    look()
   }
   check()
-  const ends = [useApp.subscribe(check), useMonitor.subscribe(check), useCovered.subscribe(check)]
+  const ends = [useApp.subscribe(check), useMonitor.subscribe(check), useCovered.subscribe(check), useSeen.subscribe(look)]
   const listen = (on: EventTarget, name: string) => { on.addEventListener(name, check); ends.push(() => on.removeEventListener(name, check)) }
   listen(document, 'visibilitychange'); listen(window, 'focus'); listen(window, 'blur'); listen(calm, 'change')
   return () => {

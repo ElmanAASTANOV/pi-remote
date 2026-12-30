@@ -31,8 +31,14 @@ pnpm install && cd android && pnpm install
 - `page/nav.ts` knows where you are. Each app has its own pages one over the other, and `page/App.tsx` moves them. `page/apps.tsx` lists the apps, and `page/places.ts` keeps where they lie on the home screen and in which group.
 - `page/touch.ts` follows the finger on the home screen. Nothing of ours starts at the rim of the screen, which belongs to Android: its own panel at the top, Back at the sides, its home screen at the bottom.
 - `page/move.ts` moves things. The styles always say where something ends up, so nothing gets stuck half way. The moving wallpapers rest meanwhile, and as long as something covers them.
+- `page/launch.ts` starts each change of page at once with an empty card, on which the page appears once it is ready.
+- A phone's graphics chip is far slower than that of a computer, so three rules keep it smooth. Animate only `transform` and `opacity`. Let nothing move all the time, so that a home screen nobody touches draws nothing. Keep the layers few: a drawing with many moving parts needs `will-change: contents` around it, or each part gets a layer of its own. `adb shell dumpsys gfxinfo dev.piremote.android` says how a real phone does.
+- The large scenes behind the home screen have a tall form of their own in `src/ui/Volcano.tsx`, `Harbour.tsx`, `Station.tsx` and `Board.tsx`, made of the same parts as the wide ones. `page/scene.ts` lets a scene that stands still show what the home screen has read already.
+- `page/cards.ts` lifts and carries the cards of Tasks, and `page/glide.ts` lets them change places.
+- `page/thumbs.ts` finds the small picture inside of a photo and reads two at a time, only for what is in sight. `page/lately.ts` remembers the files you opened, on the phone.
 - `gen/android` is the Android project that Tauri made, with our changes in it. `PhonePlugin.kt` does what only Android can: keep secrets, ask for a fingerprint, pick files and save to Downloads.
 - `src/glance.rs` reads the four numbers of the home screen with one small script that keeps running, so a reading takes no new connection. It stops as soon as the page is out of sight.
+- `page/versions.ts` decides when a new version gets in, `src/update.rs` asks GitHub which one is the newest, and `Updater.kt` downloads it, checks its key and hands it to Android. From Android 12 on this needs no question, unless the phone wants one.
 - `page/careful.ts` makes it hard to turn off what matters: `page/GraveSheet.tsx` says what stops, waits ten seconds, and asks for a long press where you could lose the device.
 - Passwords and the key of the phone are encrypted with a key from the Android Keystore.
 
@@ -44,4 +50,4 @@ The app notices this: if the first answer is missing for 5 seconds, it runs the 
 
 ## The key of the releases
 
-Android installs an update only if the same key signed it. `scripts/new-key` makes that key once and gives it to GitHub, see [Publish a new version](../README.md#publish-a-new-version). An app you built yourself has another signature, so remove it before you install one from a release. That also removes its devices, passwords and backups.
+Android installs an update only if the same key signed it. `scripts/new-key` makes that key once and gives it to GitHub, see [Publish a new version](../README.md#publish-a-new-version). An app you built yourself has another signature, so remove it before you install one from a release. That also removes its devices, passwords and backups. Such an app says so under App updates, and gets nothing from GitHub.

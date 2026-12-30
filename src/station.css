@@ -90,3 +90,6 @@
 @keyframes st-alarm { from { transform: scaleX(1); } to { transform: scaleX(-1); } }
 .st-pulse { transform-origin: 0 0; animation: st-pulse 1.1s ease-in-out infinite alternate; }
 @keyframes st-pulse { from { opacity: .2; transform: scale(.6); } to { opacity: .9; transform: scale(1); } }
+
+/* The tall drawing has its sun beside the station. */
+.tall .st-sun { transform: translate(calc(130px + var(--heat) * 30px), calc(480px + var(--heat) * 60px)) scale(calc(.75 + var(--heat) * 2.6)); }

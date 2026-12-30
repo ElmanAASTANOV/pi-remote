@@ -46,6 +46,10 @@ pub struct App {
 }
 
 impl App {
+    pub(crate) fn phone(&self) -> Phone {
+        self.phone.clone()
+    }
+
     fn saved_file(&self) -> PathBuf {
         self.data.join("devices.json")
     }
@@ -65,7 +69,7 @@ impl App {
 }
 
 /// Runs blocking work off the main thread, so the screen never freezes.
-async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Result<T, SshError> {
+pub(crate) async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Result<T, SshError> {
     tauri::async_runtime::spawn_blocking(work).await.map_err(|e| SshError::other(e.to_string()))
 }
 

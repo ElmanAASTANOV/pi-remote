@@ -28,7 +28,7 @@ Pi Remote is a light app for Mac, Linux and Windows that opens a macOS style des
 It also works with other Linux machines you reach over SSH. Debian and systems made from it fit best. Stoker, Flue and the firewall need systemd, and Stoker and Flue also need an ARM processor, so they do not run on a PC.
 
 > [!NOTE]
-> This is an early build. It has been tested mostly on Debian 12 and 13 in containers that act like a Pi, and so far only a little on a real Pi Zero W. The versions for Linux and Windows are new: the Linux one has been tried against such containers, the Windows one has been built but never run on a real Windows. The Android app is new too, and has run on one real phone so far. This page speaks of the Mac. [Linux and Windows](#linux-and-windows) and [Android](#android) say what is different there.
+> This is an early build. It has been tested mostly on Debian 12 and 13 in containers that act like a Pi, and so far only a little on a real Pi Zero W. The versions for Linux and Windows are new: the Linux one has been tried against such containers, the Windows one has been built but never run on a real Windows. The Android app is new too, and has run on one real phone and on virtual ones so far. This page speaks of the Mac. [Linux and Windows](#linux-and-windows) and [Android](#android) say what is different there.
 
 ## What it does
 
@@ -249,6 +249,9 @@ On Linux this makes an AppImage and a `.deb` in `src-tauri/target/release/bundle
 
 <p>
   <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/phone-home-dark.webp"><img src="site/img/phone-home-light.webp" width="250" alt="The home screen of the phone app: processor, memory, storage and heat as glasses that fill up, the apps, a group and the dock, over a volcano"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/phone-tasks-dark.webp"><img src="site/img/phone-tasks-light.webp" width="250" alt="Tasks on the phone: three open ones, each with a circle to tap, and who does them"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/phone-monitor-dark.webp"><img src="site/img/phone-monitor-light.webp" width="250" alt="Monitor on the phone: processor, graphics, memory and disks with their lines, and which programs use the most"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/phone-files-dark.webp"><img src="site/img/phone-files-light.webp" width="250" alt="Files on the phone: favourite folders, disks with their free space, one to open, and the Trash"></picture>
   <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/phone-panel-dark.webp"><img src="site/img/phone-panel-light.webp" width="250" alt="The control panel on the phone, with switches for Wi-Fi, Bluetooth, the firewall and VPN"></picture>
   <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/phone-careful-dark.webp"><img src="site/img/phone-careful-light.webp" width="250" alt="Turning off Wi-Fi on the phone: what stops, that it comes back by itself, and a button that waits"></picture>
 </p>
@@ -259,17 +262,23 @@ From version 0.9.0 on, each release has `Pi-Remote.apk` for phones with Android 
 2. Tap "Add a device" and type the address, user and password of your Pi.
 3. To go without the password, open Settings, SSH, and tap "Set up" next to "With a key". The app then makes a key for this phone.
 
-- The app has everything the desktop has, except what a phone can't do, such as windows side by side or dragging files out.
+- The app has everything the desktop has, except what a phone can't do, such as windows side by side, columns in Files or dragging files out.
+- The home screen has twelve apps: Files, Monitor, Services, Terminal, Tasks, Names, Logs, Settings, Web, Schedule, Backup and Trash.
+- **Files** shows favourites, disks and what you opened last. A folder is a list, icons of any size or a gallery, in groups if you like. Photos show the small picture that the camera put into them, so the Pi sends only the first 96 KB of each. Hold a file to mark several.
+- **Monitor** has a page for each part of the Pi and for each program: what it uses, its log and its open files.
+- **Services** shows your apps and, next to them, what the system runs. Under "Access" you choose who may use the port of an app.
+- **Schedule** checks if the files of a job are there and may run, before the first run fails at night.
 - It brings its own SSH client. It does not read an SSH config.
 - Passwords and the key are encrypted with a key from the Android Keystore. They go into no backup of the phone.
 - What you save from the Pi goes to Downloads, in the folder "Pi Remote".
 - Backups lie in the app's own part of the phone. If you remove the app, they go too.
 - Home, System Monitor and Services read the Pi every 1, 2, 5, 10 or 30 seconds, or pause. One choice counts for all of them. The app reads only what you look at, and nothing while it is out of sight.
 - Pull down on the home screen for the control panel, or tap its button. A tap on a tile switches it, and a long press opens its page. Pull up to search. These start in the middle of the screen, since its edges belong to Android.
+- The wallpapers stand still. Under Settings, Wallpaper you can let the large scenes move and show what the Pi does. That takes more battery, and an older phone may get slow.
 - Hold an app to move it. Drop it on another app to make a group. In an open group, hold an app and drag it out, or tap "Take out".
 - What can do harm says what stops, and waits 10 seconds before you can confirm it, such as restarting, stopping a service, or turning off Wi-Fi, Bluetooth, the firewall or SSH. What can cut you off takes a long press after that. Then the app asks for your fingerprint or the code of the phone. You can turn the fingerprint off under Settings, "Look and safety".
 - If you turn off Wi-Fi and the phone can't reach the Pi any more, the Pi turns it on again after 60 seconds.
-- The app does not look for new versions. To update it, install the newer APK over it. Devices, passwords and backups stay.
+- The app looks for new versions on GitHub, and tells you in the control panel. Settings, App updates installs one: the app closes, and you open it again. Devices, passwords and backups stay. The first time, your phone may want you to allow it.
 - Some Wi-Fi loses the answers of newer systems, and then the app says "Your network loses its answers". Tap "Fix it". This adds one line to the SSH settings of the Pi, and the Pi takes it back if it does not help. The same switch is on the SSH page of both apps: "Works on every Wi-Fi".
 
 [android/README.md](android/README.md) says how to build it.
@@ -394,7 +403,8 @@ Tasks keeps everything in one Markdown file on the Pi. Nothing new runs there. T
 - If the file changed since Tasks read it, Tasks reads it again and makes your change on top, so nobody's work is lost.
 - If the Pi can't be reached, your changes wait and Tasks says so. The app asks before it quits or leaves the Pi with changes that are not saved.
 - Your computer remembers which file you chose, for each user of each Pi. If you rename or move the file in Files, Tasks follows.
-- Tasks is not in the Android app yet.
+- On the phone, the three columns lie side by side: swipe, or tap a tab. A tap on the ring moves a task one on. Hold a card for its menu, or carry it to another place or onto a tab.
+- The phone remembers its own choice of file. If you keep your tasks in another place than usual, choose it there too.
 
 ## Service Manager and Stoker
 
@@ -498,7 +508,7 @@ The page Web of Service Manager gives apps and websites an address such as `phot
 
 ### Local names
 
-The page Local names of Service Manager shows every name that ends in `.local` and where it leads. It asks for each name from your computer, so a check mark means that the name works there. This page is not in the Android app yet.
+The page Local names of Service Manager shows every name that ends in `.local` and where it leads. It asks for each name from your computer, so a check mark means that the name works there. In the Android app, this is the app Names, and the phone does the asking.
 
 - **The name of the Pi:** the pen changes it, in `/etc/hostname`, `/etc/hosts` and Avahi, the program that tells your home the name. If your computer comes in by the old name, the app saves the new one. If it can't find the Pi under the new name, the Pi takes the old one back after 30 seconds.
 - **Names you add** lead to the Pi or to another device. Before you add one, the Pi asks at home if somebody has it. A name may lead to the Pi before anything listens there. If an app on the page Web takes the name later, it leads to that app.
@@ -658,13 +668,14 @@ Their WireGuard, Tailscale and ZeroTier are made up as well. A WireGuard file wh
 - `src-tauri/src/trust.rs`: lets this computer trust the certificates of Flue, and refuses any that counts for more than names at home
 - `src-tauri/flue/`: the version of Flue the app brings, and its checksums. The build gets the two programs from the [release of Flue](https://github.com/ElmanAASTANOV/flue/releases), or from `../flue/dist` if they fit
 - `src/flue.ts`, `src/site.ts`, `src/reach.ts`, `src/walk.ts` and `src/probe/flue.ts`: what both apps need for web addresses and websites
+- `src/gates.ts`: what a visitor from the internet passes on the way to the Pi. Both apps ask it
 - `src/ui/manager/`: the pages Web and Certificates of the desktop app. Those of the phone are `Web.tsx`, `Site.tsx`, `Keys.tsx` and `Https.tsx` in `android/page/`
 - `src/services.ts` and `src/ui/Service*.tsx`: the Service Manager
 - `src/probe/graphics.ts`: what GPU each Raspberry Pi has, and what the readings say about it
 - `src/probe/`: turns the script's answer into values
 - `src/board/`: the 3D models of the boards. `boards.ts` says which part sits where, `render.ts` draws them
 - `src/folders.ts` and `changes.ts`: what the app shows before the device has answered
-- `src/update.ts` and `src-tauri/src/update.rs`: look for a new version of the app and install it
+- `src/update.ts` and `src-tauri/src/update.rs`: look for a new version of the app and install it. The phone has its own: `android/page/versions.ts`, `android/src/update.rs` and `Updater.kt`
 - `.github/workflows/release.yml`: publishes one, with the scripts next to `scripts/release`
 - `.github/workflows/checks.yml`: for every pull request, looks for known security problems in the packages, then tests, then builds for the Mac, Linux, Windows and Android. `scripts/changed-parts` says which of that a change needs
 - `src/ui/Files.tsx` and `src/ui/files/`: the Files window, its views and its sidebar. `src/kinds.ts` tells what a file is from its name, `src/arrange.ts` sorts and groups
@@ -716,7 +727,7 @@ Their WireGuard, Tailscale and ZeroTier are made up as well. A WireGuard file wh
 - Connecting or disconnecting a VPN runs on trial. If your Mac can't reach the device any more, the device takes it back by itself within a minute. On a phone, keep the app open meanwhile: Android may pause it in the background, and then the device takes the change back too. The VPN through which your Mac comes in can't be turned off here. "Connect at each start" can only be chosen while the VPN is connected, because the app then knows that you still get in.
 - From a WireGuard or OpenVPN file the app takes only the settings for the connection. It leaves out commands that the file would run on the device, and tells you which. The app does not use DNS servers that an OpenVPN server sends.
 - The processor speed goes up by 5% at most, needs root, and is for Raspberry Pis only. The app does not touch the voltage. It says no if the device is too warm, if its power is weak, or if somebody set the speed by hand. The new speed first runs on trial: the Pi restarts with it once, and the app tests it for 20 seconds under full load. Only if all goes well does the app write it to `config.txt`. If the Pi hangs on trial, unplug it and plug it in again, and it starts at its old speed. To go back, move the slider to Normal and click "Restart at normal speed".
-- The app asks GitHub for the number of the newest version when it starts, and every 12 hours while it is open. You can turn this off in Settings, App updates. It installs only files signed with its own key. A new version runs after a restart of the app. Since the app is not signed with an Apple Developer account, your Mac may ask again if Pi Remote may use the keychain and the local network.
+- The app asks GitHub for the number of the newest version when it starts, and every 12 hours while it is open. You can turn this off in Settings, App updates. It installs only files signed with its own key. A new version runs after a restart of the app. The Android app does the same, and Android itself also refuses a file with another key. It downloads over mobile data only if you say so. Since the app is not signed with an Apple Developer account, your Mac may ask again if Pi Remote may use the keychain and the local network.
 - An SD card's maker and date come from the card itself. Cheap copies may lie.
 - Quitting from the Dock's menu does not ask about unsaved text. Cmd-Q and the red button do.
 - The last values read are kept in `~/Library/Application Support/dev.piremote.desktop`, readable only by you. They include cron lines, so a password written in a cron job would be in there too.

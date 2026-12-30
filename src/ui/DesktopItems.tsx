@@ -13,7 +13,7 @@ import { layOut, savePlaces, settle, useSavedPlaces, type Place, type Places } f
 import { canPeek } from '../preview'
 import { desktopFolder, openApp, openSettings, showMenu, tell, useApp, type MenuItem } from '../store'
 import { useTextSize } from '../textSize'
-import { addPins } from './files/Favourites'
+import { addPins } from '../pins'
 import { QuickLook } from './files/Preview'
 import { EntryIcon, ItemIcon } from './icons'
 import { NameBox } from './NameBox'

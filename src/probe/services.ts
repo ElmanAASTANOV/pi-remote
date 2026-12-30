@@ -1,5 +1,6 @@
 /** What Stoker says about services, and the words of the form that sets one up. Names follow stoker/src/protocol.rs. */
 
+import { bytes, percent, rate } from '../format'
 import type { Balance } from './flue'
 
 export type Phase = 'stopped' | 'running' | 'waiting' | 'stopping' | 'failed'
@@ -329,3 +330,12 @@ export const draftOf = (c: ServiceConfig, balance: Balance = 'turns'): Draft => 
   forward: (c.forward ?? []).map((f) => (f.to === c.ports[0] ? f.from : `${f.from}:${f.to}`)).join(', '),
   user: c.user, dir: c.dir ?? '', restart: c.restart, autostart: c.autostart, memory: c.memory_limit_mb ? String(c.memory_limit_mb) : '', stopSeconds: c.stop_seconds,
 })
+
+/** The four things a service uses, in the order they show everywhere. Null where the device can't tell. */
+export const USES = [
+  { name: 'CPU', of: (s: Sample) => s.cpu, show: (s: Sample) => percent(s.cpu), atLeast: 5 },
+  { name: 'Memory', of: (s: Sample) => s.memory, show: (s: Sample) => bytes(s.memory, 1024), atLeast: 1 },
+  { name: 'Network', of: (s: Sample) => (s.down === null || s.up === null ? null : s.down + s.up), show: (s: Sample) => (s.down === null || s.up === null ? '–' : rate(s.down + s.up)), atLeast: 1000 },
+  { name: 'Disk', of: (s: Sample) => s.read + s.write, show: (s: Sample) => rate(s.read + s.write), atLeast: 1000 },
+] as const
+export type Use = (typeof USES)[number]['name']

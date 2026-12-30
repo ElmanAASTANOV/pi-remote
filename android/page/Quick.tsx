@@ -18,10 +18,11 @@ import { buzz } from './buzz'
 import { askToRestart, askToShutDown, askToTurnBluetoothOff, askToTurnFirewallOff, askToTurnWifiOff, switchVpn } from './careful'
 import { useGlance } from './glance'
 import { pulls, showQuick, useLayers } from './layers'
-import { move, OUT, SPRING, whileMoving } from './move'
-import { open, openApp, useBack, type Page } from './nav'
+import { move, OUT, whileMoving } from './move'
+import { open, openApp, openMonitor, useBack, type Page } from './nav'
 import { IconButton, showActions, usePress } from './parts'
 import { chooseLook, useLook } from './theme'
+import { useNews, useUpdates } from './versions'
 
 export function powerActions() {
   const { info, device } = useApp.getState()
@@ -49,23 +50,23 @@ export function QuickLayer() {
   useBack(on, () => showQuick(false))
   useLayoutEffect(() => {
     let part = 0
-    const shut = () => -(panel.current!.offsetHeight + 20)
+    /** Out of sight, however high it grows meanwhile. */
+    const SHUT = 'translateY(calc(-100% - 20px))'
     const set = (to: number) => {
       part = to
-      layer.current!.style.visibility = to > 0 ? 'visible' : 'hidden'
-      panel.current!.style.transform = to === 1 ? 'none' : `translateY(${shut() * (1 - Math.min(1, to)) + Math.max(0, to - 1) * 90}px)`
+      scrim.current!.style.visibility = to > 0 ? 'visible' : 'hidden'
+      panel.current!.style.transform = to === 1 ? 'none' : to < 1 ? `translateY(calc((-100% - 20px) * ${1 - to}))` : `translateY(${(to - 1) * 90}px)`
       scrim.current!.style.opacity = String(Math.min(1, to))
     }
     set(0)
     pulls.quick = {
       set,
-      run(open, ms = 460) {
+      run(open, ms = 440) {
         const from = part
         const [was, seen] = [panel.current!.style.transform, scrim.current!.style.opacity]
         if (!open && !from) return
         set(open ? 1 : 0.0001)
-        const all = [move(panel.current, [{ transform: from ? was : `translateY(${shut()}px)` }, { transform: open ? 'none' : `translateY(${shut()}px)` }], ms, open ? SPRING : OUT), move(scrim.current, [{ opacity: from ? seen : 0 }, { opacity: open ? 1 : 0 }], ms * 0.7, 'ease')]
-        if (open && from < 0.3) panel.current!.querySelectorAll('.tile').forEach((t, i) => all.push(move(t, [{ transform: 'translateY(-34px) scale(.92)', opacity: 0 }, { transform: 'none', opacity: 1 }], 460, SPRING, 60 + i * 32)))
+        const all = [move(panel.current, [{ transform: from ? was : SHUT }, { transform: open ? 'none' : SHUT }], ms, OUT), move(scrim.current, [{ opacity: from ? seen : 0 }, { opacity: open ? 1 : 0 }], ms * 0.7, 'ease')]
         void whileMoving(all).then(() => { if (part < 0.01) set(0) })
       },
     }
@@ -74,6 +75,13 @@ export function QuickLayer() {
   // If all of it fits, there is nothing to scroll, and the finger may push it away from anywhere.
   const body = useRef<HTMLDivElement>(null)
   const [fits, setFits] = useState(true)
+  // The device is asked only once the panel stands, since each answer draws a part of it anew.
+  const [still, setStill] = useState(false)
+  useEffect(() => {
+    if (!on) return setStill(false)
+    const timer = setTimeout(() => setStill(true), 520)
+    return () => clearTimeout(timer)
+  }, [on])
   useEffect(() => {
     if (!on) return
     const b = body.current!
@@ -90,7 +98,7 @@ export function QuickLayer() {
   }
   const touch = {
     onPointerDown: (e: Touch) => { drag.current = { y: e.clientY, last: 0, at: performance.now(), v: 0, way: 0, on: false } },
-    onPointerMove: (e: Touch<HTMLDivElement>) => {
+    onPointerMove: (e: Touch<HTMLElement>) => {
       const d = drag.current
       if (!d) return
       const way = e.clientY - d.y
@@ -112,7 +120,7 @@ export function QuickLayer() {
   const address = info.network?.cards.find((c) => c.up && c.ipv4.length && c.kind !== 'other')?.ipv4[0]?.replace(/\/.*/, '')
   return (
     <div ref={layer} className="quick" inert={!on}>
-      <button ref={scrim} className="quick-shade" aria-label="Close" onClick={() => showQuick(false)} />
+      <button ref={scrim} className="quick-shade" aria-label="Close" onClick={() => showQuick(false)} {...touch} />
       <div ref={panel} className="quick-panel" role="dialog" aria-label="Control panel">
         <div ref={body} className={fits ? 'quick-body fits' : 'quick-body'} {...(fits && touch)}>
           <header {...(!fits && touch)}>
@@ -120,7 +128,7 @@ export function QuickLayer() {
             <IconButton icon="gear" label="Settings" className="round" onClick={() => openApp('settings')} />
             <IconButton icon="power" label="Restart or shut down" className="round" onClick={powerActions} />
           </header>
-          {on && <Read />}
+          {still && <Read />}
           <div className="tiles-grid"><Wifi /><Bluetooth /><Firewall /><Vpn /><Dark /><Every /></div>
           <p className="quick-hint">Tap to switch, hold for its page</p>
           <Who />
@@ -230,7 +238,9 @@ export function useNotices(): Note[] {
   const heat = useGlance((s) => s.now?.heat ?? null)
   const disk = useGlance((s) => s.now?.disk)
   const list = useServices((s) => s.list?.services)
-  const monitor = (page: 'cpu' | 'storage') => () => { useMonitor.setState({ page, log: null }); openApp('monitor') }
+  const monitor = (page: 'cpu' | 'storage') => () => openMonitor(page)
+  const update = useNews()
+  const ready = useUpdates((s) => s.step === 'ready')
   const notes: Note[] = []
   if (power?.weakNow || power?.weakBefore) notes.push({ key: 'power', icon: 'warning', tone: power.weakNow ? 'bad' : 'warn', title: 'Weak power supply', text: power.weakNow ? 'It gives too little right now' : 'It gave too little since the last start', does: 'Show', run: monitor('cpu') })
   if (heat !== null && heat >= 78) notes.push({ key: 'heat', icon: 'heat', tone: 'bad', title: `${Math.round(heat)} °C`, text: 'It slows itself down at 80', does: 'Show', run: monitor('cpu') })
@@ -239,6 +249,7 @@ export function useNotices(): Note[] {
     if (s.phase === 'failed' || s.phase === 'waiting') notes.push({ key: `bad:${s.name}`, icon: 'heart', tone: 'bad', title: titleOf(s), text: s.message ?? (s.phase === 'failed' ? 'It stopped by itself' : 'It starts again soon'), does: 'Look', run: () => open({ is: 'service', name: s.name }) })
     else if (s.changed && s.phase === 'running') notes.push({ key: `old:${s.name}`, icon: 'refresh', tone: 'accent', title: titleOf(s), text: 'Runs with its old settings', does: 'Restart', run: () => void change(s, 'restart') })
   }
+  if (update) notes.push({ key: 'update', icon: 'download', tone: 'accent', title: `Pi Remote ${update.version} is out`, text: ready ? 'It is here and waits for your yes' : 'A new version of this app', does: 'Show', run: () => open({ is: 'updates' }) })
   return notes
 }
 function Notices() {

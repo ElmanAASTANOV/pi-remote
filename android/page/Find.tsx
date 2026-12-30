@@ -7,17 +7,17 @@ import { phaseText, titleOf } from '../../src/probe/services'
 import { useServices } from '../../src/services'
 import { useApp } from '../../src/store'
 import { Icon, type IconName } from '../../src/ui/icons'
-import { useMonitor, type MonitorPage } from '../../src/monitor'
+import type { MonitorPage } from '../../src/monitor'
 import { ALL, APPS, AppSign, type AppId } from './apps'
 import { buzz } from './buzz'
 import { pulls, showFind, useLayers } from './layers'
-import { move, OUT, SPRING, whileMoving } from './move'
-import { open, openApp, useBack, useNav, type Page, type Spot } from './nav'
+import { move, OUT, whileMoving } from './move'
+import { open, openApp, openMonitor, useBack, useNav, type Page, type Spot } from './nav'
 import { Badge, IconButton, Next, type Tint } from './parts'
 
 interface Found { key: string; lead: ReactNode; title: string; note: string; words?: string; run: (from: Spot) => void }
 const page = (icon: IconName, tint: Tint, title: string, note: string, to: Page, words = ''): Found => ({ key: `page:${title}`, lead: <Badge icon={icon} tint={tint} />, title, note, words, run: (from) => open(to, undefined, from) })
-const watch = (icon: IconName, tint: Tint, title: string, to: MonitorPage, words: string): Found => ({ key: `watch:${title}`, lead: <Badge icon={icon} tint={tint} />, title, note: 'In Monitor', words, run: (from) => { useMonitor.setState({ page: to, log: null }); openApp('monitor', from) } })
+const watch = (icon: IconName, tint: Tint, title: string, to: MonitorPage, words: string): Found => ({ key: `watch:${title}`, lead: <Badge icon={icon} tint={tint} />, title, note: 'In Monitor', words, run: (from) => openMonitor(to, from) })
 
 const SETTINGS = [
   page('wifi', 'blue', 'Wi-Fi and network', 'Networks in reach, addresses', { is: 'network' }, 'router dns ip password wlan'),
@@ -31,10 +31,13 @@ const SETTINGS = [
   page('clock', 'amber', 'Date and time', 'Clock and time zone', { is: 'time' }, 'ntp'),
   page('picture', 'violet', 'Wallpaper', 'The picture behind your apps', { is: 'wallpaper' }, 'background volcano harbour'),
   page('halfMoon', 'slate', 'Look and safety', 'Light or dark, and your fingerprint', { is: 'look' }, 'theme night'),
+  page('download', 'green', 'App updates', 'New versions of Pi Remote', { is: 'updates' }, 'version github upgrade install'),
+  page('file', 'violet', 'Task file', 'Where your tasks are kept', { is: 'task-file' }, 'todo markdown board'),
   page('gear', 'slate', 'System services', 'What Linux runs by itself', { is: 'units' }, 'systemd units'),
   page('log', 'teal', 'Log of the system', 'All that the device wrote down', { is: 'logs', unit: '' }, 'journal errors messages'),
   page('lock', 'green', 'Secure addresses', 'https for your apps', { is: 'https' }, 'certificate tls'),
   watch('heat', 'brick', 'Heat and processor', 'cpu', 'temperature cores cpu load fan'),
+  watch('gpu', 'violet', 'Graphics', 'gpu', 'gpu video screens hdmi 3d codec'),
   watch('memory', 'teal', 'Memory', 'memory', 'ram swap'),
   watch('list', 'teal', 'Processes', 'processes', 'programs tasks end kill'),
   watch('network', 'teal', 'Traffic', 'network', 'download upload speed'),
@@ -71,25 +74,24 @@ export function FindLayer() {
   useBack(on, () => showFind(false))
   useLayoutEffect(() => {
     let part = 0
-    const face = () => (useNav.getState().app ? null : document.querySelector<HTMLElement>('.home-face'))
+    const face = document.querySelector<HTMLElement>('.home-face')!
     const set = (to: number) => {
       part = to
-      layer.current!.style.visibility = to > 0 ? 'visible' : 'hidden'
       layer.current!.style.transform = to === 1 ? 'none' : `translateY(${(1 - Math.min(1, to)) * 100}%)`
-      const f = face()
-      if (f) { f.style.opacity = to ? String(1 - Math.min(1, to) * 0.9) : ''; f.style.transform = to ? `scale(${1 - Math.min(1, to) * 0.06})` : '' }
+      // Whoever leaves the search for an app comes back to a home screen as it was, so only an open search dims it.
+      const dims = to > 0.001 && !useNav.getState().app
+      face.style.opacity = dims ? String(1 - Math.min(1, to) * 0.9) : ''
+      face.style.transform = dims ? `scale(${1 - Math.min(1, to) * 0.06})` : ''
     }
     set(0)
     pulls.find = {
       set,
       run(open, ms = 440) {
         const from = part
-        const f = face()
-        const [was, dim, small] = [layer.current!.style.transform, f?.style.opacity || '1', f?.style.transform || 'none']
+        const [was, dim, small] = [layer.current!.style.transform, face.style.opacity || '1', face.style.transform || 'none']
         if (!open && !from) return
         set(open ? 1 : 0.0001)
-        const all = [move(layer.current, [{ transform: from ? was : 'translateY(100%)' }, { transform: open ? 'none' : 'translateY(100%)' }], ms, OUT), move(f, [{ opacity: dim, transform: small }, { opacity: open ? 0.1 : 1, transform: open ? 'scale(.94)' : 'none' }], ms)]
-        if (open && from < 0.3) [...layer.current!.querySelectorAll('.find-apps > *')].forEach((k, i) => all.push(move(k, [{ transform: 'translateY(40px) scale(.7)', opacity: 0 }, { transform: 'none', opacity: 1 }], 520, SPRING, 80 + i * 40)))
+        const all = [move(layer.current, [{ transform: from ? was : 'translateY(100%)' }, { transform: open ? 'none' : 'translateY(100%)' }], ms, OUT), ...(useNav.getState().app ? [] : [move(face, [{ opacity: dim, transform: small }, { opacity: open ? 0.1 : 1, transform: open ? 'scale(.94)' : 'none' }], ms)])]
         void whileMoving(all).then(() => { if (part < 0.01) set(0) })
       },
     }

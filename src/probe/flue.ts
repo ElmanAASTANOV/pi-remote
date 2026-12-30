@@ -243,6 +243,8 @@ export function answersTo(f: FlueSettings, name: string, locked = false): boolea
   if (site && locked && opensNothing(site)) return null
   return site ? !opensNothing(site) : forwards(f).some((x) => x.port === 80)
 }
+/** The names that Flue tells the home network, without the own one of the device. */
+export const namesOfFlue = (f: FlueSettings | null, own: string) => (f?.site ?? []).filter((s) => s.host.endsWith('.local') && !s.host.startsWith('*') && s.host !== `${own}.local`)
 /** The address alone. */
 export const alone = ({ host, certificate }: FlueSite): FlueSite => ({ host, ...(certificate && { certificate }) })
 

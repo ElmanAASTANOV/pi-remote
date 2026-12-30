@@ -401,7 +401,7 @@ export const losses = (s: State): string[] => {
 }
 
 /** Runs `go` at once, or asks first if that would lose text or stop an upload. */
-function whenSafe(what: string, go: () => void) {
+export function whenSafe(what: string, go: () => void) {
   if (!isBusy(get())) return go()
   const names = unsavedNames(get())
   const title = names.length === 0 ? 'An upload is still running' : names.length === 1 ? `${names[0]} is not saved` : `${names.length} files are not saved`

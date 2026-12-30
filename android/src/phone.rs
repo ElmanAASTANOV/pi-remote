@@ -1,9 +1,11 @@
 //! What only Android can do, through PhonePlugin.kt: sealing passwords with the key store of the phone, choosing files,
-//! saving into Downloads and opening web pages. Elsewhere, as in the tests, there is no phone to ask.
+//! saving into Downloads, opening web pages and
+//! installing a new version of this app. Elsewhere, as in the tests, there is no phone to ask.
 
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
+use tauri::ipc::Channel;
 use tauri::plugin::TauriPlugin;
 use tauri::{Manager, Wry};
 
@@ -44,6 +46,42 @@ struct Dark {
 #[derive(Serialize)]
 struct Awake {
     on: bool,
+}
+#[derive(Serialize)]
+struct Fetch<'a> {
+    address: &'a str,
+    version: &'a str,
+    part: Channel<Part>,
+}
+#[derive(Clone, Copy, Serialize, Deserialize)]
+struct Part {
+    part: f64,
+}
+#[derive(Serialize)]
+struct Place {
+    asks: bool,
+}
+#[derive(Deserialize)]
+struct Size {
+    bytes: i64,
+}
+#[derive(Deserialize)]
+struct Allowed {
+    allowed: bool,
+}
+/// What decides if and how a new version gets in.
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateFacts {
+    /// The version that is here already and waits to be installed.
+    #[serde(default)]
+    here: Option<String>,
+    /// The phone is on mobile data, or on a Wi-Fi that counts what you use.
+    costs_data: bool,
+    /// Built to try it out, so it has another key than the versions on GitHub.
+    tryout: bool,
+    /// Android can install without a question.
+    quiet: bool,
 }
 /// How much of the page the bars of Android cover.
 #[derive(Serialize, Deserialize)]
@@ -106,6 +144,39 @@ impl Phone {
     /// Asks for the finger, face or code of the owner: "yes", "no", or "none" if this phone has no lock.
     pub fn owner(&self, why: &str) -> Result<String, String> {
         self.ask::<Answer>("owner", Text { text: why }).map(|a| a.text)
+    }
+
+    /// The text at an address on the web.
+    pub fn web_text(&self, address: &str) -> Result<String, String> {
+        self.ask::<Answer>("webText", Text { text: address }).map(|a| a.text)
+    }
+
+    /// How many bytes there are at an address, if somebody says so.
+    pub fn web_size(&self, address: &str) -> Option<u64> {
+        self.ask::<Size>("webSize", Text { text: address }).ok().and_then(|s| u64::try_from(s.bytes).ok())
+    }
+
+    pub fn update_facts(&self) -> Result<UpdateFacts, String> {
+        self.ask("updateFacts", ())
+    }
+
+    /// Downloads a version of this app and checks who made it. `part` goes from 0 to 1, and the check starts at 1.
+    pub fn fetch_version(&self, address: &str, version: &str, part: impl Fn(f64) + Send + Sync + 'static) -> Result<(), String> {
+        let part = Channel::new(move |now| {
+            part(now.deserialize::<Part>()?.part);
+            Ok(())
+        });
+        self.ask::<Nothing>("fetchVersion", Fetch { address, version, part }).map(drop)
+    }
+
+    /// Puts the downloaded version in place of this one. Updater.kt says what comes back.
+    pub fn place_version(&self, asks: bool) -> Result<String, String> {
+        self.ask::<Answer>("placeVersion", Place { asks }).map(|a| a.text)
+    }
+
+    /// Opens the page of the phone where the user allows this app to install. Tells if they did.
+    pub fn allow_installs(&self) -> Result<bool, String> {
+        self.ask::<Allowed>("allowInstalls", ()).map(|a| a.allowed)
     }
 
     pub fn pasted(&self) -> Result<String, String> {

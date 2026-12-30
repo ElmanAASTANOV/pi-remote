@@ -2,7 +2,6 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { addPart, deletePart, ejectDisk, eraseDisk, formatPart, growPart, loadDisks, mountPart, nameOf, renamePart, setAlways, unmountPart, useDisks, type NewPart } from '../../src/disks'
 import { bytes, percent } from '../../src/format'
-import { useMonitor } from '../../src/monitor'
 import { cleanLabel, growsInto, SECTOR, type DiskDetails, type DiskFacts, type DiskPart, type FileSystem, type Gap } from '../../src/probe/disks'
 import type { DiskKind } from '../../src/probe/read'
 import type { Space } from '../../src/probe/space'
@@ -10,7 +9,7 @@ import { measure, useSpace } from '../../src/space'
 import { useApp } from '../../src/store'
 import { readableTreemap } from '../../src/treemap'
 import { Icon, type IconName } from '../../src/ui/icons'
-import { open } from './nav'
+import { open, openMonitor } from './nav'
 import { Badge, Bar, Empty, Facts, Field, FormSheet, Group, IconButton, Next, Row, Scroll, Sheet, Spinner, SwitchRow, TextButton } from './parts'
 
 const placeName = (mount: string) => (mount === '/' ? 'System' : mount === '[SWAP]' ? 'Swap' : /^\/boot/.test(mount) ? 'Start files' : (mount.split('/').at(-1) ?? mount))
@@ -33,7 +32,7 @@ export function StoragePage() {
   ] : []
   return (
     <>
-      <Bar title="Storage and disks"><IconButton icon="gauge" label="Show activity" onClick={() => { useMonitor.setState({ page: 'storage', log: null }); open({ is: 'monitor' }) }} /></Bar>
+      <Bar title="Storage and disks"><IconButton icon="gauge" label="Show activity" onClick={() => openMonitor('storage')} /></Bar>
       <Scroll onRefresh={again}>
         {main && (
           <section className="card room">

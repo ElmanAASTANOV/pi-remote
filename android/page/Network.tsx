@@ -1,7 +1,6 @@
 /** The Wi-Fi of the device, and how it gets to the internet. */
 import { useEffect, useState } from 'react'
 import { toSshError } from '../../src/backend'
-import { useMonitor } from '../../src/monitor'
 import { maskOf, readAddress, type ByHand } from '../../src/probe/address'
 import type { NetworkCard } from '../../src/probe/read'
 import type { Lock, Network, SavedNetwork, WifiDetails } from '../../src/probe/wifi'
@@ -10,7 +9,7 @@ import { Icon, WifiIcon, type IconName } from '../../src/ui/icons'
 import { usualTime, useWaiting } from '../../src/waiting'
 import { aboutNearby, changeNetwork, changeSaved, loadWifi, needsTry, otherNetwork, readPassword, saveNetwork, saveOnlyPassword, showNetwork, turnOn, useWifi, type Asking } from '../../src/wifi'
 import { askToForgetWifi, askToTurnWifiOff, chooseNetwork, joinSaved } from './careful'
-import { open } from './nav'
+import { openMonitor } from './nav'
 import { Badge, Bar, Chips, copy, Facts, Field, FormSheet, Group, IconButton, PasswordField, Row, Scroll, Sheet, showActions, Spinner, SwitchRow, TextButton, type Tint } from './parts'
 
 const day = (at: number) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(at)
@@ -34,7 +33,7 @@ export function NetworkPage() {
   const saved = new Set(wifi?.saved.map((s) => s.name))
   return (
     <>
-      <Bar title="Wi-Fi and network"><IconButton icon="gauge" label="Show traffic" onClick={() => { useMonitor.setState({ page: 'network', log: null }); open({ is: 'monitor' }) }} /></Bar>
+      <Bar title="Wi-Fi and network"><IconButton icon="gauge" label="Show traffic" onClick={() => openMonitor('network')} /></Bar>
       <Scroll onRefresh={() => (hasWifi ? loadWifi(true) : Promise.resolve())}>
         {problem && <p className="problem" role="alert">{problem}</p>}
         {hasWifi && (

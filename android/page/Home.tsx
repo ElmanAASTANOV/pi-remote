@@ -17,16 +17,14 @@ import { startGlance, stopGlance, useGlance } from './glance'
 import { GroupPanel, HoldMenu } from './HomeMenus'
 import { showFind, showQuick, showRecents, useLayers } from './layers'
 import { useLook } from './theme'
-import { move, SPRING } from './move'
-import { open, openApp } from './nav'
+import { isMoving, move, SPRING } from './move'
+import { open, openMonitor } from './nav'
 import { losesAnswers } from './phone'
-import { COLUMNS, DOCK, groupOf, isGroup, PLACES, usePlaces, type Item } from './places'
+import { COLUMNS, DOCK, isGroup, PLACES, usePlaces, type Item } from './places'
 import { useList } from './Services'
+import { useNews } from './versions'
 import { useHomeTouch } from './touch'
 import { isDarkWall, Wall } from './Wall'
-
-/** Where an app or its group lies on the home screen. */
-export const signOf = (app: AppId) => document.querySelector<HTMLElement>(`.home [data-item="${groupOf(usePlaces.getState(), app) ?? app}"] .sign`)
 
 export function useNow(every: number) {
   const [now, setNow] = useState(Date.now)
@@ -40,19 +38,25 @@ export function useNow(every: number) {
 export const isTroubled = (phase: string) => phase === 'failed' || phase === 'waiting'
 export const useTrouble = () => useServices((s) => s.list?.services.filter((x) => isTroubled(x.phase)).length ?? 0)
 
-/** `active` while you are here, `shown` also while it moves out of sight. */
-export function Home({ active, shown }: { active: boolean; shown: boolean }) {
+/** It stays drawn below the apps, so that it is there at once when you come back. What lies below a page costs nothing. */
+export function Home({ active }: { active: boolean }) {
   const wall = useWallpaper((s) => s.id)
   const dark = useLook((s) => s.dark)
   const off = useGlance((s) => s.off)
   const recents = useLayers((s) => s.recents)
   const box = useRef<HTMLDivElement>(null)
   useHomeTouch(box, active)
+  // The readings start once the way here is over, since each of them draws something.
+  const [rests, setRests] = useState(active)
+  useEffect(() => {
+    if (!active) return setRests(false)
+    const timer = setTimeout(() => setRests(true), 500)
+    return () => clearTimeout(timer)
+  }, [active])
   return (
-    <div ref={box} className={`home${isDarkWall(wall, dark) ? ' on-dark' : ''}${off ? ' is-off' : ''}`} style={{ visibility: shown ? 'visible' : 'hidden' }} inert={!active || recents}>
-      <Activity mode={active ? 'visible' : 'hidden'}><Readings /></Activity>
-      <div className="home-wall"><Wall /></div>
-      <div className="home-shade" />
+    <div ref={box} className={`home${isDarkWall(wall, dark) ? ' on-dark' : ''}${off ? ' is-off' : ''}`} inert={!active || recents}>
+      <Activity mode={rests ? 'visible' : 'hidden'}><Readings /></Activity>
+      <div className="home-wall"><Wall /><div className="home-shade" /></div>
       <div className="home-face">
         <Head />
         <Gauges />
@@ -82,7 +86,9 @@ function Readings() {
   // Ready before somebody opens a page that shows it, and at a time when nothing moves.
   useEffect(() => {
     if (isDrawn(model)) return
-    const timer = setTimeout(() => draw(model), 4000)
+    let timer: ReturnType<typeof setTimeout>
+    const later = () => { timer = setTimeout(() => (isMoving() ? later() : draw(model)), 4000) }
+    later()
     return () => clearTimeout(timer)
   }, [model])
   useEffect(() => {
@@ -123,9 +129,19 @@ function Gauge({ name, amount, unit = '%', part, high = 0.9, to }: { name: strin
   const shown = off ? 0 : amount === null ? null : Math.round(amount)
   const full = off || part === null ? 0 : Math.max(0, Math.min(1, part))
   const bad = part !== null && full >= high
+  // It makes waves only when it rises or falls by much. What moves all the time keeps the whole screen busy.
+  const wave = useRef<SVGSVGElement>(null)
+  const level = useRef(-1)
+  useLayoutEffect(() => {
+    const much = Math.abs(full - level.current) >= 0.08
+    wave.current!.parentElement!.classList.toggle('flows', much)
+    if (!much) return
+    level.current = full
+    void move(wave.current, [{ transform: 'none' }, { transform: 'translateX(-50%)' }], 2600, 'cubic-bezier(.2, .5, .5, 1)')
+  }, [full])
   return (
-    <button className={bad ? 'cup high' : 'cup'} style={{ '--part': full } as CSSProperties} aria-label={`${name}: ${off || shown === null ? 'no reading' : shown + unit}${bad ? ', high' : ''}. Show more`} onClick={() => { buzz(8); useMonitor.setState({ page: to, log: null }); openApp('monitor') }}>
-      <span className="drop"><i className="water"><svg viewBox="0 0 200 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 7q25-9 50 0t50 0 50 0 50 0V100H0z" /></svg></i>
+    <button className={bad ? 'cup high' : 'cup'} style={{ '--part': full } as CSSProperties} aria-label={`${name}: ${off || shown === null ? 'no reading' : shown + unit}${bad ? ', high' : ''}. Show more`} onClick={() => { buzz(8); openMonitor(to) }}>
+      <span className="drop"><i className="water"><svg ref={wave} viewBox="0 0 200 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 7q25-9 50 0t50 0 50 0 50 0V100H0z" /></svg></i>
         {shown === null ? <b>–</b> : <b className="rolls" style={{ '--n': shown } as CSSProperties}><small>{unit}</small></b>}</span>
       {name}
     </button>
@@ -165,7 +181,7 @@ const cell = (place: number): CSSProperties => ({ gridArea: `${place >= DOCK ? 5
 
 /** What needs a look, by app. */
 function useCounts(): Partial<Record<AppId, number>> {
-  return { services: useTrouble() }
+  return { services: useTrouble(), settings: useNews() ? 1 : 0 }
 }
 
 function Icons() {
@@ -206,7 +222,7 @@ const Sign = memo(function Sign({ item, place, name, apps, count, waits }: { ite
   if (isGroup(item)) drawing = <span className="group-sign">{all.slice(0, 4).map((a) => <AppSign key={a} app={a} />)}</span>
   else drawing = <AppSign app={all[0]!} />
   return (
-    <button className={waits ? 'app waits' : 'app'} data-item={item} style={cell(place)} aria-label={`${isGroup(item) ? `Group ${name}, ${all.length} apps` : name}${count ? `, ${count} to look at` : ''}`} aria-haspopup={isGroup(item) ? 'dialog' : undefined}>
+    <button className={waits ? 'app waits' : 'app'} data-item={item} data-apps={apps} style={cell(place)} aria-label={`${isGroup(item) ? `Group ${name}, ${all.length} apps` : name}${count ? `, ${count} to look at` : ''}`} aria-haspopup={isGroup(item) ? 'dialog' : undefined}>
       <span className="sign">{drawing}{count > 0 && <i className="count">{count}</i>}</span>
       {place < DOCK && <span className="app-name">{name}</span>}
     </button>
