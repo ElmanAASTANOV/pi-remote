@@ -153,6 +153,8 @@ export function usePress(tap: () => void, long: () => void) {
     onPointerMove: (e: Touch) => { if (Math.hypot(e.clientX - from.current[0], e.clientY - from.current[1]) > 10) stop() },
     onPointerUp: stop,
     onPointerCancel: stop,
+    // Else a tap would follow, and hit what the long press has just opened.
+    onTouchEnd: (e: TouchEvent) => { if (done.current && e.cancelable) e.preventDefault() },
     onContextMenu: (e: { preventDefault(): void }) => e.preventDefault(),
     onClick: () => { if (!done.current) tap(); done.current = false },
   }

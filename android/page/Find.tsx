@@ -32,6 +32,7 @@ const SETTINGS = [
   page('picture', 'violet', 'Wallpaper', 'The picture behind your apps', { is: 'wallpaper' }, 'background volcano harbour'),
   page('halfMoon', 'slate', 'Look and safety', 'Light or dark, and your fingerprint', { is: 'look' }, 'theme night'),
   page('download', 'green', 'App updates', 'New versions of Pi Remote', { is: 'updates' }, 'version github upgrade install'),
+  page('file', 'violet', 'Task file', 'Where your tasks are kept', { is: 'task-file' }, 'todo markdown board'),
   page('gear', 'slate', 'System services', 'What Linux runs by itself', { is: 'units' }, 'systemd units'),
   page('log', 'teal', 'Log of the system', 'All that the device wrote down', { is: 'logs', unit: '' }, 'journal errors messages'),
   page('lock', 'green', 'Secure addresses', 'https for your apps', { is: 'https' }, 'certificate tls'),

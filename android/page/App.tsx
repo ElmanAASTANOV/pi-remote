@@ -35,6 +35,7 @@ import { Notes, Sheets } from './Sheets'
 import { SitePage } from './Site'
 import { PersonPage, SshPage, UsersPage } from './Ssh'
 import { DiskPage, StoragePage } from './Storage'
+import { TaskFilePage, TasksPage } from './Tasks'
 import { TerminalPage } from './Terminal'
 import { TimePage, ZonesPage } from './Time'
 import { LogsPage, UnitPage, UnitsPage } from './Units'
@@ -77,6 +78,7 @@ function show(page: Page): ReactNode {
     case 'look': return <LookPage />
     case 'wallpaper': return <WallpaperPage />
     case 'updates': return <UpdatesPage />
+    case 'task-file': return <TaskFilePage />
     case 'new-service': return <NewServicePage />
     case 'service-settings': return <ServiceSettings name={page.name} />
     case 'new-version': return <NewVersion name={page.name} />
@@ -84,7 +86,7 @@ function show(page: Page): ReactNode {
   }
 }
 const FIRST: Record<Exclude<AppId, 'terminal'>, () => ReactNode> = {
-  files: FilesHome, monitor: MonitorPageView, services: ServicesHome, settings: SettingsHome, web: WebPage, schedule: JobsPage, backup: BackupPage, trash: TrashPage,
+  files: FilesHome, monitor: MonitorPageView, services: ServicesHome, settings: SettingsHome, web: WebPage, schedule: JobsPage, backup: BackupPage, trash: TrashPage, tasks: TasksPage,
 }
 const keyOf = (p: Page) => (p.is === 'file' ? `${p.folder}/${p.entry.name}` : Object.values(p).join(':'))
 const keyAt = (app: AppId, at: number, page?: Page) => (page ? `${app}/${at}${page.is}${keyOf(page)}` : `${app}/`)

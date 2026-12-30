@@ -12,6 +12,7 @@ import { useLayers } from './layers'
 import { move, moveAway, OUT, SPRING, whileMoving } from './move'
 import { endApp, open, openApp, useBack, useNav } from './nav'
 import { arrange, isGroup, rename, split, takeOut, usePlaces, type GroupId, type Item } from './places'
+import { newTask } from './Tasks'
 import { addShell } from './Terminal'
 
 interface Entry { icon: IconName; label: string; run: () => void }
@@ -27,6 +28,7 @@ function quickOf(app: AppId): Entry[] {
     }
     case 'terminal': return [{ icon: 'plus', label: 'New shell', run: () => { addShell(); openApp('terminal') } }, ...(useApp.getState().info?.user === 'root' ? [] : [{ icon: 'key' as const, label: 'New shell as root', run: () => { addShell('root'); openApp('terminal') } }])]
     case 'settings': return [{ icon: 'wifi', label: 'Wi-Fi', run: () => open({ is: 'network' }) }, { icon: 'bluetooth', label: 'Bluetooth', run: () => open({ is: 'bluetooth' }) }, { icon: 'picture', label: 'Wallpaper', run: () => open({ is: 'wallpaper' }) }]
+    case 'tasks': return [{ icon: 'plus', label: 'New task', run: newTask }]
     case 'web': return [{ icon: 'lock', label: 'Secure addresses', run: () => open({ is: 'https' }) }]
     case 'schedule': return [{ icon: 'plus', label: 'New job', run: () => open({ is: 'job', kind: 'job', id: null }) }]
     case 'backup': return [{ icon: 'backup', label: 'Back up now', run: () => { void backUp(); openApp('backup') } }]

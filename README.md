@@ -395,7 +395,8 @@ Tasks keeps everything in one Markdown file on the Pi. Nothing new runs there. T
 - If the file changed since Tasks read it, Tasks reads it again and makes your change on top, so nobody's work is lost.
 - If the Pi can't be reached, your changes wait and Tasks says so. The app asks before it quits or leaves the Pi with changes that are not saved.
 - Your computer remembers which file you chose, for each user of each Pi. If you rename or move the file in Files, Tasks follows.
-- Tasks is not in the Android app yet.
+- On the phone, the three columns lie side by side: swipe, or tap a tab. A tap on the ring moves a task one on. Hold a card for its menu, or carry it to another place or onto a tab.
+- The phone remembers its own choice of file. If you keep your tasks in another place than usual, choose it there too.
 
 ## Service Manager and Stoker
 
