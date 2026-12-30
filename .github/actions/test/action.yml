@@ -8,12 +8,12 @@ runs:
       with:
         workspaces: |
           src-tauri
-          stoker
+          test/box
     - if: runner.os == 'Linux'
       shell: bash
       run: |
         sudo apt-get update -qq
-        sudo apt-get install -y -qq --no-install-recommends dbus gnome-keyring libayatana-appindicator3-dev librsvg2-dev libwebkit2gtk-4.1-dev
+        sudo apt-get install -y -qq --no-install-recommends dbus gnome-keyring libayatana-appindicator3-dev librsvg2-dev libwebkit2gtk-4.1-dev xvfb
     - if: runner.os == 'Linux'
       name: Test, with a keyring for the saved passwords
       shell: bash
@@ -21,3 +21,6 @@ runs:
     - if: runner.os != 'Linux'
       shell: bash
       run: scripts/tell-why cargo test --manifest-path src-tauri/Cargo.toml --lib --bins
+    - name: Try to break out of the closed box that app windows run in
+      shell: bash
+      run: scripts/tell-why test/box/run

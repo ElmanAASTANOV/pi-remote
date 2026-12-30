@@ -1,5 +1,5 @@
 name: Set up
-description: Node, pnpm with the packages of the app, and what Rust needs to build Stoker for the Pi
+description: Node, pnpm with the packages of the app, and Rust
 inputs:
   rust:
     description: Also get Rust ready
@@ -22,4 +22,3 @@ runs:
         fi
         rustup toolchain install stable --profile minimal
         rustup default stable
-        rustup target add arm-unknown-linux-musleabihf aarch64-unknown-linux-musl

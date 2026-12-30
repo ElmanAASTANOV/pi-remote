@@ -5,14 +5,15 @@ import { change, useServices } from '../../src/services'
 import type { MonitorPage } from '../../src/monitor'
 import { titleOf } from '../../src/probe/services'
 import { Icon, type IconName } from '../../src/ui/icons'
-import { APPS, AppSign, isApp, type AppId } from './apps'
+import { nameOf, AppSign, isApp, type AppId } from './apps'
+import { useThere } from '../../src/apps'
 import { backUp } from '../../src/backup'
+import { askToDelete, getApp, stopApp, updateOf } from '../../src/shop'
 import { buzz } from './buzz'
 import { useLayers } from './layers'
 import { move, moveAway, OUT, SPRING, whileMoving } from './move'
 import { endApp, open, openApp, openMonitor, useBack, useNav } from './nav'
 import { arrange, isGroup, rename, split, takeOut, usePlaces, type GroupId, type Item } from './places'
-import { newTask } from './Tasks'
 import { addShell } from './Terminal'
 
 interface Entry { icon: IconName; label: string; run: () => void }
@@ -28,13 +29,18 @@ function quickOf(app: AppId): Entry[] {
     }
     case 'terminal': return [{ icon: 'plus', label: 'New shell', run: () => { addShell(); openApp('terminal') } }, ...(useApp.getState().info?.user === 'root' ? [] : [{ icon: 'key' as const, label: 'New shell as root', run: () => { addShell('root'); openApp('terminal') } }])]
     case 'settings': return [{ icon: 'wifi', label: 'Wi-Fi', run: () => open({ is: 'network' }) }, { icon: 'bluetooth', label: 'Bluetooth', run: () => open({ is: 'bluetooth' }) }, { icon: 'picture', label: 'Wallpaper', run: () => open({ is: 'wallpaper' }) }]
-    case 'tasks': return [{ icon: 'plus', label: 'New task', run: newTask }]
+    case 'store': return []
     case 'web': return [{ icon: 'lock', label: 'Secure addresses', run: () => open({ is: 'https' }) }]
     case 'names': return [{ icon: 'network', label: 'Web addresses', run: () => open({ is: 'web' }) }]
     case 'logs': return []
     case 'schedule': return [{ icon: 'plus', label: 'New job', run: () => open({ is: 'job', kind: 'job', id: null }) }]
     case 'backup': return [{ icon: 'backup', label: 'Back up now', run: () => { void backUp(); openApp('backup') } }]
     case 'trash': return []
+    default: {
+      const [coming, newer] = [useThere.getState().coming[app], updateOf(app)]
+      if (coming) return coming.state === 'failed' ? [{ icon: 'refresh', label: 'Try again', run: () => void getApp(app) }, { icon: 'close', label: 'Forget it', run: () => stopApp(app) }] : [{ icon: 'close', label: 'Stop', run: () => stopApp(app) }]
+      return [...(newer ? [{ icon: 'download' as const, label: `Update to ${newer.version}`, run: () => void getApp(app) }] : []), { icon: 'trash', label: 'Delete from the device', run: () => askToDelete(app) }]
+    }
   }
 }
 const close = () => useLayers.setState({ held: null })
@@ -67,7 +73,7 @@ function Menu({ item }: { item: Item }) {
   return (
     <div className="hold">
       <button ref={shade} className="hold-shade" aria-label="Close" onClick={close} />
-      <div ref={box} className="hold-menu" role="menu" aria-label={isApp(item) ? APPS[item] : 'Group'}>
+      <div ref={box} className="hold-menu" role="menu" aria-label={isApp(item) ? nameOf(item) : 'Group'}>
         {entries.filter((e, i) => e || i > 0).map((e, i) => (e ? <button key={e.label} role="menuitem" onClick={() => { buzz(6); close(); e.run() }}><Icon name={e.icon} size={21} />{e.label}</button> : <hr key={i} />))}
       </div>
     </div>
@@ -122,13 +128,13 @@ function Group({ id, open: on, onGone }: { id: GroupId; open: boolean; onGone: (
         </header>
         <div className={taking ? 'group-apps taking' : 'group-apps'}>
           {apps.map((app) => (
-            <button key={app} data-inside={app} aria-label={taking ? `Take ${APPS[app]} out` : APPS[app]} onClick={(e) => {
+            <button key={app} data-inside={app} aria-label={taking ? `Take ${nameOf(app)} out` : nameOf(app)} onClick={(e) => {
               const { x, y, width: w, height: h } = e.currentTarget.querySelector('.sign')!.getBoundingClientRect()
               if (!taking) return openApp(app, { x, y, w, h })
               buzz(8)
               arrange(takeOut(usePlaces.getState(), app))
               if (!usePlaces.getState().groups[id]) leave()
-            }}><span className="sign"><AppSign app={app} />{taking && <i className="out-sign"><Icon name="leave" size={15} /></i>}</span>{APPS[app]}</button>
+            }}><span className="sign"><AppSign app={app} />{taking && <i className="out-sign"><Icon name="leave" size={15} /></i>}</span>{nameOf(app)}</button>
           ))}
         </div>
         <p>{taking ? 'Tap an app to put it on the home screen' : 'Hold an app and drag it out'}</p>

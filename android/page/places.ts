@@ -1,6 +1,8 @@
 /** Where the apps lie on the home screen of this phone, and which of them share a group. */
 import { create } from 'zustand'
-import { ALL, isApp, kindOf, type AppId } from './apps'
+import { useThere } from '../../src/apps'
+import { useApp } from '../../src/store'
+import { ALL, fromStore, isApp, isOurs, kindOf, type AppId } from './apps'
 
 /** Three rows of four, and the dock below them. */
 export const COLUMNS = 4
@@ -22,7 +24,7 @@ export const isGroup = (id: string): id is GroupId => /^g\d+$/.test(id)
 
 /** Close to the thumb. The rows above are free. */
 export const FIRST: Layout = {
-  at: { tasks: 4, names: 5, logs: 6, settings: 8, web: 9, schedule: 10, g0: 11, files: 12, monitor: 13, services: 14, terminal: 15 },
+  at: { names: 5, logs: 6, store: 7, settings: 8, web: 9, schedule: 10, g0: 11, files: 12, monitor: 13, services: 14, terminal: 15 },
   groups: { g0: { name: 'Safety', apps: ['backup', 'trash'] } },
 }
 
@@ -122,6 +124,32 @@ export function rename(before: Layout, g: GroupId, name: string): Layout {
   return { ...before, groups: { ...before.groups, [g]: { ...before.groups[g]!, name: text } } }
 }
 
+/** Where apps from the Store lay that this device does not have. Another one may have them. A group stands for a place in it. */
+export type Away = Record<string, number | GroupId>
+
+/** Gives each app of the Store that the device has a place, and takes away the others. Theirs is kept for when they come back. */
+export function settle(before: Layout, away: Away, have: AppId[]): { layout: Layout; away: Away } {
+  let l = copy(before)
+  const kept = { ...away }
+  const here = [...(Object.keys(l.at) as Item[]).filter((i): i is AppId => isApp(i)), ...Object.values(l.groups).flatMap((g) => g.apps)]
+  for (const app of here) if (!isOurs(app) && !have.includes(app)) {
+    kept[app] = groupOf(l, app) ?? l.at[app]!
+    takeAway(l, app)
+  }
+  l = tidy(l)
+  for (const app of have) if (!here.includes(app)) {
+    const place = kept[app]
+    if (typeof place === 'string' && l.groups[place]) { l.groups[place]!.apps.push(app); continue }
+    const to = typeof place === 'number' && itemAt(l, place) === null ? place : freePlace(l)
+    if (to !== null) { l.at[app] = to; continue }
+    // The screen is full, so it shares a place, with others from the Store if it can.
+    const groups = Object.keys(l.groups) as GroupId[]
+    const onto = groups.find((g) => l.groups[g]!.apps.some((a) => !isOurs(a))) ?? (Object.keys(l.at) as Item[]).find((i) => isApp(i) && !isOurs(i)) ?? groups[0]
+    l = (onto && join(l, app, onto)) || l
+  }
+  return { layout: l, away: kept }
+}
+
 /** Makes sense of what was kept: an older version of the app may not have known all apps, and a newer one more. */
 export function mend(kept: unknown): Layout {
   const l: Layout = { at: {}, groups: {} }
@@ -154,3 +182,13 @@ export function arrange(next: Layout) {
   usePlaces.setState(next, true)
   localStorage.setItem(KEY, JSON.stringify(next))
 }
+
+const AWAY = 'home-away'
+/** Tasks had its place here when it was a part of Pi Remote. */
+let away: Away = (() => { try { return JSON.parse(localStorage.getItem(AWAY) ?? 'null') ?? { tasks: 4 } } catch { return {} } })()
+useThere.subscribe(() => {
+  if (!useApp.getState().info) return // no device, no home screen
+  const now = settle(usePlaces.getState(), away, fromStore())
+  if (JSON.stringify(now.away) !== JSON.stringify(away)) localStorage.setItem(AWAY, JSON.stringify((away = now.away)))
+  if (JSON.stringify(now.layout) !== JSON.stringify(usePlaces.getState())) arrange(now.layout)
+})

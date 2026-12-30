@@ -1,4 +1,5 @@
 /** Your apps on the device, kept running by Stoker. */
+import { useUpdateOf } from '../../src/shop'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { create } from 'zustand'
 import { addressesOf, askToRemoveFlue, knowsFlue, loadFlue, openSite, useFlue, useKnown } from '../../src/flue'
@@ -100,7 +101,8 @@ function List() {
   const flue = list!.services.find((s) => s.name === FLUE)
   const f = useFlue((s) => s.settings)
   const { order } = useSide()
-  const { stoker, doing } = useServices()
+  const doing = useServices((s) => s.doing)
+  const newer = useUpdateOf('stoker')
   const last = (s: Service) => history[s.name]?.at(-1)
   /** What all of them use together, once the first numbers are in. */
   const all = (of: (s: Sample) => number, show: (n: number) => string) => (services.some(last) ? show(services.reduce((n, s) => n + (last(s) ? of(last(s)!) : 0), 0)) : '…')
@@ -125,7 +127,7 @@ function List() {
       {broken.map(([file, why]) => <p key={file} className="problem">{file} can't be used: {why}</p>)}
       <Group title="Stoker" note="Keeps your apps running">
         <div className="card list">
-          {stoker?.old && <div className="row"><Badge icon="download" tint="teal" /><span className="row-text"><b>Version {stoker.newest} is out</b><small>Apps that run start again, one after the other</small></span><button className="soft" disabled={!!doing} onClick={() => void installStoker()}>{doing && <i className="spinner" />}Update</button></div>}
+          {newer && <div className="row"><Badge icon="download" tint="teal" /><span className="row-text"><b>Version {newer.version} is out</b><small>Apps that run start again, one after the other</small></span><button className="soft" disabled={!!doing} onClick={() => void installStoker()}>{doing && <i className="spinner" />}Update</button></div>}
           <Row lead={<Badge icon="gear" tint="slate" />} title="Its settings files" note={STOKER} end={<Next />} onClick={() => open({ is: 'folder', path: STOKER, as: 'root' }, 'files')} />
         </div>
       </Group>

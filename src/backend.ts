@@ -464,7 +464,7 @@ export interface Backend {
   /** Gets the window of an app ready. Gives back the address of its page. */
   appWindow(id: string, name: string, sum: string): Promise<string>
   stokerUninstall(on: Target, everything: boolean): Promise<void>
-  /** One request, as in stoker/src/protocol.rs. */
+  /** One request, as in apps/stoker/pi/src/protocol.rs of pi-remote-apps. */
   stokerCall(on: Target, request: object): Promise<unknown>
   /** Sends the list again and again until stopWatch. Then it fails with "stopped". */
   stokerWatch(id: string, watch: number, seconds: number, onList: (list: ServiceList) => void): Promise<void>

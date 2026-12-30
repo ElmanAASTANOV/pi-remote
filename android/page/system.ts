@@ -7,6 +7,9 @@ export const systemOf = (_userAgent: string): System => 'linux'
 export const SYSTEM: System = 'linux'
 export const isMac = false
 
+/** Where the windows of apps from the Store come from. See src-tauri/src/closed.rs. */
+export const BOX = 'http://box.localhost'
+
 export const COMPUTER = 'phone'
 export const SHOW_FILE = 'Open'
 export const CANT_KEEP = "This phone can't keep these names."

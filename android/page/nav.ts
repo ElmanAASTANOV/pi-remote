@@ -8,6 +8,7 @@ import { useMonitor, type MonitorPage } from '../../src/monitor'
 import type { Job } from '../../src/probe/read'
 import { useServices } from '../../src/services'
 import { useApp, type SettingsPage } from '../../src/store'
+import { isBuiltIn } from '../../src/apps'
 import type { AppId } from './apps'
 import { openWindows } from './windows'
 
@@ -29,7 +30,7 @@ export type Page =
   /** The addresses Flue leads visitors by, the form for one of them, and keys for programs. */
   | { is: 'requests'; name: string }
   | { is: 'web' } | { is: 'site' } | { is: 'keys' }
-  | { is: 'names' } | { is: 'units' } | { is: 'jobs' } | { is: 'cron'; /** Changes this one instead of adding one. */ line?: Job } | { is: 'look' } | { is: 'about' } | { is: 'wallpaper' } | { is: 'updates' } | { is: 'new-service' } | { is: 'task-file' }
+  | { is: 'names' } | { is: 'units' } | { is: 'jobs' } | { is: 'cron'; /** Changes this one instead of adding one. */ line?: Job } | { is: 'look' } | { is: 'about' } | { is: 'wallpaper' } | { is: 'updates' } | { is: 'new-service' } | { is: 'store-app'; id: string }
   | { is: 'unit'; name: string }
   | { is: 'logs'; unit: string }
   | { is: 'job'; kind: 'job' | 'startup'; id: string | null }
@@ -41,7 +42,7 @@ export type Page =
 const FIRST: Partial<Record<Page['is'], AppId>> = { monitor: 'monitor', trash: 'trash', backup: 'backup', web: 'web', jobs: 'schedule', names: 'names' }
 /** Where all others belong when you come to them from outside of any app. */
 const OWNER: Partial<Record<Page['is'], AppId>> = {
-  service: 'services', 'new-service': 'services', 'service-settings': 'services', 'new-version': 'services', requests: 'services', 'task-file': 'tasks', part: 'monitor', process: 'monitor', units: 'services', unit: 'services', logs: 'services',
+  service: 'services', 'new-service': 'services', 'service-settings': 'services', 'new-version': 'services', requests: 'services', 'store-app': 'store', part: 'monitor', process: 'monitor', units: 'services', unit: 'services', logs: 'services',
   folder: 'files', file: 'files', details: 'files', editor: 'files', site: 'web', keys: 'web', https: 'web', job: 'schedule', cron: 'schedule',
 }
 const firstOf = (p: Page) => (p.is === 'backup' && p.at !== undefined ? undefined : p.is === 'logs' && !p.unit ? 'logs' : FIRST[p.is])
@@ -158,8 +159,8 @@ export function drop(is: Page['is']) {
   const { app } = get()
   const top = app && stackOf(app).at(-1)
   if (top && top.is === is) leavePage()
-  if (!Object.values(get().stacks).some((pages) => pages.some((p) => p.is === is))) return
-  set((s) => ({ stacks: Object.fromEntries(Object.entries(s.stacks).map(([a, pages]) => [a, pages.filter((p) => p.is !== is)])) }))
+  if (!Object.values(get().stacks).some((pages) => pages?.some((p) => p.is === is))) return
+  set((s) => ({ stacks: Object.fromEntries(Object.entries(s.stacks).map(([a, pages]) => [a, (pages ?? []).filter((p) => p.is !== is)])) }))
 }
 
 export type MonitorTab = 'overview' | 'processes' | 'network'
@@ -269,6 +270,6 @@ openWindows((app, path, as) => {
   if (app === 'settings') open(SETTINGS[useApp.getState().settingsPage] ?? { is: 'look' }, 'settings')
   if (app === 'editor' && path) open({ is: 'editor', path, as })
   if (app === 'monitor') openMonitor(useMonitor.getState().page)
-  if (app === 'terminal') openApp('terminal')
+  if (app === 'terminal' || app === 'store' || !isBuiltIn(app)) openApp(app)
   if (app === 'files' && path) open({ is: 'folder', path, as }, 'files')
 })

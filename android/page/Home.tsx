@@ -1,4 +1,5 @@
 /** The home screen: how the device does, and all apps. You lay them out as you like, also into groups. */
+import { useUpdates } from '../../src/shop'
 import { Activity, memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { explain } from '../../src/ui/errors'
 import { Avatar } from '../../src/ui/Avatar'
@@ -10,7 +11,7 @@ import { useMe } from '../../src/people'
 import { useServices } from '../../src/services'
 import { refresh, useApp } from '../../src/store'
 import { useWallpaper } from '../../src/wallpaper'
-import { APPS, AppSign, isApp, type AppId } from './apps'
+import { nameOf, AppSign, isApp, type AppId } from './apps'
 import { buzz } from './buzz'
 import { Lost } from './Devices'
 import { startGlance, stopGlance, useGlance } from './glance'
@@ -181,7 +182,7 @@ const cell = (place: number): CSSProperties => ({ gridArea: `${place >= DOCK ? 5
 
 /** What needs a look, by app. */
 function useCounts(): Partial<Record<AppId, number>> {
-  return { services: useTrouble(), settings: useNews() ? 1 : 0 }
+  return { services: useTrouble(), settings: useNews() ? 1 : 0, store: useUpdates().length }
 }
 
 function Icons() {
@@ -210,7 +211,7 @@ function Icons() {
       {Array.from({ length: PLACES }, (_, n) => <i key={n} className="place" data-place={n} style={cell(n)} />)}
       {(Object.keys(layout.at) as Item[]).toSorted((a, b) => layout.at[a]! - layout.at[b]!).map((item) => {
         const apps = isGroup(item) ? layout.groups[item]!.apps : isApp(item) ? [item] : []
-        return <Sign key={item} item={item} place={layout.at[item]!} count={apps.reduce((all, a) => all + (counts[a] ?? 0), 0)} name={isGroup(item) ? layout.groups[item]!.name : isApp(item) ? APPS[item] : ''} apps={apps.join(' ')} waits={joining === item} />
+        return <Sign key={item} item={item} place={layout.at[item]!} count={apps.reduce((all, a) => all + (counts[a] ?? 0), 0)} name={isGroup(item) ? layout.groups[item]!.name : isApp(item) ? nameOf(item) : ''} apps={apps.join(' ')} waits={joining === item} />
       })}
     </div>
   )
