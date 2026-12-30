@@ -11,7 +11,7 @@ import { askToRemoveApp, refused } from './guard'
 import { goToPage } from './manager'
 import { readThere } from './probe/there'
 import { askToRemoveStoker, installStoker, useServices } from './services'
-import { closeWindow, onDevice, openApp, openFromDock, tell, useApp } from './store'
+import { ask, closeWindow, onDevice, openApp, openFromDock, tell, useApp } from './store'
 
 interface State {
   /** Null until GitHub answered once. */
@@ -73,8 +73,10 @@ useApp.subscribe((now, before) => {
     void tasksFromNowOn()
   }
 })
-function learn(there: There, known: boolean) {
-  useThere.setState({ ...there, known })
+function learn({ programs, ...there }: There, known: boolean) {
+  // What is left of Flue without Stoker does nothing.
+  const { flue, ...others } = programs
+  useThere.setState({ ...there, programs: flue && programs.stoker ? programs : others, known })
 }
 async function lookAgain(device: string) {
   const there = readThere(await backend.storeThere(device))
@@ -83,6 +85,19 @@ async function lookAgain(device: string) {
 
 export const entryOf = (id: string) => get().list?.find((a) => a.id === id)
 export const versionThere = (id: string, there: There = useThere.getState()) => there.apps.find((a) => a.id === id)?.version ?? there.programs[id] ?? null
+
+/** What an app needs and the device does not have, and all apps that need this one. */
+export const missingFor = (app: StoreApp, there: There = useThere.getState()) => app.needs.filter((n) => !versionThere(n, there))
+export const neededBy = (id: string) => get().list?.filter((a) => a.needs.includes(id)) ?? []
+/** What the page of an app says about those it needs and those that need it. */
+export function tiesOf(app: StoreApp, list: StoreApp[], there: There) {
+  const has = (a: StoreApp) => versionThere(a.id, there) !== null
+  return [
+    ...list.filter((a) => app.needs.includes(a.id)).map((a) => ({ a, title: `Needs ${a.name}`, says: has(a) ? 'It is on your device already' : `Not on your device. It comes along when you get ${app.name}` })),
+    ...neededBy(app.id).map((a) => ({ a, title: `${a.name} needs it`, says: !has(a) ? `${a.name} is not on your device` : app.id === 'stoker' && a.id === 'flue' ? `If you remove ${app.name}, ${a.name} goes too` : `If you remove ${app.name}, ${a.name} stops working` })),
+  ]
+}
+const nameOf = (id: string) => entryOf(id)?.name ?? titleOfApp(id)
 
 const chip = (machine: string) => (machine === 'aarch64' ? 'arm64' : /^armv[678]l$/.test(machine) ? 'arm' : null)
 /** Why an app can't run here, or null. */
@@ -235,6 +250,27 @@ export async function getApp(id: string, quiet = false): Promise<boolean> {
     if (app && kind !== 'stopped' && here()) put(id, { app, state: 'failed', part: 0, says: message })
     return false
   }
+}
+/** A click on "Get". If the app needs another one that is not there, both come, and the user knows it before. */
+export function wantApp(id: string) {
+  const app = entryOf(id)
+  const missing = app ? missingFor(app) : []
+  if (!app || !missing.length || versionThere(id)) return void getApp(id)
+  const names = missing.map(nameOf).join(' and ')
+  const go = async () => {
+    // Flue brings Stoker itself.
+    if (id !== 'flue') {
+      const wait = hold(id, `Waits for ${names}`, missing[0]!)
+      for (const n of missing) if (!(await getApp(n)) || wait.stopped) return wait.end()
+      wait.end()
+    }
+    void getApp(id)
+  }
+  ask({
+    title: `Get ${app.name} and ${names}?`,
+    text: `${app.name} needs ${names}, which ${missing.length === 1 ? 'is' : 'are'} not on your device. ${missing.length === 1 ? 'It comes' : 'They come'} first, and then ${app.name}.`,
+    answers: [{ label: 'Cancel' }, { label: missing.length === 1 ? 'Get both' : 'Get all', run: () => void go() }],
+  })
 }
 export async function updateAll(ids: string[]) {
   // Flue runs in Stoker, so that one goes first.
