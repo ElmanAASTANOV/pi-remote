@@ -121,19 +121,19 @@ export async function renameDevice(name: string): Promise<boolean> {
   const byName = comesByName(own)
   const fresh = bareName(name)
   if (!(await guard({
-    title: `Call this Pi ${name}?`,
+    title: `Call this device ${name}?`,
     button: 'Change the name',
     points: [
       `${own}${LOCAL} stops working. Bookmarks, shared folders and other computers need ${name} from then on.`,
-      ...(byName ? [`This ${COMPUTER} changes its own entry for the Pi. Open Terminals close.`] : []),
-      `If this ${COMPUTER} can’t find the Pi under its new name, the Pi takes the old one back after 30 seconds.`,
+      ...(byName ? [`This ${COMPUTER} changes its own entry for the device. Open Terminals close.`] : []),
+      `If this ${COMPUTER} can’t find the device under its new name, the device takes the old one back after 30 seconds.`,
     ],
   }))) return false
   set({ busy: true })
   try {
     await onDevice(admin(), (on) => backend.tool(on, 'host-name', [own, fresh]))
     if (byName) await follow(name)
-    tell({ text: `The Pi is called ${name} now.` })
+    tell({ text: `The device is called ${name} now.` })
     return true
   } catch (e) {
     refused(e)

@@ -115,8 +115,8 @@ function Details({ unit: u, on, busy }: { unit: Unit; on: boolean; busy: boolean
       </dl>
       <div className="mg-foot">
         <label className="mg-boot">
-          <Switch on={u.boot === 'on'} label={`Start ${u.name} with the Pi`} disabled={busy || u.boot === 'fixed' || u.boot === 'blocked'} onChange={(to) => void changeUnit(u, to ? 'on' : 'off')} />
-          <span>{u.boot === 'fixed' ? 'The system decides when it starts' : u.boot === 'blocked' ? 'Somebody blocked it, so it can’t start' : 'Starts with the Pi'}</span>
+          <Switch on={u.boot === 'on'} label={`Start ${u.name} with the device`} disabled={busy || u.boot === 'fixed' || u.boot === 'blocked'} onChange={(to) => void changeUnit(u, to ? 'on' : 'off')} />
+          <span>{u.boot === 'fixed' ? 'The system decides when it starts' : u.boot === 'blocked' ? 'Somebody blocked it, so it can’t start' : 'Starts with the device'}</span>
         </label>
         <button onClick={() => showLog(u.id)}><Icon name="log" size={14} /> Log</button>
         <button onClick={read}><Icon name="file" size={14} /> {file === null ? 'Show its file' : 'Hide its file'}</button>

@@ -110,7 +110,7 @@ function carefulWithSsh(place: Place, now: Place, to: boolean, run: () => void) 
   ask({
     title: to ? `Let ${name} in at SSH?` : `Close SSH for ${name}?`,
     text: to ? 'Programs all over the internet try passwords on SSH day and night. Use an SSH key or a very long password.'
-      : `Then Pi Remote and the Terminal can't reach this Pi over ${name} any more. You are connected over ${PLACES[now].in} right now, and that stays open.`,
+      : `Then Pi Remote and the Terminal can't reach this device over ${name} any more. You are connected over ${PLACES[now].in} right now, and that stays open.`,
     answers: [{ label: to ? 'Let it in' : 'Close it', wait: 10, run: () => void askForAdmin().then((given) => given && run()) }, { label: 'Cancel' }],
   })
 }
@@ -165,7 +165,7 @@ export const dontStart = () => set({ starting: false })
 export async function start(shut: number[]) {
   const f = get().firewall!
   set({ starting: false })
-  if (await apply({ ...withPorts(f, new Map(shut.map((p) => [p, []]))), on: true })) tell({ text: 'The firewall is on, and the Pi still answers.' })
+  if (await apply({ ...withPorts(f, new Map(shut.map((p) => [p, []]))), on: true })) tell({ text: 'The firewall is on, and the device still answers.' })
 }
 
 export async function askToStop() {
@@ -174,7 +174,7 @@ export async function askToStop() {
   if (await guard({
     title: 'Turn off the firewall?',
     button: 'Turn it off',
-    points: [`${PLACES.home.in[0]!.toUpperCase()}${PLACES.home.in.slice(1)}${f.tailscale ? ', Tailscale' : ''} and whoever else gets as far as the Pi can then use every port${closed ? `, also the ${closed === 1 ? 'one' : closed} you closed` : ''}.`, 'Your choices stay for the next time.'],
+    points: [`${PLACES.home.in[0]!.toUpperCase()}${PLACES.home.in.slice(1)}${f.tailscale ? ', Tailscale' : ''} and whoever else gets as far as the device can then use every port${closed ? `, also the ${closed === 1 ? 'one' : closed} you closed` : ''}.`, 'Your choices stay for the next time.'],
   })) await stop()
 }
 export const stop = () => apply({ ...get().firewall!, on: false })

@@ -154,7 +154,7 @@ function Charts({ samples, on }: { samples: Sample[]; on: boolean }) {
   return (
     <div className="sm-charts">
       {card('CPU', last ? percent(last.cpu) : null, 'of one core', one('CPU', (s) => s.cpu), percent, 5)}
-      {card('Memory', last ? memoryText(last.memory) : null, total && last ? `${percent((last.memory / total) * 100)} of the Pi` : '', one('Memory', (s) => s.memory), memoryText, 1024 ** 2)}
+      {card('Memory', last ? memoryText(last.memory) : null, total && last ? `${percent((last.memory / total) * 100)} of the device` : '', one('Memory', (s) => s.memory), memoryText, 1024 ** 2)}
       {!last || last.down !== null ? card('Network', last ? rate(last.down! + last.up!) : null, last && <><Key tone={1}>{rate(last.down!)} in</Key><Key tone={2}>{rate(last.up!)} out</Key></>, two('in', (s) => s.down ?? 0, 'out', (s) => s.up ?? 0), rate, 1000) : <NoNetwork />}
       {card('Disk', last ? rate(last.read + last.write) : null, last && <><Key tone={1}>{rate(last.read)} read</Key><Key tone={2}>{rate(last.write)} write</Key></>, two('read', (s) => s.read, 'write', (s) => s.write), rate, 1000)}
     </div>

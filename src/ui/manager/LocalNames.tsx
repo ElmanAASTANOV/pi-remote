@@ -27,7 +27,7 @@ export function LocalNames() {
   const told = useFlue((s) => s.settings?.names ?? true)
   const apps = useServices((s) => s.list)?.services ?? NO_APPS
   const device = useApp((s) => s.device!.id)
-  const model = useApp((s) => (s.info?.model ? shortModel(s.info.model) : 'This Pi'))
+  const model = useApp((s) => (s.info?.model ? shortModel(s.info.model) : 'This device'))
   const cards = useApp((s) => s.info?.network?.cards)
   const adapters = adaptersOf(cards ?? [])
   const seen = useSeen('services')
@@ -83,15 +83,15 @@ export function LocalNames() {
           <button className="sm-go mg-light" onClick={() => openNameSheet({ at: 'new' })}><Icon name="plus" size={15} /> New name</button>
         </Hero>
         {problem && <p className="sm-strip bad" role="alert"><Icon name="warning" size={16} /><span>{problem}</span></p>}
-        {facts.avahi === 'off' && <p className="sm-strip bad" role="alert"><Icon name="warning" size={16} /><span>Avahi is stopped. It tells the home network the name of this Pi, so {own} does not work now.</span><button onClick={() => void startAvahi()}>Start it</button></p>}
-        {facts.avahi === 'missing' && <p className="sm-strip"><Icon name="warning" size={16} /><span>This Pi has no Avahi, the program that tells the home network its name. To add it, type <code>sudo apt install avahi-daemon</code> in the Terminal.</span></p>}
-        {clash && <p className="sm-strip bad" role="alert"><Icon name="warning" size={16} /><span>Another device at home is called {facts.own}{LOCAL} too, so this Pi goes by <b>{facts.called}</b> for now. Give one of them another name.</span><button onClick={() => openNameSheet({ at: 'own' })}>Change the name</button></p>}
+        {facts.avahi === 'off' && <p className="sm-strip bad" role="alert"><Icon name="warning" size={16} /><span>Avahi is stopped. It tells the home network the name of this device, so {own} does not work now.</span><button onClick={() => void startAvahi()}>Start it</button></p>}
+        {facts.avahi === 'missing' && <p className="sm-strip"><Icon name="warning" size={16} /><span>This device has no Avahi, the program that tells the home network its name. To add it, type <code>sudo apt install avahi-daemon</code> in the Terminal.</span></p>}
+        {clash && <p className="sm-strip bad" role="alert"><Icon name="warning" size={16} /><span>Another device at home is called {facts.own}{LOCAL} too, so this device goes by <b>{facts.called}</b> for now. Give one of them another name.</span><button onClick={() => openNameSheet({ at: 'own' })}>Change the name</button></p>}
 
         {own !== '' && <section className="fl-things">
-          <header><h3>This Pi</h3><small>Its own name</small></header>
+          <header><h3>This device</h3><small>Its own name</small></header>
           <Row {...row(own)} url={`http://${own}`} note={facts.address ?? 'its own name'} change={() => openNameSheet({ at: 'own' })} hint="Change the name" pen drops={web === false}>
             <span className="nm-tile"><Icon name="board" size={22} /></span>
-            <div><b>{model}</b><p>{web === false ? <><i /><span>Nothing listens here</span></> : web ? <><i className="up" /><span>Answers here</span></> : <span>The Pi itself</span>}</p></div>
+            <div><b>{model}</b><p>{web === false ? <><i /><span>Nothing listens here</span></> : web ? <><i className="up" /><span>Answers here</span></> : <span>The device itself</span>}</p></div>
           </Row>
         </section>}
 
@@ -102,9 +102,9 @@ export function LocalNames() {
         </section>}
 
         <section className="fl-things">
-          <header><h3>Names you added</h3><small>They work while the Pi is on</small></header>
+          <header><h3>Names you added</h3><small>They work while the device is on</small></header>
           {hand.map((h) => <HandRow key={`${h.name} ${h.address}`} hand={h} row={row(h.name)} facts={facts} adapter={adapterOf(h)} mine={onPi(h)} web={answers(h.name)} />)}
-          {hand.length === 0 && <button className="fl-drop nm-drop" disabled={facts.avahi === 'missing'} onClick={() => openNameSheet({ at: 'new' })}><Icon name="printer" size={26} /><span><b>Add a name</b><small>For a printer, a camera or this Pi, so nobody types 192.168.1.8 again.</small></span></button>}
+          {hand.length === 0 && <button className="fl-drop nm-drop" disabled={facts.avahi === 'missing'} onClick={() => openNameSheet({ at: 'new' })}><Icon name="printer" size={26} /><span><b>Add a name</b><small>For a printer, a camera or this device, so nobody types 192.168.1.8 again.</small></span></button>}
         </section>
         <NameSheets facts={facts} />
       </div>
@@ -149,7 +149,7 @@ function SiteRow({ f, site, apps, row, locked }: { f: FlueSettings; site: FlueSi
   return (
     <Row {...row} url={urlOf(f, site, site.host)} note={site.certificate ? 'https, encrypted' : 'http'} change={show} hint="Open the page Web" drops={!locked && opensNothing(site)}>
       {app ? <RunnerTile runner={app.runner} size={42} /> : <SiteTile size={42} />}
-      <div><b>{title}</b><p>{app ? (copyPorts(app).length > 1 ? `App on this Pi, ${copyPorts(app).length} copies` : 'App on this Pi') : to.length ? 'on this Pi' : site.files || locked ? 'Website on this Pi' : 'Connect it on the page Web'}</p></div>
+      <div><b>{title}</b><p>{app ? (copyPorts(app).length > 1 ? `App on this device, ${copyPorts(app).length} copies` : 'App on this device') : to.length ? 'on this device' : site.files || locked ? 'Website on this device' : 'Connect it on the page Web'}</p></div>
     </Row>
   )
 }
@@ -161,7 +161,7 @@ function HandRow({ hand: h, row, facts, adapter, mine, web }: { mine: boolean; w
   return (
     <Row {...row} url={`http://${h.name}`} note="added by hand" change={isAddress(h.address) ? change : undefined} drops={mine && web === false}>
       <span className={mine ? 'nm-tile' : 'nm-tile other'}><Icon name={mine ? 'board' : kind} size={22} /></span>
-      <div><b>{h.address}</b><p>{mine && web === false && <i />}{!mine && h.up !== null && <i className={h.up ? 'up' : ''} />}<span>{mine ? (web === false ? 'This Pi, nothing listens here' : `This Pi${adapter ? `, ${adapter.title}` : ''}`) : h.up === false ? 'Another device, no answer now' : 'Another device'}</span></p></div>
+      <div><b>{h.address}</b><p>{mine && web === false && <i />}{!mine && h.up !== null && <i className={h.up ? 'up' : ''} />}<span>{mine ? (web === false ? 'This device, nothing listens here' : `This device${adapter ? `, ${adapter.title}` : ''}`) : h.up === false ? 'Another device, no answer now' : 'Another device'}</span></p></div>
       <button className="fl-more" title="More" aria-label={`More for ${h.name}`} onClick={(e) => showMenu(e, [...(isAddress(h.address) ? [{ label: 'Change…', run: change }] : []), { label: 'Delete…', run: drop }])}><Icon name="dots" size={16} /></button>
     </Row>
   )

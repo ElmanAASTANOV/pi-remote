@@ -7,7 +7,7 @@ const wall = (apps: NetApp[], part: Partial<Firewall> = {}): Firewall => ({ on: 
 const all = placesOf({ tailscale: true })
 
 test('says who gets in', () => {
-  expect(whoIn([], all)).toBe('Only the Pi itself can reach it')
+  expect(whoIn([], all)).toBe('Only the device itself can reach it')
   expect(whoIn(['home'], all)).toBe('Your home network can reach it')
   expect(whoIn(['tailscale', 'home'], all)).toBe('Your home network and Tailscale can reach it')
   expect(whoIn(['home', 'internet'], placesOf({ tailscale: false }))).toBe('Everybody can reach it')

@@ -37,7 +37,7 @@ export function FirewallPage() {
       actions={f && !f.other && <Switch on={f.on} label="Firewall" disabled={!!until} onChange={(to) => (to ? askToStart() : askToStop())} />}>
       {problem && <p className="problem" role="alert">{problem}</p>}
       {refused && <p className="problem" role="alert">{refused}</p>}
-      {f?.broken && !until && <p className="problem" role="alert">The firewall should be on, but the Pi could not start it. Every port is open. Turn it on again.</p>}
+      {f?.broken && !until && <p className="problem" role="alert">The firewall should be on, but the device could not start it. Every port is open. Turn it on again.</p>}
       {!f && !problem && <div className="reading"><span className="spinner" /> Looking at the ports…</div>}
       {f && (
         <>
@@ -74,7 +74,7 @@ function Trial({ until }: { until: number | null }) {
       {until && (
         <p>
           <span className="fw-clock"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" /><circle key={until} className="run" cx="18" cy="18" r="15" /></svg><b>{left}</b></span>
-          <span><b>Checking that this {COMPUTER} can still reach the Pi…</b><small>If not, the Pi takes the old rules back by itself.</small></span>
+          <span><b>Checking that this {COMPUTER} can still reach the device…</b><small>If not, the device takes the old rules back by itself.</small></span>
         </p>
       )}
     </div>
@@ -145,7 +145,7 @@ export function RuleWays({ rule: r, set, places }: { rule: Rule; set: (rule: Rul
       <Panel way="in" open={places.filter((p) => r.in.includes(p))} text="Who may use this port" onSwitch={(to) => set({ ...r, in: to ? near : [] })}>
         <Choices way="in" label="In" places={places} open={r.in} onFlip={flipIn} />
       </Panel>
-      <Panel way="out" open={places.filter((p) => r.out.includes(p))} text="Where the Pi may use it" onSwitch={(to) => set({ ...r, out: to ? places : [] })}>
+      <Panel way="out" open={places.filter((p) => r.out.includes(p))} text="Where the device may use it" onSwitch={(to) => set({ ...r, out: to ? places : [] })}>
         <Choices way="out" label="Out" places={places} open={r.out} onFlip={(p, to) => set({ ...r, out: toggled(r.out, p, to) })} />
       </Panel>
     </>
@@ -189,8 +189,8 @@ const Rest = ({ f }: { f: Firewall }) => (
   <p className="fw-rest">
     <Icon name="check" size={14} />
     <span>
-      {f.inside.length > 0 && <>{f.inside.map((d) => `${d.title} (${d.port})`).join(', ')} {f.inside.length === 1 ? 'listens' : 'listen'} only on the Pi itself, so nobody else can reach {f.inside.length === 1 ? 'it' : 'them'}. </>}
-      {!f.other && `Updates of the Pi, names like pi.local${f.tailscale ? ' and Tailscale' : ''} always work.`}
+      {f.inside.length > 0 && <>{f.inside.map((d) => `${d.title} (${d.port})`).join(', ')} {f.inside.length === 1 ? 'listens' : 'listen'} only on the device itself, so nobody else can reach {f.inside.length === 1 ? 'it' : 'them'}. </>}
+      {!f.other && `Updates of the device, names like pi.local${f.tailscale ? ' and Tailscale' : ''} always work.`}
     </span>
   </p>
 )

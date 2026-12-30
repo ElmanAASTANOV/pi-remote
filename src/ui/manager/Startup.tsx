@@ -31,14 +31,14 @@ export function Startup() {
       {pace}
       <div className="sm-page">
         <Trouble />
-        <Hero tone="green" icon="power" title={total ? <>The Pi was ready in <b className="mg-count">{seconds(total)}</b></> : 'When the Pi starts'} about="These scripts run by themselves at every start."
+        <Hero tone="green" icon="power" title={total ? <>The device was ready in <b className="mg-count">{seconds(total)}</b></> : 'When the device starts'} about="These scripts run by themselves at every start."
           below={boot && total > 0 && <Rail boot={boot} total={total} />}>
           <button className="sm-go mg-light" onClick={() => setForm('new')}><Icon name="plus" size={15} /> New script</button>
         </Hero>
         {!tasks ? <Loading text="Reading the scripts…" /> : (
           <>
             <div className="sm-bar"><h3>Your scripts</h3></div>
-            {mine.length === 0 ? <Empty icon="power" title="Nothing runs at startup yet" text="Turn on the lights, connect a disk or send yourself the address of the Pi."><button className="sm-go" onClick={() => setForm('new')}>Add a script</button></Empty>
+            {mine.length === 0 ? <Empty icon="power" title="Nothing runs at startup yet" text="Turn on the lights, connect a disk or send yourself the address of the device."><button className="sm-go" onClick={() => setForm('new')}>Add a script</button></Empty>
               : <ul className="mg-cards">{mine.map((t) => <TaskCard key={t.id} task={t} now={now} edit={() => setForm(t)} />)}</ul>}
             {lines.length > 0 && <><div className="sm-bar"><h3>In cron</h3></div><ul className="mg-list">{lines.map((j) => <CronRow key={j.id} job={j} now={now} edit={() => setLine(j)} />)}</ul></>}
             {boot && boot.rc.length > 0 && (

@@ -54,7 +54,7 @@ function Site({ f, asked, apps }: { f: FlueSettings; asked: SiteAsk; apps: Servi
 
   const files = web && (
     <div className="stack">
-      {chosen === null && !busy && <Chips label="Where are the files?" value={onPi ? 'pi' : 'here'} options={[{ value: 'here', name: 'On this phone', icon: 'phone' }, { value: 'pi', name: 'On the Pi', icon: 'board' }]} onChange={(v) => fromPi(v === 'pi')} />}
+      {chosen === null && !busy && <Chips label="Where are the files?" value={onPi ? 'pi' : 'here'} options={[{ value: 'here', name: 'On this phone', icon: 'phone' }, { value: 'pi', name: 'On the device', icon: 'board' }]} onChange={(v) => fromPi(v === 'pi')} />}
       {busy?.part != null ? <div className="card work-list one" role="status"><span>Sending your website…<small>{Math.round(busy.part * 100)}%</small></span><span className="meter"><i style={{ width: `${busy.part * 100}%` }} /></span></div>
         : looking ? <Spinner text="Looking through the files…" />
           : pages ? <div className="card list"><Row lead={<SiteBadge />} title={`${pages.name}${pages.inside ? `/${pages.inside}` : ''}`} note={`${pages.files} ${pages.files === 1 ? 'file' : 'files'}, ${bytes(pages.size)}`} end={<TextButton onClick={() => newer(chosen === null)}>Others</TextButton>} /></div>
@@ -68,7 +68,7 @@ function Site({ f, asked, apps }: { f: FlueSettings; asked: SiteAsk; apps: Servi
       {bad('files')}
       {!busy && chosen === null && <p className="hint">{onPi
         ? !folder ? 'The files stay in the folder you choose.' : copy ? `Flue may not read this folder, so it gets a copy in ${spot(last(folder).replace(/[^a-zA-Z0-9]/g, '-'))}, without hidden files.` : 'The files stay there. What you change in that folder shows at once.'
-        : `Your files go to the Pi, into ${pages ? spot(pages.name) : `${WEBSITES}/ and a folder with their name`}.`}</p>}
+        : `Your files go to the device, into ${pages ? spot(pages.name) : `${WEBSITES}/ and a folder with their name`}.`}</p>}
       {pages && chosen && websiteName(chosen) && <p className="hint">They take the place of the files in {last(chosen)}.</p>}
       {!busy && !pages && !moving && site?.files && <TextButton onClick={otherFolder}>{chosen ? 'Use another folder' : 'Keep the folder it has'}</TextButton>}
       {(pages || at) && (name || !spare) && <div className="card list"><SwitchRow title="One page for all addresses" note="For sites made with React, Vue and the like" on={single} onChange={setSingle} /></div>}
@@ -85,7 +85,7 @@ function Site({ f, asked, apps }: { f: FlueSettings; asked: SiteAsk; apps: Servi
           </div></div>
           <div><p className="label">My websites</p><div className="card list">
             {websites.map((w) => <Choose key={w} lead={<SiteBadge />} title={last(w)} note={online(w).join(', ') || 'Offline'} on={to === `web:${w}`} disabled={!!busy} onClick={() => pick(`web:${w}`)} />)}
-            <Choose lead={<Badge icon="plus" tint="teal" />} title="New website" note="From this phone or the Pi" on={to === FRESH} disabled={!!busy} onClick={() => pick(FRESH)} />
+            <Choose lead={<Badge icon="plus" tint="teal" />} title="New website" note="From this phone or the device" on={to === FRESH} disabled={!!busy} onClick={() => pick(FRESH)} />
           </div></div>
         </div>
       )}
@@ -99,14 +99,14 @@ function Site({ f, asked, apps }: { f: FlueSettings; asked: SiteAsk; apps: Servi
   const naming = (
     <Group key="name" title={first ? 'Name' : 'Its address'} note={spare ? 'Not needed now. You can connect one later.' : undefined}>
       <Where real={real && name !== '*'} set={where} disabled={!!busy} />
-      {name === '*' ? <div className="card list"><Row lead={<Badge icon="board" tint="teal" />} title={webHost()} note="The name of the Pi itself" end={<TextButton onClick={() => type(lead?.s.name ?? pages?.name ?? '')}>Change</TextButton>} /></div>
+      {name === '*' ? <div className="card list"><Row lead={<Badge icon="board" tint="teal" />} title={webHost()} note="The name of the device itself" end={<TextButton onClick={() => type(lead?.s.name ?? pages?.name ?? '')}>Change</TextButton>} /></div>
         : <div className={real || host.trim().includes('.') ? '' : 'with-ending'}><Field label={real ? 'Your domain' : 'Name'} kind="url" value={host} onChange={type} hint={real ? 'photos.example.com' : web ? 'my-site' : 'weather'} end={!real && !host.trim().includes('.') && <span className="ending">.local</span>} /></div>}
       {spare && (pages || folder) && !name && <TextButton onClick={() => type(offered)}>Use {fullHost(offered)}</TextButton>}
       {bad('name') || (idle ? <p className="hint">{nameOf(name)} is there already and opens nothing yet.</p>
         : holds ? <p className="strip caution"><Icon name="warning" size={22} /><span>{same ? `${nameOf(name)} opens this already. Choose another name.` : `${nameOf(name)} opens ${holds.name} now. Move it here, or type another name.`}</span></p>
           : home && free.is !== 'nothing' && free.is !== 'unknown' ? <Says free={free} name={name} wrong={null} /> : full && <p className="hint under">{hint}</p>)}
       {real && name !== '*' && <DomainCheck f={f} name={hostTrouble(name) ? '' : name} safe={!!safe} fit={!!fit} />}
-      {!real && name !== '*' && mayBeAll && full && <TextButton onClick={() => type('*')}>Use the Pi's own name, {webHost()}</TextButton>}
+      {!real && name !== '*' && mayBeAll && full && <TextButton onClick={() => type('*')}>Use the device's own name, {webHost()}</TextButton>}
       {f.https > 0 && name !== '*' && full && (!real || certificates.length > 0) && (
         <div className="card list">
           <SwitchRow lead={<Badge icon="lock" tint={safe ? 'green' : 'slate'} />} title="Encrypt it with https" note={home ? 'Also called TLS. Each device has to trust it once' : fit ? 'With a certificate of yours' : 'None of your certificates is for this domain'} on={!!safe} disabled={!home && !fit && !safe} onChange={(on) => setCertificate(on ? (home ? 'home' : fit!) : '')} />
@@ -149,11 +149,11 @@ function Site({ f, asked, apps }: { f: FlueSettings; asked: SiteAsk; apps: Servi
 /** Walks through the folders of the Pi until one has an index.html. */
 function PiFolder({ start, use }: { start: string; use: (path: string) => void }) {
   const { wrong, setPath, folder } = useWalk(start)
-  if (!folder) return wrong ? <p className="problem">{wrong}</p> : <Spinner text="Looking at the folders of the Pi…" />
+  if (!folder) return wrong ? <p className="problem">{wrong}</p> : <Spinner text="Looking at the folders of the device…" />
   const { here, parts, folders, ready } = folder
   return (
     <div className="card list walk">
-      <div className="walk-head"><b>{parts.at(-1) ?? 'The whole Pi'}</b><small>{here}</small></div>
+      <div className="walk-head"><b>{parts.at(-1) ?? 'The whole device'}</b><small>{here}</small></div>
       {wrong && <p className="problem inset">{wrong}</p>}
       {ready && parts.length > 0 && <button type="button" className="row ready" onClick={() => use(here)}><Badge icon="check" tint="green" /><span className="row-text"><b>Use this folder</b><small>It has an index.html</small></span></button>}
       {parts.length > 0 && <Row lead={<Badge icon="up" tint="slate" />} title="One folder up" onClick={() => setPath(`/${parts.slice(0, -1).join('/')}`)} />}

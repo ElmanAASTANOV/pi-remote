@@ -72,7 +72,7 @@ function Open({ f }: { f: FlueSettings }) {
 
   const website = () => chooseWebsite((paths) => void openSite({ host: null, website: true, paths }))
   const add = () => showActions({ title: 'What is new?', items: [
-    { label: 'Website', icon: 'picture', note: 'Pages from this phone or a folder on the Pi', run: () => void openSite({ host: null, website: true }) },
+    { label: 'Website', icon: 'picture', note: 'Pages from this phone or a folder on the device', run: () => void openSite({ host: null, website: true }) },
     { label: 'Address', icon: 'network', note: 'A name such as photos.local', run: () => void openSite({ host: null }) },
     { label: 'App', icon: 'program', note: 'A program that Stoker keeps running', run: () => openNewApp() },
   ] })
@@ -188,7 +188,7 @@ function Connect({ f, at, apps, websites, onClose }: { f: FlueSettings; at: stri
         <div className="card list">{list.map((s) => row(`app:${s.name}`, <AppBadge runner={s.runner} />, titleOf(s), (s.copies?.length ?? 0) > 1 ? `${s.copies!.length} copies` : `Port ${s.ports.join(' and ')}`, has(s)))}{!list.length && <Row title="No app has a port yet" />}</div>
         {site && <><h3 className="head">My websites</h3>
           <div className="card list">{websites.map((w) => row(`web:${w}`, <SiteBadge />, last(w), 'Website', site.files === w))}
-            {!site.files && <Row lead={<Badge icon="plus" tint="teal" />} title="New website" note="From this phone or the Pi" end={<Next />} onClick={() => { onClose(); void openSite({ host: at, website: true }) }} />}</div></>}
+            {!site.files && <Row lead={<Badge icon="plus" tint="teal" />} title="New website" note="From this phone or the device" end={<Next />} onClick={() => { onClose(); void openSite({ host: at, website: true }) }} />}</div></>}
       </div>
       {!site && <p className="footnote">A website needs a name. A port alone leads to an app.</p>}
       <TextButton onClick={onClose}>Cancel</TextButton>

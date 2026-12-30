@@ -185,7 +185,7 @@ function Which({ filter, range, onClose, onDone }: { filter: LogFilter; range: R
         <label className="field"><span>To</span><input type="datetime-local" value={to} onChange={(e) => { setTo(e.target.value); setBoot(null) }} /></label>
       </div>
       {(from || to) && <button type="button" className="text-button" onClick={() => { setFrom(''); setTo('') }}>Any time</button>}
-      {older.length > 0 && <div><p className="label">Older starts of the Pi</p><div className="card list" role="radiogroup" aria-label="Older starts of the Pi">
+      {older.length > 0 && <div><p className="label">Older starts of the device</p><div className="card list" role="radiogroup" aria-label="Older starts of the device">
         {older.slice(0, all ? undefined : 3).map((b) => <button key={b.number} type="button" className="row" role="radio" aria-checked={boot === b.number} onClick={() => { buzz(6); setBoot(boot === b.number ? null : b.number); setFrom(''); setTo('') }}><i className="radio" /><span className="row-text"><b>{b.from.slice(0, 16)}</b><small>to {b.to.slice(0, 16)}</small></span></button>)}
       </div>{older.length > 3 && !all && <button type="button" className="text-button" onClick={() => setAll(true)}>Show all {older.length}</button>}</div>}
     </FormSheet>

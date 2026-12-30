@@ -197,7 +197,7 @@ function Where({ all: { plan, place, runs, size } }: { all: Backups }) {
           <Steps name="days" id="days" most={60} /><Steps name="weeks" id="weeks" most={52} />
         </div>
       </div>
-      <p className="bk-hint"><Icon name="lock" size={15} /> A backup holds the passwords and keys of your Pi. Only your user on this {COMPUTER} can open the folder, but it is not encrypted, so think twice before you choose a USB disk.</p>
+      <p className="bk-hint"><Icon name="lock" size={15} /> A backup holds the passwords and keys of your device. Only your user on this {COMPUTER} can open the folder, but it is not encrypted, so think twice before you choose a USB disk.</p>
     </>
   )
 }

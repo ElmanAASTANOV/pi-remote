@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type PointerEvent } from 'react'
 import { useThere, type StoreApp } from '../apps'
 import { bytes } from '../format'
-import { askToRemove, colorOf, getApp, lookAtStore, openStoreApp, percent, rightsOf, sizeOf, starOf, stopApp, updateAll, updateOf, usePicture, useShop, useStoreList, useSteps, useUpdateOf, useUpdates, tiesOf, versionThere, wantApp, whyNot } from '../shop'
+import { askToRemove, colorOf, getApp, heedOf, lookAtStore, openStoreApp, percent, rightsOf, sizeOf, starOf, stopApp, updateAll, updateOf, usePicture, useShop, useStoreList, useSteps, useUpdateOf, useUpdates, tiesOf, versionThere, wantApp, whyNot } from '../shop'
 import { showMenu } from '../store'
 import { Icon, StoreIcon } from './icons'
 
@@ -156,6 +156,7 @@ function Page({ app, back, show }: { app: StoreApp; back: (sign?: Element | null
   const page = useRef<HTMLDivElement>(null)
   const size = sizeOf(app)
   const steps = useSteps(app)
+  const heed = heedOf(app, useThere())
   useLayoutEffect(() => { page.current!.scrollTop = 0 }, [app.id])
   return (
     <div className="st-app st-page" ref={page} style={colorOf(app)} onKeyDown={(e) => { if (e.key === 'Escape') back(page.current?.querySelector('.st-sign')) }}>
@@ -167,6 +168,7 @@ function Page({ app, back, show }: { app: StoreApp; back: (sign?: Element | null
           <h2>{app.name}</h2>
           <p>{app.about}</p>
           <div className="st-row"><Do app={app} large />{has && <button className="st-glass" onClick={() => void askToRemove(app.id)}><Icon name="trash" size={15} />Remove</button>}</div>
+          {heed && !steps && <small className="st-heed">{heed}</small>}
         </div>
         <Shot app={app} />
       </header>

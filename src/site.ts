@@ -184,7 +184,7 @@ export function useSite(f: FlueSettings, asked: SiteAsk, apps: Service[], showNa
     if (busy || looking) return
     const no = (at: Wrong['at'], text: string | null) => { if (text) setWrong({ at, text }); return !!text }
     const opens = web || !!lead || !!root
-    if (web && !pages && !at) return void no('files', onPi ? 'Choose the folder with your website on the Pi first.' : 'Choose the folder with your website first.')
+    if (web && !pages && !at) return void no('files', onPi ? 'Choose the folder with your website on the device first.' : 'Choose the folder with your website first.')
     if (spare && !name) {
       setWrong(null)
       setBusy({ part: null })
@@ -192,7 +192,7 @@ export function useSite(f: FlueSettings, asked: SiteAsk, apps: Service[], showNa
         const made = await bring()
         if (made === null) return
         void loadExtras()
-        tell({ text: `The website ${last(made)} is on the Pi. Connect an address to it, so people can open it.` })
+        tell({ text: `The website ${last(made)} is on the device. Connect an address to it, so people can open it.` })
         closeSite()
       } catch (e) {
         no('files', toSshError(e).message)
@@ -244,7 +244,7 @@ export function useSite(f: FlueSettings, asked: SiteAsk, apps: Service[], showNa
     closeSite()
   }
 
-  const hint = name === '*' ? 'For everybody who types the name or the number of the Pi, and for all names without an address of their own.'
+  const hint = name === '*' ? 'For everybody who types the name or the number of the device, and for all names without an address of their own.'
     : home ? 'Works on every phone and computer at home, without any setup there.' : 'Works from everywhere once this domain is yours and leads to your home.'
   const online = (folder: string) => (f.site ?? []).filter((s) => s.files === folder).map((s) => nameOf(s.host))
   const names = ({ ports }: AppLead) => (f.site ?? []).filter((s) => !s.files && opensThis(s, { ports })).map((s) => nameOf(s.host))

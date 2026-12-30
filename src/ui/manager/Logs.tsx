@@ -81,7 +81,7 @@ export function Logs() {
         <select className="sm-field" aria-label="Time" value={own ? 'own' : filter.since} onChange={(e) => { const v = e.target.value; setOwn(v === 'own'); change({ since: v === 'own' ? '' : v, until: '' }) }}>
           {TIMES.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
         </select>
-        <select className="sm-field" aria-label="Which start of the Pi" value={filter.boot} onChange={(e) => change({ boot: e.target.value })}>
+        <select className="sm-field" aria-label="Which start of the device" value={filter.boot} onChange={(e) => change({ boot: e.target.value })}>
           <option value="0">Since the last start</option>
           {facts?.boots.filter((b) => b.number !== '0').map((b) => <option key={b.number} value={b.number}>Start of {b.from.slice(0, 16)}</option>)}
           <option value="">Every start</option>
@@ -96,7 +96,7 @@ export function Logs() {
         <header>
           <button className={`mg-live${live && !past ? '' : ' off'}`} disabled={past} aria-pressed={live && !past} title={past ? 'Nothing new comes for this time' : live ? 'Pause' : 'Go on'} onClick={() => setLive(!live)}><i />{past ? 'Past' : live ? 'Live' : 'Paused'}</button>
           {!following && <button onClick={() => setFollowing(true)}>Jump to the newest</button>}
-          <label><Icon name="search" size={14} /><input type="search" placeholder="Search on the Pi" value={words} onChange={(e) => setWords(e.target.value)} /></label>
+          <label><Icon name="search" size={14} /><input type="search" placeholder="Search on the device" value={words} onChange={(e) => setWords(e.target.value)} /></label>
           <button title="Save what you see to Downloads" aria-label="Save to Downloads" disabled={!lines?.length} onClick={save}><Icon name="upload" size={15} /></button>
         </header>
         <div className="mg-bars" onClick={jump} title="Click to go to this time" aria-hidden="true">

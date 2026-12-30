@@ -21,12 +21,11 @@ export function menuOf(app: AppName, leave = () => {}): MenuItem[] {
   if (!isThere(app)) return coming?.state === 'failed' ? [{ label: 'Try again', run: () => void getApp(app) }, { label: 'Forget it', run: () => stopApp(app) }] : [{ label: 'Stop', run: () => stopApp(app) }]
   return [
     { label: open.length ? 'Show' : 'Open', run: () => { leave(); openFromDock(app) } },
-    ...(newer && !coming ? [{ label: `Update to ${newer.version}`, run: () => void getApp(app) }] : []),
     ...(app === 'files' || app === 'terminal' ? [{ label: 'New window', run: () => { leave(); openApp(app, true) } }] : []),
     ...(app === 'terminal' ? [{ label: 'New tab', run: () => { leave(); newTab() } }] : []),
     ...(canStay(app) ? [null, { label: kept.includes(app) ? 'Remove from Dock' : 'Keep in Dock', run: () => glide(dock(), 'app', () => keepInDock(app, kept.includes(app) ? null : kept.length)) }] : []),
     ...(open.length ? [null, { label: open.length > 1 ? `Close all ${open.length} windows` : 'Close', run: () => { leave(); closeAll(app) } }] : []),
-    ...(appOf(app) ? [null, { label: 'Show in the Store', run: () => { leave(); showInStore(app) } }] : []),
+    ...(appOf(app) ? [null, { label: newer && !coming ? `Update to ${newer.version} in the Store` : 'Show in the Store', run: () => { leave(); showInStore(app) } }] : []),
   ]
 }
 

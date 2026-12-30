@@ -8,8 +8,8 @@ import { Page, Switch } from './parts'
 import { DiskSign, placeName } from './PhysicalDisk'
 
 const KINDS: Record<FileSystem, { name: string; text: string }> = {
-  ext4: { name: 'For this Pi', text: 'ext4. The safest for Linux. A Mac can’t read it' },
-  exfat: { name: 'For Mac, Windows and the Pi', text: 'exFAT. Takes files of any size' },
+  ext4: { name: 'For this device', text: 'ext4. The safest for Linux. A Mac can’t read it' },
+  exfat: { name: 'For Mac, Windows and Linux', text: 'exFAT. Takes files of any size' },
   vfat: { name: 'For everything, also cameras', text: 'FAT32. Files up to 4 GB' },
 }
 const PLACES: Record<string, string> = { '/': 'The system', '/boot': 'Start files', '/boot/firmware': 'Start files' }
@@ -33,13 +33,13 @@ export function DiskView({ name }: { name: string }) {
       actions={<button className="pill" onClick={() => openDisk(null)}><Icon name="back" size={13} /> Storage</button>}>
       {problem && <p className="problem" role="alert">{problem}</p>}
       {!facts && !problem && <div className="reading"><span className="spinner" /> Looking at the disk…</div>}
-      {facts && !d && <p className="sh-none"><Icon name="storage" size={26} /><span>The Pi no longer shows this disk. If you did not eject it, plug it in again.</span></p>}
+      {facts && !d && <p className="sh-none"><Icon name="storage" size={26} /><span>The device no longer shows this disk. If you did not eject it, plug it in again.</span></p>}
       {d && (
         <>
           <section className={busy ? 'dk-hero busy' : 'dk-hero'}>
             <header>
               <svg viewBox="96 76 48 48" aria-hidden="true"><DiskSign kind={d.kind} /></svg>
-              <div><small>{d.system ? 'The Pi runs from it' : d.whole ? 'Not divided' : `${parts.length} ${parts.length === 1 ? 'part' : 'parts'}`}</small><h3>{busy ? busy.text : d.gaps.length ? `${bytes(d.gaps.reduce((n, g) => n + g.size, 0))} not used by any part` : 'Fully used'}</h3></div>
+              <div><small>{d.system ? 'The device runs from it' : d.whole ? 'Not divided' : `${parts.length} ${parts.length === 1 ? 'part' : 'parts'}`}</small><h3>{busy ? busy.text : d.gaps.length ? `${bytes(d.gaps.reduce((n, g) => n + g.size, 0))} not used by any part` : 'Fully used'}</h3></div>
               {d.system && <span className="dk-lock"><Icon name="lock" size={14} /> Protected</span>}
               {busy && <span className="spinner" />}
             </header>
@@ -53,7 +53,7 @@ export function DiskView({ name }: { name: string }) {
               {!pieces.length && <span className="dk-empty">No table of parts. Erase it to use it.</span>}
             </div>
           </section>
-          {d.system && <p className="sh-note"><Icon name="shield" size={16} /><span>The Pi would not start again without this disk. So here it can only grow, and nothing on it can go.</span></p>}
+          {d.system && <p className="sh-note"><Icon name="shield" size={16} /><span>The device would not start again without this disk. So here it can only grow, and nothing on it can go.</span></p>}
           {!facts!.canDivide && !d.system && <p className="sh-note"><Icon name="warning" size={16} /><span>This device lacks sfdisk or wipefs, so the app can open and close disks, but not divide them.</span></p>}
           {shown && 'part' in shown && <PartPanel key={shown.key} p={shown.part} d={d} f={facts!} may={may} />}
           {shown && 'gap' in shown && <GapPanel key={`${shown.key} ${shown.gap.length}`} gap={shown.gap} d={d} f={facts!} may={may} onMade={() => setChosen(null)} />}
@@ -92,9 +92,9 @@ function PartPanel({ p, d, f, may }: { p: DiskPart; d: DiskDetails; f: DiskFacts
         <Fact name="Size">{bytes(p.size)}</Fact>
         {p.used !== null && <Fact name="In use">{bytes(p.used)}, {percent((p.used / p.size) * 100)}</Fact>}
         <Fact name="Kind">{p.type === 'vfat' ? 'FAT32' : p.type === 'exfat' ? 'exFAT' : (p.type ?? 'none')}</Fact>
-        <Fact name="Name on the Pi">{p.name}</Fact>
+        <Fact name="Name on the device">{p.name}</Fact>
       </dl>
-      {mine && p.type && <div className="with-switch"><span>Open at each start<small>The Pi starts without it if the disk is not there</small></span><Switch on={p.always} label="Open at each start" disabled={busy} onChange={(to) => void setAlways(p, to)} /></div>}
+      {mine && p.type && <div className="with-switch"><span>Open at each start<small>The device starts without it if the disk is not there</small></span><Switch on={p.always} label="Open at each start" disabled={busy} onChange={(to) => void setAlways(p, to)} /></div>}
       {(may || grows > 0) && !form && (
         <div className="dk-do">
           {grows > 0 && <button className="pill go" disabled={busy} onClick={() => void growPart(p, d, grows)}><Icon name="plus" size={13} /> Add {bytes(grows)} from behind it…</button>}

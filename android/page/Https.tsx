@@ -55,8 +55,8 @@ export function HttpsPage() {
           <>
             <section className={late ? 'hero brick' : safe ? 'hero green' : 'hero none'}>
               <span className={safe && !late ? 'big-lock on' : 'big-lock'} aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 11V7.500a4 4 0 0 1 8 0V11" /><rect x="5" y="11" width="14" height="9.500" rx="2.400" /><circle cx="12" cy="15.700" r="1.400" /></svg></span>
-              <h2>{late ? `${late === 1 ? 'One certificate ends' : `${late} certificates end`} soon` : safe ? `${safe} ${safe === 1 ? 'address' : 'addresses'} with https` : ways ? 'https for your apps' : 'Certificates on this Pi'}</h2>
-              <p>{ways ? 'https, also called TLS, encrypts what goes between the browser and the Pi. Nobody on the way can read along.' : 'A web server needs one for https. Here you see how long each one lasts.'}</p>
+              <h2>{late ? `${late === 1 ? 'One certificate ends' : `${late} certificates end`} soon` : safe ? `${safe} ${safe === 1 ? 'address' : 'addresses'} with https` : ways ? 'https for your apps' : 'Certificates on this device'}</h2>
+              <p>{ways ? 'https, also called TLS, encrypts what goes between the browser and the device. Nobody on the way can read along.' : 'A web server needs one for https. Here you see how long each one lasts.'}</p>
             </section>
             <AtHome f={flue.settings} sites={sites} />
             {flue.settings && locked.length > 0 && <WallHints f={flue.settings} apps={running} only={[flue.settings.https]} />}
@@ -87,7 +87,7 @@ export function HttpsPage() {
             {(given.length > 0 || sites.length > 0) && <Group title="Your own certificates" note="For names on the internet, such as example.com" action={<TextButton onClick={() => setGiving(true)}>Add</TextButton>}>
               <div className="card list">{given.map((c) => <Row key={c.name} lead={<DaysLeft from={c.from * 1000} until={c.until * 1000} now={now} />} title={c.hosts[0] ?? c.name} note={`${c.until * 1000 < now ? 'Ended' : 'Until'} ${dayOf(c.until * 1000)}`} end={<Next />} onClick={() => showActions({ title: c.hosts.join(', ') || c.name, note: `Added by you as ${c.name}`, items: [{ label: 'Remove it', icon: 'trash', bad: true, run: () => askToRemoveCertificate(c.name) }] })} />)}{!given.length && <Row title="None yet" note="Names at home need none. Flue makes those itself." />}</div>
             </Group>}
-            <Group title="Certificates on the Pi" action={facts.hidden && <TextButton onClick={() => void loadHttps(true)}>Show all</TextButton>}>
+            <Group title="Certificates on the device" action={facts.hidden && <TextButton onClick={() => void loadHttps(true)}>Show all</TextButton>}>
               <div className="card list">
                 {facts.certificates.map((c) => <Cert key={c.path} cert={c} now={now} canRenew={facts.canRenew} />)}
                 {!facts.certificates.length && <Row title={facts.hidden ? 'Only an administrator can see them' : 'None here'} note={facts.hidden ? 'Show all asks for your password.' : 'A web server or certbot puts them here.'} />}
@@ -207,7 +207,7 @@ function Another({ ports, taken, onClose }: { ports: number[]; taken: number[]; 
   const [text, setText] = useState('')
   const port = Number(text)
   return (
-    <FormSheet title="https for another program" text={text && !ports.includes(port) ? 'Nothing uses this port right now.' : text ? 'Something uses this port. Good.' : 'Type the port it uses on the Pi.'} button="Add https" off={!text} onClose={onClose}
+    <FormSheet title="https for another program" text={text && !ports.includes(port) ? 'Nothing uses this port right now.' : text ? 'Something uses this port. Good.' : 'Type the port it uses on the device.'} button="Add https" off={!text} onClose={onClose}
       run={() => (port < 1 || port > 65_535 ? 'A port is a number up to 65535.' : taken.includes(port) ? 'It is on the list already.' : void setHttps(`Port ${port}`, port, true))}>
       <Field label="Port" value={text} onChange={(t) => setText(t.replace(/\D/g, '').slice(0, 5))} kind="numeric" hint="8123" focus />
     </FormSheet>

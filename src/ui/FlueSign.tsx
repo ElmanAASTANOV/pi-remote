@@ -1,5 +1,5 @@
-import { updateFlue, useFlue } from '../flue'
-import { useUpdateOf } from '../shop'
+import { useFlue } from '../flue'
+import { showInStore, useUpdateOf } from '../shop'
 import { Icon } from './icons'
 
 /** A pipe that leads up and out, which is what a flue is. */
@@ -15,5 +15,5 @@ export function FlueUpdate() {
   const newer = useUpdateOf('flue')
   if (!flue?.version || !newer) return null
   if (doing) return <p className="sm-strip fl-new" role="status"><span className="spinner" /><span>{doing.step}…</span></p>
-  return <p className="sm-strip fl-new"><Icon name="download" size={16} /><span><b>Flue {newer.version}</b> is here. This device has {flue.version}.</span><button onClick={() => void updateFlue()}>Update now</button></p>
+  return <p className="sm-strip fl-new"><Icon name="download" size={16} /><span><b>Flue {newer.version}</b> is here. This device has {flue.version}.</span><button onClick={() => showInStore('flue')}>Show in the Store</button></p>
 }

@@ -56,7 +56,7 @@ export function SiteSheet({ f, asked, apps }: { f: FlueSettings; asked: SiteAsk;
     ? !folder ? 'The files stay in the folder you choose.'
       : copy ? <>Flue may not read this folder, so it gets a copy in <b>{spot(last(folder).replace(/[^a-zA-Z0-9]/g, '-'))}</b>, without hidden files. Later changes in the first folder do not show.</>
         : 'The files stay there. What you change in that folder shows at once.'
-    : <>Your files go to the Pi, into <b>{pages ? spot(pages.name) : `${WEBSITES}/`}</b>{!pages && ' and a folder with their name'}.</>
+    : <>Your files go to the device, into <b>{pages ? spot(pages.name) : `${WEBSITES}/`}</b>{!pages && ' and a folder with their name'}.</>
   const what = (
     <>
           <h3>{moving ? 'What should it open?' : spare ? 'Your website' : 'People see'}{first && <small>Not needed now. You can connect it later</small>}</h3>
@@ -70,7 +70,7 @@ export function SiteSheet({ f, asked, apps }: { f: FlueSettings; asked: SiteAsk;
               <h4>My websites</h4>
               <div className="fl-pick">
                 {websites.map((w) => choice(`web:${w}`, <SiteTile size={30} />, last(w), online(w).join(', ') || 'offline'))}
-                {choice(FRESH, <i><Icon name="plus" size={16} /></i>, 'New website', `From this ${COMPUTER} or the Pi`, 'new')}
+                {choice(FRESH, <i><Icon name="plus" size={16} /></i>, 'New website', `From this ${COMPUTER} or the device`, 'new')}
               </div>
             </div>
           ) : !web && (
@@ -78,7 +78,7 @@ export function SiteSheet({ f, asked, apps }: { f: FlueSettings; asked: SiteAsk;
           )}
           {web && (
             <div className="fl-files">
-              {chosen === null && !busy && <Choice label="Where are the files?" value={onPi ? 'pi' : 'here'} options={[{ value: 'here', name: `Upload from this ${COMPUTER}` }, { value: 'pi', name: 'Folder on the Pi' }]} onChange={(v) => fromPi(v === 'pi')} />}
+              {chosen === null && !busy && <Choice label="Where are the files?" value={onPi ? 'pi' : 'here'} options={[{ value: 'here', name: `Upload from this ${COMPUTER}` }, { value: 'pi', name: 'Folder on the device' }]} onChange={(v) => fromPi(v === 'pi')} />}
               {busy?.part != null ? <div className="fl-chosen"><SiteTile size={34} /><div><Sending text="Sending your website" part={busy.part} /></div><button type="button" className="pill" onClick={stopSending}>Stop</button></div>
                 : pages ? <div className="fl-chosen"><SiteTile size={34} /><p><b>{pages.name}{pages.inside && `/${pages.inside}`}</b><small>{pages.files} {pages.files === 1 ? 'file' : 'files'}, {bytes(pages.size)}{chosen && websiteName(chosen) && `. Takes the place of the files in ${last(chosen)}`}</small></p><button type="button" className="pill" onClick={() => chooseWebsite((paths) => void take(paths, chosen !== null))}>Choose another</button></div>
                   : onPi ? (folder ? <div className="fl-chosen"><SiteTile size={34} /><p><b>{last(folder)}</b><small>{folder}</small></p><button type="button" className="pill" onClick={() => setFolder('')}>Choose another</button></div> : <PiFolder start={useApp.getState().home ?? ''} use={(path) => void usePi(path)} />)
@@ -107,7 +107,7 @@ export function SiteSheet({ f, asked, apps }: { f: FlueSettings; asked: SiteAsk;
           {spare && (pages || folder) && !name && <button type="button" className="fl-fold" onClick={() => type(offered)}><Icon name="plus" size={13} /> Use {fullHost(offered)}</button>}
           {bad('name') || (idle ? <p className="fl-says held" role="status"><b>{nameOf(name)}</b> is there already and opens nothing yet.</p> : holds ? <p className="fl-says held" role="status">{same ? <><b>{nameOf(name)}</b> opens this already. Choose another name.</> : <><b>{nameOf(name)}</b> opens <b>{holds.name}</b> now. Move it here, or type another name.</>}</p> : home && free.is !== 'nothing' && free.is !== 'unknown' ? <FreeSign free={free} name={name} /> : (name || !spare) && <p className="fl-says">{hint}</p>)}
           {real && name !== '*' && <DomainCheck f={f} name={hostTrouble(name) ? '' : name} safe={!!safe} fit={!!fit} />}
-          {!real && name !== '*' && mayBeAll && (name || !spare) && <button type="button" className="fl-fold" onClick={() => type('*')}>Use the Pi's own name, {webHost()}</button>}
+          {!real && name !== '*' && mayBeAll && (name || !spare) && <button type="button" className="fl-fold" onClick={() => type('*')}>Use the device's own name, {webHost()}</button>}
           {f.https > 0 && name !== '*' && (name || !spare) && (!real || certificates.length > 0) && (
             <>
               <div className="sm-row"><span>Encrypt it with https<small>{home ? 'Flue makes the certificate. Each device has to trust it once' : fit ? 'With a certificate of yours' : 'None of your certificates is for this domain'}</small></span>

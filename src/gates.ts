@@ -29,7 +29,7 @@ export function useGates(f: FlueSettings, name: string, safe: boolean, fit: bool
     else setFacts(answer)
   }
 
-  const me = network?.cards.find((c) => c.up && c.ipv4[0])?.ipv4[0] ?? 'the address of the Pi'
+  const me = network?.cards.find((c) => c.up && c.ipv4[0])?.ipv4[0] ?? 'the address of the device'
   const { name: record, domain } = recordOf(name || 'photos.example.com')
   const ports = [...(f.http ? [[80, f.http]] : []), ...(f.https ? [[443, f.https]] : [])] as [number, number][]
   const shut = !wall?.on ? [] : ports.map(([, to]) => to).filter((to) => !doorsIn(wall).find((d) => d.port === to)?.open.includes('internet'))
@@ -37,18 +37,18 @@ export function useGates(f: FlueSettings, name: string, safe: boolean, fit: bool
   const gates: Gate[] = [
     {
       id: 'domain', icon: 'tag', short: 'Domain', mark: !facts ? 'unknown' : leads ? 'good' : facts.home || !facts.leads.length ? 'open' : 'unknown',
-      title: !facts || leads ? 'The domain leads to your home' : !facts.leads.length ? 'The domain leads nowhere yet' : !facts.home ? 'The Pi can’t tell if it leads to your home' : 'The domain leads somewhere else',
+      title: !facts || leads ? 'The domain leads to your home' : !facts.leads.length ? 'The domain leads nowhere yet' : !facts.home ? 'The device can’t tell if it leads to your home' : 'The domain leads somewhere else',
       text: !facts ? '' : leads ? facts.home! : !facts.leads.length ? 'Add this line where you bought it' : `It leads to ${facts.leads[0]}${facts.home ? `, and your home is ${facts.home}` : ''}${isInner(facts.leads[0]!) ? '. That one only works at home' : ''}`,
     },
     {
       id: 'router', icon: 'router', short: 'Router', mark: facts?.back ? 'good' : 'unknown',
       title: facts?.back ? 'Your router lets visitors through' : 'Your router lets visitors through?',
-      text: facts?.back ? 'The Pi came in from outside and met itself' : 'Only your router knows. Set this up there',
+      text: facts?.back ? 'The device came in from outside and met itself' : 'Only your router knows. Set this up there',
     },
     ...(hasFirewall() ? [{
       id: 'wall', icon: 'shield', short: 'Firewall', mark: !wall ? 'unknown' : shut.length ? 'open' : 'good',
       title: !wall ? 'The firewall lets the internet in' : !wall.on ? 'No firewall is on' : shut.length ? 'The firewall keeps the internet out' : 'The firewall lets the internet in',
-      text: !wall ? 'Looking…' : !wall.on ? 'Nothing on the Pi stops visitors' : shut.length ? `At ${shut.length === 1 ? 'port' : 'ports'} ${shut.join(' and ')}` : `At ${ports.length === 1 ? 'port' : 'ports'} ${ports.map(([, to]) => to).join(' and ')}`,
+      text: !wall ? 'Looking…' : !wall.on ? 'Nothing on the device stops visitors' : shut.length ? `At ${shut.length === 1 ? 'port' : 'ports'} ${shut.join(' and ')}` : `At ${ports.length === 1 ? 'port' : 'ports'} ${ports.map(([, to]) => to).join(' and ')}`,
     } satisfies Gate] : []),
     {
       id: 'lock', icon: 'lock', short: 'https', mark: safe && fit ? 'good' : 'soft',

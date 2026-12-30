@@ -2,7 +2,7 @@
 import { useRef, useState } from 'react'
 import { useThere, type StoreApp } from '../../src/apps'
 import { bytes } from '../../src/format'
-import { askToRemove, colorOf, lookAtStore, percent, rightsOf, sizeOf, starOf, stopApp, updateAll, usePicture, useShop, useStoreList, useSteps, useUpdateOf, useUpdates, tiesOf, versionThere, wantApp, whyNot } from '../../src/shop'
+import { askToRemove, colorOf, heedOf, lookAtStore, percent, rightsOf, sizeOf, starOf, stopApp, updateAll, usePicture, useShop, useStoreList, useSteps, useUpdateOf, useUpdates, tiesOf, versionThere, wantApp, whyNot } from '../../src/shop'
 import { Icon, StoreIcon } from '../../src/ui/icons'
 import { buzz } from './buzz'
 import { open, openApp } from './nav'
@@ -101,6 +101,7 @@ function AppInStore({ app }: { app: StoreApp }) {
   const { id } = app
   const list = useShop((s) => s.list)
   const steps = useSteps(app)
+  const heed = heedOf(app, useThere())
   const has = useThere((s) => versionThere(id, s))
   const coming = useThere((s) => s.coming[id])
   const size = sizeOf(app)
@@ -114,6 +115,7 @@ function AppInStore({ app }: { app: StoreApp }) {
           <p>{app.about}</p>
           {coming?.state === 'failed' && <p className="shop-wrong" role="alert"><Icon name="warning" size={18} />{coming.says}</p>}
           <div className="shop-row"><Do app={app} wide />{has && !coming && <button className="shop-glass" onClick={() => { buzz(); void askToRemove(id) }}><Icon name="trash" size={18} />Remove</button>}</div>
+          {heed && !steps && <p className="shop-heed">{heed}</p>}
           <Shot app={app} />
         </section>
         {steps ? <Steps steps={steps} color={colorOf(app)} /> : <dl className="shop-facts">

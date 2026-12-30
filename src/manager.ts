@@ -85,7 +85,7 @@ const asRoot = (name: Parameters<typeof backend.tool>[1], args: string[], input?
 
 // ---- services of the system ----
 
-const DONE: Record<UnitAction, string> = { start: 'runs', stop: 'is stopped', restart: 'runs again', on: 'now starts with the Pi', off: 'no longer starts with the Pi', kill: 'was forced to quit' }
+const DONE: Record<UnitAction, string> = { start: 'runs', stop: 'is stopped', restart: 'runs again', on: 'now starts with the device', off: 'no longer starts with the device', kill: 'was forced to quit' }
 
 export async function changeUnit(unit: Unit, what: UnitAction) {
   const danger = dangerOf(unit, what)
@@ -199,8 +199,8 @@ export function followJournal(filter: LogFilter, live: boolean, onLines: (lines:
 export async function changeJournal(what: 'keep' | 'forget' | 'shrink', size = '') {
   const danger = {
     keep: null,
-    forget: { title: 'Forget logs at each restart?', button: 'Forget them', points: ['After a crash you can no longer see what happened before it.', 'Logs on the disk stay there, but the Pi adds nothing to them.'] },
-    shrink: { title: `Keep only the newest ${size.replace('M', ' MB')} of logs?`, button: 'Delete old logs', points: ['The Pi deletes older lines for good.'] },
+    forget: { title: 'Forget logs at each restart?', button: 'Forget them', points: ['After a crash you can no longer see what happened before it.', 'Logs on the disk stay there, but the device adds nothing to them.'] },
+    shrink: { title: `Keep only the newest ${size.replace('M', ' MB')} of logs?`, button: 'Delete old logs', points: ['The device deletes older lines for good.'] },
   }[what]
   if (danger && !(await guard(danger))) return
   await change('journal', asRoot('journal-do', [what, size]), readFacts, what === 'keep' ? 'Logs now outlast a restart.' : what === 'forget' ? 'Logs now go with each restart.' : 'Old logs are gone.')

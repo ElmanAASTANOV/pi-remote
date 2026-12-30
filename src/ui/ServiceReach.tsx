@@ -21,7 +21,7 @@ export function AskReach({ port, inner, open, set, out, setOut }: { port: number
   const f = useWall()
   if (!f) return null
   const places = placesOf(f)
-  if (!f.on) return port ? <div className="fw-ask"><p className="fw-say"><Icon name="shield" size={16} /><span>The firewall is off, so everybody who gets as far as the Pi can use port {port}.</span><button type="button" className="pill" onClick={askToStart}>Turn it on…</button></p></div> : null
+  if (!f.on) return port ? <div className="fw-ask"><p className="fw-say"><Icon name="shield" size={16} /><span>The firewall is off, so everybody who gets as far as the device can use port {port}.</span><button type="button" className="pill" onClick={askToStart}>Turn it on…</button></p></div> : null
   return (
     <div className="fw-ask">
       {port > 0 && (

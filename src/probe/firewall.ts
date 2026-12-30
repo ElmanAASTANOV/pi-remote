@@ -121,7 +121,7 @@ const listed = (names: string[]) => (names.length < 3 ? names.join(' and ') : `$
 /** Who can reach a port, as a sentence. */
 export function whoIn(open: Place[], places: Place[]): string {
   const names = places.filter((p) => open.includes(p)).map((p) => PLACES[p].in)
-  if (names.length === 0) return 'Only the Pi itself can reach it'
+  if (names.length === 0) return 'Only the device itself can reach it'
   return names.length === places.length ? 'Everybody can reach it' : `${upper(listed(names))} can reach it`
 }
 
