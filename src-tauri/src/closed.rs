@@ -16,22 +16,14 @@ static SHUT: AtomicBool = AtomicBool::new(false);
 /// Windows and Android say `http://box.localhost/`, the others `box://localhost/`.
 pub const SCHEME: &str = "box";
 
-/// `webrtc` is not known to WebKit, so OPENED takes that away.
-const POLICY: &str = "default-src 'none'; script-src box: http://box.localhost; style-src box: http://box.localhost 'unsafe-inline'; img-src box: http://box.localhost data: blob:; font-src box: http://box.localhost; media-src box: http://box.localhost blob:; connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'; webrtc 'block'; sandbox allow-scripts";
+/// `webrtc` is not known to WebKit, so closed.js takes that away.
+const POLICY: &str = "default-src 'none'; script-src box: http://box.localhost; style-src box: http://box.localhost 'unsafe-inline'; img-src box: http://box.localhost data: blob:; font-src box: http://box.localhost; media-src box: http://box.localhost blob:; connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'; webrtc 'block'; require-trusted-types-for 'script'; trusted-types 'none'; sandbox allow-scripts";
 
-/// Runs first in every frame. Nothing in Pi Remote itself needs WebRTC. Android and Windows also give each frame the way to
-/// call the app. The app refuses such calls, since they come from no page of its own, but there is no reason to offer it.
-const OPENED: &str = r#"(() => {
-  const gone = (name) => {
-    try { delete window[name] } catch {}
-    try { Object.defineProperty(window, name, { value: undefined, writable: false, configurable: false }) } catch {}
-  }
-  for (const name of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'RTCDataChannel', 'RTCIceTransport', 'WebTransport']) gone(name)
-  if (window !== window.top) for (const name of ['ipc', '__TAURI__', '__TAURI_INTERNALS__']) gone(name)
-})()"#;
+/// Runs first in every frame, before the scripts of an app.
+const FIRST: &str = include_str!("closed.js");
 
 pub fn plugin<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
-    tauri::plugin::Builder::new("closed").js_init_script_on_all_frames(OPENED).build()
+    tauri::plugin::Builder::new("closed").js_init_script_on_all_frames(FIRST).build()
 }
 
 /// Takes the network away from the whole web view, once at the start. Pi Remote needs none there: all it gets comes through
@@ -76,9 +68,34 @@ extern "system" fn Java_dev_piremote_closed_Closed_done(_env: *mut std::ffi::c_v
     SHUT.store(true, Ordering::Relaxed);
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "android")))]
+/// All goes to a proxy that nobody runs. Port 9 throws everything away.
+#[cfg(target_os = "linux")]
+pub fn shut(window: &tauri::WebviewWindow) {
+    use webkit2gtk::{NetworkProxyMode, NetworkProxySettings, WebContextExt, WebViewExt, WebsiteDataManagerExt};
+    if tauri::is_dev() {
+        return SHUT.store(true, Ordering::Relaxed);
+    }
+    let _ = window.with_webview(|view| {
+        let Some(data) = view.inner().context().and_then(|context| context.website_data_manager()) else {
+            return eprintln!("Apps from the Store can't open, since the network could not be taken from them");
+        };
+        data.set_network_proxy_settings(NetworkProxyMode::Custom, Some(&mut NetworkProxySettings::new(Some("http://127.0.0.1:9"), &[])));
+        SHUT.store(true, Ordering::Relaxed);
+    });
+}
+
+/// On Windows, `prepare` did it already.
+#[cfg(windows)]
 pub fn shut(_window: &tauri::WebviewWindow) {
     SHUT.store(true, Ordering::Relaxed);
+}
+
+/// Call it before anything else. The web view of Windows takes such wishes only when it starts.
+pub fn prepare() {
+    #[cfg(windows)]
+    if !tauri::is_dev() {
+        std::env::set_var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--proxy-server=http://127.0.0.1:9 --proxy-bypass-list=<-loopback> --host-resolver-rules=\"MAP * ~NOTFOUND\"");
+    }
 }
 
 /// What a file is, from its name. None for all that a window has no use for.
@@ -88,7 +105,7 @@ fn kind(path: &str) -> Option<&'static str> {
         "js" => "text/javascript; charset=utf-8",
         "css" => "text/css; charset=utf-8",
         "json" => "application/json",
-        "svg" => "image/svg+xml",
+        "svg" => "image/svg+xml; charset=utf-8",
         "png" => "image/png",
         "jpg" => "image/jpeg",
         "webp" => "image/webp",
@@ -97,12 +114,30 @@ fn kind(path: &str) -> Option<&'static str> {
     })
 }
 
+/// A link can look up a name, and a name can carry data out. So pages may link to their stylesheets, in this one way of
+/// writing it, and to nothing else. Pictures link to nothing. The Store and `./check` in pi-remote-apps say the same.
+pub fn is_harmless(name: &str, body: &[u8]) -> bool {
+    let (page, picture) = (name.ends_with(".html"), name.ends_with(".svg"));
+    if !page && !picture {
+        return true;
+    }
+    let Ok(text) = std::str::from_utf8(body) else { return false };
+    let text = text.to_ascii_lowercase();
+    if picture {
+        return !["<link", ":link", "<!doctype", "<!entity", "<script"].iter().any(|bad| text.contains(bad));
+    }
+    text.match_indices("<link").all(|(at, _)| {
+        let rest = text[at..].strip_prefix("<link rel=\"stylesheet\" href=\"").and_then(|rest| rest.split_once("\">"));
+        rest.is_some_and(|(file, _)| !file.is_empty() && file.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_./".contains(&b)))
+    })
+}
+
 /// `find` gets the path without its first slash, such as `tasks/index.html`.
 pub fn answer(path: &str, find: impl FnOnce(&str) -> Option<Vec<u8>>) -> Response<Vec<u8>> {
     let path = path.trim_start_matches('/');
     // The names of all files are plain, so nothing has to be decoded and nothing can climb out.
     let plain = !path.split('/').any(|part| part.is_empty() || part.starts_with('.')) && path.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_./".contains(&b));
-    let found = (plain && SHUT.load(Ordering::Relaxed)).then(|| kind(path)).flatten().and_then(|kind| Some((kind, find(path)?)));
+    let found = (plain && SHUT.load(Ordering::Relaxed)).then(|| kind(path)).flatten().and_then(|kind| Some((kind, find(path).filter(|body| is_harmless(path, body))?)));
     let (status, kind, body) = found.map_or((404, "text/plain", Vec::new()), |(kind, body)| (200, kind, body));
     Response::builder()
         .status(status)
@@ -132,6 +167,18 @@ mod tests {
             assert_eq!(ask(bad), 404, "{bad}");
         }
         assert_eq!(answer("/tasks/index.html", |_| None).status(), 404);
+    }
+
+    #[test]
+    fn pages_link_only_to_stylesheets() {
+        let page = |text: &str| is_harmless("a/index.html", text.as_bytes());
+        assert!(page("<!doctype html><link rel=\"stylesheet\" href=\"kit.css\"><main>"));
+        for bad in ["<link rel=dns-prefetch href=//a.b>", "<LINK rel=\"stylesheet dns-prefetch\" href=\"a\">", "<link rel=\"stylesheet\" href=\"a\" rel=x>", "<link\nrel=\"stylesheet\" href=\"a\">", "<link rel=\"stylesheet\" href=\"//a.b\"", "<link/rel=icon>"] {
+            assert!(!page(bad), "{bad}");
+        }
+        assert!(!is_harmless("a/index.html", b"\xff\xfe<\0l\0i\0n\0k\0"), "another way to write letters");
+        assert!(is_harmless("a/icon.svg", b"<svg xmlns=\"http://www.w3.org/2000/svg\"/>"));
+        assert!(!is_harmless("a/icon.svg", b"<svg xmlns:h=\"http://www.w3.org/1999/xhtml\"><h:link rel=\"dns-prefetch\"/></svg>"));
     }
 
     #[test]
