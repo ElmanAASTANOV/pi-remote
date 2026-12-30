@@ -23,9 +23,9 @@ export function StoreHome() {
     <>
       <Bar title="Store" note="Apps for your device" />
       <Scroll className="stack" onRefresh={() => lookAtStore(true)}>
-        {problem && <p className="problem" role="alert">{problem}{list && ' You see the list from the last time.'}</p>}
+        {problem && list && <p className="problem" role="alert">{problem} You see the list from the last time.</p>}
         {updates.length > 0 && <div className="strip"><p><b>{updates.length === 1 ? '1 app has' : `${updates.length} apps have`} a newer version</b></p><button className="soft" onClick={() => { buzz(); void updateAll(updates) }}>{updates.length === 1 ? 'Update' : 'Update all'}</button></div>}
-        {!list ? (looking || !problem ? <Spinner text="Looking at the Store…" /> : <Empty icon="warning" title="No list yet" />) : <>
+        {!list ? (looking || !problem ? <Spinner text="Looking at the Store…" /> : <Empty icon="network" title="The Store does not answer" text={problem}><button className="strong" onClick={() => void lookAtStore(true)}>Try again</button></Empty>) : <>
           {first && <Star app={first} />}
           <h2 className="shop-title">All apps</h2>
           {list.map((a, i) => <Row key={a.id} app={a} at={i} />)}

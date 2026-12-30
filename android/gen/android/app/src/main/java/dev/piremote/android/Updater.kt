@@ -24,6 +24,9 @@ import java.security.cert.X509Certificate
 
 private const val ANSWER = "dev.piremote.android.INSTALLED"
 private const val WAIT = 20_000
+/** Now and then a way to GitHub hangs, and the next try gets through at once. So it tries again soon. */
+private const val CONNECT = 4_000
+private const val TRIES = 4
 
 /** Gets a new version of this app, looks who made it, and hands it to Android. src/update.rs says which one. */
 class Updater(private val activity: Activity) {
@@ -44,15 +47,30 @@ class Updater(private val activity: Activity) {
   // ---- from GitHub
 
   private fun <T> open(address: String, how: String, use: (HttpURLConnection) -> T): T {
-    val line = URL(address).openConnection() as HttpURLConnection
+    val line = reach(address, how)
     try {
-      line.requestMethod = how
-      line.connectTimeout = WAIT
-      line.readTimeout = WAIT
       if (line.responseCode != 200) throw IOException("GitHub answered with ${line.responseCode}. Try again later.")
       return use(line)
     } finally {
       line.disconnect()
+    }
+  }
+
+  /** Tries again only as long as nothing came. */
+  private fun reach(address: String, how: String): HttpURLConnection {
+    var n = 1
+    while (true) {
+      val line = URL(address).openConnection() as HttpURLConnection
+      line.requestMethod = how
+      line.connectTimeout = CONNECT
+      line.readTimeout = WAIT
+      try {
+        line.responseCode
+        return line
+      } catch (e: IOException) {
+        line.disconnect()
+        if (n++ == TRIES || e is java.net.UnknownHostException) throw e
+      }
     }
   }
 
