@@ -90,11 +90,14 @@ pub fn shut(_window: &tauri::WebviewWindow) {
     SHUT.store(true, Ordering::Relaxed);
 }
 
-/// Call it before anything else. The web view of Windows takes such wishes only when it starts.
-pub fn prepare() {
-    #[cfg(windows)]
-    if !tauri::is_dev() {
-        std::env::set_var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "--proxy-server=http://127.0.0.1:9 --proxy-bypass-list=<-loopback> --host-resolver-rules=\"MAP * ~NOTFOUND\"");
+/// Changes how the window will be made, before the app starts. The web view of Windows takes such wishes only then.
+pub fn prepare<R: tauri::Runtime>(context: &mut tauri::Context<R>) {
+    if cfg!(windows) && !tauri::is_dev() {
+        // The first three are those that Tauri would set itself.
+        const ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --proxy-server=http://127.0.0.1:9 --proxy-bypass-list=<-loopback> --host-resolver-rules=\"MAP * ~NOTFOUND\"";
+        for window in &mut context.config_mut().app.windows {
+            window.additional_browser_args = Some(ARGS.into());
+        }
     }
 }
 
