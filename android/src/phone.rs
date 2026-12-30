@@ -93,7 +93,7 @@ impl Phone {
         self.ask("bars", ())
     }
 
-    /// Whether the page behind the upper bar is dark, whatever the look of the phone.
+    /// Whether the page behind the bars of Android is dark, whatever the look of the phone.
     pub fn ground(&self, dark: bool) -> Result<(), String> {
         self.ask::<Nothing>("ground", Dark { dark }).map(drop)
     }

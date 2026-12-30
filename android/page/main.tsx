@@ -2,6 +2,12 @@ import './base.css'
 import './pages.css'
 import './settings.css'
 import './web.css'
+import '../../src/living.css'
+import '../../src/volcano.css'
+import '../../src/harbour.css'
+import '../../src/station.css'
+import '../../src/board.css'
+import './home.css'
 import { createRoot } from 'react-dom/client'
 import { backend } from '../../src/backend'
 import { watchBackups } from '../../src/backup'
@@ -9,12 +15,15 @@ import { restInBackground } from '../../src/rest'
 import { isActive, loadDevices, openDevice, refresh, useApp } from '../../src/store'
 import { Safe } from '../../src/ui/Safe'
 import { useVpn } from '../../src/vpn'
-import { loadWallpaper } from '../../src/wallpaper'
+import { loadWallpaper, useWallpaper } from '../../src/wallpaper'
 import { App } from './App'
 import { watchBackGesture } from './nav'
 import { awake, keepClearOfBars } from './phone'
+import { watchLook } from './theme'
 
 keepClearOfBars()
+watchLook()
+useWallpaper.setState({ id: 'volcano' }) // until somebody chooses another one
 createRoot(document.getElementById('root')!).render(<Safe><App /></Safe>)
 
 // The screen shows what it knew at once, and the device is asked again only after a while.

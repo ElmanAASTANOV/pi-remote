@@ -312,6 +312,7 @@ export function demoTools(passwordGiven: () => boolean): Pick<Backend, 'tool' | 
         else ssh.keys = ssh.keys.filter((k) => k[0] !== b)
         return ''
       case 'vpn-facts': case 'vpn': case 'vpn-add': case 'vpn-remove': case 'vpn-signin': return vpn(on, name, args, input)
+      case 'wifi-off': return '' // see demoPeople.ts
       case 'https-facts': return safeText(isRoot(on))
       case 'https':
         if (no) return failWith(...no)

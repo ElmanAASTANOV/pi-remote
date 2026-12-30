@@ -10,7 +10,7 @@ const DEMO = !!import.meta.env.VITE_DEMO
 /** Android lets a page read what was copied only through the app. */
 export const pasted = (): Promise<string> => (DEMO ? navigator.clipboard.readText() : call('pasted'))
 
-/** Light signs in the bar of Android over a dark page. */
+/** Light signs in the bars of Android over a dark page. */
 export const ground = (dark: boolean) => { if (!DEMO) void call('ground', { dark }).catch(() => {}) }
 
 /** The screen stays on while something is on its way. */
@@ -41,7 +41,7 @@ function demoGlance(seconds: number, onLine: (line: string) => void) {
     const busy = Math.round(18 + 14 * Math.sin(turn / 2) + 5 * Math.random())
     work += busy
     idle += 100 - busy
-    onLine(`cpu ${work} 0 0 ${idle} 0 0 0 0 0 0|426364|${Math.round(262000 + 9000 * Math.sin(turn / 3))}|${45100 + Math.round(900 * Math.sin(turn / 4))}|11300000 17900000`)
+    onLine(`cpu ${work} 0 0 ${idle} 0 0 0 0 0 0|426364|${Math.round(262000 + 9000 * Math.sin(turn / 3))}|${45100 + Math.round(900 * Math.sin(turn / 4))}|11300000 17900000|throttled=0x50000`)
     timer = setTimeout(say, turn++ ? seconds * 1000 : 1000)
   }
   timer = setTimeout(say, 300)

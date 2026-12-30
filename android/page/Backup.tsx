@@ -5,7 +5,7 @@ import { backend, toSshError, type BackupItem, type BackupPlan, type BackupRun, 
 import { backUp, cleanPath, DAY, extras, flip, folderProblem, holds, loadBackups, PARTS, putBack, saveFromBackup, setPlan, useBackups } from '../../src/backup'
 import { age, bytes } from '../../src/format'
 import { isActive, useApp } from '../../src/store'
-import { BoardView } from '../../src/ui/BoardView'
+import { BoardView } from './Board'
 import { EntryIcon, Icon } from '../../src/ui/icons'
 import { askToDeleteBackup } from './careful'
 import { open } from './nav'

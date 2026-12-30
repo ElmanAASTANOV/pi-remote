@@ -2,6 +2,7 @@
  * The living side of the wallpapers that show what the device does right now: reads it, and moves the drawings in
  * ui/Volcano.tsx, ui/Harbour.tsx, ui/Station.tsx and ui/Board.tsx.
  */
+import { create } from 'zustand'
 import { backend, newWatch, toSshError } from './backend'
 import { useMonitor } from './monitor'
 import { observe, type Observed } from './probe/monitor'
@@ -61,6 +62,9 @@ export const covers = (windows: Pick<Win, 'minimized' | 'zoomed' | 'half'>[]) =>
   const shown = windows.filter((w) => !w.minimized)
   return shown.some((w) => w.zoomed) || (shown.some((w) => w.half === 'left') && shown.some((w) => w.half === 'right'))
 }
+
+/** `covered` while something else than a window lies over the picture, as an app does on a phone. `still` while it shall stand still for a moment. */
+export const useCovered = create<{ covered: boolean; still: boolean }>(() => ({ covered: false, still: false }))
 
 // ---- what the device says
 
@@ -195,11 +199,11 @@ export function bringToLife(svg: SVGSVGElement, paces: Paces, onDegrees?: OnDegr
     const app = useApp.getState()
     const monitor = useMonitor.getState()
     const here = app.info && app.live && !app.away ? (app.device?.id ?? null) : null
-    const seen = !document.hidden && !isResting() && !covers(app.windows)
+    const seen = !document.hidden && !isResting() && !covers(app.windows) && !useCovered.getState().covered
     svg.classList.toggle('gone', !here)
     if (device !== here) { aim(CALM); onDegrees?.(svg, null) }
     device = here
-    moves.run(!!here && seen && !calm.matches)
+    moves.run(!!here && seen && !calm.matches && !useCovered.getState().still)
     // While the System Monitor reads, its readings are enough.
     const wanted = here && seen && !monitor.live ? here : null
     if (wanted !== following) {
@@ -210,7 +214,7 @@ export function bringToLife(svg: SVGSVGElement, paces: Paces, onDegrees?: OnDegr
     if (here && monitor.live && monitor.now) hear(monitor.now)
   }
   check()
-  const ends = [useApp.subscribe(check), useMonitor.subscribe(check)]
+  const ends = [useApp.subscribe(check), useMonitor.subscribe(check), useCovered.subscribe(check)]
   const listen = (on: EventTarget, name: string) => { on.addEventListener(name, check); ends.push(() => on.removeEventListener(name, check)) }
   listen(document, 'visibilitychange'); listen(window, 'focus'); listen(window, 'blur'); listen(calm, 'change')
   return () => {

@@ -28,9 +28,12 @@ pnpm install && cd android && pnpm install
 
 - An Android phone has no `ssh`, so the app brings a client: [russh](https://github.com/Eugeny/russh). The desktop app uses the same one on Windows, so it is in `src-tauri/src/`: `link.rs` makes one connection, `own.rs` shares it, and `process.rs` lets a command on the device look like a program of the phone. `src/ssh.rs` offers what the file of the same name in the desktop app does, so most files of the desktop app compile unchanged. `build.rs` changes a few lines in three of them.
 - `page/` has the pages. They use the stores and the parsers of the desktop app. `page/system.ts` takes the place of `src/system.ts`.
+- `page/nav.ts` knows where you are. Each app has its own pages one over the other, and `page/App.tsx` moves them. `page/apps.tsx` lists the apps, and `page/places.ts` keeps where they lie on the home screen and in which group.
+- `page/touch.ts` follows the finger on the home screen. Nothing of ours starts at the rim of the screen, which belongs to Android: its own panel at the top, Back at the sides, its home screen at the bottom.
+- `page/move.ts` moves things. The styles always say where something ends up, so nothing gets stuck half way. The moving wallpapers rest meanwhile, and as long as something covers them.
 - `gen/android` is the Android project that Tauri made, with our changes in it. `PhonePlugin.kt` does what only Android can: keep secrets, ask for a fingerprint, pick files and save to Downloads.
-- `src/glance.rs` reads the four numbers of the first page with one small script that keeps running, so a reading takes no new connection. It stops as soon as the page is out of sight.
-- `page/careful.ts` puts a pause of ten seconds before questions that the desktop app asks without one.
+- `src/glance.rs` reads the four numbers of the home screen with one small script that keeps running, so a reading takes no new connection. It stops as soon as the page is out of sight.
+- `page/careful.ts` makes it hard to turn off what matters: `page/GraveSheet.tsx` says what stops, waits ten seconds, and asks for a long press where you could lose the device.
 - Passwords and the key of the phone are encrypted with a key from the Android Keystore.
 
 ## A network that loses answers

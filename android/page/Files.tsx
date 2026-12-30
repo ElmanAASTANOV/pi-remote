@@ -1,7 +1,7 @@
 /** Files of the device: one folder per page, a long press to mark, and what you do with the marked ones at the bottom. */
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { create } from 'zustand'
-import { askToEmpty, createItem, openEntry, putBack, renameItem, saveToMac, sendItems, startUpload, trashItems, type How } from '../../src/actions'
+import { createItem, openEntry, putBack, renameItem, saveToMac, sendItems, startUpload, trashItems, type How } from '../../src/actions'
 import { backend, toSshError, type Entry, type SshError } from '../../src/backend'
 import { crumbs, joinPath, modeText, opensAs, parentOf, sortEntries, type SortKey } from '../../src/files'
 import { readFolder, readTrash, useFolder, useTrash } from '../../src/folders'
@@ -11,6 +11,7 @@ import { canPeek, usePeek } from '../../src/preview'
 import { pinsOf, savePins, usePins } from '../../src/pins'
 import { fileName, tell, useApp } from '../../src/store'
 import { EntryIcon, Icon, type IconName } from '../../src/ui/icons'
+import { askToEmpty } from './careful'
 import { RightsSheet } from './Editor'
 import { cutTo, open, useBack, useNav } from './nav'
 import { Bar, copy, Empty, IconButton, NameSheet, Row, Scroll, Sheet, showActions, Spinner, usePress } from './parts'
@@ -33,8 +34,8 @@ useLook.subscribe((s) => localStorage.setItem(LOOK, JSON.stringify(s)))
 export function FilesHome() {
   const home = useApp((s) => s.home)
   const as = useApp((s) => s.as)
-  if (!home) return <><Bar root title="Files" /><Spinner text="Looking for your folder…" /></>
-  return <Folder path={home} as={as} root />
+  if (!home) return <><Bar title="Files" /><Spinner text="Looking for your folder…" /></>
+  return <Folder path={home} as={as} />
 }
 
 const day = (e: Entry) => {
@@ -44,14 +45,15 @@ const day = (e: Entry) => {
 const noteOf = (e: Entry) => [opensAs(e) === 'folder' ? null : bytes(e.size), day(e)].filter(Boolean).join(', ')
 
 function goInto(path: string, as: As) {
-  const { stacks, tab } = useNav.getState()
-  const at = stacks[tab].findIndex((p) => p.is === 'folder' && p.path === path && p.as === as)
-  if (path === useApp.getState().home && as === useApp.getState().as) return cutTo(0)
+  const { stacks, app } = useNav.getState()
+  const pages = (app === 'files' && stacks.files) || []
+  const at = pages.findIndex((p) => p.is === 'folder' && p.path === path && p.as === as)
+  if (app === 'files' && path === useApp.getState().home && as === useApp.getState().as) return cutTo(0)
   if (at >= 0) return cutTo(at + 1)
   open({ is: 'folder', path, as }, 'files')
 }
 
-export function Folder({ path, as, root = false }: { path: string; as: As; root?: boolean }) {
+export function Folder({ path, as }: { path: string; as: As }) {
   const folder = useFolder(as, path)
   const version = useApp((s) => s.filesVersion)
   const user = useApp((s) => s.info?.user)
@@ -139,7 +141,7 @@ export function Folder({ path, as, root = false }: { path: string; as: As; root?
           <input className="bar-search" autoFocus type="search" enterKeyHint="search" placeholder={`Search in ${title}`} aria-label={`Search in ${title}`} value={words} autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(e) => setWords(e.target.value)} />
         </header>
       ) : (
-        <Bar root={root} title={title} note={as && as !== user ? `as ${as}` : undefined}>
+        <Bar title={title} note={as && as !== user ? `as ${as}` : undefined}>
           <IconButton icon="search" label="Search" onClick={() => setWords('')} />
           <IconButton icon="dots" label="View and more" onClick={view} />
         </Bar>

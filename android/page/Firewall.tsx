@@ -1,13 +1,13 @@
 /** Who may reach which app of the device, and where the apps may go. */
 import { useEffect, useState, type ReactNode } from 'react'
-import { askToStart, askToStop, dontStart, loadFirewall, removeRule, saveRule, setOut, setPorts, start, useFirewall } from '../../src/firewall'
+import { askToStart, dontStart, loadFirewall, removeRule, saveRule, setOut, setPorts, start, useFirewall } from '../../src/firewall'
 import { doorsIn, holderIn, inOf, keyOf, PLACES, placesOf, portsText, readPorts, spareDoors, toggled, whereTo, whoIn, type Door, type Firewall, type Kind, type NetApp, type Place, type Rule } from '../../src/probe/firewall'
 import { isResting } from '../../src/rest'
 import { useApp } from '../../src/store'
-import { BoardView } from '../../src/ui/BoardView'
+import { BoardView } from './Board'
 import { Icon, type IconName } from '../../src/ui/icons'
 import { THINK } from '../../src/guard'
-import { flipPort, letIn, setFresh } from './careful'
+import { askToTurnFirewallOff, flipPort, letIn, setFresh } from './careful'
 import { Badge, Bar, buzz, Chips, Field, FormSheet, Group, Row, Scroll, Sheet, Spinner, SwitchRow, TextButton, Trial, useEvery } from './parts'
 
 const SIGNS: Record<Place, IconName> = { home: 'home', tailscale: 'mesh', internet: 'network' }
@@ -32,7 +32,7 @@ export function FirewallPage() {
             <Scene f={f} />
             <Trial until={until} text="Checking that this phone still reaches the Pi…" />
             {f.other ? <p className="strip"><Icon name="shield" size={22} />This Pi has a firewall already. Pi Remote leaves it alone, so that the two don't get in each other's way. You change it in the Terminal.</p>
-              : f.on ? <div className="card list"><SwitchRow lead={<Badge icon="shield" tint="berry" />} title="Firewall" note={f.sentAway === null ? 'On' : `On, ${f.sentAway.toLocaleString('en')} sent away`} on disabled={!!until} onChange={() => void askToStop()} /></div>
+              : f.on ? <div className="card list"><SwitchRow lead={<Badge icon="shield" tint="berry" />} title="Firewall" note={f.sentAway === null ? 'On' : `On, ${f.sentAway.toLocaleString('en')} sent away`} on disabled={!!until} onChange={() => void askToTurnFirewallOff()} /></div>
                 : <button className="strong wide" disabled={!!until} onClick={askToStart}><Icon name="shield" size={22} />Turn on the firewall</button>}
             {edit && spareDoors(f).map(({ app, spare, front }) => (
               <div key={spare.port} className="strip spare"><p><b>{app.title} has two ways in</b><small>Visitors use port {front.port}. Nobody needs port {spare.port}.</small></p><button className="soft" onClick={() => void setPorts([{ port: spare.port, open: [] }])}>Close {spare.port}</button></div>

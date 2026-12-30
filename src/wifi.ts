@@ -244,3 +244,22 @@ export async function turnOn() {
   }
   void loadWifi(true)
 }
+
+/**
+ * The device tries it for a minute. If nobody can reach it without Wi-Fi, it turns that on again by itself. Says how it
+ * ended: it is off, it comes back since it was the only way in, or null if the device refused.
+ */
+export async function turnOff(): Promise<'off' | 'returns' | null> {
+  const device = here()
+  if (!device || get().joining) return null
+  let end: 'off' | 'returns' | null = 'off'
+  try {
+    await onDevice(admin(), (on) => backend.tool(on, 'wifi-off', []))
+  } catch (e) {
+    const { kind, message } = toSshError(e)
+    end = kind === 'unreachable' ? 'returns' : null
+    if (here() === device && kind !== 'stopped') tell(end ? { text: `This ${COMPUTER} reaches the device only over Wi-Fi, so the device turns it on again within a minute.` } : { bad: true, text: message })
+  }
+  if (here() === device && end === 'off') void loadWifi()
+  return end
+}

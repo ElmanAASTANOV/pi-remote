@@ -147,6 +147,7 @@ const TOOLS: &[(&str, &str, &[Is])] = &[
     ("ssh-power", include_str!("tools/ssh-power.sh"), &[OneOf(&["pause", "off", "on"])]),
     ("ssh-key", include_str!("tools/ssh-key.sh"), &[OneOf(&["add"])]),
     ("ssh-key-remove", include_str!("tools/ssh-key.sh"), &[OneOf(&["remove"]), Print]),
+    ("wifi-off", include_str!("tools/wifi-off.sh"), &[]),
     ("vpn-facts", include_str!("tools/vpn-facts.sh"), &[]),
     ("vpn", include_str!("tools/vpn.sh"), &[OneOf(&["up", "down", "auto", "manual"]), Vpn]),
     ("vpn-add", include_str!("tools/vpn-add.sh"), &[OneOf(&["nm", "wg-quick", "openvpn"]), VpnName]),
@@ -165,7 +166,7 @@ const WAY_IN: &[&str] = &["ssh", "sshd", "NetworkManager", "wpa_supplicant", "dh
 
 /// `stop` of the network cuts this Mac off. Turning it off only counts from the next start, so a trial would prove nothing.
 fn needs_trial(name: &str, args: &[String]) -> bool {
-    if matches!(name, "ssh-port" | "ssh-set" | "ssh-marks" | "ssh-user" | "host-name") {
+    if matches!(name, "ssh-port" | "ssh-set" | "ssh-marks" | "ssh-user" | "host-name" | "wifi-off") {
         return true;
     }
     let [what, unit] = args else { return false };
@@ -269,7 +270,7 @@ impl Ssh {
         // The old connection may still stand. Then there is no need to wait for the device to do it by itself.
         Err(SshError::new(ErrorKind::Unreachable, match self.script(device, SETTLE, &["undo", trial], b"").map(|o| o.status.code()) {
             Ok(Some(0 | 45)) => format!("This {COMPUTER} could no longer reach the Pi, so the Pi took the change back. {says}").trim().to_string(),
-            _ => format!("This {COMPUTER} could no longer reach the Pi. The Pi takes the change back by itself within 30 seconds."),
+            _ => format!("This {COMPUTER} could no longer reach the Pi. The Pi takes the change back by itself within a minute."),
         }))
     }
 
@@ -363,6 +364,7 @@ mod tests {
         assert!(!trial("off", "ssh.service") && !trial("start", "ssh.service") && !trial("stop", "cups.service"));
         let vpn = |what: &str| needs_trial("vpn", &[what.into(), "tailscale".into()]);
         assert!(vpn("up") && vpn("down") && !vpn("auto") && !needs_trial("vpn-remove", &["tailscale".into()]));
+        assert!(needs_trial("wifi-off", &[]) && ok("wifi-off", &[]) && !ok("wifi-off", &["1"]));
         assert!(needs_trial("ssh-port", &["port".into(), "2200".into()]) && needs_trial("host-name", &["a".into(), "b".into()]) && needs_trial("ssh-set", &["root".into(), "no".into()]) && needs_trial("ssh-marks", &["marks".into(), "off".into()]) && !needs_trial("ssh-power", &["off".into()]));
     }
 }

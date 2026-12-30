@@ -9,6 +9,8 @@ import { Icon } from '../../src/ui/icons'
 import { BluetoothSheets } from './Bluetooth'
 import { harmless } from './careful'
 import { FirewallSheets } from './Firewall'
+import { GraveSheet } from './GraveSheet'
+import { useSure } from './sure'
 import { SpeedSheets } from './Hardware'
 import { useNav } from './nav'
 import { WifiSheets } from './Network'
@@ -18,6 +20,7 @@ import { buzz, copy, IconButton, PasswordField, Sheet, Switch, useCountdown } fr
 export function Sheets() {
   const { hostKey, login, device, password, question } = useApp()
   const asked = useGuard((s) => s.asked)
+  const grave = useSure((s) => s.asked)
   return (
     <>
       {hostKey && device && <Trust fingerprints={hostKey.fingerprints} name={device.name} />}
@@ -29,6 +32,7 @@ export function Sheets() {
       <SpeedSheets />
       {question && <Ask key={question.title} question={question} />}
       {asked && <Guard key={asked.title} danger={asked} answer={asked.answer} />}
+      {grave && <GraveSheet key={grave.title} {...grave} onAnswer={grave.answer} />}
     </>
   )
 }
@@ -129,24 +133,13 @@ const Ring = ({ left }: { left: number }) => (
     {left ? <b key={left}>{left}</b> : <Icon name="check" size={36} />}
   </div>
 )
-/** Ten seconds to think, before a change that can do harm. */
+/** The questions that the shared files ask before a change that can do harm. */
 function Guard({ danger: { title, points, button, type }, answer }: { danger: Danger; answer: (yes: boolean) => void }) {
-  const left = useCountdown(THINK)
   const [typed, setTyped] = useState('')
-  const ready = left === 0 && (!type || typed.trim() === type)
   return (
-    <Sheet label={title} role="alertdialog" solid onClose={() => answer(false)}>
-      <form className="sheet-form guard" onSubmit={(e) => { e.preventDefault(); if (ready) void isOwner(title).then((yes) => yes && answer(true)) }}>
-        <Ring left={left} />
-        <h2>{title}</h2>
-        <ul>{points.map((p, i) => <li key={p} style={{ animationDelay: `${120 + i * 90}ms` }}><Icon name="warning" size={20} /><span>{p}</span></li>)}</ul>
-        {type && <label className="field"><span>Type “{type}” to go on</span><input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} /></label>}
-        <div className="answers tall">
-          <button className="harm" disabled={!ready}>{left ? `${button} in ${left}` : button}</button>
-          <button type="button" className="strong" onClick={() => answer(false)}>Cancel</button>
-        </div>
-      </form>
-    </Sheet>
+    <GraveSheet icon="warning" title={title} costs={points.map((p) => ({ icon: 'warning', title: p }))} keep="Leave it as it is" button={button} ready={!type || typed.trim() === type} onAnswer={answer}>
+      {type && <label className="field"><span>Type “{type}” to go on</span><input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} /></label>}
+    </GraveSheet>
   )
 }
 

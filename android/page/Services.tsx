@@ -11,7 +11,7 @@ import { Chart, Legend, Spark, type Series, type Tone } from '../../src/ui/Chart
 import { Icon, type IconName } from '../../src/ui/icons'
 import { CODES, kindOf } from '../../src/ui/LogView'
 import { Fan, toneOf } from '../../src/ui/ServiceCopies'
-import { askToDeleteService } from './careful'
+import { askToDeleteService, askToStopService } from './careful'
 import { back, open } from './nav'
 import { Badge, Bar, buzz, Chips, copy, Empty, Group, IconButton, Next, Restarting, Row, Scroll, showActions, Spinner, TextButton } from './parts'
 import { RefreshBar } from './Refresh'
@@ -50,7 +50,7 @@ export function ServicesHome() {
   const ready = stoker?.version && stoker.running && !stoker.problem
   return (
     <>
-      <Bar root title="Services">{ready && <IconButton icon="dots" label="More" onClick={more} />}</Bar>
+      <Bar title="Services">{ready && <IconButton icon="dots" label="More" onClick={more} />}</Bar>
       <Scroll onRefresh={openServicesOnce}>
         {away ? <Restarting /> : !stoker ? problem ? <Empty icon="warning" title="No answer yet" text={`${problem} The app keeps trying.`} /> : <Spinner text="Asking the device…" />
           : stoker.problem ? <Empty icon="warning" title="Not on this device" text={stoker.problem} />
@@ -117,7 +117,7 @@ function Card({ service: s, samples }: { service: Service; samples: Sample[] }) 
         <Badge icon={s.runner === 'node' ? 'node' : 'program'} tint={s.runner === 'node' ? 'green' : 'amber'} />
         <span className="row-text"><b>{titleOf(s)}</b><small><i className={`dot is-${s.phase}`} />{phaseText(s)}{s.uptime_s !== null && ` for ${shortSpan(s.uptime_s)}`}{copies > 1 && `, ${copies} copies`}</small></span>
       </button>
-      <button className="service-power" disabled={busy} aria-label={`${isOn(s) ? 'Stop' : 'Start'} ${titleOf(s)}`} onClick={() => { buzz(); void change(s, isOn(s) ? 'stop' : 'start') }}>{busy ? <i className="spinner" /> : <Icon name={isOn(s) ? 'stop' : 'play'} size={28} />}</button>
+      <button className="service-power" disabled={busy} aria-label={`${isOn(s) ? 'Stop' : 'Start'} ${titleOf(s)}`} onClick={() => { buzz(); isOn(s) ? void askToStopService(s) : void change(s, 'start') }}>{busy ? <i className="spinner" /> : <Icon name={isOn(s) ? 'stop' : 'play'} size={28} />}</button>
       {isOn(s) && s.pid !== null ? (
         <div className="service-use">
           <span><small>CPU</small><b>{last ? percent(last.cpu) : '…'}</b><Spark values={samples.slice(-40).map((x) => x.cpu)} max={Math.max(5, ...samples.slice(-40).map((x) => x.cpu)) * 1.15} width={64} height={22} /></span>
@@ -155,7 +155,7 @@ export function ServicePage({ name }: { name: string }) {
   const named = settings ? waysTo(settings, copyPorts(s)).some((w) => w.at === 'site' && w.site.host !== '*') : false
   const give = () => void openSite({ host: null, app: s.name })
   const act = (what: 'start' | 'stop' | 'restart', icon: IconName, word: string, strong = false) => (
-    <button className={strong ? 'strong' : 'soft'} disabled={waits} onClick={() => { buzz(); void change(s, what) }}>{waits && strong ? <i className="spinner" /> : <Icon name={icon} size={22} />}{word}</button>
+    <button className={strong ? 'strong' : 'soft'} disabled={waits} onClick={() => { buzz(); void (what === 'stop' ? askToStopService(s) : change(s, what)) }}>{waits && strong ? <i className="spinner" /> : <Icon name={icon} size={22} />}{word}</button>
   )
   return (
     <>

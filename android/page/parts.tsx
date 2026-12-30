@@ -1,12 +1,13 @@
 /** The pieces all pages are made of. Everything you tap is at least 48 dots high and wide. */
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as Touch, type ReactNode, type TouchEvent } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as Touch, type ReactNode, type TouchEvent } from 'react'
 import { create } from 'zustand'
 import { Icon, type IconName } from '../../src/ui/icons'
 import { tell } from '../../src/store'
-import { back, useBack } from './nav'
+import { buzz } from './buzz'
+import { showRecents } from './layers'
+import { back, goHome, useBack } from './nav'
 
-/** A short tick in the hand. */
-export const buzz = (ms = 12) => void navigator.vibrate?.(ms)
+export { buzz }
 
 export type Tint = 'teal' | 'blue' | 'green' | 'amber' | 'berry' | 'slate' | 'brick' | 'violet'
 export const Badge = ({ icon, tint }: { icon: IconName; tint: Tint }) => <span className={`badge ${tint}`}><Icon name={icon} size={22} /></span>
@@ -17,11 +18,19 @@ export const IconButton = ({ icon, label, onClick, className = '', disabled }: {
 
 export const Spinner = ({ text }: { text?: string }) => <span className="wait" role="status"><i className="spinner" />{text}</span>
 
-/** The strip at the top of a page. It gets a ground of its own once something scrolls below it. */
-export function Bar({ title, note, children, root = false }: { title: ReactNode; note?: ReactNode; children?: ReactNode; root?: boolean }) {
+/** True inside of the first page of an app. */
+export const IsFirst = createContext(false)
+/** The way to the home screen from the first page of an app. A long press shows all open apps. */
+export function HomeButton() {
+  const press = usePress(() => { buzz(6); goHome() }, showRecents)
+  return <button type="button" className="icon-button round" aria-label="Home screen. Hold it for the open apps" {...press}><Icon name="icons" size={21} /></button>
+}
+
+/** The strip at the top of a page. The first page of an app leads to the home screen, all others back. */
+export function Bar({ title, note, children }: { title: ReactNode; note?: ReactNode; children?: ReactNode }) {
   return (
-    <header className={root ? 'bar root' : 'bar'}>
-      {!root && <IconButton icon="back" label="Back" onClick={back} />}
+    <header className="bar">
+      {useContext(IsFirst) ? <HomeButton /> : <IconButton icon="back" label="Back" className="round" onClick={back} />}
       <div className="bar-title"><h1>{title}</h1>{note && <small>{note}</small>}</div>
       {children}
     </header>

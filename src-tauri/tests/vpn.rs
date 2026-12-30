@@ -56,6 +56,36 @@ fn wireguard(name: &str, server: &str) -> String {
     format!("[connection]\nid={name}\nuuid=\ntype=wireguard\ninterface-name={name}\nautoconnect=false\n\n[wireguard]\nprivate-key=SECRET\n\n[wireguard-peer.KEY]\nendpoint={server}:51820\n\n[ipv4]\nmethod=manual\naddress1=10.7.0.2/32\n")
 }
 
+/// The radio is in the same trial as a VPN: whoever comes in over it has to get back in.
+#[test]
+fn wifi_goes_off_only_if_we_still_get_in() {
+    both("wifi-off", |pi| {
+        pi.mock("nmcli");
+        let radio = || pi.sh("nmcli -t -f WIFI general");
+        assert_eq!(pi.tool(&pi.me, "wifi-off", &[], "").unwrap_err().kind, ErrorKind::Denied);
+        assert_eq!(radio(), "enabled");
+        // The stand-in has a cable, so it stays off.
+        pi.tool(&pi.root, "wifi-off", &[], "").unwrap();
+        assert_eq!((radio().as_str(), pi.trials().as_str()), ("disabled", "0"));
+        pi.b.ssh.change_wifi(&pi.root, "on", "").unwrap();
+        assert_eq!(radio(), "enabled");
+
+        // Without the cable nobody gets in any more, and it comes back by itself.
+        pi.sh("touch /run/fake-nmcli/only-wifi");
+        let since = Instant::now();
+        let refused = pi.tool(&pi.root, "wifi-off", &[], "").unwrap_err();
+        assert_eq!(refused.kind, ErrorKind::Unreachable, "{}", refused.message);
+        while radio() != "enabled" {
+            assert!(since.elapsed() < Duration::from_secs(90), "it stays off");
+            std::thread::sleep(Duration::from_secs(1));
+        }
+        assert!(since.elapsed() > Duration::from_secs(20));
+        std::thread::sleep(Duration::from_secs(3));
+        pi.facts(&pi.me); // and we get in
+        assert_eq!(pi.trials(), "0");
+    });
+}
+
 #[test]
 fn wireguard_comes_goes_and_never_cuts_us_off() {
     both("vpn-wg", |pi| {

@@ -23,7 +23,7 @@
   </picture>
 </p>
 
-Pi Remote is a light app for Mac, Linux and Windows that opens a macOS style desktop for a Raspberry Pi. For [Android](#android) there is an app with the same features, on pages made for a phone. Your computer or phone draws everything. The Pi only runs small shell scripts, and nothing gets installed on it, unless you use a feature that needs it. To keep your own apps running, the app puts [Stoker](#service-manager-and-stoker), a small program, on the Pi. To give them web addresses, it puts [Flue](#web-addresses-and-flue), a small web server, next to it. For the [firewall](#firewall), it puts a script and a systemd service there, and each [timer or startup script](#the-other-pages) you make is a script with a systemd service of its own. Connecting only reads. Files, users, networks and processes change only when you say so.
+Pi Remote is a light app for Mac, Linux and Windows that opens a macOS style desktop for a Raspberry Pi. For [Android](#android) there is an app that works like a phone: a home screen with apps, a control panel and settings. Your computer or phone draws everything. The Pi only runs small shell scripts, and nothing gets installed on it, unless you use a feature that needs it. To keep your own apps running, the app puts [Stoker](#service-manager-and-stoker), a small program, on the Pi. To give them web addresses, it puts [Flue](#web-addresses-and-flue), a small web server, next to it. For the [firewall](#firewall), it puts a script and a systemd service there, and each [timer or startup script](#the-other-pages) you make is a script with a systemd service of its own. Connecting only reads. Files, users, networks and processes change only when you say so.
 
 It also works with other Linux machines you reach over SSH. Debian and systems made from it fit best. Stoker, Flue and the firewall need systemd, and Stoker and Flue also need an ARM processor, so they do not run on a PC.
 
@@ -248,16 +248,16 @@ On Linux this makes an AppImage and a `.deb` in `src-tauri/target/release/bundle
 ### Android
 
 <p>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/phone-home-dark.webp"><img src="site/img/phone-home-light.webp" width="250" alt="The first page of the phone app: the board, processor, memory, storage and heat, and how often it reads them"></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/phone-services-dark.webp"><img src="site/img/phone-services-light.webp" width="250" alt="Three services on the phone, one of which starts again"></picture>
-  <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/phone-firewall-dark.webp"><img src="site/img/phone-firewall-light.webp" width="250" alt="The firewall on the phone"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/phone-home-dark.webp"><img src="site/img/phone-home-light.webp" width="250" alt="The home screen of the phone app: processor, memory, storage and heat as glasses that fill up, the apps, a group and the dock, over a volcano"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/phone-panel-dark.webp"><img src="site/img/phone-panel-light.webp" width="250" alt="The control panel on the phone, with switches for Wi-Fi, Bluetooth, the firewall and VPN"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/phone-careful-dark.webp"><img src="site/img/phone-careful-light.webp" width="250" alt="Turning off Wi-Fi on the phone: what stops, that it comes back by itself, and a button that waits"></picture>
 </p>
 
 From version 0.9.0 on, each release has `Pi-Remote.apk` for phones with Android 10 or newer and a 64-bit ARM chip, which nearly all have.
 
 1. Download `Pi-Remote.apk` on the phone from the [newest release](https://github.com/ElmanAASTANOV/pi-remote/releases/latest) and open it. It is not in the Play Store, so Android asks if your browser may install apps.
 2. Tap "Add a device" and type the address, user and password of your Pi.
-3. To go without the password, open More, SSH, and tap "Set up" next to "With a key". The app then makes a key for this phone.
+3. To go without the password, open Settings, SSH, and tap "Set up" next to "With a key". The app then makes a key for this phone.
 
 - The app has everything the desktop has, except what a phone can't do, such as windows side by side or dragging files out.
 - It brings its own SSH client. It does not read an SSH config.
@@ -265,7 +265,10 @@ From version 0.9.0 on, each release has `Pi-Remote.apk` for phones with Android 
 - What you save from the Pi goes to Downloads, in the folder "Pi Remote".
 - Backups lie in the app's own part of the phone. If you remove the app, they go too.
 - Home, System Monitor and Services read the Pi every 1, 2, 5, 10 or 30 seconds, or pause. One choice counts for all of them. The app reads only what you look at, and nothing while it is out of sight.
-- What can do harm waits 10 seconds before you can confirm it, such as restarting, shutting down, or turning SSH off. Then the app asks for your fingerprint or the code of the phone. You can turn the fingerprint off under More, Look.
+- Pull down on the home screen for the control panel, or tap its button. A tap on a tile switches it, and a long press opens its page. Pull up to search. These start in the middle of the screen, since its edges belong to Android.
+- Hold an app to move it. Drop it on another app to make a group. In an open group, hold an app and drag it out, or tap "Take out".
+- What can do harm says what stops, and waits 10 seconds before you can confirm it, such as restarting, stopping a service, or turning off Wi-Fi, Bluetooth, the firewall or SSH. What can cut you off takes a long press after that. Then the app asks for your fingerprint or the code of the phone. You can turn the fingerprint off under Settings, "Look and safety".
+- If you turn off Wi-Fi and the phone can't reach the Pi any more, the Pi turns it on again after 60 seconds.
 - The app does not look for new versions. To update it, install the newer APK over it. Devices, passwords and backups stay.
 - Some Wi-Fi loses the answers of newer systems, and then the app says "Your network loses its answers". Tap "Fix it". This adds one line to the SSH settings of the Pi, and the Pi takes it back if it does not help. The same switch is on the SSH page of both apps: "Works on every Wi-Fi".
 
@@ -325,7 +328,7 @@ The page is [`site/index.html`](site/index.html), with its styles in [`site/styl
 | Pair headphones, a keyboard or another Bluetooth device | Settings, Bluetooth. Put the device in pairing mode, then click "Search" and "Pair…" |
 | Pair a phone from the phone | Settings, Bluetooth, "Let a phone find it". Then choose the device in the phone's Bluetooth settings and compare the code. The device hides again after three minutes |
 | Connect, rename or forget a Bluetooth device | Settings, Bluetooth. Click the device |
-| Connect the device to a VPN, or see which one it uses | Settings, VPN. The menu bar shows the one in use, and its panel has the same switches. On the phone it is under More, VPN, and Home shows the one in use |
+| Connect the device to a VPN, or see which one it uses | Settings, VPN. The menu bar shows the one in use, and its panel has the same switches. On the phone, the control panel shows and switches it |
 | Add a VPN | Settings, VPN, "Add VPN…". Choose the WireGuard or OpenVPN file you got, or type the number of a ZeroTier network |
 | Let the device connect a VPN at each start | Settings, VPN. Connect it, then choose "Connect at each start" in the "…" menu next to it |
 | Choose who may use a port | Settings, Firewall. Turn it on, click an app, and open or close it for your home network, Tailscale and the internet. Tailscale only shows up if the Pi has it |
@@ -477,7 +480,7 @@ Stoker reads the files in `/etc/stoker/services` only when it starts itself. If 
 
 ### Web addresses and Flue
 
-The page Web of Service Manager gives apps and websites an address such as `photos.local`, which works on the computers and phones at home without a domain. [Flue](https://github.com/ElmanAASTANOV/flue), a small web server, does the work. It is not on the Pi until you click "Add Flue", and Stoker keeps it running. In the Android app, the same is under More, "Web addresses".
+The page Web of Service Manager gives apps and websites an address such as `photos.local`, which works on the computers and phones at home without a domain. [Flue](https://github.com/ElmanAASTANOV/flue), a small web server, does the work. It is not on the Pi until you click "Add Flue", and Stoker keeps it running. In the Android app, this is the app Web.
 
 - Each address has an arrow to what it opens. Pull the arrow to another app or website to change it. On a phone, tap the address and choose "Connect to something else". The app asks first, and "Undo" takes it back.
 - Click an app to see its requests on their way: from the address on the left to the copy on the right that answers. "Show each request" lists them instead and follows the newest one until you scroll up. On a phone, tap the app and choose "Show its requests". Flue remembers the last 60 requests, in memory and only while you look. It leaves out what comes after the `?` in an address.

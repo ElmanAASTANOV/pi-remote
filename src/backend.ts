@@ -166,7 +166,7 @@ export interface TrashItem extends Trashed {
 export type ToolName =
   | 'units' | 'unit' | 'unit-file' | 'boot' | 'tasks' | 'task-text' | 'task-save' | 'task' | 'timer' | 'cron' | 'cron-check'
   | 'journal' | 'journal-facts' | 'journal-do'
-  | 'pulse' | 'port-holder' | 'https-facts' | 'https' | 'cert-renew'
+  | 'wifi-off' | 'pulse' | 'port-holder' | 'https-facts' | 'https' | 'cert-renew'
   | 'disk-facts' | 'disk'
   | 'hw-facts' | 'hw-set' | 'pins' | 'pin-set'
   | 'ssh-facts' | 'ssh-port' | 'ssh-set' | 'ssh-marks' | 'ssh-user' | 'ssh-power' | 'ssh-key' | 'ssh-key-remove'

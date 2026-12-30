@@ -6,13 +6,14 @@ const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
 const failWith = (kind: SshError['kind'], message: string) => Promise.reject({ kind, message } satisfies SshError)
 
 /** With `strict` only root may search for networks, as on a Pi whose sudo wants a password. */
-export function demoPeople(strict = false, passwordGiven = () => true): Pick<Backend, 'wifi' | 'wifiDetails' | 'wifiPassword' | 'editWifi' | 'saveWifi' | 'setWifiPassword' | 'changeWifi' | 'joinWifi' | 'users' | 'addUser' | 'setUserPassword' | 'setAdmin' | 'deleteUser' | 'space'> {
+export function demoPeople(strict = false, passwordGiven = () => true): Pick<Backend, 'wifi' | 'wifiDetails' | 'wifiPassword' | 'editWifi' | 'saveWifi' | 'setWifiPassword' | 'changeWifi' | 'joinWifi' | 'users' | 'addUser' | 'setUserPassword' | 'setAdmin' | 'deleteUser' | 'space'> & { wifiOff(): Promise<string> } {
   interface Saved { id: string; name: string; auto: boolean; used: number; label: string; password: string; hidden: boolean; priority: number; byHand: ByHand | null }
   const saved: Saved[] = [
     { id: 'aaaa-1', name: 'Home Net', auto: true, used: 1766570000, label: 'preconfigured', password: 'right horse staple', hidden: false, priority: 0, byHand: null },
     { id: 'bbbb-2', name: 'My phone', auto: false, used: 0, label: 'My phone', password: '5f'.repeat(32), hidden: false, priority: -10, byHand: null },
   ]
   let active = 'aaaa-1'
+  let radio = true
   const facts = (n: Saved) => {
     const [address, router, dns] = n.byHand ? [n.byHand.address, n.byHand.router, n.byHand.dns] : ['192.168.1.42/24', '192.168.1.1', ['192.168.1.1', '1.1.1.1']]
     return [`connection.id:${n.label}`, `connection.autoconnect:${n.auto ? 'yes' : 'no'}`, `connection.autoconnect-priority:${n.priority}`, `connection.timestamp:${n.used}`, `802-11-wireless.ssid:${n.name}`,
@@ -40,10 +41,10 @@ export function demoPeople(strict = false, passwordGiven = () => true): Pick<Bac
       await wait(scan && !refused ? 900 : 120)
       found ||= scan && !refused
       const all = strict && !found ? nets.slice(0, 1) : found ? [...nets, ['Found by scan', 15, 'WPA2:149:5745 MHz:270 Mbit/s', '05'] as const] : nets
-      return ['tool:nmcli', 'radio:enabled', ...(refused ? ['refused:scan'] : []),
-        ...all.map(([name, signal, rest, end]) => `net:${name === saved.find((s) => s.id === active)?.name ? 'yes' : 'no'}:${signal}:${rest}:A4\\:2B\\:8C\\:10\\:22\\:${end}:${name}`),
+      return ['tool:nmcli', `radio:${radio ? 'enabled' : 'disabled'}`, ...(refused ? ['refused:scan'] : []),
+        ...(radio ? all : []).map(([name, signal, rest, end]) => `net:${name === saved.find((s) => s.id === active)?.name ? 'yes' : 'no'}:${signal}:${rest}:A4\\:2B\\:8C\\:10\\:22\\:${end}:${name}`),
         ...saved.map((s) => `saved:${s.id}:${s.auto ? 'yes' : 'no'}:${s.used}:${s.name}:${s.label}`),
-        `active:${active}`, ...saved.filter((s) => s.id === active).flatMap(facts)].join('\n')
+        ...(radio ? [`active:${active}`, ...saved.filter((s) => s.id === active).flatMap(facts)] : [])].join('\n')
     },
     async wifiDetails(_on, uuid) {
       await wait(120)
@@ -74,10 +75,18 @@ export function demoPeople(strict = false, passwordGiven = () => true): Pick<Bac
     },
     async changeWifi(_on, what, uuid) {
       await wait(150)
+      if (what === 'on') { radio = true; return }
       const at = saved.findIndex((s) => s.id === uuid)
       if (at < 0) return
       if (what === 'forget') saved.splice(at, 1)
       else saved[at]!.auto = what === 'auto'
+    },
+    /** The device has no cable, so it turns its Wi-Fi on again after a while. */
+    async wifiOff() {
+      radio = false
+      setTimeout(() => { radio = true }, 12_000)
+      await wait(2500)
+      return failWith('unreachable', 'This phone could no longer reach the Pi. The Pi takes the change back by itself within a minute.')
     },
     async joinWifi(_on, uuid) {
       await wait(1800)

@@ -1,0 +1,131 @@
+/* The home screen and all that lies over it. The styles say where things end up; page/move.ts leads them there. */
+.inside { position: relative; overflow: clip; } /* clip and not hidden, or a page that gets the focus could shift all of it */
+.stage { position: absolute; inset: 0; pointer-events: none; }
+.stage > .page { pointer-events: auto; overflow: clip; }
+/* While pages slide, the upper one throws a shadow on the one below. */
+.stage[data-way="in"] > .page, .stage[data-way="out"] > .page { box-shadow: -18px 0 50px #00000030; }
+
+.home { --on-wall: #10252e; --glass: #ffffff5e; --drop: #ffffff8c; --drop-edge: #ffffffb0; --water: #5fb7c4; position: absolute; inset: 0; overflow: hidden; touch-action: none; background: #1c2f3a; }
+.home.on-dark { --on-wall: #f2f6f7; --glass: #0d1a228c; --drop: #0000004d; --drop-edge: #ffffff3b; --water: #2b8595; }
+.home-wall, .home-shade, .home-face { position: absolute; inset: 0; }
+.home-wall { container-type: size; }
+.home-shade { background: linear-gradient(#0000 48%, #07151ca8 78%, #07151ccc); pointer-events: none; }
+/* The drawings are 1600 by 1000. This keeps the part around --mid in sight, however narrow the screen is. */
+.scenery { position: absolute; inset: 0; overflow: hidden; container-type: size; }
+.scenery > svg { --w: max(100cqw, 160cqh); position: absolute; bottom: 0; width: var(--w); height: calc(var(--w) / 1.6); max-width: none; border-radius: 0; box-shadow: none; left: clamp(calc(100cqw - var(--w)), calc(50cqw - var(--w) * var(--mid)), 0px); }
+.own-wall { width: 100%; height: 100%; object-fit: cover; }
+
+.home-face { max-width: 620px; margin: 0 auto; display: flex; flex-direction: column; padding: calc(var(--top) + 12px) 14px calc(var(--bottom) + 12px); }
+.home-head { flex: none; padding: 0 4px 0 8px; display: flex; align-items: center; gap: 10px; color: var(--on-wall); } .home-head > div { flex: 1; min-width: 0; }
+.home-head h1 { font-size: 28px; line-height: 1.12; font-weight: 700; letter-spacing: -.025em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home-head p { display: flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 500; } .home-head p span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.beat { flex: none; width: 9px; height: 9px; border-radius: 50%; background: #1d8a52; animation: breathe 2s ease-in-out infinite; } .on-dark .beat { background: #6fd39b; } .beat.old { background: #d98a1f; } .beat.bad { background: #d3412f; border-radius: 3px; }
+.glass-round { flex: none; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--drop); transition: scale .3s var(--spring); }
+.me-round { flex: none; padding: 3px; border-radius: 50%; background: var(--drop); transition: scale .3s var(--spring); } .me-round .avatar, .who-row .avatar { flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: #fff; }
+.cups { flex: none; margin-top: 16px; padding: 12px 8px; border-radius: 30px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; background: var(--glass); color: var(--on-wall); }
+.cup { display: grid; justify-items: center; gap: 6px; font-size: 13px; font-weight: 600; white-space: nowrap; transition: scale .3s var(--spring); }
+.drop { position: relative; width: min(68px, 17vw); aspect-ratio: 1; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: var(--drop); isolation: isolate; } .drop::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--drop-edge); }
+.drop b { font-size: 20px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; } .drop small { font-size: 13px; font-weight: 600; color: inherit; }
+.water { position: absolute; z-index: -1; inset: 0; transform: translateY(calc((1 - var(--part)) * 100%)); transition: transform 1.4s cubic-bezier(.3, 0, .2, 1); animation: fill 1.2s var(--ease); } .water svg { position: absolute; left: 0; top: -5px; width: 200%; height: 110%; fill: var(--water); animation: swell 3.6s linear infinite; } @keyframes fill { from { transform: translateY(100%); } } @keyframes swell { to { transform: translateX(-50%); } }
+.cup.high { --water: #e0705a; }
+.home[style*="hidden"] :is(.water svg, .beat) { animation-play-state: paused; }
+/* A restart: night falls, and the glasses run out one after the other. */
+.cup { --turn: 0s; } .cup:nth-child(2) { --turn: .16s; } .cup:nth-child(3) { --turn: .32s; } .cup:nth-child(4) { --turn: .48s; }
+.home-wall { transition: filter 1.8s ease-in-out; } .is-off .home-wall { filter: brightness(.42) saturate(.6); } .home.is-off { --on-wall: #f2f6f7; --drop: #0000004d; --drop-edge: #ffffff3b; --glass: #0d1a228c; }
+.is-off .rolls { opacity: .4; transition: --n 1.9s cubic-bezier(.5, 0, .3, 1) var(--turn), opacity .5s calc(var(--turn) + 1.6s); }
+.is-off .water { transition: transform 1.9s cubic-bezier(.5, 0, .3, 1) var(--turn); }
+.home-trouble { position: relative; z-index: 2; flex: none; height: 0; } /* over the apps, which stay where they are */
+.home-problem { margin-top: 12px; padding: 16px 18px; border-radius: 28px; display: grid; gap: 8px; background: var(--window); box-shadow: 0 12px 34px #0000004d; animation: pop .4s var(--spring); } .home-problem b { font-size: 18px; color: var(--bad); } .home-problem p { color: var(--dim); } .home-problem .strong { justify-self: start; }
+
+.home-find { order: 3; flex: none; display: flex; gap: 8px; padding: 0 8px; color: #fff; } .home-find .glass-round, .find-pill { background: #ffffff2e; }
+.find-pill { flex: 1; min-width: 0; min-height: 48px; padding: 0 16px; border-radius: 24px; display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 500; transition: scale .3s var(--spring); }
+:is(.glass-round, .me-round, .find-pill, .cup):active { scale: .94; }
+
+/* Three rows and the dock. The row between them has room for the search, which lies over it. */
+.home-face { --row: clamp(84px, 11.4vh, 100px); }
+.icons { order: 2; margin-top: auto; position: relative; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(3, var(--row)) 62px 88px; margin-bottom: -150px; padding: 0 6px; pointer-events: none; }
+.home-find { position: relative; z-index: 1; margin-bottom: 102px; margin-top: 0; }
+.dock-plate { grid-area: 5 / 1 / 6 / -1; margin: 0 -6px; border-radius: 32px; background: #ffffff2b; }
+.place { position: relative; pointer-events: none; } .place::after { content: ""; position: absolute; top: -4px; left: 50%; width: 66px; height: 66px; margin-left: -33px; border-radius: 21px; border: 3px dashed #ffffffc0; opacity: 0; scale: .8; transition: opacity .15s, scale .25s var(--spring); } .place.wanted::after { opacity: 1; scale: 1; } .place:nth-child(n + 14)::after { top: 11px; }
+.app { pointer-events: auto; position: relative; align-self: start; justify-self: center; width: 80px; display: grid; justify-items: center; gap: 6px; color: #fff; touch-action: none; }
+.app .sign { position: relative; display: block; width: 58px; height: 58px; transition: scale .28s cubic-bezier(.2, 1.5, .4, 1), box-shadow .2s; border-radius: 17px; box-shadow: 0 3px 7px #00000033; } .app:active:not(.lifted) .sign { scale: .9; }
+.app:has(> .sign:last-child) { align-self: center; padding: 6px 0; } /* in the dock, without a name */
+.app-name { max-width: 86px; font-size: 13px; font-weight: 500; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 3px #000000a0; }
+.app-sign { display: block; width: 100%; height: 100%; border-radius: 29%; box-shadow: inset 0 0 0 .5px #ffffff50; overflow: hidden; } .app-sign svg { display: block; width: 100%; height: 100%; }
+.group-sign { display: grid; grid-template-columns: 20px 20px; grid-auto-rows: 20px; gap: 4px; width: 58px; height: 58px; padding: 7px; border-radius: 17px; background: #ffffff66; box-shadow: inset 0 0 0 1px #ffffff59; }
+.count { position: absolute; right: -6px; top: -6px; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 12px; display: grid; place-items: center; background: #c8402f; color: #fff; font-size: 13px; font-weight: 700; animation: pop .35s var(--spring); }
+.app.lifted { z-index: 5; } .app.lifted .sign { scale: 1.18; box-shadow: 0 12px 26px #0000005c; } .app.lifted .app-name { opacity: 0; }
+.app.over .sign { scale: .8; box-shadow: 0 0 0 11px #ffffff80; }
+.icons.choose .app:not(.waits) .sign { animation: nudge .5s ease-in-out infinite alternate; } .icons.choose .waits { opacity: .45; } @keyframes nudge { from { rotate: -2deg; } to { rotate: 2deg; } }
+
+@media (max-height: 700px) { .drop { width: min(56px, 14vw); } .drop b { font-size: 17px; } .cups { margin-top: 10px; padding: 9px 8px; } }
+/* On its side: the numbers left, the apps right. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .home-face { max-width: none; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto 1fr; column-gap: 24px; --row: 82px; }
+  .icons { grid-area: 1 / 2 / 4 / 3; grid-template-rows: repeat(3, var(--row)) 4px 78px; margin: 0; align-self: center; } .home-find { align-self: end; margin: 0; }
+}
+
+/* the menu of an app you hold */
+.hold, .group-layer { position: absolute; inset: 0; z-index: 10; } .hold-shade { position: absolute; inset: 0; width: 100%; height: 100%; background: #061218a8; }
+.hold-menu { position: absolute; min-width: 236px; max-width: 300px; border-radius: 26px; overflow: hidden; background: var(--raised); box-shadow: 0 18px 44px #0000005c; } .hold-menu button { width: 100%; min-height: 54px; padding: 0 18px 0 16px; display: flex; align-items: center; gap: 14px; font-weight: 500; } .hold-menu button:active { background: var(--press); } .hold-menu svg { flex: none; color: var(--dim); } .hold-menu hr { height: 8px; margin: 0; border: 0; background: var(--window); }
+/* an open group */
+.group-layer.is-off { pointer-events: none; }
+.group-panel { position: absolute; left: 0; right: 0; top: 50%; translate: 0 -58%; width: min(100% - 52px, 380px); margin: 0 auto; padding: 18px; border-radius: 38px; display: grid; gap: 14px; background: var(--window); box-shadow: 0 24px 60px #00000066; transform-origin: 0 0; }
+.group-panel header { display: flex; align-items: center; gap: 8px; } .group-panel label { flex: 1; min-width: 0; padding: 0 6px; display: flex; align-items: center; gap: 8px; color: var(--dim); } .group-panel input { width: 100%; min-width: 0; min-height: 48px; border: 0; background: none; color: var(--text); font-size: 22px; font-weight: 700; letter-spacing: -.01em; user-select: text; -webkit-user-select: text; } .group-panel input:focus-visible { outline: none; box-shadow: 0 2px var(--accent); }
+.group-panel .soft { min-height: 48px; padding: 0 18px; font-size: 15px; } .group-panel p { text-align: center; font-size: 14px; color: var(--dim); }
+.group-apps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 8px; padding: 4px 0 8px; } .group-apps button { display: grid; justify-items: center; gap: 8px; font-size: 14px; font-weight: 500; touch-action: none; } .group-apps .sign { position: relative; display: block; width: 62px; height: 62px; transition: scale .28s var(--spring); } .group-apps :is(button:active, .held) .sign { scale: 1.12; }
+.out-sign { position: absolute; right: -9px; top: -9px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--text); color: var(--window); animation: pop .35s var(--spring); }
+
+/* the control panel */
+.quick { position: absolute; inset: 0; z-index: 12; visibility: hidden; } .quick-shade { position: absolute; inset: 0; width: 100%; height: 100%; background: #0007; opacity: 0; }
+.quick-panel { position: absolute; left: 0; right: 0; top: 0; max-width: 620px; max-height: calc(100% - var(--bottom) - 30px); margin: 0 auto; display: flex; flex-direction: column; border-radius: 0 0 36px 36px; background: var(--window); transform: translateY(-105%); will-change: transform; } .quick-panel::before { content: ""; position: absolute; inset: auto 0 100%; height: 110px; background: var(--window); }
+.quick-body { min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; padding: calc(var(--top) + 12px) 16px 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.quick-body.fits, .quick-body.fits .tile { touch-action: none; }
+.quick header { padding: 0 2px 0 6px; display: flex; align-items: center; gap: 8px; touch-action: none; } .quick header > div { flex: 1; min-width: 0; } .quick h2 { font-size: 23px; line-height: 1.2; font-weight: 700; letter-spacing: -.015em; } .quick header small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tiles-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.tile { min-width: 0; min-height: 72px; padding: 10px 14px 10px 16px; border-radius: 26px; display: flex; align-items: center; gap: 12px; background: var(--card); touch-action: manipulation; -webkit-touch-callout: none; transition: background .3s, color .3s, border-radius .3s var(--ease), scale .32s cubic-bezier(.2, 1.6, .4, 1); } .tile:active { scale: .955; border-radius: 18px; } .tile[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.tile > :is(svg, .spinner) { flex: none; } .tile > span { min-width: 0; display: grid; } .tile :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tile small { color: inherit; opacity: .84; }
+.quick-hint { margin-top: -4px; text-align: center; font-size: 14px; color: var(--dim); }
+.who-row { display: flex; gap: 8px; margin: 0 -16px; padding: 0 16px; overflow-x: auto; scrollbar-width: none; } .who-row button { flex: 1 0 auto; min-height: 50px; padding: 0 16px 0 11px; border-radius: 25px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 15px; font-weight: 600; background: var(--card); transition: background .25s, color .25s; } .who-row [aria-checked="true"] { background: var(--accent); color: var(--on-accent); } .who-row .spinner { width: 24px; height: 24px; }
+.quick h3 { margin: 6px 6px 8px; display: flex; justify-content: space-between; font-size: 16px; font-weight: 600; }
+.notice { min-height: 66px; padding: 8px 6px 8px 14px; display: flex; align-items: center; gap: 12px; } .notice > span { flex: none; width: 40px; height: 40px; border-radius: 14px; display: grid; place-items: center; color: var(--tone); background: color-mix(in srgb, var(--tone) 15%, var(--card)); } .notice p { flex: 1; min-width: 0; display: grid; } .notice :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .notice b { font-size: 15px; } .notice button { flex: none; min-height: 48px; padding: 0 12px; font-size: 14px; font-weight: 600; color: var(--accent); }
+.notice.warn { --tone: var(--warn); } .notice.bad { --tone: var(--bad); color: inherit; } .notice.accent { --tone: var(--accent); } .notice.good { --tone: var(--good); }
+.quick-grip { flex: none; height: 34px; display: grid; place-items: center; touch-action: none; } .quick-grip i { width: 38px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--dim) 50%, transparent); }
+
+/* the search */
+.find { position: absolute; inset: 0; z-index: 11; display: flex; flex-direction: column; visibility: hidden; border-radius: 32px 32px 0 0; background: var(--window); transform: translateY(100%); will-change: transform; }
+.find-top { flex: none; display: flex; align-items: center; gap: 8px; max-width: 620px; width: 100%; margin: 0 auto; padding: calc(var(--top) + 12px) 16px 12px; } .find-top label { flex: 1; min-width: 0; min-height: 54px; padding: 0 18px; border-radius: 27px; display: flex; align-items: center; gap: 10px; background: var(--card); color: var(--dim); } .find-top input { flex: 1; min-width: 0; height: 50px; border: 0; background: none; font-size: 17px; color: var(--text); user-select: text; -webkit-user-select: text; } .find-top input:focus-visible { outline: none; } .find-top label:focus-within { box-shadow: inset 0 0 0 2.5px var(--accent); }
+.find-body { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; max-width: 620px; width: 100%; margin: 0 auto; padding: 4px 16px calc(24px + var(--bottom)); } .find-body section { margin-top: 18px; } .find .row { min-height: 62px; }
+.find-apps { display: grid; grid-template-columns: repeat(5, 1fr); } .find-apps button { display: grid; justify-items: center; gap: 6px; font-size: 13px; font-weight: 500; } .find-apps .sign { width: 54px; height: 54px; transition: scale .28s var(--spring); } .find-apps button:active .sign { scale: .9; }
+.find-none { padding: 48px 20px; text-align: center; color: var(--dim); }
+
+/* the open apps */
+.open-apps { --small: .64; position: absolute; inset: 0; z-index: 9; overflow: clip; touch-action: none; }
+.open-app { position: absolute; left: 0; top: calc((100% - 100% * var(--small)) / 2 - 34px); width: calc(100vw * var(--small)); height: calc(100% * var(--small) + 60px); display: flex; flex-direction: column; gap: 12px; transform-origin: 0 0; }
+.open-app > h2 { flex: none; height: 48px; display: flex; align-items: center; gap: 10px; padding-left: 8px; color: #fff; font-size: 17px; text-shadow: 0 1px 4px #0009; } .open-app > h2 .app-sign { width: 36px; height: 36px; }
+.open-picture-button { flex: none; width: calc(100vw * var(--small)); height: calc(100vh * var(--small)); border-radius: 30px; overflow: hidden; box-shadow: 0 24px 50px #00000059; background: var(--window); transition: border-radius .3s; } .open-app.grows > h2 { opacity: 0; } .open-app.grows .open-picture-button { border-radius: 0; }
+.open-picture { position: relative; display: block; width: 100vw; height: 100vh; transform: scale(var(--small)); transform-origin: 0 0; pointer-events: none; } .open-picture .page { pointer-events: none; } .open-picture * { animation: none !important; }
+.open-apps .glass-pill { position: absolute; left: 50%; translate: -50% 0; bottom: calc(var(--bottom) + 26px); min-height: 48px; padding: 0 22px; border-radius: 24px; background: #ffffff38; color: #fff; font-weight: 600; } .open-none { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 17px; }
+.home[inert]:has(~ .open-apps) .home-face { opacity: 0; transition: opacity .25s; } .home:has(~ .open-apps) .home-shade { background: #07151c80; }
+
+/* what is hard to turn off */
+.sheet-form.grave { gap: 12px; } .grave h2 { text-align: center; }
+.grave-sign { position: relative; justify-self: center; width: 84px; height: 84px; display: grid; place-items: center; color: var(--bad); } .grave-sign > svg:first-child { position: absolute; inset: 0; transform: rotate(-90deg); } .grave-sign > svg:last-child { position: relative; } .grave-sign circle { fill: var(--bad-back); } .grave-sign .run { fill: none; stroke: var(--bad); stroke-width: 5; stroke-linecap: round; stroke-dasharray: 100; animation: away 10s linear both; } @keyframes away { to { stroke-dashoffset: 100; } }
+.grave ul { padding: 4px 0; } .grave li { min-height: 64px; padding: 10px 16px; display: flex; align-items: center; gap: 14px; } .grave li > span:last-child { min-width: 0; display: grid; gap: 2px; } .grave li b { font-weight: 550; overflow-wrap: anywhere; } .cost-sign, .grave-help > span { flex: none; width: 40px; height: 40px; border-radius: 14px; display: grid; place-items: center; background: var(--bad-back); color: var(--bad); }
+.grave-help { padding: 14px 16px; border-radius: 24px; display: flex; gap: 14px; background: color-mix(in srgb, var(--good) 14%, var(--card)); } .grave-help > span { background: var(--good); color: var(--card); } .grave-help p { color: var(--text); font-size: 14.5px; } .grave-help b { display: block; font-size: 16px; }
+.grave-keep { min-height: 60px; border-radius: 30px; font-size: 17px; font-weight: 700; }
+.grave-risk { position: relative; overflow: hidden; min-height: 56px; border-radius: 28px; font-variant-numeric: tabular-nums; touch-action: none; -webkit-touch-callout: none; } .grave-risk:disabled { opacity: 1; background: var(--soft); color: var(--dim); } .grave-risk span { position: relative; }
+.grave-risk i { position: absolute; inset: 0; background: var(--bad); opacity: .3; transform: scaleX(0); transform-origin: 0 50%; transition: transform .2s; } .grave-risk.pressed i { transform: none; transition: transform 1.5s linear; }
+
+/* pieces of the pages */
+.icon-button.round { width: 48px; height: 48px; background: var(--card); } .bar:has(> .round:first-child) { padding-left: 12px; gap: 6px; } .bar { padding-right: 12px; }
+/* The buttons at the end of a page keep clear of the bar of Android by themselves, so what lies above them need not. */
+.page:has(.thumb, .tools, .putdown) .scroll { padding-bottom: 24px; } .page:has(.thumb, .tools, .putdown) .log { margin-bottom: 10px; }
+.board-view { height: 100%; max-width: 100%; object-fit: contain; filter: drop-shadow(0 8px 8px #0000003d); }
+.device-card { padding: 14px 16px; display: flex; align-items: center; gap: 16px; } .device-card > div { flex: none; width: 92px; height: 66px; display: grid; place-items: center; } .device-card p { min-width: 0; display: grid; } .device-card b { font-size: 19px; font-weight: 700; }
+.me { width: 100%; padding: 14px 16px; display: flex; align-items: center; gap: 15px; text-align: left; } .me:active { background: var(--press); } .me b { font-size: 18px; }
+.walls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 12px; } .walls.two-wide { grid-template-columns: repeat(2, minmax(0, 1fr)); } .walls button { display: grid; align-content: start; gap: 2px; text-align: left; } .walls button > span { position: relative; display: block; aspect-ratio: 3 / 4; margin-bottom: 6px; border-radius: 26px; overflow: hidden; background: var(--soft); transition: box-shadow .25s; } .walls :is(b, small) { padding: 0 6px; } .walls b { font-weight: 550; } .walls img { width: 100%; height: 100%; object-fit: cover; }
+.walls [aria-checked="true"] > span { box-shadow: 0 0 0 3px var(--window), 0 0 0 6px var(--accent); } .walls button > span > i { position: absolute; right: 10px; top: 10px; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); opacity: 0; scale: .3; transition: opacity .2s, scale .4s cubic-bezier(.2, 1.7, .4, 1); } .walls [aria-checked="true"] > span > i { opacity: 1; scale: 1; } .walls .add { display: grid !important; place-items: center; color: var(--accent); }
+.typing .home-find, .typing .icons { visibility: hidden; }
+/* What the app says lies above the search, so that the dock stays free. */
+.inside:has(> .home:not([inert])) ~ .notes { bottom: calc(174px + var(--bottom)); }

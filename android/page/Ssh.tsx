@@ -9,10 +9,10 @@ import { nameProblem, suggestName, type Person } from '../../src/probe/users'
 import { addKey, loadMacKeys, loadSsh, removeKey, setEntry, setMarks, setPasswords, setPort, setRoot, setUpMacKey, turnOff, turnOn, useSsh } from '../../src/remoteLogin'
 import { switchUser, useApp } from '../../src/store'
 import { Avatar } from '../../src/ui/Avatar'
-import { BoardView } from '../../src/ui/BoardView'
+import { BoardView } from './Board'
 import { Icon } from '../../src/ui/icons'
 import { changeAdmin } from './careful'
-import { back, open, showTab } from './nav'
+import { back, open, openApp } from './nav'
 import { Badge, Bar, copy, Field, FormSheet, Group, LongField, Next, PasswordField, Row, Scroll, showActions, Spinner, SwitchRow, Trial } from './parts'
 import { pasted } from './phone'
 import { addShell } from './Terminal'
@@ -227,7 +227,7 @@ export function PersonPage({ name }: { name: string }) {
         <div className="card list">
           {name === as ? <Row lead={<Badge icon="check" tint="green" />} title={`You use the app as ${name}`} note="Files, Trash and Terminal are theirs" /> : <Row lead={<Badge icon="person" tint="teal" />} title={`Use the app as ${name}`} note="Their files, Trash and Terminal" end={switching ? <i className="spinner" /> : <Next />} onClick={switching ? undefined : () => void switchUser(name)} />}
           <Row lead={<Badge icon="folder" tint="blue" />} title="Home folder" note={p.home} end={<Next />} onClick={() => open({ is: 'folder', path: p.home, as: who }, 'files')} />
-          {p.canSignIn && <Row lead={<Badge icon="log" tint="slate" />} title={`Terminal as ${name}`} end={<Next />} onClick={() => { addShell(who); showTab('terminal') }} />}
+          {p.canSignIn && <Row lead={<Badge icon="log" tint="slate" />} title={`Terminal as ${name}`} end={<Next />} onClick={() => { addShell(who); openApp('terminal') }} />}
         </div>
         <Group title="Signing in over SSH" note={f && `${wayOf(f, p)}${last ? `. Last ${age(now - last.at)}, from ${last.from === f.from ? 'this phone' : last.from}` : ''}`}>
           <div className="card list">
