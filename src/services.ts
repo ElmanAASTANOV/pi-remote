@@ -10,7 +10,7 @@ import { askToRemoveApp, guard } from './guard'
 import { useMonitor } from './monitor'
 import { balanceOf, FLUE, holderIn, moveApp, portsOf, setPorts, setSite, addressOf, type Balance, type FlueSettings } from './probe/flue'
 import { addReading, copyPorts, sameRun, APPS_FOLDER, folderOf, titleOf, type History, type Parcel, type PortUse, type Service, type ServiceConfig, type ServiceList } from './probe/services'
-import { bring, entryOf, knowApp, programGone } from './shop'
+import { bring, entryOf, knowApp, neededBy, programGone, versionThere } from './shop'
 import { ask, onDevice, openApp, tell, useApp, type Upload } from './store'
 
 const TRY_AGAIN = 4000
@@ -132,24 +132,35 @@ const askToUpdate = (why = '', onYes?: () => void) =>
 
 export async function askToRemoveStoker() {
   // From the Store, the list may not be here yet. If the device does not tell, there may be some.
-  const count = get().list?.services.length ?? (await callStoker<{ services: Service[] }>({ do: 'list' }).then((l) => l.services.length, () => null))
+  const all = get().list?.services ?? (await callStoker<{ services: Service[] }>({ do: 'list' }).then((l) => l.services, () => null))
+  const count = all && all.filter((s) => s.name !== FLUE).length
+  const flue = versionThere('flue') !== null
   const go = async (everything: boolean) => {
     const followed = watching !== null
     leaveServices()
     set({ doing: 'remove' })
     try {
-      await onDevice(admin(), (on) => backend.stokerUninstall(on, everything))
+      await onDevice(admin(), async (on) => {
+        // Stoker has to be there to let go of it.
+        if (flue) await backend.flueUninstall!(on, everything)
+        await backend.stokerUninstall(on, everything)
+      })
       set({ ...NOTHING })
       programGone('stoker', 'flue')
-      tell({ text: 'Stoker is gone from the device.' })
+      tell({ text: flue ? 'Stoker and Flue are gone from the device.' : 'Stoker is gone from the device.' })
     } catch (e) {
       refused(e)
     }
     set({ doing: null })
     if (followed) void openServices()
   }
-  const stops = `${count === 0 ? 'It keeps no app running now.' : count === null ? 'All services stop.' : count === 1 ? 'The service stops.' : `All ${count} services stop.`}${hasFlue() ? ' Flue stops too, since it runs in Stoker.' : ''}`
-  askToRemoveApp('Stoker', `${stops} Their settings, logs and files stay.`.replace('now. Their', 'now. Its'), go, [stops, 'The settings, logs and files of all services are gone for good.'])
+  const others = neededBy('stoker').filter((a) => a.id !== 'flue' && versionThere(a.id)).map((a) => a.name)
+  const stops = [
+    count === 0 ? 'It keeps no app of yours running now.' : count === null ? 'Your services stop.' : count === 1 ? 'Your service stops.' : `Your ${count} services stop.`,
+    ...(flue ? ['Web addresses that Flue gives stop working.'] : []),
+    ...(others.length ? [`${others.join(' and ')} ${others.length === 1 ? 'needs' : 'need'} it too, and will not work without it.`] : []),
+  ]
+  askToRemoveApp('Stoker', `${stops.join(' ')} All settings, logs and files stay.`, go, [...stops, `The settings, logs and files of all services${flue ? ', certificates and API keys' : ''} are gone for good.`], flue ? 'Flue' : undefined)
 }
 
 // ---- services ----

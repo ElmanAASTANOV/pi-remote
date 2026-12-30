@@ -385,6 +385,7 @@ The Store has apps that you can add to your Pi: Tasks, Stoker and Flue so far. I
 - The apps lie on the Pi, in `/usr/local/lib/pi-remote/apps`. So each computer and phone that opens this Pi has them.
 - A number on the sign of the Store says how many have a newer version. "Update all" gets them.
 - Click an app to see its page: a picture, what it is good for, what it may do, its size and what is new. "Open" and "Remove" are at the top.
+- If an app needs another one, both pages say so. Flue needs Stoker: "Get" on Flue brings both, and removing Stoker removes Flue too. The app asks before it does either.
 - You remove every app there, and in the same way. Its data stays. For Stoker and Flue you can choose to delete that too, and then the app asks once more. In all other places, "Show in the Store" leads to that page.
 - The window of an app runs in a closed box on your computer. It has no network, and reaches neither your computer nor the Pi. It can only ask Pi Remote for what its page in the Store lists, such as one file.
 - Apps share the one connection to the Pi. Each asks one thing at a time, at most 30 in a minute, and reads nothing while you don't see it.

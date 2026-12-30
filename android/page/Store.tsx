@@ -2,7 +2,7 @@
 import { useRef, useState } from 'react'
 import { useThere, type StoreApp } from '../../src/apps'
 import { bytes } from '../../src/format'
-import { askToRemove, colorOf, getApp, lookAtStore, rightsOf, sizeOf, starOf, stopApp, updateAll, usePicture, useShop, useStoreList, useUpdateOf, useUpdates, versionThere, whyNot } from '../../src/shop'
+import { askToRemove, colorOf, lookAtStore, rightsOf, sizeOf, starOf, stopApp, updateAll, usePicture, useShop, useStoreList, useUpdateOf, useUpdates, tiesOf, versionThere, wantApp, whyNot } from '../../src/shop'
 import { Icon, StoreIcon } from '../../src/ui/icons'
 import { buzz } from './buzz'
 import { open, openApp } from './nav'
@@ -89,7 +89,7 @@ function Do({ app, wide }: { app: StoreApp; wide?: boolean }) {
   const why = has ? null : whyNot(app, machine)
   if (why) return <small className="shop-why">{why}</small>
   const opens = has && !newer
-  return <button className={`${opens ? 'soft' : 'strong'}${wide ? ' wide' : ' shop-do'}`} disabled={!known} onClick={() => { buzz(); if (opens) show(app.id); else void getApp(app.id) }}>{coming ? 'Try again' : !has ? 'Get' : newer ? 'Update' : 'Open'}</button>
+  return <button className={`${opens ? 'soft' : 'strong'}${wide ? ' wide' : ' shop-do'}`} disabled={!known} onClick={() => { buzz(); if (opens) show(app.id); else wantApp(app.id) }}>{coming ? 'Try again' : !has ? 'Get' : newer ? 'Update' : 'Open'}</button>
 }
 
 export function StoreAppPage({ id }: { id: string }) {
@@ -117,10 +117,20 @@ export function StoreAppPage({ id }: { id: string }) {
           {size !== undefined && <div><dt>Size</dt><dd>{bytes(size)}</dd></div>}
           <div><dt>Needs</dt><dd>{app.needs.map((n) => list?.find((a) => a.id === n)?.name ?? n).join(', ') || 'Nothing'}</dd></div>
         </dl>
+        <Ties app={app} />
         {!!app.points?.length && <ul className="shop-points" style={colorOf(app)}>{app.points.map((p) => <li key={p} className="card"><i><Icon name="check" size={18} /></i>{p}</li>)}</ul>}
         <Group title="What it may do"><ul className="card shop-list">{rightsOf(app).map((r) => <li key={r}>{r}</li>)}</ul>{app.type === 'window' && <p className="footnote">It has no network of its own and reaches nothing else on your device.</p>}</Group>
         {!!app.changes?.length && <Group title={`New in ${app.version}`}><ul className="card shop-list">{app.changes.map((c) => <li key={c}>{c}</li>)}</ul></Group>}
       </Scroll>
     </>
   )
+}
+
+/** Which app needs which. */
+function Ties({ app }: { app: StoreApp }) {
+  const there = useThere()
+  const ties = tiesOf(app, useShop((s) => s.list) ?? [], there)
+  return ties.map(({ a, title, says }) => (
+    <button key={a.id} className="card shop tie" style={colorOf(a)} onClick={() => open({ is: 'store-app', id: a.id })}><Sign app={a} /><span className="row-text"><b>{title}</b><small>{says}</small></span><Icon name="chevron" size={18} /></button>
+  ))
 }

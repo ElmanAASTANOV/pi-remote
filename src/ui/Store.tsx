@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type PointerEvent } from 'react'
 import { useThere, type StoreApp } from '../apps'
 import { bytes } from '../format'
-import { askToRemove, colorOf, getApp, lookAtStore, openStoreApp, rightsOf, sizeOf, starOf, stopApp, updateAll, updateOf, usePicture, useShop, useStoreList, useUpdateOf, useUpdates, versionThere, whyNot } from '../shop'
+import { askToRemove, colorOf, getApp, lookAtStore, openStoreApp, rightsOf, sizeOf, starOf, stopApp, updateAll, updateOf, usePicture, useShop, useStoreList, useUpdateOf, useUpdates, tiesOf, versionThere, wantApp, whyNot } from '../shop'
 import { showMenu } from '../store'
 import { Icon, StoreIcon } from './icons'
 
@@ -92,7 +92,7 @@ function Shot({ app }: { app: StoreApp }) {
 const itemsOf = (app: StoreApp, about: () => void) => {
   const has = versionThere(app.id)
   return [
-    has ? { label: 'Open', run: () => openStoreApp(app.id) } : { label: 'Get', disabled: !!whyNot(app) || !!useThere.getState().coming[app.id], run: () => void getApp(app.id) },
+    has ? { label: 'Open', run: () => openStoreApp(app.id) } : { label: 'Get', disabled: !!whyNot(app) || !!useThere.getState().coming[app.id], run: () => wantApp(app.id) },
     ...(updateOf(app.id) ? [{ label: 'Update', run: () => void getApp(app.id) }] : []),
     { label: `About ${app.name}`, run: about },
   ]
@@ -100,6 +100,7 @@ const itemsOf = (app: StoreApp, about: () => void) => {
 
 function Card({ app, at, show }: { app: StoreApp; at: number; show: (sign?: Element | null) => void }) {
   const has = useThere((s) => versionThere(app.id, s))
+  const list = useShop((s) => s.list)
   const el = useRef<HTMLLIElement>(null)
   const about = () => show(el.current?.querySelector('.st-sign'))
   const size = sizeOf(app)
@@ -112,7 +113,7 @@ function Card({ app, at, show }: { app: StoreApp; at: number; show: (sign?: Elem
       <b>{app.name}</b>
       <p>{app.about}</p>
       <footer>
-        <span className={has ? 'st-state has' : 'st-state'}>{has ? <><Icon name="check" size={13} />On your device</> : size !== undefined && bytes(size)}</span>
+        <span className={has ? 'st-state has' : 'st-state'}>{has ? <><Icon name="check" size={13} />On your device</> : [size !== undefined && bytes(size), app.needs.length > 0 && `needs ${app.needs.map((n) => list?.find((a) => a.id === n)?.name ?? n).join(', ')}`].filter(Boolean).join(', ')}</span>
         <Do app={app} />
         <button className="st-dots" title="More" aria-label={`More for ${app.name}`} onClick={(e) => showMenu(e, itemsOf(app, about))}><Icon name="dots" size={17} /></button>
       </footer>
@@ -146,7 +147,7 @@ function Do({ app, large }: { app: StoreApp; large?: boolean }) {
   const why = has ? null : whyNot(app, machine)
   if (why) return <span className="st-do"><small>{why}</small></span>
   const opens = has && !newer
-  return <span className="st-do"><button className={`st-get${opens ? ' open' : ''}${opens && came.current ? ' came' : ''}`} disabled={!known} onClick={() => (opens ? openStoreApp(app.id) : void getApp(app.id))}>{!has ? 'Get' : newer ? 'Update' : 'Open'}</button></span>
+  return <span className="st-do"><button className={`st-get${opens ? ' open' : ''}${opens && came.current ? ' came' : ''}`} disabled={!known} onClick={() => (opens ? openStoreApp(app.id) : wantApp(app.id))}>{!has ? 'Get' : newer ? 'Update' : 'Open'}</button></span>
 }
 
 function Page({ app, back, show }: { app: StoreApp; back: (sign?: Element | null) => void; show: (id: string) => void }) {
@@ -174,6 +175,7 @@ function Page({ app, back, show }: { app: StoreApp; back: (sign?: Element | null
         {size !== undefined && <div><dt>Size</dt><dd>{bytes(size)}</dd></div>}
         <div><dt>Needs</dt><dd>{app.needs.length ? app.needs.map((n) => <button key={n} onClick={() => show(n)}>{list?.find((a) => a.id === n)?.name ?? n}</button>) : 'Nothing else'}</dd></div>
       </dl>
+      <Ties app={app} show={show} />
       {!!app.points?.length && <ul className="st-points">{app.points.map((p) => <li key={p}><i><Icon name="check" size={16} /></i>{p}</li>)}</ul>}
       <div className="st-cards">
         <section><h3>What it may do</h3><ul>{rightsOf(app).map((r) => <li key={r}><Icon name="check" size={14} />{r}</li>)}</ul>{app.type === 'window' && <p>It has no network of its own and reaches nothing else on your device.</p>}</section>
@@ -181,4 +183,11 @@ function Page({ app, back, show }: { app: StoreApp; back: (sign?: Element | null
       </div>
     </div>
   )
+}
+
+/** Which app needs which. */
+function Ties({ app, show }: { app: StoreApp; show: (id: string) => void }) {
+  const there = useThere()
+  const ties = tiesOf(app, useShop((s) => s.list) ?? [], there)
+  return ties.length > 0 && <div className="st-ties">{ties.map(({ a, title, says }) => <button key={a.id} style={colorOf(a)} onClick={() => show(a.id)}><span className="st-sign"><StoreIcon id={a.id} icon={a.icon} plain /></span><span><b>{title}</b><small>{says}</small></span><Icon name="chevron" size={15} /></button>)}</div>
 }

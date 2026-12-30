@@ -39,15 +39,16 @@ export async function guard(danger: Danger): Promise<boolean> {
 /**
  * The one question before an app leaves the device, the same for each app from the Store. `text` says what stops and what
  * stays. `lost` is for apps with data of their own on the device: what goes too if the user wants that. Only this one asks
- * twice, since nobody can bring it back.
+ * twice, since nobody can bring it back. `along` is an app that can't stay without this one, so both go.
  */
-export function askToRemoveApp(name: string, text: string, go: (everything: boolean) => Promise<void>, lost?: string[]) {
+export function askToRemoveApp(app: string, text: string, go: (everything: boolean) => Promise<void>, lost?: string[], along?: string) {
+  const name = along ? `${app} and ${along}` : app
   ask({
     title: `Remove ${name} from the device?`,
-    text: `${text} You can get it again from the Store.`,
+    text: `${along ? `${along} needs ${app}, so both go. ` : ''}${text} You can get ${along ? 'them' : 'it'} again from the Store.`,
     answers: [
-      { label: 'Remove', run: () => void askForAdmin().then((yes) => { if (yes) void go(false) }) },
-      ...(lost ? [{ label: 'Remove and delete its data…', run: () => void guard({ title: `Remove ${name} and all its data?`, button: 'Delete all of it', type: 'delete', points: lost }).then((yes) => { if (yes) void go(true) }) }] : []),
+      { label: along ? 'Remove both' : 'Remove', run: () => void askForAdmin().then((yes) => { if (yes) void go(false) }) },
+      ...(lost ? [{ label: `Remove and delete ${along ? 'their' : 'its'} data…`, run: () => void guard({ title: `Remove ${name} and all ${along ? 'their' : 'its'} data?`, button: 'Delete all of it', type: 'delete', points: lost }).then((yes) => { if (yes) void go(true) }) }] : []),
       { label: 'Cancel' },
     ],
   })
