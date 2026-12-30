@@ -89,7 +89,7 @@ pub fn run() {
             commands::terminal_close, commands::list_folder, commands::new_file, commands::new_folder, commands::move_items, commands::rename,
             commands::set_mode, commands::read_text, commands::write_text, commands::trash, commands::delete_forever, commands::list_trash,
             commands::put_back, commands::empty_trash, commands::watch, commands::glance, commands::stoker_state, commands::stoker_uninstall,
-            commands::store_list, commands::store_there, commands::store_get, commands::store_remove, commands::app_window,
+            commands::store_list, commands::store_there, commands::store_picture, commands::store_get, commands::store_remove, commands::app_window,
             commands::stoker_call, commands::folder_size, commands::stoker_watch, commands::stoker_logs, commands::look_at_files,
             commands::flue_state, commands::flue_uninstall, commands::flue_call, commands::flue_watch,
             commands::flue_publish, commands::flue_folder, commands::flue_adopt, commands::flue_websites, commands::look_at_site,

@@ -1,51 +1,138 @@
 /** The Store: all apps there are, and one of them in full. */
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type PointerEvent } from 'react'
 import { useThere, type StoreApp } from '../apps'
 import { bytes } from '../format'
-import { askToDelete, getApp, lookAtStore, openStoreApp, rightsOf, stopApp, updateAll, useShop, useStoreList, useUpdateOf, useUpdates, versionThere, whyNot } from '../shop'
+import { askToDelete, colorOf, getApp, lookAtStore, openStoreApp, rightsOf, sizeOf, starOf, stopApp, updateAll, updateOf, usePicture, useShop, useStoreList, useUpdateOf, useUpdates, versionThere, whyNot } from '../shop'
+import { showMenu } from '../store'
 import { Icon, StoreIcon } from './icons'
+
+const night = matchMedia('(prefers-color-scheme: dark)')
+const useNight = () => useSyncExternalStore((f) => (night.addEventListener('change', f), () => night.removeEventListener('change', f)), () => night.matches)
+
+/** Where the icon was when somebody clicked it. It glides from there to its new place. */
+let left: { id: string; box: DOMRect } | null = null
+const leave = (id: string, from: Element | null | undefined) => { left = from ? { id, box: from.getBoundingClientRect() } : null }
+function Gliding({ app }: { app: StoreApp }) {
+  const el = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    if (left?.id !== app.id || !el.current) return
+    const [a, b] = [left.box, el.current.getBoundingClientRect()]
+    left = null
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    el.current.animate([{ transformOrigin: '0 0', transform: `translate(${a.x - b.x}px, ${a.y - b.y}px) scale(${a.width / b.width})` }, { transformOrigin: '0 0', transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2, .9, .25, 1)' })
+  }, [])
+  return <span className="st-sign" ref={el}><StoreIcon id={app.id} icon={app.icon} plain /></span>
+}
 
 export function Store() {
   useStoreList()
   const { list, looking, problem } = useShop()
   const updates = useUpdates()
   const coming = useThere((s) => s.coming)
+  const known = useThere((s) => s.known)
   const [open, setOpen] = useState<string | null>(null)
+  const top = useRef(0)
+  const page = useRef<HTMLDivElement>(null)
+  // It keeps its place while its app is on the way.
+  const star = useRef<string>(undefined)
+  if (list && (!known || !list.some((a) => a.id === star.current))) star.current = starOf(list)?.id
+  useLayoutEffect(() => { if (!open && page.current) page.current.scrollTop = top.current }, [open])
   const app = list?.find((a) => a.id === open)
-  if (app) return <Page app={app} back={() => setOpen(null)} />
+  if (app) return <Page app={app} back={(sign) => { leave(app.id, sign); setOpen(null) }} show={setOpen} />
   const waiting = updates.filter((id) => !coming[id] || coming[id].state === 'failed')
+  const show = (id: string, sign?: Element | null) => { top.current = page.current?.scrollTop ?? 0; leave(id, sign); setOpen(id) }
+  const first = list?.find((a) => a.id === star.current)
   return (
-    <div className="st-app">
+    <div className="st-app" ref={page}>
       <header className="st-head">
-        <div><h2>Apps for your device</h2><p>They come from GitHub, signed. This computer gets them and brings them over, so the device needs no internet.</p></div>
+        <h2>Apps for your device</h2>
         <button title="Look for new apps" aria-label="Look for new apps" disabled={looking} onClick={() => void lookAtStore(true)}>{looking ? <span className="spinner" /> : <Icon name="refresh" size={17} />}</button>
       </header>
       {problem && <p className="st-note" role="alert"><Icon name="warning" size={16} /><span>{problem}{list && ' You see the list from the last time.'}</span></p>}
       {waiting.length > 0 && <p className="st-note new"><Icon name="download" size={16} /><span><b>{waiting.length === 1 ? '1 app has' : `${waiting.length} apps have`}</b> a newer version.</span><button onClick={() => void updateAll(waiting)}>{waiting.length === 1 ? 'Update' : 'Update all'}</button></p>}
-      {!list ? !problem && <p className="st-wait"><span className="spinner" /> Looking at the Store…</p> : (
-        <ul className="st-list">
-          {list.map((a, i) => (
-            <li key={a.id} style={{ animationDelay: `${i * 35}ms` }}>
-              <button className="st-more" aria-label={`About ${a.name}`} onClick={() => setOpen(a.id)} />
-              <StoreIcon id={a.id} icon={a.icon} plain />
-              <div><b>{a.name}</b><p>{a.about}</p></div>
-              <Do app={a} />
-            </li>
-          ))}
-        </ul>
-      )}
+      {!list ? !problem && <p className="st-wait"><span className="spinner" /> Looking at the Store…</p> : <>
+        {first && <Star app={first} show={(e) => show(first.id, e.currentTarget.closest('.st-star')?.querySelector('.st-sign'))} />}
+        <h3 className="st-title">All apps</h3>
+        <ul className="st-list">{list.map((a, i) => <Card key={a.id} app={a} at={i} show={(sign) => show(a.id, sign)} />)}</ul>
+        <p className="st-foot"><Icon name="lock" size={14} />Apps come from GitHub, signed. This computer gets them and brings them over, so the device needs no internet.</p>
+      </>}
     </div>
   )
 }
 
+function Star({ app, show }: { app: StoreApp; show: (e: MouseEvent) => void }) {
+  const has = useThere((s) => versionThere(app.id, s))
+  const newer = useUpdateOf(app.id)
+  return (
+    <section className="st-star st-ground" style={colorOf(app)} aria-label={app.name}>
+      <button className="st-more" aria-label={`About ${app.name}`} onClick={show} />
+      <Ghost app={app} />
+      <div className="st-words">
+        <small>{newer ? `Version ${newer.version} is out` : has ? 'On your device' : 'New for your device'}</small>
+        <div className="st-name"><Gliding app={app} /><h2>{app.name}</h2></div>
+        <p>{app.points?.[0] ?? app.about}</p>
+        <div className="st-row"><Do app={app} large /><button className="st-glass" onClick={show}>Details</button></div>
+      </div>
+      <Shot app={app} />
+    </section>
+  )
+}
+/** Its own sign once more, large and faint. */
+const Ghost = ({ app }: { app: StoreApp }) => <span className="st-ghost" aria-hidden="true"><StoreIcon id={app.id} icon={app.icon} plain /></span>
+function Shot({ app }: { app: StoreApp }) {
+  const at = usePicture(app, useNight())
+  const [ready, setReady] = useState('')
+  return <span className="st-shot">{at && <img key={at} className={ready === at ? 'ready' : ''} src={at} alt={`The window of ${app.name}`} draggable={false} onLoad={() => setReady(at)} />}</span>
+}
+
+/** What a right click and the three dots offer. */
+const itemsOf = (app: StoreApp, about: () => void) => {
+  const has = versionThere(app.id)
+  return [
+    has ? { label: 'Open', run: () => openStoreApp(app.id) } : { label: 'Get', disabled: !!whyNot(app) || !!useThere.getState().coming[app.id], run: () => void getApp(app.id) },
+    ...(updateOf(app.id) ? [{ label: 'Update', run: () => void getApp(app.id) }] : []),
+    { label: `About ${app.name}`, run: about },
+    ...(has ? [null, { label: 'Remove from the device…', run: () => askToDelete(app.id) }] : []),
+  ]
+}
+
+function Card({ app, at, show }: { app: StoreApp; at: number; show: (sign?: Element | null) => void }) {
+  const has = useThere((s) => versionThere(app.id, s))
+  const el = useRef<HTMLLIElement>(null)
+  const about = () => show(el.current?.querySelector('.st-sign'))
+  const size = sizeOf(app)
+  // A light follows the pointer over the card.
+  const light = (e: PointerEvent<HTMLLIElement>) => { const b = e.currentTarget.getBoundingClientRect(); e.currentTarget.style.setProperty('--x', `${Math.round(e.clientX - b.x)}px`); e.currentTarget.style.setProperty('--y', `${Math.round(e.clientY - b.y)}px`) }
+  return (
+    <li ref={el} style={{ ...colorOf(app), animationDelay: `${60 + at * 45}ms` }} onPointerMove={light} onContextMenu={(e) => showMenu(e, itemsOf(app, about))}>
+      <button className="st-more" aria-label={`About ${app.name}`} onClick={about} />
+      <div className="st-top"><Ghost app={app} /><Gliding app={app} /></div>
+      <b>{app.name}</b>
+      <p>{app.about}</p>
+      <footer>
+        <span className={has ? 'st-state has' : 'st-state'}>{has ? <><Icon name="check" size={13} />On your device</> : size !== undefined && bytes(size)}</span>
+        <Do app={app} />
+        <button className="st-dots" title="More" aria-label={`More for ${app.name}`} onClick={(e) => showMenu(e, itemsOf(app, about))}><Icon name="dots" size={17} /></button>
+      </footer>
+    </li>
+  )
+}
+
 /** The one button of an app: get it, see how far it is, update it or open it. */
-function Do({ app }: { app: StoreApp }) {
+function Do({ app, large }: { app: StoreApp; large?: boolean }) {
   const has = useThere((s) => versionThere(app.id, s))
   const known = useThere((s) => s.known)
   const machine = useThere((s) => s.machine)
   const coming = useThere((s) => s.coming[app.id])
   const newer = useUpdateOf(app.id)
+  const came = useRef(false)
+  if (coming) came.current = coming.state !== 'failed'
   if (coming?.state === 'failed') return <span className="st-do bad"><small title={coming.says}>{coming.says}</small><button className="st-get" onClick={() => void getApp(app.id)}>Try again</button></span>
+  if (coming && large) return (
+    <span className="st-do" role="status">
+      <button className="st-way" aria-label={`Stop getting ${app.name}`} title="Stop" onClick={() => stopApp(app.id)}><i style={{ transform: `scaleX(${coming.part})` }} /><span>{coming.says}</span><b>Stop</b></button>
+    </span>
+  )
   if (coming) return (
     <span className="st-do" role="status">
       <small>{coming.says}</small>
@@ -56,28 +143,40 @@ function Do({ app }: { app: StoreApp }) {
   )
   const why = has ? null : whyNot(app, machine)
   if (why) return <span className="st-do"><small>{why}</small></span>
-  return <span className="st-do"><button className={has && !newer ? 'st-get open' : 'st-get'} disabled={!known} onClick={() => (has && !newer ? openStoreApp(app.id) : void getApp(app.id))}>{!has ? 'Get' : newer ? 'Update' : 'Open'}</button></span>
+  const opens = has && !newer
+  return <span className="st-do"><button className={`st-get${opens ? ' open' : ''}${opens && came.current ? ' came' : ''}`} disabled={!known} onClick={() => (opens ? openStoreApp(app.id) : void getApp(app.id))}>{!has ? 'Get' : newer ? 'Update' : 'Open'}</button></span>
 }
 
-function Page({ app, back }: { app: StoreApp; back: () => void }) {
+function Page({ app, back, show }: { app: StoreApp; back: (sign?: Element | null) => void; show: (id: string) => void }) {
   const has = useThere((s) => versionThere(app.id, s))
-  const names = useShop((s) => s.list)
-  const size = Object.values(app.files ?? {})[0]?.size
+  const list = useShop((s) => s.list)
+  const page = useRef<HTMLDivElement>(null)
+  const size = sizeOf(app)
+  useLayoutEffect(() => { page.current!.scrollTop = 0 }, [app.id])
   return (
-    <div className="st-app st-page">
-      <button className="st-back" onClick={back}><Icon name="back" size={16} />All apps</button>
-      <header><StoreIcon id={app.id} icon={app.icon} plain /><div><h2>{app.name}</h2><p>{app.about}</p></div><Do app={app} /></header>
+    <div className="st-app st-page" ref={page} style={colorOf(app)} onKeyDown={(e) => { if (e.key === 'Escape') back(page.current?.querySelector('.st-sign')) }}>
+      <header className="st-hero st-ground">
+        <Ghost app={app} />
+        <div className="st-words">
+          <button className="st-back" autoFocus onClick={() => back(page.current?.querySelector('.st-sign'))}><Icon name="back" size={16} />All apps</button>
+          <Gliding key={app.id} app={app} />
+          <h2>{app.name}</h2>
+          <p>{app.about}</p>
+          <div className="st-row"><Do app={app} large />{has && <button className="st-glass" onClick={() => askToDelete(app.id)}><Icon name="trash" size={15} />Remove</button>}</div>
+        </div>
+        <Shot app={app} />
+      </header>
+      <dl className="st-facts">
+        <div><dt>On your device</dt><dd>{has ?? 'Not yet'}</dd></div>
+        <div><dt>Newest version</dt><dd>{app.version}</dd></div>
+        {size !== undefined && <div><dt>Size</dt><dd>{bytes(size)}</dd></div>}
+        <div><dt>Needs</dt><dd>{app.needs.length ? app.needs.map((n) => <button key={n} onClick={() => show(n)}>{list?.find((a) => a.id === n)?.name ?? n}</button>) : 'Nothing else'}</dd></div>
+      </dl>
+      {!!app.points?.length && <ul className="st-points">{app.points.map((p) => <li key={p}><i><Icon name="check" size={16} /></i>{p}</li>)}</ul>}
       <div className="st-cards">
         <section><h3>What it may do</h3><ul>{rightsOf(app).map((r) => <li key={r}><Icon name="check" size={14} />{r}</li>)}</ul>{app.type === 'window' && <p>It has no network of its own and reaches nothing else on your device.</p>}</section>
         <section><h3>New in {app.version}</h3><ul>{app.changes?.map((c) => <li key={c}>{c}</li>)}</ul></section>
-        <section><h3>Facts</h3><dl>
-          <dt>On your device</dt><dd>{has ?? 'Not yet'}</dd>
-          <dt>Newest</dt><dd>{app.version}</dd>
-          {size !== undefined && <><dt>Size</dt><dd>{bytes(size)}</dd></>}
-          {app.needs.length > 0 && <><dt>Needs</dt><dd>{app.needs.map((n) => names?.find((a) => a.id === n)?.name ?? n).join(', ')}</dd></>}
-        </dl></section>
       </div>
-      {has && <button className="st-drop" onClick={() => askToDelete(app.id)}><Icon name="trash" size={15} />Delete from the device…</button>}
     </div>
   )
 }

@@ -39,7 +39,7 @@ function quickOf(app: AppId): Entry[] {
     default: {
       const [coming, newer] = [useThere.getState().coming[app], updateOf(app)]
       if (coming) return coming.state === 'failed' ? [{ icon: 'refresh', label: 'Try again', run: () => void getApp(app) }, { icon: 'close', label: 'Forget it', run: () => stopApp(app) }] : [{ icon: 'close', label: 'Stop', run: () => stopApp(app) }]
-      return [...(newer ? [{ icon: 'download' as const, label: `Update to ${newer.version}`, run: () => void getApp(app) }] : []), { icon: 'trash', label: 'Delete from the device', run: () => askToDelete(app) }]
+      return [...(newer ? [{ icon: 'download' as const, label: `Update to ${newer.version}`, run: () => void getApp(app) }] : []), { icon: 'trash', label: 'Remove from the device', run: () => askToDelete(app) }]
     }
   }
 }

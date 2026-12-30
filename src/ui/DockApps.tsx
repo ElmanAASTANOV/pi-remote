@@ -26,7 +26,7 @@ export function menuOf(app: AppName, leave = () => {}): MenuItem[] {
     ...(app === 'terminal' ? [{ label: 'New tab', run: () => { leave(); newTab() } }] : []),
     ...(canStay(app) ? [null, { label: kept.includes(app) ? 'Remove from Dock' : 'Keep in Dock', run: () => glide(dock(), 'app', () => keepInDock(app, kept.includes(app) ? null : kept.length)) }] : []),
     ...(open.length ? [null, { label: open.length > 1 ? `Close all ${open.length} windows` : 'Close', run: () => { leave(); closeAll(app) } }] : []),
-    ...(appOf(app) ? [null, { label: 'Delete from the device…', run: () => { leave(); askToDelete(app) } }] : []),
+    ...(appOf(app) ? [null, { label: 'Remove from the device…', run: () => { leave(); askToDelete(app) } }] : []),
   ]
 }
 

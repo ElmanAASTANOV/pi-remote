@@ -1,5 +1,5 @@
 /** The Store: which apps there are, which of them the device has, and getting, updating and deleting them. */
-import { useEffect } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { create } from 'zustand'
 import { newUpload } from './actions'
 import { forgetFiles } from './appFiles'
@@ -111,6 +111,32 @@ export function useUpdateOf(id: string): StoreApp | null {
 export const programGone = (...ids: string[]) => useThere.setState((s) => ({ programs: Object.fromEntries(Object.entries(s.programs).filter(([id]) => !ids.includes(id))) }))
 /** Reads the list while the Store shows. */
 export const useStoreList = () => useEffect(() => { void lookAtStore() }, [])
+
+// ---- how they look
+
+/** Where the pages of this app take its colour from. */
+export const colorOf = (app: StoreApp) => ({ '--c': /^#[0-9a-f]{6}$/.test(app.color ?? '') ? app.color : '#3f6f7c' }) as CSSProperties
+export const sizeOf = (app: StoreApp) => (app.files?.all ?? app.files?.[chip(useThere.getState().machine) ?? ''] ?? Object.values(app.files ?? {})[0])?.size
+
+const seen = new Map<string, Promise<string | null>>()
+/** What an app looks like. It is asked for only where it shows, and the device has no part in it. */
+export function usePicture(app: StoreApp | undefined, dark: boolean): string | null {
+  const [is, setIs] = useState<{ of: string; at: string | null } | null>(null)
+  const look = dark ? 'dark' : 'light'
+  const name = app && (app.pictures?.[look] ?? app.pictures?.light)?.name
+  useEffect(() => {
+    if (!app || !name) return
+    let on = true
+    if (!seen.has(name)) seen.set(name, backend.storePicture(app.id, look).catch(() => (seen.delete(name), null)))
+    void seen.get(name)!.then((at) => { if (on) setIs({ of: name, at }) })
+    return () => { on = false }
+  }, [name, look])
+  return is && is.of === name ? is.at : null
+}
+/** The one that gets the large place: something new, or else the first. */
+export function starOf(list: StoreApp[], there: There = useThere.getState()): StoreApp | undefined {
+  return list.find((a) => updateOf(a.id, there)) ?? list.find((a) => !versionThere(a.id, there) && !whyNot(a, there.machine)) ?? list.find((a) => a.type === 'window') ?? list[0]
+}
 
 // ---- getting them
 
@@ -227,9 +253,9 @@ export function askToDelete(id: string) {
     tell({ text: `${name} is gone from the device.` })
   }
   ask({
-    title: `Delete ${titleOfApp(id)} from the device?`,
+    title: `Remove ${titleOfApp(id)} from the device?`,
     text: `You can get it again from the Store.${files.length ? ` What you made with it stays in ${files.join(' and ')}.` : ''}`,
-    answers: [{ label: 'Delete', run: () => void go() }, { label: 'Cancel' }],
+    answers: [{ label: 'Remove', run: () => void go() }, { label: 'Cancel' }],
   })
 }
 

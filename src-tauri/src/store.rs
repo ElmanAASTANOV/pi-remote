@@ -27,6 +27,7 @@ pub const KEY: &str = include_str!("store.pub");
 
 /// More than this is no app of ours.
 const MOST_BYTES: u64 = 16 * 1024 * 1024;
+const MOST_PICTURE: u64 = 200_000;
 /// Up to this many bytes go like a click, as in upload.rs.
 const SMALL: usize = 256 * 1024;
 
@@ -128,6 +129,13 @@ pub struct Entry {
     /// For all devices, or one for each kind of processor.
     #[serde(default)]
     pub files: BTreeMap<String, AppFile>,
+    /// How the Store shows it: its colour, what it is good for, and how it looks on a light and on a dark screen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    #[serde(default)]
+    pub points: Vec<String>,
+    #[serde(default)]
+    pub pictures: BTreeMap<String, AppFile>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -196,6 +204,16 @@ pub fn is_id(id: &str) -> bool {
     b.len() <= 40 && end(b.first()) && end(b.last()) && b.iter().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'-')
 }
 
+/// Leaves the last few downloads.
+fn tidy(folder: &Path, new: &Path, most: usize) {
+    let Ok(all) = fs::read_dir(folder) else { return };
+    let mut old: Vec<_> = all.flatten().filter(|e| e.path() != new).filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path()))).collect();
+    old.sort();
+    for (_, path) in old.iter().rev().skip(most - 1) {
+        let _ = fs::remove_file(path);
+    }
+}
+
 fn is_sum(text: &str) -> bool {
     text.len() == 64 && text.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
@@ -220,7 +238,8 @@ pub fn chip(machine: &str) -> Option<&'static str> {
 impl Entry {
     fn is_sound(&self) -> bool {
         let plain = |name: &str| !name.starts_with('.') && name.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b));
-        let files = !self.files.is_empty() && self.files.values().all(|f| is_sum(&f.sha256) && f.size <= MOST_BYTES && plain(&f.name));
+        let sound = |f: &AppFile, most: u64| is_sum(&f.sha256) && f.size <= most && plain(&f.name);
+        let files = !self.files.is_empty() && self.files.values().all(|f| sound(f, MOST_BYTES)) && self.pictures.values().all(|f| sound(f, MOST_PICTURE));
         let kind = match self.kind.as_str() {
             "window" => self.files.contains_key("all") && self.sum.as_deref().is_some_and(is_sum),
             "system" => matches!(self.id.as_str(), "stoker" | "flue"),
@@ -334,16 +353,25 @@ impl Store {
         apps.into_iter().find(|a| a.id == id).ok_or_else(|| SshError::missing("The Store has no such app"))
     }
 
+    /// How an app looks, ready for the page. `look` is light or dark.
+    pub fn picture(&self, id: &str, look: &str) -> Result<String, SshError> {
+        let entry = self.entry(id)?;
+        let file = entry.pictures.get(look).or_else(|| entry.pictures.get("light")).ok_or_else(|| SshError::missing("There is no picture"))?;
+        let bytes = self.fetch("pictures", file, &Job::default(), &|_| ())?;
+        Ok(format!("data:image/webp;base64,{}", base64::Engine::encode(&base64::engine::general_purpose::STANDARD, bytes)))
+    }
+
     /// The file on this computer. It stays, so a second device needs no new download.
-    fn fetch(&self, file: &AppFile, job: &Job, part: &dyn Fn(f64)) -> Result<Vec<u8>, SshError> {
-        let at = self.folder.join("files").join(&file.sha256);
+    fn fetch(&self, kind: &str, file: &AppFile, job: &Job, part: &dyn Fn(f64)) -> Result<Vec<u8>, SshError> {
+        let folder = self.folder.join(kind);
+        let at = folder.join(&file.sha256);
         let fits = |bytes: &[u8]| hex(&Sha256::digest(bytes)) == file.sha256;
         if let Some(bytes) = fs::read(&at).ok().filter(|b| fits(b)) {
             part(1.0);
             return Ok(bytes);
         }
         let cannot = |e: std::io::Error| SshError::other(format!("Can't keep the download: {e}"));
-        fs::create_dir_all(self.folder.join("files")).map_err(cannot)?;
+        fs::create_dir_all(&folder).map_err(cannot)?;
         let half = at.with_extension("part");
         let got = self.web.file(&format!("{}{}", self.address, file.name), file.size, &half, job, &|n| part(n as f64 / file.size.max(1) as f64));
         let bytes = fs::read(&half);
@@ -355,18 +383,8 @@ impl Store {
             return Err(SshError::other("The download is not the file that the Store names, so it was not used. Try again."));
         }
         fs::write(&half, &bytes).and_then(|()| fs::rename(&half, &at)).map_err(cannot)?;
-        self.tidy(&at);
+        tidy(&folder, &at, if kind == "files" { 12 } else { 60 });
         Ok(bytes)
-    }
-
-    /// Keeps the last few downloads.
-    fn tidy(&self, new: &Path) {
-        let Ok(all) = fs::read_dir(self.folder.join("files")) else { return };
-        let mut old: Vec<_> = all.flatten().filter(|e| e.path() != new).filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path()))).collect();
-        old.sort();
-        for (_, path) in old.iter().rev().skip(11) {
-            let _ = fs::remove_file(path);
-        }
     }
 
     fn window_folder(&self, sum: &str) -> PathBuf {
@@ -428,7 +446,7 @@ impl Store {
             return Err(SshError::other(format!("{} needs {missing}, which is not on this device", entry.name)));
         }
         let device = &ssh.settle_access(device)?;
-        let bytes = self.fetch(file, job, &|part| step(Step::Download(part)))?;
+        let bytes = self.fetch("files", file, job, &|part| step(Step::Download(part)))?;
         let staged = ssh.stage(&me, job, &bytes, &file.sha256, |part| step(Step::Send(part)))?;
         step(Step::Setup);
         let done = job.check().and_then(|()| match (id, finish) {
