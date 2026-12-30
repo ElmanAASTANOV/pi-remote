@@ -5,6 +5,7 @@ import type { Entry } from '../../src/backend'
 import { newApp, useFlue } from '../../src/flue'
 import { goToPage, useManager } from '../../src/manager'
 import { useMonitor, type MonitorPage } from '../../src/monitor'
+import type { Job } from '../../src/probe/read'
 import { useServices } from '../../src/services'
 import { useApp, type SettingsPage } from '../../src/store'
 import type { AppId } from './apps'
@@ -28,7 +29,7 @@ export type Page =
   /** The addresses Flue leads visitors by, the form for one of them, and keys for programs. */
   | { is: 'requests'; name: string }
   | { is: 'web' } | { is: 'site' } | { is: 'keys' }
-  | { is: 'names' } | { is: 'units' } | { is: 'jobs' } | { is: 'cron' } | { is: 'look' } | { is: 'wallpaper' } | { is: 'updates' } | { is: 'new-service' } | { is: 'task-file' }
+  | { is: 'names' } | { is: 'units' } | { is: 'jobs' } | { is: 'cron'; /** Changes this one instead of adding one. */ line?: Job } | { is: 'look' } | { is: 'wallpaper' } | { is: 'updates' } | { is: 'new-service' } | { is: 'task-file' }
   | { is: 'unit'; name: string }
   | { is: 'logs'; unit: string }
   | { is: 'job'; kind: 'job' | 'startup'; id: string | null }

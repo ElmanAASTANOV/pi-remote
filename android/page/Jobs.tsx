@@ -4,24 +4,26 @@ import { toSshError } from '../../src/backend'
 import { age, deviceTime, span } from '../../src/format'
 import { addCron, changeCron, changeTask, changeTimer, checkFiles, deviceNow, pauseCron, readAllTasks, readLastBoot, saveTask, scriptOf, useManager } from '../../src/manager'
 import { loadPeople, usePeople } from '../../src/people'
-import { filesOf, sayFound, type Checked } from '../../src/probe/command'
-import { describeSchedule, parseSchedule } from '../../src/probe/cron'
+import { filesOf, linesOf, outputOf, sayFound, type Checked } from '../../src/probe/command'
+import { describeSchedule, PAUSED, parseSchedule } from '../../src/probe/cron'
 import { jobsAt, type Job } from '../../src/probe/read'
-import { fromCalendar, idFor, runsWithin, sayWhen, toCron, type BootTimes, type Task, type When } from '../../src/probe/tasks'
+import { fromCalendar, fromCron, idFor, runsWithin, sayWhen, toCron, type BootTimes, type Task, type When } from '../../src/probe/tasks'
 import { ask, refresh, useApp } from '../../src/store'
 import { Icon } from '../../src/ui/icons'
 import { leavePage, open, useBack } from './nav'
-import { Badge, Bar, buzz, Chips, Empty, Field, FormSheet, Group, LongField, Next, Row, Scroll, showActions, Spinner, SwitchRow, TextButton, useEvery } from './parts'
+import { Badge, Bar, buzz, Chips, Empty, Field, Group, LongField, Next, Row, Scroll, showActions, Spinner, SwitchRow, TextButton, useEvery } from './parts'
 import { useReading } from './Refresh'
 
 type Kind = 'job' | 'startup'
+/** Shows the lines in /etc too, which the system and its programs set up. */
+const SYSTEM = 'systemJobs'
 const seconds = (s: number) => (s >= 60 ? `${Math.floor(s / 60)} min ${Math.round(s % 60)} s` : `${s < 10 ? s.toFixed(1) : Math.round(s)} s`)
 
 export function JobsPage() {
   const info = useApp((s) => s.info!)
   const { tasks, timers, boot, problem, busy } = useManager()
   const [kind, setKind] = useState<Kind>('job')
-  const [line, setLine] = useState<Job | null>(null)
+  const [system, setSystem] = useState(() => localStorage.getItem(SYSTEM) === 'yes')
   const [timersOpen, setTimersOpen] = useState(false)
   const [, tick] = useState(0)
   const pace = useReading('jobs', readAllTasks)
@@ -30,7 +32,13 @@ export function JobsPage() {
   const now = deviceNow()
   const time = (at: number) => deviceTime(at, info.clock, { weekday: 'short', hour: '2-digit', minute: '2-digit' })
   const mine = (tasks ?? []).filter((t) => t.id.startsWith(`${kind}-`))
-  const cron = jobsAt(info, now).filter((j) => (kind === 'job' ? j.group !== 'timers' && j.schedule !== '@reboot' : j.schedule === '@reboot'))
+  const lines = jobsAt(info, now).filter((j) => (kind === 'job' ? j.group !== 'timers' && j.schedule !== '@reboot' : j.schedule === '@reboot'))
+  const ofSystem = kind === 'job' ? lines.filter((j) => j.group === 'system').length : 0
+  const cron = system || kind === 'startup' ? lines : lines.filter((j) => j.group !== 'system')
+  const failed = (k: Kind) => (tasks ?? []).filter((t) => t.id.startsWith(`${k}-`) && t.last && !t.last.ok).length
+  const allFailed = failed('job') + failed('startup')
+  const tab = (k: Kind, name: string) => (failed(k) ? `${name}, ${failed(k)} failed` : name)
+  const showSystem = (on: boolean) => { setSystem(on); localStorage.setItem(SYSTEM, on ? 'yes' : 'no') }
   const next = kind === 'job' ? [...mine.filter((t) => t.on && t.next).map((t) => ({ title: t.title, next: t.next! })), ...cron.filter((j) => j.next).map((j) => ({ title: j.title, next: j.next! }))].sort((a, b) => a.next - b.next)[0] : undefined
   const total = boot?.parts.reduce((all, p) => all + p.seconds, 0) ?? 0
   const say = (t: Task) => [t.running ? 'Runs now' : t.last ? (t.last.ok ? 'Worked' : `Failed with error ${t.last.code}`) + (t.last.at !== null ? `${t.last.ok ? '' : ','} ${age(now - t.last.at)}` : '') : null, !t.on ? 'paused' : kind === 'startup' ? (t.net ? 'once in the network' : 'as the Pi starts') : t.next ? `next in ${span(Math.max(0, t.next - now))}` : t.when && sayWhen(t.when)].filter(Boolean).join(', ')
@@ -42,13 +50,13 @@ export function JobsPage() {
     null, { label: 'Delete', icon: 'trash', bad: true, run: () => void changeTask(t, 'delete') },
   ] })
   const cronActions = (j: Job) => showActions({ title: j.title, note: `${j.when}${j.user ? `, as ${j.user}` : ''}. ${j.source}`, items: j.line === null || j.scripts.length ? [{ label: 'Set by a program on the device', icon: 'lock', disabled: true, run: () => {} }] : [
-    { label: 'Edit', icon: 'edit', run: () => setLine(j) }, { label: j.paused ? 'Go on' : 'Pause it', icon: j.paused ? 'play' : 'pause', run: () => void pauseCron(j) }, null, { label: 'Delete', icon: 'trash', bad: true, run: () => void changeCron(j, '') },
+    { label: 'Edit', icon: 'edit', run: () => open({ is: 'cron', line: j }) }, { label: j.paused ? 'Go on' : 'Pause it', icon: j.paused ? 'play' : 'pause', run: () => void pauseCron(j) }, null, { label: 'Delete', icon: 'trash', bad: true, run: () => void changeCron(j, '') },
   ] })
   return (
     <>
-      <Bar title="Scheduled jobs" />
+      <Bar title="Schedule" note={allFailed ? `${allFailed} failed the last time` : undefined} />
       <Scroll onRefresh={() => Promise.all([readAllTasks(), refresh()])}>
-        <div className="top-chips"><Chips turns label="Which jobs" value={kind} onChange={setKind} options={[{ value: 'job', name: 'At set times', icon: 'clock' }, { value: 'startup', name: 'At startup', icon: 'power' }]} /></div>
+        <div className="top-chips"><Chips turns label="Which jobs" value={kind} onChange={setKind} options={[{ value: 'job', name: tab('job', 'Jobs'), icon: 'clock' }, { value: 'startup', name: tab('startup', 'At startup'), icon: 'power' }]} /></div>
         {pace}
         {problem && <p className="problem" role="alert">{problem}</p>}
         <p className="verdict"><b>{kind === 'startup' ? (total ? `Ready in ${seconds(total)}` : 'When the Pi starts') : next ? `Next job in ${span(Math.max(0, next.next - now))}` : 'Let the Pi do it for you'}</b><span>{kind === 'startup' ? 'These scripts run at every start' : next ? `${next.title}, ${time(next.next)}` : 'A job runs by itself at the time you choose.'}</span></p>
@@ -62,8 +70,12 @@ export function JobsPage() {
           <div className="card list">
             {cron.map((j) => <Row key={j.id} lead={<Badge icon={j.paused ? 'pause' : 'log'} tint="slate" />} title={j.title} note={`${j.when}${j.paused ? ', paused' : ''}`} end={busy.has(j.id) ? <i className="spinner" /> : <span className="next"><Icon name="dots" size={20} /></span>} onClick={() => cronActions(j)} />)}
             {!cron.length && <Row title="Nothing in cron" note={info.sawOtherUsers ? undefined : 'Jobs of other users don’t show here.'} />}
+            {ofSystem > 0 && <SwitchRow title="Show jobs of the system" note={`${ofSystem}, set up by its programs`} on={system} onChange={showSystem} />}
           </div>
         </Group>
+        {kind === 'startup' && !!boot?.rc.length && (
+          <div className="card list after-map"><div className="row"><Badge icon="file" tint="amber" /><span className="row-text"><b>/etc/rc.local</b><small>An old way to start programs. It has {boot.rc.length} {boot.rc.length === 1 ? 'line' : 'lines'}</small></span><button className="soft" onClick={() => open({ is: 'editor', path: '/etc/rc.local', as: 'root' })}>Edit</button></div></div>
+        )}
         {kind === 'startup' && !!boot?.slowest.length && (
           <Group title="What took longest" note="Many of these start side by side"><ul className="card slow">{boot.slowest.slice(0, 8).map((s) => <li key={s.name}><span>{s.name.replace(/\.service$/, '')}</span><b>{seconds(s.seconds)}</b><i style={{ width: `${(s.seconds / boot.slowest[0]!.seconds) * 100}%` }} /></li>)}</ul></Group>
         )}
@@ -79,7 +91,6 @@ export function JobsPage() {
         )}
       </Scroll>
       <button className="fab wide" onClick={() => open({ is: 'job', kind, id: null })}><Icon name="plus" size={26} />{kind === 'job' ? 'New job' : 'New script'}</button>
-      {line && <LineSheet job={line} onClose={() => setLine(null)} />}
     </>
   )
 }
@@ -159,6 +170,33 @@ const About = ({ user }: { user: string }) => <p className="hint">{user === 'roo
 
 const useSureToDrop = (typed: boolean) => useBack(typed, () => ask({ title: 'Drop what you typed?', text: 'Nothing of it is saved yet.', answers: [{ label: 'Go back' }, { label: "Don't save", run: leavePage }] }))
 
+/** Looks if the files in a command are there, and if the user may run them. An answer counts only for what it was given for. */
+function useFileCheck(user: string, command: string, inCron: boolean) {
+  const [checking, setChecking] = useState(false)
+  const [checked, setChecked] = useState<{ of: string; files: Checked[]; problem?: string } | null>(null)
+  const asked = `${user} ${command}`
+  // cron looks for programs in fewer folders than systemd, so a program without a folder is only checked for cron.
+  const files = filesOf(inCron ? command : linesOf(command)).filter((f) => inCron || f.how === 'read' || f.file.includes('/'))
+  async function look() {
+    setChecking(true)
+    setChecked(await checkFiles(user, files).then((all) => ({ of: asked, files: all }), (e) => ({ of: asked, files: [], problem: toSshError(e).message })))
+    setChecking(false)
+  }
+  return files.length > 0 && (
+    <>
+      <TextButton busy={checking} onClick={() => void look()}>{files.length === 1 ? 'Check the file' : 'Check the files'}</TextButton>
+      {checked?.of === asked && <ul className="found" role="status">{checked.problem && <li className="bad"><Icon name="warning" size={18} />{checked.problem}</li>}{checked.files.map((f) => <li key={f.how + f.file} className={f.found === 'ok' ? 'good' : 'bad'}><Icon name={f.found === 'ok' ? 'check' : 'warning'} size={18} />{sayFound(f, user)}</li>)}</ul>}
+    </>
+  )
+}
+
+/** Everybody who may run a job. */
+function useUsers(...first: string[]) {
+  const people = usePeople((s) => s.people)
+  useEffect(() => void loadPeople(), [])
+  return [...new Set([...first, ...(people?.all.map((p) => p.name) ?? []), 'root'])].map((u) => ({ value: u, name: u }))
+}
+
 /** Makes or changes a job, or a script that runs when the device starts. */
 export function JobForm({ kind, id }: { kind: Kind; id: string | null }) {
   const me = useApp((s) => s.info!.user)
@@ -178,6 +216,8 @@ export function JobForm({ kind, id }: { kind: Kind; id: string | null }) {
     return () => void (mine = false)
   }, [task])
   const [first, setFirst] = useState('')
+  const users = useUsers(me, task?.user ?? me)
+  const check = useFileCheck(user, script ?? '', false)
   useSureToDrop(title !== (task?.title ?? '') || (script !== null && script !== first))
   async function save() {
     const missing = !title.trim() ? 'Give it a name.' : !script?.trim() ? 'Write what it should do.' : kind === 'job' && when.every === 'week' && !when.days.length ? 'Choose at least one day.' : null
@@ -195,10 +235,11 @@ export function JobForm({ kind, id }: { kind: Kind; id: string | null }) {
         <div className="stack">
           <Field label="Name" value={title} onChange={(t) => setTitle(t.slice(0, 80))} hint={kind === 'job' ? 'Copy the photos' : 'Turn the lights on'} />
           {script === null ? <Spinner text="Reading the script…" /> : <LongField label="Commands, as in the Terminal" value={script} onChange={setScript} rows={6} hint="rsync -a ~/photos/ /mnt/disk/photos/" />}
+          {check}
         </div>
         {kind === 'job' && <WhenPicker when={when} change={setWhen} />}
         <Group title="Who">
-          <Chips label="Runs as" value={user} onChange={setUser} options={[...new Set([me, task?.user ?? me, 'root'])].map((u) => ({ value: u, name: u }))} />
+          <Chips label="Runs as" value={user} onChange={setUser} options={users} />
           <About user={user} />
           {kind === 'startup' && <div className="card list"><SwitchRow title="Wait for the network" on={net} onChange={setNet} /></div>}
         </Group>
@@ -212,83 +253,62 @@ export function JobForm({ kind, id }: { kind: Kind; id: string | null }) {
 /** cron reads % as the end of the command, unless a \ is before it. */
 const forCron = (command: string) => command.trim().replace(/(?<!\\)%/g, '\\%')
 
-export function CronForm() {
+/** Adds a line to cron, or changes one. What nobody touched stays as it was written, such as @daily or a % that is meant for cron. */
+export function CronForm({ line }: { line?: Job | undefined }) {
   const info = useApp((s) => s.info!)
-  const people = usePeople((s) => s.people)
-  const [name, setName] = useState('')
-  const [command, setCommand] = useState('')
-  const [when, setWhen] = useState<When>({ every: 'day', at: '03:00' })
-  const [user, setUser] = useState(info.user)
-  const [keep, setKeep] = useState(false)
-  const [file, setFile] = useState('cron.log')
+  const [was] = useState(() => outputOf(line?.command ?? ''))
+  const [start] = useState<When>(() => (line?.schedule ? fromCron(line.schedule) : { every: 'day', at: '03:00' }))
+  // The files in /etc name the user in the line, and have no names for jobs.
+  const system = !!line?.source.startsWith('/etc/')
+  const [name, setName] = useState(line?.name ?? '')
+  const [command, setCommand] = useState(was.command)
+  const [when, setWhen] = useState<When>(start)
+  const [user, setUser] = useState(line?.user ?? info.user)
+  const [keep, setKeep] = useState(!!was.file)
+  const [file, setFile] = useState(was.file ?? 'cron.log')
   const [problem, setProblem] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-  const [checking, setChecking] = useState(false)
-  const [checked, setChecked] = useState<{ of: string; files: Checked[]; problem?: string } | null>(null)
-  useEffect(() => void loadPeople(), [])
-  const time = when.every === 'own' ? when.text : toCron(when)!
-  const what = forCron(command)
+  const users = useUsers(info.user)
+  const time = line && when === start ? line.schedule! : when.every === 'own' ? when.text : toCron(when)!
+  const what = line && command === was.command ? command : forCron(command)
   const log = file.trim().replace(/^~\//, '')
   const output = keep && log ? ` >> "${forCron(log.startsWith('/') ? log : `$HOME/${log}`)}" 2>&1` : ''
   // Brackets, so that the output of every command goes into the file and not only that of the last one.
   const whole = output && /[;&|]/.test(what) ? `(${what})` : what
-  // An answer counts only for the command and the user it was given for.
-  const asked = `${user} ${command}`
-  const files = filesOf(command)
-  useSureToDrop(!!command || !!name)
-  async function look() {
-    setChecking(true)
-    setChecked(await checkFiles(user, files).then((all) => ({ of: asked, files: all }), (e) => ({ of: asked, files: [], problem: toSshError(e).message })))
-    setChecking(false)
-  }
+  const same = !!line && command === was.command && keep === !!was.file && (!keep || file === was.file)
+  const said = same ? line.command : whole + output
+  const check = useFileCheck(user, command, true)
+  useSureToDrop(command !== was.command || name !== (line?.name ?? '') || (!!line && (when !== start || !same)))
   async function save() {
-    const missing = !name.trim() ? 'Give it a name.' : !what ? 'Write what it should do.' : when.every === 'week' && !when.days.length ? 'Choose at least one day.' : time !== REBOOT && !parseSchedule(time) ? 'cron does not understand the time.' : keep && !log ? 'Name the file for the output.' : null
+    const missing = !name.trim() && !line ? 'Give it a name.' : !what ? 'Write what it should do.' : when.every === 'week' && !when.days.length ? 'Choose at least one day.' : time !== REBOOT && !parseSchedule(time) ? 'cron does not understand the time.' : keep && !log ? 'Name the file for the output.' : null
     setProblem(missing)
     if (missing) return buzz(40)
     setSaving(true)
-    const worked = await addCron(user, `${time} ${whole}${output}`, name.trim())
+    const text = `${time} ${system ? `${user} ` : ''}${said}`
+    const worked = await (line ? changeCron(line, (line.paused ? PAUSED : '') + text, name.trim()) : addCron(user, text, name.trim()))
     setSaving(false)
     if (worked) leavePage()
   }
   return (
     <form className="contents" onSubmit={(e) => { e.preventDefault(); void save() }}>
-      <Bar title="New line in cron" />
+      <Bar title={line ? line.title : 'New line in cron'} note={line ? line.source : undefined} />
       <Scroll>
-        <p className="lead"><small>A plain line for cron. If you want a log, a “Run it now” or several commands, make a job instead.</small></p>
-        <Field label="Name" value={name} onChange={(t) => setName(t.slice(0, 80))} hint="Copy the photos" />
-        <LongField label="Command" value={command} onChange={(t) => setCommand(t.replace(/\n/g, ' '))} rows={2} hint="/home/pi/backup.sh --all" />
-        {files.length > 0 && <TextButton busy={checking} onClick={() => void look()}>Check the file</TextButton>}
-        {checked?.of === asked && <ul className="found" role="status">{checked.problem && <li className="bad"><Icon name="warning" size={18} />{checked.problem}</li>}{checked.files.map((f) => <li key={f.how + f.file} className={f.found === 'ok' ? 'good' : 'bad'}><Icon name={f.found === 'ok' ? 'check' : 'warning'} size={18} />{sayFound(f, user)}</li>)}</ul>}
+        {!line && <p className="lead"><small>A plain line for cron. If you want a log, a “Run it now” or several commands, make a job instead.</small></p>}
+        <div className="stack">
+          {!system && <Field label="Name" value={name} onChange={(t) => setName(t.slice(0, 80))} hint={line?.title ?? 'Copy the photos'} />}
+          <LongField label="Command" value={command} onChange={(t) => setCommand(t.replace(/\n/g, ' '))} rows={2} hint="/home/pi/backup.sh --all" />
+          {check}
+        </div>
         <WhenPicker when={when} change={setWhen} cron />
-        <Group title="Who"><Chips label="Runs as" value={user} onChange={setUser} options={[...new Set([info.user, ...(people?.all.map((p) => p.name) ?? []), 'root'])].map((u) => ({ value: u, name: u }))} /><About user={user} /></Group>
+        {line ? <p className="hint after-map">It runs as {user}.</p> : <Group title="Who"><Chips label="Runs as" value={user} onChange={setUser} options={users} /><About user={user} />{user !== info.user && !info.sawOtherUsers && <p className="hint">The list does not show it afterwards, because the Pi asks for a password to read the jobs of {user}.</p>}</Group>}
         <Group title="What it prints">
           <div className="stack"><div className="card list"><SwitchRow title="Add it to a file" note={keep ? undefined : 'Otherwise cron mails it, and without a mail program it is lost'} on={keep} onChange={setKeep} /></div>
             {keep && <Field label="File" value={file} onChange={setFile} />}
-            <p className="shown-text"><b>{time}</b> {what ? whole : 'your command'}{output}</p></div>
+            <p className="shown-text"><b>{time}</b> {system && `${user} `}{what ? said : `your command${output}`}</p></div>
         </Group>
         {problem && <p className="problem after-map" role="alert">{problem}</p>}
       </Scroll>
-      <footer className="thumb"><button className="strong wide" disabled={saving}>{saving && <i className="spinner" />}Add to cron</button></footer>
+      <footer className="thumb"><button className="strong wide" disabled={saving}>{saving && <i className="spinner" />}{line ? 'Save' : 'Add to cron'}</button></footer>
     </form>
-  )
-}
-
-/** Edits one line of cron. It stays where it is. */
-function LineSheet({ job, onClose }: { job: Job; onClose: () => void }) {
-  const mark = job.paused ? job.line!.slice(0, job.line!.indexOf('# ') + 2) : ''
-  const [time, setTime] = useState(job.schedule ?? '')
-  const [what, setWhat] = useState(job.command ?? '')
-  // The files in /etc have no names for jobs.
-  const system = job.source.startsWith('/etc/')
-  const [name, setName] = useState(job.name ?? '')
-  const good = time.trim() === REBOOT || !!parseSchedule(time.trim())
-  return (
-    <FormSheet title="Edit this job" text={`The line is in ${job.source}.`} button="Save" off={!good || !what.trim()} onClose={onClose}
-      run={() => changeCron(job, `${mark}${time.trim()} ${system ? `${job.user} ` : ''}${what.trim()}`, name.trim()).then((done) => (done ? null : 'Not changed.'))}>
-      {!system && <Field label="Name" value={name} onChange={(t) => setName(t.slice(0, 80))} hint={job.title} />}
-      <Field label="When, as cron writes it" value={time} onChange={setTime} problem={good ? null : 'It takes five parts: minute, hour, day, month and weekday.'} />
-      {good && <p className="says"><Icon name="clock" size={20} /><b>{time.trim() === REBOOT ? 'Every time the Pi starts' : describeSchedule(time.trim())}</b></p>}
-      <LongField label="What" value={what} onChange={(t) => setWhat(t.replace(/\n/g, ' '))} rows={3} />
-    </FormSheet>
   )
 }

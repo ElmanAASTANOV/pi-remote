@@ -83,7 +83,7 @@ function show(page: Page): ReactNode {
     case 'logs': return <LogsPage unit={page.unit} />
     case 'jobs': return <JobsPage />
     case 'job': return <JobForm kind={page.kind} id={page.id} />
-    case 'cron': return <CronForm />
+    case 'cron': return <CronForm line={page.line} />
     case 'look': return <LookPage />
     case 'wallpaper': return <WallpaperPage />
     case 'updates': return <UpdatesPage />
