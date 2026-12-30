@@ -32,8 +32,13 @@ test('reads networks, their names and what is saved', () => {
   ])
 })
 
+test('sees that the device did not search', () => {
+  expect(readWifi('tool:nmcli\nradio:enabled\nrefused:scan\n').refused).toBe(true)
+  expect(readWifi(text).refused).toBe(false)
+})
+
 test('copes with a device that says little', () => {
-  expect(readWifi('')).toEqual({ known: false, on: false, active: null, nearby: [], saved: [], activeId: null, details: null })
+  expect(readWifi('')).toEqual({ known: false, refused: false, on: false, active: null, nearby: [], saved: [], activeId: null, details: null })
   expect(readWifi('tool:nmcli\nradio:disabled\n')).toMatchObject({ known: true, on: false, active: null })
 })
 

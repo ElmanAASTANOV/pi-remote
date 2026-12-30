@@ -3,7 +3,7 @@
 mod common;
 
 use common::{on_pi, setup, Bench};
-use pi_remote::devices::Device;
+use pi_remote::devices::{Device, RunAs};
 use pi_remote::ssh::ErrorKind;
 use pi_remote::terminal::{Event, Terminals};
 use std::fs;
@@ -207,8 +207,13 @@ fn reads_wifi_and_scans_again() {
         assert!(known.lines().any(|l| l == line), "{line} is missing in\n{known}");
     }
     assert!(!known.contains("Wired"));
-    // Sudo wants a password on the old one, so the scan has to work without it.
-    for device in [&pi, &old] {
-        assert!(b.ssh.wifi(device, true).unwrap().contains("Found by scan"));
-    }
+    let searched = |device: &Device| {
+        let text = b.ssh.wifi(device, true).unwrap();
+        (text.contains("Found by scan"), text.lines().any(|l| l == "refused:scan"))
+    };
+    assert_eq!(searched(&pi), (true, false));
+    // Sudo wants a password on the old one, so it has to say that it did not search. What an earlier run found may still be there.
+    assert!(searched(&old).1);
+    let root = Device { run_as: Some(RunAs { user: "root".into(), password: Some("raspberry".into()) }), ..old };
+    assert_eq!(searched(&root), (true, false));
 }

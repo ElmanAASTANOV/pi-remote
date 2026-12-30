@@ -41,14 +41,18 @@ for f in 802-11-wireless-security.psk 802-1x.password 802-11-wireless-security.w
 done
 "#;
 
-// One tagged line per fact. src/probe/wifi.ts reads them. A new scan needs more rights on some systems, so it tries sudo first.
+// One tagged line per fact. src/probe/wifi.ts reads them. Many systems let only root search, and nmcli does not say so: it
+// prints the old list and ends well. So this asks for the right first, and says if there is none.
 const WIFI: &str = r#"
 command -v nmcli >/dev/null || exit 0
 echo tool:nmcli
 nmcli -t -f WIFI general 2>/dev/null | sed 's/^/radio:/'
 if [ "$1" = scan ]; then
-  sudo -n nmcli -t -f SSID device wifi list --rescan yes >/dev/null 2>&1 ||
-    nmcli -t -f SSID device wifi list --rescan yes >/dev/null 2>&1
+  search() { "$@" nmcli -t -f SSID device wifi list --rescan yes >/dev/null 2>&1; }
+  case $(nmcli -t general permissions 2>/dev/null | sed -n 's/.*[.]wifi[.]scan://p') in
+    auth | no) if sudo -n true 2>/dev/null; then search sudo -n; else echo refused:scan; fi ;;
+    *) search ;; # old versions do not know this right
+  esac
 fi
 nmcli -t -f ACTIVE,SIGNAL,SECURITY,CHAN,FREQ,RATE,BSSID,SSID device wifi list --rescan no 2>/dev/null | sed 's/^/net:/'
 nmcli -t -f UUID,TYPE,AUTOCONNECT,TIMESTAMP,NAME connection show 2>/dev/null |
@@ -297,6 +301,7 @@ fn ended(state: &str) -> Option<JoinEnd> {
 }
 
 impl Ssh {
+    /// With `scan` the device looks for networks first. If only root may do that, a line "refused:scan" says so.
     pub fn wifi(&self, device: &Device, scan: bool) -> Result<String, SshError> {
         let output = self.script(device, &format!("{FACTS}{WIFI}"), &[if scan { "scan" } else { "known" }], b"")?;
         Ok(String::from_utf8_lossy(&output.stdout).into_owned())

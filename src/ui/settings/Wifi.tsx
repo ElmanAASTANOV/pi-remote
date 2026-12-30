@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import type { DeviceInfo, NetworkCard } from '../../probe/read'
 import type { SavedNetwork } from '../../probe/wifi'
 import { showMenu } from '../../store'
-import { askToForget, changeSaved, chooseNetwork, joinSaved, loadWifi, otherNetwork, showNetwork, turnOn, useWifi } from '../../wifi'
+import { aboutNearby, askToForget, changeSaved, chooseNetwork, joinSaved, loadWifi, otherNetwork, showNetwork, turnOn, useWifi } from '../../wifi'
 import { Icon, WifiIcon } from '../icons'
 import { signalWord } from '../WifiMenu'
 import { Copy, MoreAddresses, State, Switch } from './parts'
@@ -13,11 +13,12 @@ const day = (at: number) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', m
 
 /** The Wi-Fi of the device: what it is connected to, what is in reach, and what it has saved. */
 export function Wifi({ network, card }: { network: NonNullable<DeviceInfo['network']>; card: NetworkCard | undefined }) {
-  const { wifi, busy, problem, joining, details } = useWifi()
+  const { wifi, busy, problem, search, joining, details } = useWifi()
   const inUse = wifi?.saved.find((s) => s.id === wifi.activeId)
   const all = inUse && details[inUse.id]
   useEffect(() => void loadWifi(), [])
   const active = wifi?.active
+  const about = aboutNearby({ wifi, search, busy })
   // Until the device answers, show what we knew when we connected.
   const now = wifi ? active : network.wifi
   const address = all?.live?.address ?? card?.ipv4[0]
@@ -55,7 +56,7 @@ export function Wifi({ network, card }: { network: NonNullable<DeviceInfo['netwo
       {!wifi && busy && <div className="reading"><span className="spinner" /> Reading the networks around the device…</div>}
       {wifi?.known && (
         <>
-          <h3 className="over">Networks nearby <button className="pill" disabled={busy !== null} onClick={() => void loadWifi(true)}>{busy === 'scanning' ? <><span className="spinner" /> Searching…</> : 'Search again'}</button></h3>
+          <h3 className="over">Networks nearby <button className="pill" disabled={busy !== null} onClick={() => void loadWifi(true)}>{busy === 'scanning' ? <><span className="spinner" /> Searching…</> : search ? 'Search again' : 'Search'}</button></h3>
           <ul className="group nets">
             {wifi.nearby.map((n) => (
               <li key={n.name}>
@@ -66,7 +67,7 @@ export function Wifi({ network, card }: { network: NonNullable<DeviceInfo['netwo
                 {joining === n.name ? <span className="spinner" /> : <button className="pill" disabled={joining !== null} onClick={() => chooseNetwork(n.name, n.security)}>Join…</button>}
               </li>
             ))}
-            {wifi.nearby.length === 0 && <li><span className="net-text"><small>{wifi.on ? 'No other network in reach. Search again to be sure.' : 'Turn Wi-Fi on to see networks.'}</small></span></li>}
+            {about && <li><span className="net-text"><b>{about.title}</b><small>{about.note}</small></span></li>}
           </ul>
           <h3 className="over">Saved on the device <small>With the switch on, the device joins by itself</small><button className="pill" onClick={() => otherNetwork(false)}>Add network…</button></h3>
           <ul className="group nets">

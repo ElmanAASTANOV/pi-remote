@@ -614,8 +614,8 @@ pub async fn end_processes(app: State<'_, App>, id: String, run_as: Option<Strin
 }
 
 #[tauri::command]
-pub async fn wifi(app: State<'_, App>, id: String, scan: bool) -> Result<String, SshError> {
-    on_device(app, id, None, move |ssh, d| ssh.wifi(d, scan)).await
+pub async fn wifi(app: State<'_, App>, id: String, run_as: Option<String>, scan: bool) -> Result<String, SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.wifi(d, scan)).await
 }
 
 #[tauri::command]

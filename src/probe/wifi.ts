@@ -28,6 +28,8 @@ export interface SavedNetwork {
 export interface Wifi {
   /** False when the device has no NetworkManager, so there is little to show. */
   known: boolean
+  /** The device was asked to search, but this user may not. So `nearby` is only what it knew. */
+  refused: boolean
   on: boolean
   active: Network | null
   /** All others in reach, the strongest first, each name once. */
@@ -143,6 +145,7 @@ export function readWifi(text: string): Wifi {
   const names = new Set(active ? [active.name] : [])
   return {
     known: tagged('tool').length > 0,
+    refused: tagged('refused').length > 0,
     on: tagged('radio')[0]?.[0] === 'enabled',
     active,
     activeId: tagged('active')[0]?.[0] ?? null,

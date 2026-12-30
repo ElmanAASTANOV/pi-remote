@@ -5,7 +5,8 @@ import type { ByHand } from './probe/address'
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
 const failWith = (kind: SshError['kind'], message: string) => Promise.reject({ kind, message } satisfies SshError)
 
-export function demoPeople(): Pick<Backend, 'wifi' | 'wifiDetails' | 'wifiPassword' | 'editWifi' | 'saveWifi' | 'setWifiPassword' | 'changeWifi' | 'joinWifi' | 'users' | 'addUser' | 'setUserPassword' | 'setAdmin' | 'deleteUser' | 'space'> {
+/** With `strict` only root may search for networks, as on a Pi whose sudo wants a password. */
+export function demoPeople(strict = false, passwordGiven = () => true): Pick<Backend, 'wifi' | 'wifiDetails' | 'wifiPassword' | 'editWifi' | 'saveWifi' | 'setWifiPassword' | 'changeWifi' | 'joinWifi' | 'users' | 'addUser' | 'setUserPassword' | 'setAdmin' | 'deleteUser' | 'space'> {
   interface Saved { id: string; name: string; auto: boolean; used: number; label: string; password: string; hidden: boolean; priority: number; byHand: ByHand | null }
   const saved: Saved[] = [
     { id: 'aaaa-1', name: 'Home Net', auto: true, used: 1766570000, label: 'preconfigured', password: 'right horse staple', hidden: false, priority: 0, byHand: null },
@@ -33,11 +34,13 @@ export function demoPeople(): Pick<Backend, 'wifi' | 'wifiDetails' | 'wifiPasswo
   const programs: Record<string, number> = { root: 41, pi: 9, anna: 2 }
 
   return {
-    async wifi(_on, scan) {
-      await wait(scan ? 900 : 120)
-      found ||= scan
-      const all = found ? [...nets, ['Found by scan', 15, 'WPA2:149:5745 MHz:270 Mbit/s', '05'] as const] : nets
-      return ['tool:nmcli', 'radio:enabled',
+    async wifi(on, scan) {
+      if (on.as && !passwordGiven()) return failWith('needsPassword', 'The device asks for your password first')
+      const refused = scan && strict && !on.as
+      await wait(scan && !refused ? 900 : 120)
+      found ||= scan && !refused
+      const all = strict && !found ? nets.slice(0, 1) : found ? [...nets, ['Found by scan', 15, 'WPA2:149:5745 MHz:270 Mbit/s', '05'] as const] : nets
+      return ['tool:nmcli', 'radio:enabled', ...(refused ? ['refused:scan'] : []),
         ...all.map(([name, signal, rest, end]) => `net:${name === saved.find((s) => s.id === active)?.name ? 'yes' : 'no'}:${signal}:${rest}:A4\\:2B\\:8C\\:10\\:22\\:${end}:${name}`),
         ...saved.map((s) => `saved:${s.id}:${s.auto ? 'yes' : 'no'}:${s.used}:${s.name}:${s.label}`),
         `active:${active}`, ...saved.filter((s) => s.id === active).flatMap(facts)].join('\n')
