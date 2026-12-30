@@ -28,7 +28,7 @@ Pi Remote is a light app for Mac, Linux and Windows that opens a macOS style des
 It also works with other Linux machines you reach over SSH. Debian and systems made from it fit best. Stoker, Flue and the firewall need systemd, and Stoker and Flue also need an ARM processor, so they do not run on a PC.
 
 > [!NOTE]
-> This is an early build. It has been tested mostly on Debian 12 and 13 in containers that act like a Pi, and so far only a little on a real Pi Zero W. The versions for Linux and Windows are new: the Linux one has been tried against such containers, the Windows one has been built but never run on a real Windows. The Android app is new too, and has run on one real phone so far. This page speaks of the Mac. [Linux and Windows](#linux-and-windows) and [Android](#android) say what is different there.
+> This is an early build. It has been tested mostly on Debian 12 and 13 in containers that act like a Pi, and so far only a little on a real Pi Zero W. The versions for Linux and Windows are new: the Linux one has been tried against such containers, the Windows one has been built but never run on a real Windows. The Android app is new too, and has run on one real phone and on virtual ones so far. This page speaks of the Mac. [Linux and Windows](#linux-and-windows) and [Android](#android) say what is different there.
 
 ## What it does
 
@@ -249,6 +249,9 @@ On Linux this makes an AppImage and a `.deb` in `src-tauri/target/release/bundle
 
 <p>
   <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/phone-home-dark.webp"><img src="site/img/phone-home-light.webp" width="250" alt="The home screen of the phone app: processor, memory, storage and heat as glasses that fill up, the apps, a group and the dock, over a volcano"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/phone-tasks-dark.webp"><img src="site/img/phone-tasks-light.webp" width="250" alt="Tasks on the phone: three open ones, each with a circle to tap, and who does them"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/phone-monitor-dark.webp"><img src="site/img/phone-monitor-light.webp" width="250" alt="Monitor on the phone: processor, graphics, memory and disks with their lines, and which programs use the most"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/phone-files-dark.webp"><img src="site/img/phone-files-light.webp" width="250" alt="Files on the phone: favourite folders, disks with their free space, one to open, and the Trash"></picture>
   <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/phone-panel-dark.webp"><img src="site/img/phone-panel-light.webp" width="250" alt="The control panel on the phone, with switches for Wi-Fi, Bluetooth, the firewall and VPN"></picture>
   <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/phone-careful-dark.webp"><img src="site/img/phone-careful-light.webp" width="250" alt="Turning off Wi-Fi on the phone: what stops, that it comes back by itself, and a button that waits"></picture>
 </p>
@@ -259,7 +262,12 @@ From version 0.9.0 on, each release has `Pi-Remote.apk` for phones with Android 
 2. Tap "Add a device" and type the address, user and password of your Pi.
 3. To go without the password, open Settings, SSH, and tap "Set up" next to "With a key". The app then makes a key for this phone.
 
-- The app has everything the desktop has, except what a phone can't do, such as windows side by side or dragging files out.
+- The app has everything the desktop has, except what a phone can't do, such as windows side by side, columns in Files or dragging files out.
+- The home screen has twelve apps: Files, Monitor, Services, Terminal, Tasks, Names, Logs, Settings, Web, Schedule, Backup and Trash.
+- **Files** shows favourites, disks and what you opened last. A folder is a list, icons of any size or a gallery, in groups if you like. Photos show the small picture that the camera put into them, so the Pi sends only the first 96 KB of each. Hold a file to mark several.
+- **Monitor** has a page for each part of the Pi and for each program: what it uses, its log and its open files.
+- **Services** shows your apps and, next to them, what the system runs. Under "Access" you choose who may use the port of an app.
+- **Schedule** checks if the files of a job are there and may run, before the first run fails at night.
 - It brings its own SSH client. It does not read an SSH config.
 - Passwords and the key are encrypted with a key from the Android Keystore. They go into no backup of the phone.
 - What you save from the Pi goes to Downloads, in the folder "Pi Remote".
@@ -500,7 +508,7 @@ The page Web of Service Manager gives apps and websites an address such as `phot
 
 ### Local names
 
-The page Local names of Service Manager shows every name that ends in `.local` and where it leads. It asks for each name from your computer, so a check mark means that the name works there. This page is not in the Android app yet.
+The page Local names of Service Manager shows every name that ends in `.local` and where it leads. It asks for each name from your computer, so a check mark means that the name works there. In the Android app, this is the app Names, and the phone does the asking.
 
 - **The name of the Pi:** the pen changes it, in `/etc/hostname`, `/etc/hosts` and Avahi, the program that tells your home the name. If your computer comes in by the old name, the app saves the new one. If it can't find the Pi under the new name, the Pi takes the old one back after 30 seconds.
 - **Names you add** lead to the Pi or to another device. Before you add one, the Pi asks at home if somebody has it. A name may lead to the Pi before anything listens there. If an app on the page Web takes the name later, it leads to that app.
@@ -660,6 +668,7 @@ Their WireGuard, Tailscale and ZeroTier are made up as well. A WireGuard file wh
 - `src-tauri/src/trust.rs`: lets this computer trust the certificates of Flue, and refuses any that counts for more than names at home
 - `src-tauri/flue/`: the version of Flue the app brings, and its checksums. The build gets the two programs from the [release of Flue](https://github.com/ElmanAASTANOV/flue/releases), or from `../flue/dist` if they fit
 - `src/flue.ts`, `src/site.ts`, `src/reach.ts`, `src/walk.ts` and `src/probe/flue.ts`: what both apps need for web addresses and websites
+- `src/gates.ts`: what a visitor from the internet passes on the way to the Pi. Both apps ask it
 - `src/ui/manager/`: the pages Web and Certificates of the desktop app. Those of the phone are `Web.tsx`, `Site.tsx`, `Keys.tsx` and `Https.tsx` in `android/page/`
 - `src/services.ts` and `src/ui/Service*.tsx`: the Service Manager
 - `src/probe/graphics.ts`: what GPU each Raspberry Pi has, and what the readings say about it

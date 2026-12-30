@@ -329,21 +329,23 @@
     <div class="wide">
       <div class="words">
         <h2>Your Pi, in your pocket</h2>
-        <p>The Android app does what the desktop does, but works like a phone: a home screen with apps, a control panel, and pages made for a thumb. See how the Pi is, restart an app that failed, open a shell, or send a photo to it.</p>
+        <p>The Android app does what the desktop does, but works like a phone: a home screen with twelve apps, a control panel, and pages made for a thumb. See how the Pi is, tick off a task, restart an app that failed, look through your photos, or open a shell.</p>
         <ul>
           <li>You arrange the apps as you like, also in groups</li>
+          <li>Files, Tasks, Monitor, Services, Schedule and Logs can do what they do on the desktop</li>
+          <li>Made to run well on a phone with 4 GB of memory</li>
           <li>Keys and passwords stay encrypted on the phone</li>
           <li>You choose how often it reads the Pi, from every second to every 30, or pause it</li>
           <li>Restarting, or turning off Wi-Fi, Bluetooth or the firewall, waits 10 seconds, then asks for your fingerprint</li>
           <li>If your Wi-Fi loses what the Pi sends, the app finds out and repairs it</li>
         </ul>
         <p class="buttons"><a class="button" href="https://github.com/ElmanAASTANOV/pi-remote/releases/latest/download/Pi-Remote.apk">Download for Android</a></p>
-        <p class="fine">12 MB, for phones with Android 10 or newer and a 64-bit ARM chip. It is not in the Play Store, so Android asks if your browser may install it.</p>
+        <p class="fine">18 MB, for phones with Android 10 or newer and a 64-bit ARM chip. It is not in the Play Store, so Android asks if your browser may install it.</p>
       </div>
       <div class="phones">
-        <picture><source media="(prefers-color-scheme: dark)" srcset="img/phone-panel-dark.webp"><img loading="lazy" src="img/phone-panel-light.webp" width="780" height="1688" alt="The control panel, with switches for Wi-Fi, Bluetooth, the firewall and VPN"></picture>
+        <picture><source media="(prefers-color-scheme: dark)" srcset="img/phone-tasks-dark.webp"><img loading="lazy" src="img/phone-tasks-light.webp" width="780" height="1688" alt="Tasks: three open ones, each with a circle to tap, and who does them"></picture>
         <picture><source media="(prefers-color-scheme: dark)" srcset="img/phone-home-dark.webp"><img loading="lazy" src="img/phone-home-light.webp" width="780" height="1688" alt="The home screen: processor, memory, storage and heat as glasses that fill up, the apps and a group, over a volcano"></picture>
-        <picture><source media="(prefers-color-scheme: dark)" srcset="img/phone-careful-dark.webp"><img loading="lazy" src="img/phone-careful-light.webp" width="780" height="1688" alt="Turning off Wi-Fi: what stops, that it comes back by itself, and a button that waits"></picture>
+        <picture><source media="(prefers-color-scheme: dark)" srcset="img/phone-monitor-dark.webp"><img loading="lazy" src="img/phone-monitor-light.webp" width="780" height="1688" alt="Monitor: processor, graphics, memory and disks with their lines, and which programs use the most"></picture>
       </div>
     </div>
   </section>
@@ -379,7 +381,7 @@
         <p class="get for-linux"><a class="button" href="https://github.com/ElmanAASTANOV/pi-remote/releases/latest/download/Pi-Remote.deb">Download for Debian and Ubuntu</a><small>deb, 5 MB</small></p>
         <p class="get for-linux"><a class="button" href="https://github.com/ElmanAASTANOV/pi-remote/releases/latest/download/Pi-Remote.AppImage">Download for any Linux</a><small>AppImage, 85 MB, since it brings its own web view</small></p>
         <p class="get for-windows"><a class="button" href="https://github.com/ElmanAASTANOV/pi-remote/releases/latest/download/Pi-Remote-Setup.exe">Download for Windows</a><small>Installer, 3 MB</small></p>
-        <p class="get for-android"><a class="button" href="https://github.com/ElmanAASTANOV/pi-remote/releases/latest/download/Pi-Remote.apk">Download for Android</a><small>APK, 12 MB</small></p>
+        <p class="get for-android"><a class="button" href="https://github.com/ElmanAASTANOV/pi-remote/releases/latest/download/Pi-Remote.apk">Download for Android</a><small>APK, 18 MB</small></p>
         <p><a href="https://github.com/ElmanAASTANOV/pi-remote/releases/latest">What is new in this version</a></p>
       </div>
       <ol>
@@ -390,8 +392,8 @@
           <p>The AppImage runs on any Linux at least as new as those. It needs no installation:</p>
           <p class="code"><code>chmod +x Pi-Remote.AppImage &amp;&amp; ./Pi-Remote.AppImage</code><button type="button" data-copy>Copy</button></p></li>
         <li class="for-windows"><h3>Open the installer</h3><p>This early version is not signed with a certificate, so Windows may warn about it. In that case click "More info", then "Run anyway".</p><p>The Windows version has been built and tested by machines, but nobody has tried it on a real PC yet. If something does not work, <a href="https://github.com/ElmanAASTANOV/pi-remote/issues">tell us on GitHub</a>.</p></li>
-        <li class="for-android"><h3>Open the APK</h3><p>Do this on the phone. The app is not in the Play Store, so Android asks if your browser may install apps. Allow it.</p><p>The Android app is new and has run on one real phone so far. If something does not work, <a href="https://github.com/ElmanAASTANOV/pi-remote/issues">tell us on GitHub</a>.</p></li>
-        <li class="for-android"><h3>Add your Pi</h3><p>Tap "Add a device" and type its address, user and password. To go without the password, open More, SSH, and tap "Set up" next to "With a key".</p></li>
+        <li class="for-android"><h3>Open the APK</h3><p>Do this on the phone. The app is not in the Play Store, so Android asks if your browser may install apps. Allow it.</p><p>The Android app is new and has run on one real phone and on virtual ones so far. If something does not work, <a href="https://github.com/ElmanAASTANOV/pi-remote/issues">tell us on GitHub</a>.</p></li>
+        <li class="for-android"><h3>Add your Pi</h3><p>Tap "Add a device" and type its address, user and password. To go without the password, open Settings, SSH, and tap "Set up" next to "With a key".</p></li>
         <li class="not-android"><h3>Choose your Pi</h3><p>Hosts from your SSH config are in the list. For others, click "Add device". If the Pi does not know your SSH key, the app asks for your password. To go without one, set up a key under Settings, SSH.<span class="not-windows"> Or run this once in a terminal:</span></p>
           <p class="code not-windows"><code>ssh-copy-id pi@raspberrypi.local</code><button type="button" data-copy>Copy</button></p></li>
       </ol>
