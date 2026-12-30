@@ -10,7 +10,8 @@
  * ?vpn=none has no VPN, =on starts connected, =cut cuts the Mac off, =via comes in over Tailscale, =signin has to sign in there, =silent gets no answer,
  * ?macbuttons leaves room for the Mac's window buttons, which the website draws,
  * ?clock=wrong gives the device a clock that is late and set by hand,
- * ?busy=<how> is what the wallpaper Volcano shows: =rest, =download, =backup, =cpu (lava comes after 30 seconds), =memory or =all,
+ * ?wallpaper=<id> starts with that wallpaper on an empty desktop,
+ * ?busy=<how> is what a living wallpaper shows: =rest, =download, =backup, =cpu (lava, waves or an alarm come after 30 seconds), =memory or =all,
  * ?login makes the device want a password to sign in, ?password one for sudo (both are "raspberry"), ?model=<name> gives it another model (empty for a PC).
  */
 import type { Backend, Device, DragEvent, Entry, Look, Snapshot, SshError, Target, TrashItem } from './backend'
@@ -176,6 +177,10 @@ const helper = (on: Target, path: string) => {
 }
 const under = (path: string) => [...disk].filter(([p]) => p === path || p.startsWith(`${path}/`))
 
+if (query.has('wallpaper')) {
+  localStorage.setItem('wallpaper', query.get('wallpaper')!)
+  sessionStorage.setItem('open-device', JSON.stringify({ device: 'saved:1', windows: [], as: null, settingsPage: 'about' }))
+}
 const monitor = demoMonitor(() => passwordGiven, query.has('busy') ? demoPulse(query.get('busy')!) : undefined)
 const services = demoServices(() => passwordGiven, (path, owner) => {
   for (let at = path.indexOf('/', 1); at > 0; at = path.indexOf('/', at + 1)) if (!disk.has(path.slice(0, at))) disk.set(path.slice(0, at), node('folder', '', '755', 'root'))

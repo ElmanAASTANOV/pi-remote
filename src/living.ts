@@ -1,7 +1,6 @@
 /**
- * The living side of the wallpaper Volcano, which shows what the device does right now: reads it, and moves the drawing in
- * ui/Volcano.tsx. The volcano is the processor and its heat, the lake is memory, the river and the dam are the disk, and
- * the wind is the network.
+ * The living side of the wallpapers that show what the device does right now: reads it, and moves the drawings in
+ * ui/Volcano.tsx, ui/Harbour.tsx and ui/Station.tsx.
  */
 import { backend, newWatch, toSshError } from './backend'
 import { useMonitor } from './monitor'
@@ -11,22 +10,16 @@ import { useApp, type Win } from './store'
 
 /** How strong each part of the picture is, from 0 to 1. Each is a CSS variable of the drawing. */
 export interface Levels {
-  /** Smoke and sparks. */
   cpu: number
-  /** The glow, and a red sky. */
   heat: number
+  /** The processor is busy for long: lava, waves over the wall, or an alarm. */
   lava: number
-  /** The dam opens. */
   read: number
-  /** The river runs into the lake. */
   write: number
-  /** Wind close by. */
   down: number
-  /** Wind far away. */
   up: number
-  /** How full the lake is. */
   mem: number
-  /** The lake runs over the dam. */
+  /** Memory runs over. */
   swap: number
 }
 
@@ -115,33 +108,21 @@ function follow(device: string, onLevels: (to: Levels) => void): () => void {
 const FEW = 8
 const MANY = 24
 
-/** How fast an animation of the drawing runs, and when nobody sees it. By its name, then by the group it is in. */
-const PACE: Record<string, { rate: (l: Levels, wind: number, water: number) => number; hidden?: (l: Levels, wind: number, water: number) => boolean }> = {
-  'vo-rise': { rate: (l) => 0.55 + l.cpu * 1.4 },
-  'vo-spark': { rate: (l) => 0.7 + l.cpu * 0.6, hidden: (l) => l.cpu < 0.55 },
-  'vo-drift': { rate: (l) => 0.35 + l.up ** 2 * 7 },
-  'vo-flow': { rate: (_, __, water) => 0.4 + water * 3.4, hidden: (_, __, water) => water < 0.02 },
-  'vo-bubble': { rate: () => 1, hidden: (_, __, water) => water < 0.07 },
-  'vo-shine': { rate: () => 1 },
-  'vo-sway': { rate: (_, wind) => 0.5 + wind ** 2 * 2.4 },
-  'vo-gust': { rate: (_, wind) => 0.5 + wind ** 2 * 1.3, hidden: (_, wind) => wind < 0.12 },
-  'vo-come': { rate: (_, wind) => 0.4 + wind ** 2 * 1.1, hidden: (_, wind) => wind < 0.12 },
-  'vo-leave': { rate: (_, wind) => 0.4 + wind ** 2 * 1.1, hidden: (_, wind) => wind < 0.12 },
-  'vo-turn': { rate: () => 1, hidden: (_, wind) => wind < 0.12 },
-}
-const WIND: [string, (l: Levels) => number][] = [['.vo-near', (l) => l.down], ['.vo-away', (l) => l.up]]
-const WATER: [string, (l: Levels) => number][] = [['.vo-in', (l) => l.write], ['.vo-out', (l) => l.read], ['.vo-over', (l) => l.swap]]
+/**
+ * How fast each animation of a drawing runs, by its name, and when nobody sees it. `of` is the level of the group it is in,
+ * which the drawing names with `data-of`.
+ */
+export type Paces = Record<string, { rate: (l: Levels, of: number) => number; hidden?: (l: Levels, of: number) => boolean }>
 
 /** Moves the drawing towards `to`. The CSS animations stand still by themselves, and this sets the time of each. */
-function mover(svg: SVGSVGElement) {
+function mover(svg: SVGSVGElement, paces: Paces) {
   const now = { ...CALM }
   let to = CALM
   const show = () => (Object.keys(now) as (keyof Levels)[]).forEach((k) => svg.style.setProperty(`--${k}`, now[k].toFixed(3)))
   const all = svg.getAnimations({ subtree: true }).flatMap((a) => {
-    const at = (a.effect as KeyframeEffect).target!
-    const pace = PACE[(a as CSSAnimation).animationName]
-    const level = (of: typeof WIND) => of.find(([group]) => at.closest(group))?.[1] ?? (() => 0)
-    return pace ? [{ a, pace, wind: level(WIND), water: level(WATER), time: 0 }] : []
+    const pace = paces[(a as CSSAnimation).animationName]
+    const of = ((a.effect as KeyframeEffect).target!.closest('[data-of]') as SVGElement | null)?.dataset.of as keyof Levels | undefined
+    return pace ? [{ a, pace, of, time: 0 }] : []
   })
   let timer: ReturnType<typeof setTimeout> | undefined
   let last = 0
@@ -155,16 +136,16 @@ function mover(svg: SVGSVGElement) {
     last = performance.now()
     const soon = 1 - Math.exp(-passed / 800)
     for (const k of Object.keys(now) as (keyof Levels)[]) {
-      // Lava takes 8 seconds to run down, and 25 to cool.
+      // Lava takes 8 seconds to run down, and 25 to cool. So do waves and the alarm.
       const change = k === 'lava' ? Math.max(-passed / 25_000, Math.min(passed / 8000, to.lava - now.lava)) : (to[k] - now[k]) * soon
       if (Math.abs(to[k] - now[k]) < 0.0005) continue
       now[k] += change
       svg.style.setProperty(`--${k}`, now[k].toFixed(3))
     }
     for (const one of all) {
-      const [wind, water] = [one.wind(now), one.water(now)]
-      if (one.pace.hidden?.(now, wind, water)) continue
-      one.a.currentTime = one.time += passed * one.pace.rate(now, wind, water)
+      const of = one.of ? now[one.of] : 0
+      if (one.pace.hidden?.(now, of)) continue
+      one.a.currentTime = one.time += passed * one.pace.rate(now, of)
     }
   }
   show()
@@ -184,8 +165,8 @@ function mover(svg: SVGSVGElement) {
 }
 
 /** Lets the drawing follow the device, until the function it gives back is called. */
-export function bringToLife(svg: SVGSVGElement): () => void {
-  const moves = mover(svg)
+export function bringToLife(svg: SVGSVGElement, paces: Paces): () => void {
+  const moves = mover(svg, paces)
   const calm = matchMedia('(prefers-reduced-motion: reduce)')
   let following: string | null = null
   let stop: (() => void) | null = null
@@ -196,7 +177,7 @@ export function bringToLife(svg: SVGSVGElement): () => void {
     const monitor = useMonitor.getState()
     const here = app.info && app.live && !app.away ? (app.device?.id ?? null) : null
     const seen = !document.hidden && !isResting() && !covers(app.windows)
-    svg.classList.toggle('vo-gone', !here)
+    svg.classList.toggle('gone', !here)
     if (device !== here) aim(CALM)
     device = here
     moves.run(!!here && seen && !calm.matches)

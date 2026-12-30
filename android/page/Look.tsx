@@ -3,7 +3,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import { toSshError } from '../../src/backend'
 import { BUILT_IN, chooseWallpaper, useOwnPicture, useWallpaper } from '../../src/wallpaper'
 import { Icon } from '../../src/ui/icons'
-import { Picture } from '../../src/ui/Wallpaper'
+import { Picture } from '../../src/ui/Picture'
 import { Badge, Bar, buzz, Group, Scroll, Spinner, SwitchRow } from './parts'
 import { checksOwner, setChecksOwner } from './phone'
 

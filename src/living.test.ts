@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 
 for (const name of ['localStorage', 'sessionStorage']) Object.assign(globalThis, { [name]: { getItem: () => null, setItem: () => {} } })
-const { covers, levelsOf } = await import('./volcano')
+const { covers, levelsOf } = await import('./living')
 const { observe } = await import('./probe/monitor')
 
 /** What pulse.sh says. Counters of the processor, sectors, bytes and KB. */

@@ -1,11 +1,10 @@
-/* The wallpaper Volcano. volcano.ts sets how strong each part is, from 0 to 1, and moves the animations, which stand still by themselves. */
+/* The wallpaper Volcano. living.ts sets how strong each part is, from 0 to 1, and moves the animations, which stand still by themselves. */
 .volcano {
   --cpu: .3; --heat: .55; --lava: .75; --read: .8; --write: .7; --down: .35; --up: 0; --mem: .6; --swap: 0; /* for the small picture */
   --s1: #7fb0bd; --s2: #e6d3b4; --s3: #f2b48a; --sun: #fdf1d6; --h1: #a3ac8a; --h2: #7d9a7c; --h3: #548069; --h4: #1f4f49; --trees: #3f6b57;
   --farthest: #d9b9a0; --far: #c2a08f; --cone: #8b6c70; --shade: #735a64; --sunny: #a98380; --sand: #dfc79b; --bed: #c9b184;
   --water1: #8cc6cb; --water2: #358ea3; --foam: #fff; --stone: #c9c2b4; --stone-dark: #a59d90; --stone-light: #e3ddd0; --rib: #3c4a50;
   --floor: #36625a; --rock: #4d5f5b; --rock2: #6d7f78; --lit: #4a5a60; --smoke: #6d666b; --cloud: #fff7ea; --leaf: #b8602c;
-  transition: filter 1.5s;
 }
 @media (prefers-color-scheme: dark) {
   .volcano {
@@ -15,9 +14,6 @@
     --floor: #122a27; --rock: #19252a; --rock2: #26353a; --lit: #ffd27a; --smoke: #8d8794; --cloud: #55607a; --leaf: #b98a4a;
   }
 }
-/* no device, so nothing to show */
-.volcano.vo-gone { filter: saturate(.55); }
-.volcano * { animation-play-state: paused !important; }
 
 /* the volcano: processor and heat */
 .vo-farthest { fill: var(--farthest); } .vo-far { fill: var(--far); } .vo-cone { fill: var(--cone); } .vo-shade { fill: var(--shade); } .vo-sunny { fill: var(--sunny); }

@@ -11,10 +11,16 @@ export const BUILT_IN = [
   { id: 'plain', name: 'Plain' },
 ] as const
 
-/** The one that shows what the device does, see volcano.ts. Not in the list above, which the phone app shares. */
-export const LIVING = 'volcano'
+/** Those that show what the device does, see living.ts. Not in the list above, which the phone app shares. */
+export const LIVING = [
+  { id: 'volcano', name: 'Volcano' },
+  { id: 'harbour', name: 'Harbour' },
+  { id: 'station', name: 'Space station' },
+] as const
 
-export type WallpaperId = (typeof BUILT_IN)[number]['id'] | typeof LIVING | 'own'
+export type LivingId = (typeof LIVING)[number]['id']
+export type WallpaperId = (typeof BUILT_IN)[number]['id'] | LivingId | 'own'
+export const isLiving = (id: string | null): id is LivingId => LIVING.some((w) => w.id === id)
 
 const KEY = 'wallpaper'
 const MAX_SIDE = 3200
@@ -34,7 +40,7 @@ export function chooseWallpaper(id: WallpaperId) {
 
 export async function loadWallpaper() {
   const id = localStorage.getItem(KEY)
-  const known = id === 'own' || id === LIVING || BUILT_IN.some((w) => w.id === id)
+  const known = id === 'own' || isLiving(id) || BUILT_IN.some((w) => w.id === id)
   if (known) useWallpaper.setState({ id: id as WallpaperId })
   await backend.loadWallpaper().then(showOwn, () => id === 'own' && useWallpaper.setState({ id: 'dusk' }))
 }

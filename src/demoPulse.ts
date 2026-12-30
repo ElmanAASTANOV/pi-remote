@@ -1,4 +1,4 @@
-/** Made-up readings for the wallpaper Volcano, in the words of src-tauri/src/tools/pulse.sh. */
+/** Made-up readings for the living wallpapers, in the words of src-tauri/src/tools/pulse.sh. */
 
 /** Percent, degrees and MB a second. */
 interface Mood { cpu: number; heat: number; memory: number; swap: number; read: number; write: number; down: number; up: number }

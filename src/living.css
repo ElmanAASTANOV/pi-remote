@@ -1,0 +1,5 @@
+/* What the wallpapers that show the device share. living.ts moves their animations, which stand still by themselves. */
+.living { transition: filter 1.5s; }
+.living * { animation-play-state: paused !important; }
+/* no device, so nothing to show */
+.living.gone { filter: saturate(.55); }

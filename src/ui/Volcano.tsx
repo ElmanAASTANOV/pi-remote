@@ -1,12 +1,21 @@
-import { memo, useLayoutEffect, useRef, type CSSProperties } from 'react'
-import { bringToLife } from '../volcano'
+/** The wallpaper Volcano. The volcano is the processor and its heat, the lake is memory, the river and the dam are the disk, and the wind is the network. */
+import { memo } from 'react'
+import type { Paces } from '../living'
+import { fixed, Living, many, own, some } from './Living'
 
-/** The same numbers each time, so the drawing never changes. */
-const some = (i: number, n = 1) => { const x = Math.sin(i * 127.1 + n * 311.7) * 43758.5453; return x - Math.floor(x) }
-const many = <T,>(n: number, make: (i: number) => T) => Array.from({ length: n }, (_, i) => make(i))
-/** CSS variables, and how far an animation is when it starts, in seconds. */
-const own = (values: Record<string, string | number>, ahead = 0) => ({ ...values, animationDelay: `${-ahead.toFixed(2)}s` }) as CSSProperties
-const fixed = (n: number) => n.toFixed(1)
+const PACES: Paces = {
+  'vo-rise': { rate: (l) => 0.55 + l.cpu * 1.4 },
+  'vo-spark': { rate: (l) => 0.7 + l.cpu * 0.6, hidden: (l) => l.cpu < 0.55 },
+  'vo-drift': { rate: (l) => 0.35 + l.up ** 2 * 7 },
+  'vo-flow': { rate: (_, water) => 0.4 + water * 3.4, hidden: (_, water) => water < 0.02 },
+  'vo-bubble': { rate: () => 1, hidden: (_, water) => water < 0.07 },
+  'vo-shine': { rate: () => 1 },
+  'vo-sway': { rate: (_, wind) => 0.5 + wind ** 2 * 2.4 },
+  'vo-gust': { rate: (_, wind) => 0.5 + wind ** 2 * 1.3, hidden: (_, wind) => wind < 0.12 },
+  'vo-come': { rate: (_, wind) => 0.4 + wind ** 2 * 1.1, hidden: (_, wind) => wind < 0.12 },
+  'vo-leave': { rate: (_, wind) => 0.4 + wind ** 2 * 1.1, hidden: (_, wind) => wind < 0.12 },
+  'vo-turn': { rate: () => 1, hidden: (_, wind) => wind < 0.12 },
+}
 
 type Tree = [x: number, y: number, size: number, tall: 0 | 1]
 const FAR: Tree[] = [[1062, 642, .26, 1], [1090, 640, .3, 1], [1150, 630, .32, 0], [1190, 618, .34, 1], [1215, 610, .3, 1], [1300, 596, .34, 1], [1345, 592, .3, 0], [1390, 590, .36, 1], [1500, 580, .36, 1], [1535, 578, .3, 1]]
@@ -84,7 +93,7 @@ function Dam({ id }: { id: (name: string) => string }) {
   return (
     <g>
       <path className="vo-floor" d="M330 846H730V1000H200z" />
-      <g className="vo-out"><River of={BELOW} water={water} /></g>
+      <g className="vo-out" data-of="read"><River of={BELOW} water={water} /></g>
       <path fill={`url(#${id('wall')})`} d={WALL} />
       <path className="vo-joints" d={`${[368, 400, 430, 630, 660, 692].map((x) => fall(x)).join('')}M352 868Q530 846 708 868M388 898Q530 880 672 898M424 920Q530 906 636 920`} />
       <path className="vo-dark" d="M456 850H604L586 933Q530 926 474 933z" />
@@ -97,7 +106,7 @@ function Dam({ id }: { id: (name: string) => string }) {
               <path fill={water} d={`M${x - 20} 830h40v36h-40z`} />
               <g className="vo-gate"><path d={`M${x - 20} 830h40v36h-40z`} /><path className="vo-ribs" d={`M${x - 20} 846h40v2h-40zM${x - 20} 854h40v2h-40zM${x - 1} 836h2v28h-2z`} /></g>
             </g>
-            <g className="vo-jet vo-out">
+            <g className="vo-jet vo-out" data-of="read">
               <path fill={water} d={`M${x - 20} 864h40L${low + 18} 936h-36z`} />
               <path className="vo-flow" strokeWidth="3.5" strokeDasharray="24 16" d={`M${x - 12} 866L${low - 11} 934M${x} 866L${low} 934M${x + 12} 866L${low + 11} 934`} />
             </g>
@@ -106,7 +115,7 @@ function Dam({ id }: { id: (name: string) => string }) {
       })}
       <path className="vo-edge" d="M457 842V866L474 934M603 842V866L586 934" />
       <path className="vo-light" d="M501 836h10v34l-5 9-5-9zM549 836h10v34l-5 9-5-9z" />
-      <g className="vo-over">
+      <g className="vo-over" data-of="swap">
         <path fill={water} d={WALL} />
         <path className="vo-flow" strokeWidth="2.5" strokeDasharray="64 16" d={[352, 378, 405, 432, 460, 488, 516, 544, 572, 600, 628, 655, 682, 708].map((x, i) => fall(x, 848 + (i % 3) * 3, i < 2 || i > 11 ? 884 : 932)).join('')} />
       </g>
@@ -119,14 +128,14 @@ function Dam({ id }: { id: (name: string) => string }) {
       })}
       <path className="vo-stone" d="M380 794H412V836H380z" /><path className="vo-dark" d="M402 794H412V836H402z" /><path className="vo-light" d="M375 788H417V796H375z" />
       <path className="vo-lit" d="M385 803h5v9h-5zM394 803h5v9h-5zM385 819h5v9h-5zM394 819h5v9h-5z" />
-      <g className="vo-spray vo-out">{many(18, (i) => <ellipse key={i} cx={fixed(468 + i * 7.4)} cy={fixed(934 + some(i) * 13)} rx={fixed(9 + some(i, 2) * 10)} ry={fixed(5 + some(i, 3) * 5)} style={own({}, some(i, 4))} />)}</g>
+      <g className="vo-spray vo-out" data-of="read">{many(18, (i) => <ellipse key={i} cx={fixed(468 + i * 7.4)} cy={fixed(934 + some(i) * 13)} rx={fixed(9 + some(i, 2) * 10)} ry={fixed(5 + some(i, 3) * 5)} style={own({}, some(i, 4))} />)}</g>
       <path className="vo-rock" d="M312 840L346 836 364 878 408 906 458 938 436 962 372 1000H200L262 900zM748 840L714 836 696 878 652 906 602 938 622 960 668 1000H860L800 900z" />
       <path className="vo-rock2" d="M346 836L364 878 408 906 372 928 326 880zM408 906L458 938 436 962 398 946zM714 836L696 878 706 912 742 872zM652 906L602 938 622 960 660 940z" />
     </g>
   )
 }
 
-/** The drawing. How strong each part is comes from CSS variables, see volcano.ts and volcano.css. */
+/** The drawing. How strong each part is comes from CSS variables, see living.ts and volcano.css. */
 const Drawing = memo(function Drawing({ small }: { small: boolean }) {
   const id = (name: string) => `vo-${name}${small ? '-small' : ''}`
   const paint = (name: string) => `url(#${id(name)})`
@@ -162,28 +171,28 @@ const Drawing = memo(function Drawing({ small }: { small: boolean }) {
     ))}</g>
     <g className="vo-sparks">{many(26, (i) => <circle key={i} cx="640" cy="342" r={fixed(2.5 + some(i) * 3.5)} style={own({ '--dx': Math.round(some(i, 2) * 330 - 165), '--high': Math.round(60 + some(i, 3) * 165) }, some(i, 4) * 1.9)} />)}</g>
     <path className="h1" d="M790 762C850 706 940 652 1010 646S1130 640 1230 602 1450 588 1600 570V800H820z" />
-    <g className="vo-away"><Trees list={FAR} fill="var(--h2)" /></g>
+    <g className="vo-away" data-of="up"><Trees list={FAR} fill="var(--h2)" /></g>
     <path className="h2" d="M0 730c200-60 380 0 600-14S840 748 960 746s240-40 360-62 180-10 280-30v346H0z" />
-    <g className="vo-away"><Trees list={BACK} fill="var(--h3)" /></g>
+    <g className="vo-away" data-of="up"><Trees list={BACK} fill="var(--h3)" /></g>
     <path className="h3" d="M0 810c220-46 420-6 640-24s360-24 560-4 260-6 400-20v240H0z" />
     <g className="vo-flood">{([[240, 812, 120, 12], [1500, 806, 110, 13], [1200, 784, 90, 7], [560, 792, 100, 7]] as const).map(([x, y, rx, ry]) => <ellipse key={x} cx={x} cy={y} rx={rx} ry={ry} />)}</g>
     <path className="vo-sand" d={LAKE} />
-    <g className="vo-in" clipPath={paint('ground')}><River of={DOWN} water={paint('water')} /></g>
+    <g className="vo-in" data-of="write" clipPath={paint('ground')}><River of={DOWN} water={paint('water')} /></g>
     <g className="vo-lake">
       <path fill={paint('water')} d={LAKE} />
       <g transform="translate(250 -36)"><path className="vo-mirror" d="M590 846h110M612 864h130M560 882h96M690 884h40M600 902h88M634 922h60M584 924h20" /></g>
       <path className="vo-shine" d="M760 838h110M980 832h150M1130 890h170M860 905h140" />
     </g>
-    <g className="vo-rapids vo-in">{many(12, (i) => {
+    <g className="vo-rapids vo-in" data-of="write">{many(12, (i) => {
       const at = 12 + Math.round(i * 2.7)
       const [x, y] = DOWN.at(at, some(i) * 1.5 - .75)
       return <ellipse key={i} cx={x} cy={y} rx={fixed(4 + at * .22)} ry={fixed(2 + at * .07)} style={own({}, some(i, 3))} />
     })}</g>
     <Trees list={MIDDLE} fill="var(--trees)" />
-    <g className="vo-away"><g className="vo-leaves">{many(12, (i) => <Leaf key={i} i={i + 40} x={640 + some(i + 40, 11) * 640} y={690 + some(i + 40, 12) * 70} />)}</g><Gusts list={FAR_GUSTS} /></g>
+    <g className="vo-away" data-of="up"><g className="vo-leaves">{many(12, (i) => <Leaf key={i} i={i + 40} x={640 + some(i + 40, 11) * 640} y={690 + some(i + 40, 12) * 70} />)}</g><Gusts list={FAR_GUSTS} /></g>
     <Dam id={id} />
     <path className="h4" d="M0 842C140 826 240 824 328 838C330 880 300 940 210 1000H0zM732 838C800 850 860 902 970 920S1300 925 1600 856V1000H850C780 950 735 890 732 838z" />
-    <g className="vo-near">
+    <g className="vo-near" data-of="down">
       <Trees list={FRONT} fill="var(--h4)" />
       {GRASS.map(([x, y], i) => <g key={x} transform={`translate(${x} ${y + 6}) scale(${(.8 + some(i, 6) * .5).toFixed(2)})`}><path className="vo-tree h4" style={own({}, some(i, 8) * 3)} d="M-16 0C-20-20-26-32-32-42-18-32-10-20-7-6-8-28-6-46 0-62 5-44 6-26 5-6 10-22 18-34 30-44 24-30 19-16 17 0z" /></g>)}
       <Gusts list={NEAR_GUSTS} />
@@ -192,9 +201,4 @@ const Drawing = memo(function Drawing({ small }: { small: boolean }) {
   </>
 })
 
-/** A wallpaper that shows what the device does. The small one is a picture for the settings and stands still. */
-export function Volcano({ small = false }: { small?: boolean }) {
-  const svg = useRef<SVGSVGElement>(null)
-  useLayoutEffect(() => (small ? undefined : bringToLife(svg.current!)), [small])
-  return <svg ref={svg} className={`${small ? 'thumb' : 'wallpaper'} volcano`} viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><Drawing small={small} /></svg>
-}
+export const Volcano = ({ small = false }: { small?: boolean }) => <Living name="volcano" paces={PACES} small={small}><Drawing small={small} /></Living>

@@ -306,7 +306,10 @@ The page is [`site/index.html`](site/index.html), with its styles in [`site/styl
 | Change the order of the Dock | Drag the apps. Apps stays at the left and the Trash at the right |
 | Choose when the Dock hides | Settings, Appearance, Dock: never, while a window fills the screen or half of it, or whenever you don't use it. Move the pointer to the bottom edge to bring it back |
 | Open a folder that belongs to somebody else | Click "Open as anna" (or root) in the window. "Back to pi" ends it |
-| See on the desktop what the device does | Settings, Appearance, Volcano. Smoke, sparks and a red sky: the processor works and gets hot. Lava: it has been busy for half a minute. The lake is memory, and runs over when memory is full. The river is what the disk writes, and the open dam what it reads. Wind close by is a download, wind far away an upload |
+| See on the desktop what the device does | Settings, Appearance: Volcano, Harbour or Space station. They ask the device for nothing more than the System Monitor does, and stand still when nobody can see them |
+| … with Volcano | Smoke, sparks and a red sky: the processor works and gets hot. Lava: it has been busy for half a minute. The lake is memory, and runs over when memory is full. The river is what the disk writes, and the open dam what it reads. Wind close by is a download, wind far away an upload |
+| … with Harbour | The lighthouse turns faster the more the processor works. Heat brings clouds, rain and lightning. Waves break over the wall: it has been busy for half a minute. The tide is memory, and floods the quay when memory is full. The orange crane is what the disk writes, the grey one what it reads. Ships that come in are a download, ships that leave an upload |
+| … with Space station | The engines are the processor, and the sun comes closer with its heat. Red lights turn: it has been busy for half a minute. The lit rooms are memory, and the big ring lights up when memory is full. The left arm is what the disk writes, the right one what it reads. Shuttles that land are a download, shuttles that start an upload |
 | Use a picture of yours as the wallpaper | Settings, Appearance, "Add your picture…" |
 | Get a new version of the app | The app looks for one when it starts, and asks. To let it update by itself, turn that on in the message or in Settings, App updates |
 | Change the wallpaper or the text size, choose light or dark | Settings, Appearance. A right-click on the desktop also opens it |
@@ -636,7 +639,7 @@ Their WireGuard, Tailscale and ZeroTier are made up as well. A WireGuard file wh
 - `src-tauri/src/users.rs`: the accounts on the device
 - `src-tauri/src/bluetooth.rs`: finds, pairs and connects Bluetooth devices
 - `src/vpn.ts`, `src/vpnWords.ts`, `src/probe/vpn.ts` and `src/ui/settings/VpnPage.tsx`: the VPNs. The page of the phone is `android/page/Vpn.tsx`. `src/probe/vpnFile.ts` reads the files, and `src-tauri/src/tools/vpn*.sh` do the work on the device
-- `src/volcano.ts`, `src/ui/Volcano.tsx` and `src/volcano.css`: the wallpaper that shows what the device does. `src-tauri/src/tools/pulse.sh` reads the device for it
+- `src/living.ts`, `src/ui/Living.tsx` and `src/living.css`: what the wallpapers that show the device share. It reads the device with `src-tauri/src/tools/pulse.sh` and moves the drawings, `src/ui/Volcano.tsx`, `src/ui/Harbour.tsx` and `src/ui/Station.tsx`, each with its own `.css`
 - `src-tauri/src/speed.rs`: tries, tests and keeps a new processor speed
 - `src-tauri/src/clock.rs`: the date, time and time zone of the device
 - `src-tauri/src/power.rs`: restarts the device or turns it off, and tells when it is back
