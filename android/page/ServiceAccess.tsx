@@ -49,7 +49,7 @@ export function Access({ service: s, on, give }: { service: Service; on: boolean
         )}
       </Group>
       {f && !f.on ? (
-        <div className="strip"><Icon name="shield" size={22} /><p>The firewall is off, so everybody who gets as far as the Pi can use its ports.</p><button className="soft" onClick={askToStart}>Turn it on</button></div>
+        <div className="strip"><Icon name="shield" size={22} /><p>The firewall is off, so everybody who gets as far as the device can use its ports.</p><button className="soft" onClick={askToStart}>Turn it on</button></div>
       ) : f && app ? <div className="access"><AppWays app={app} places={placesOf(f)} /></div>
         : f && <Row lead={<Badge icon="shield" tint="berry" />} title="Firewall" note="It does not know this app yet" end={<Next />} onClick={() => open({ is: 'firewall' })} />}
     </>

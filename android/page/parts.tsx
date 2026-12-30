@@ -341,7 +341,7 @@ export function Trial({ until, text }: { until: number | null; text: string }) {
   return (
     <div className="trial" role="status">
       <span><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" /><circle key={until} className="run" cx="18" cy="18" r="15" /></svg><b>{Math.max(0, Math.ceil((until - now) / 1000))}</b></span>
-      <p><b>{text}</b><small>If not, the Pi takes the change back by itself.</small></p>
+      <p><b>{text}</b><small>If not, the device takes the change back by itself.</small></p>
     </div>
   )
 }

@@ -49,7 +49,7 @@ export function Scheduled() {
       <div className="sm-page mg-jobs" ref={page} onScroll={(e) => (scrolled.current = e.currentTarget.scrollTop)}>
         <div className="mg-stay">
           <Trouble />
-          <Hero tone="indigo" icon="clock" title={first ? <>Next job in <b className="mg-count">{span(Math.max(0, first.next! - now))}</b></> : 'Let the Pi do it for you'}
+          <Hero tone="indigo" icon="clock" title={first ? <>Next job in <b className="mg-count">{span(Math.max(0, first.next! - now))}</b></> : 'Let the device do it for you'}
             about={first ? `${first.title}, at ${deviceTime(first.next!, info.clock, { hour: '2-digit', minute: '2-digit' })}` : 'A job runs by itself at the time you choose.'}
             below={<Day mine={mine} cron={cron} now={now} />}>
             <button className="sm-go mg-light" onClick={() => setForm({})}><Icon name="plus" size={15} /> New job</button>
@@ -63,7 +63,7 @@ export function Scheduled() {
             </div>
             {jobs.length === 0 ? <Empty icon="clock" title="No jobs yet" text="Copy files at night, water the plants, restart a camera: write the command and choose a time."><button className="sm-go" onClick={() => setForm({})}>Make the first one</button></Empty>
               : <ul className="mg-list">{jobs.map((j) => j.row)}</ul>}
-            {!info.sawOtherUsers && <p className="hint">Jobs of other users don’t show here, because the Pi asks for a password to read them.</p>}
+            {!info.sawOtherUsers && <p className="hint">Jobs of other users don’t show here, because the device asks for a password to read them.</p>}
             {timers.length > 0 && <Timers timers={timers} now={now} />}
           </>
         )}
@@ -115,7 +115,7 @@ export function TaskCard({ task: t, now, edit }: { task: Task; now: number; edit
   return (
     <li className={`mg-card${t.on ? '' : ' paused'}${t.running ? ' running' : ''}`} onContextMenu={(e) => showMenu(e, menu)}>
       <header>
-        <button className="mg-name" onClick={edit}><b>{t.title}</b><small>{t.net ? 'Once the Pi is in the network' : 'As soon as the Pi starts'}, as {t.user}</small></button>
+        <button className="mg-name" onClick={edit}><b>{t.title}</b><small>{t.net ? 'Once the device is in the network' : 'As soon as the device starts'}, as {t.user}</small></button>
         <Switch on={t.on} label={`Turn ${t.title} ${t.on ? 'off' : 'on'}`} disabled={busy} onChange={(on) => void changeTask(t, on ? 'on' : 'off')} />
       </header>
       <div className="mg-result">

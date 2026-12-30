@@ -87,18 +87,18 @@ async function remember(port: number | null, forget: boolean) {
   await loadDevices()
 }
 
-const BACK = `If this ${COMPUTER} can no longer get in, the Pi takes the change back after 30 seconds.`
+const BACK = `If this ${COMPUTER} can no longer get in, the device takes the change back after 30 seconds.`
 
 export async function setPasswords(to: boolean) {
   if (!to && !get().mac?.works) return tell({ bad: true, text: `Set up a key for this ${COMPUTER} first. Without one, nobody could sign in any more.` })
   const keyless = [...(get().facts?.people ?? [])].filter(([name, p]) => name !== 'root' && p.known && !p.keys.length).map(([name]) => name)
   if (!(await guard(to
-    ? { title: 'Let people sign in with a password?', button: 'Allow passwords', points: ['Programs all over the internet try passwords on SSH day and night. A short one does not last long.', 'Everybody with an account on the Pi can then sign in with theirs.'] }
+    ? { title: 'Let people sign in with a password?', button: 'Allow passwords', points: ['Programs all over the internet try passwords on SSH day and night. A short one does not last long.', 'Everybody with an account on the device can then sign in with theirs.'] }
     : { title: 'Sign in with keys only?', button: 'Turn passwords off', points: ['A computer or phone without a key on the list below can no longer sign in.', ...(keyless.length ? [`${keyless.join(' and ')} ${keyless.length === 1 ? 'has' : 'have'} no key yet.`] : []), 'Pi Remote forgets the password it saved for signing in, and uses the key.', BACK] }))) return
   await change('passwords', true, async () => {
     await set1('ssh-set', ['passwords', to ? 'yes' : 'no'])
     if (!to) await remember(null, true)
-  }, to ? 'Passwords work again for signing in.' : 'Only keys open the Pi now.')
+  }, to ? 'Passwords work again for signing in.' : 'Only keys open the device now.')
 }
 
 export async function setRoot(to: RootWay) {
@@ -115,7 +115,7 @@ export async function setRoot(to: RootWay) {
 export async function setMarks(to: boolean) {
   if (!(await guard(to
     ? { title: 'Mark the packets of SSH again?', button: 'Mark them', points: ['On some Wi-Fi, phones and other programs then sign in and never hear back.', BACK] }
-    : { title: 'Make SSH work on every Wi-Fi?', button: 'Turn the marks off', points: ['The Pi marks what SSH sends as urgent or as background traffic, and some Wi-Fi loses the second kind. Without marks it all gets through.', 'On a busy network, what you type in a terminal no longer goes first.', BACK] }))) return
+    : { title: 'Make SSH work on every Wi-Fi?', button: 'Turn the marks off', points: ['The device marks what SSH sends as urgent or as background traffic, and some Wi-Fi loses the second kind. Without marks it all gets through.', 'On a busy network, what you type in a terminal no longer goes first.', BACK] }))) return
   await change('marks', true, () => set1('ssh-marks', ['marks', to ? 'on' : 'off']), to ? 'SSH marks its packets again.' : 'SSH now gets through on every Wi-Fi.')
 }
 
@@ -160,10 +160,10 @@ async function openInFirewall(port: number): Promise<string | null> {
 export async function turnOff(forGood: boolean) {
   const host = useApp.getState().info!.host
   if (!(await guard({
-    title: forGood ? 'Turn SSH off for good?' : 'Turn SSH off until the Pi restarts?', button: 'Turn SSH off', type: host,
+    title: forGood ? 'Turn SSH off for good?' : 'Turn SSH off until the device restarts?', button: 'Turn SSH off', type: host,
     points: [
       'Pi Remote and the Terminal go through SSH. When this connection ends, they can’t come back.',
-      forGood ? 'Even a restart does not bring it back. You need a screen and a keyboard on the Pi, or its memory card in another computer.' : 'To get back in, pull the plug of the Pi and put it in again.',
+      forGood ? 'Even a restart does not bring it back. You need a screen and a keyboard on the device, or its memory card in another computer.' : 'To get back in, pull the plug of the device and put it in again.',
       // On Windows each action opens a connection of its own, so none is left to go back over.
       SYSTEM === 'windows' ? 'From Windows, this page can’t turn it on again. A Terminal that is open now still can: sudo systemctl start ssh' : 'As long as you stay connected, you can turn it on again on this page.',
     ],
@@ -186,7 +186,7 @@ export const setUpMacKey = () => change('key', false, async () => {
   if (!key) throw { kind: 'other', message: `This ${COMPUTER} has no key` }
   if (!get().facts?.keys.some((k) => k.print === key.print)) await own('ssh-key', ['add'], `${key.line}\n`)
   await loadMacKeys()
-  if (!get().mac?.works) throw { kind: 'other', message: 'The key is on the Pi, but the Pi still does not take it. Its log under Service Manager, Logs says why.' }
+  if (!get().mac?.works) throw { kind: 'other', message: 'The key is on the device, but the device still does not take it. Its log under Service Manager, Logs says why.' }
 }, `This ${COMPUTER} now signs in with its key.`)
 
 export async function removeKey(key: SshKey, who: string | null) {

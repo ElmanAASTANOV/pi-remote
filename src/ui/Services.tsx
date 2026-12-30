@@ -100,7 +100,7 @@ const Stage = ({ title, text, children }: { title: string; text: string; childre
 )
 
 const GOOD_FOR: [IconName, string, string][] = [
-  ['heart', 'Keeps apps alive', 'Starts them with the Pi, and again when they fail.'],
+  ['heart', 'Keeps apps alive', 'Starts them with the device, and again when they fail.'],
   ['gauge', 'Shows what they use', 'CPU, memory, network and disk of each one, live.'],
   ['log', 'Keeps their logs', 'See what an app prints, the moment it does.'],
 ]
@@ -111,7 +111,7 @@ function Setup({ problem, busy }: { problem: string | null; busy: boolean }) {
     <div className={busy ? 'sm-stage setup busy' : 'sm-stage setup'}>
       <span className="sm-ember"><AppIcon app="services" /></span>
       <h2>Run your apps on {host}</h2>
-      <p>Service Manager needs Stoker, a small program that runs on your Pi. It is in the Store.</p>
+      <p>Service Manager needs Stoker, a small program that runs on your device. It is in the Store.</p>
       <ul>{GOOD_FOR.map(([icon, title, text]) => <li key={title}><Icon name={icon} size={20} /><b>{title}</b><small>{text}</small></li>)}</ul>
       {problem && <p className="problem" role="alert">{problem}</p>}
       <button className="sm-go" autoFocus disabled={busy} onClick={() => showInStore('stoker')}>{busy ? <><span className="spinner" /> Installing Stoker…</> : 'Get Stoker from the Store'}</button>
@@ -198,7 +198,7 @@ function Update({ to }: { to: string }) {
   return (
     <p className="sm-update">
       <span>Version {to} is available</span>
-      <button title="Sends it to the device and starts it. Services that run start again, one after the other." onClick={() => void installStoker()}>Update now</button>
+      <button onClick={() => showInStore('stoker')}>Show in the Store</button>
     </p>
   )
 }

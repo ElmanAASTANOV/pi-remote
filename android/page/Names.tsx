@@ -63,12 +63,12 @@ export function NamesPage() {
         <Hero title={!all.length ? 'No names yet' : lost ? `${all.length - lost} of ${all.length} names work` : `${all.length} ${all.length === 1 ? 'name works' : 'names work'} at home`} name={talk} found={talk ? found[talk] : undefined} model={model} />
         {pace}
         {problem && <p className="problem" role="alert">{problem}</p>}
-        {facts.avahi === 'off' && <div className="problem" role="alert"><b>Avahi is stopped</b><p>It tells the home network the name of this Pi, so {own} does not work now.</p><button className="soft" onClick={() => void startAvahi()}>Start it</button></div>}
-        {facts.avahi === 'missing' && <div className="problem"><b>This Pi has no Avahi</b><p>That program tells the home network its name. To add it, type this in the Terminal:</p><button className="soft" onClick={() => copy('sudo apt install avahi-daemon', 'Command copied')}><code>sudo apt install avahi-daemon</code></button></div>}
-        {clash && <div className="problem" role="alert"><b>Two devices are called {facts.own}{LOCAL}</b><p>So this Pi goes by {facts.called} for now. Give one of them another name.</p><button className="soft" onClick={() => setSheet('own')}>Change the name</button></div>}
+        {facts.avahi === 'off' && <div className="problem" role="alert"><b>Avahi is stopped</b><p>It tells the home network the name of this device, so {own} does not work now.</p><button className="soft" onClick={() => void startAvahi()}>Start it</button></div>}
+        {facts.avahi === 'missing' && <div className="problem"><b>This device has no Avahi</b><p>That program tells the home network its name. To add it, type this in the Terminal:</p><button className="soft" onClick={() => copy('sudo apt install avahi-daemon', 'Command copied')}><code>sudo apt install avahi-daemon</code></button></div>}
+        {clash && <div className="problem" role="alert"><b>Two devices are called {facts.own}{LOCAL}</b><p>So this device goes by {facts.called} for now. Give one of them another name.</p><button className="soft" onClick={() => setSheet('own')}>Change the name</button></div>}
 
-        {own !== '' && <Group title="This Pi" action={<TextButton onClick={() => setSheet('own')}>Rename</TextButton>}><div className="card list">
-          <Name name={own} note={facts.address ?? 'Its own name'} found={found[own]} to={answers(own) === false ? 'nothing listens' : 'the Pi'} run={act(own, 'The Pi itself', answers(own) === false ? null : `http://${own}`, [null, { label: 'Rename the Pi', icon: 'edit', run: () => setSheet('own') }])} />
+        {own !== '' && <Group title="This device" action={<TextButton onClick={() => setSheet('own')}>Rename</TextButton>}><div className="card list">
+          <Name name={own} note={facts.address ?? 'Its own name'} found={found[own]} to={answers(own) === false ? 'nothing listens' : 'the device'} run={act(own, 'The device itself', answers(own) === false ? null : `http://${own}`, [null, { label: 'Rename the device', icon: 'edit', run: () => setSheet('own') }])} />
         </div></Group>}
 
         {sites.length > 0 && <Group title="Apps and websites" action={<TextButton onClick={() => open({ is: 'web' })}>Open Web</TextButton>}>
@@ -81,12 +81,12 @@ export function NamesPage() {
           })}</div>
         </Group>}
 
-        <Group title="Names you added" note="They work while the Pi is on">{hand.length ? <div className="card list">{hand.map((h) => {
+        <Group title="Names you added" note="They work while the device is on">{hand.length ? <div className="card list">{hand.map((h) => {
           const adapter = adapters.find((a) => a.address === h.address)
           const mine = h.address === facts.address || !!adapter
           const kind = h.address === facts.router ? 'router' : kindOfDevice(h.name)
-          return <Name key={`${h.name} ${h.address}`} name={h.name} icon={mine ? 'board' : kind} note={h.address} found={found[h.name]} to={mine ? `this Pi${adapter ? `, ${adapter.title}` : ''}` : h.up === false ? 'is off' : 'another device'} run={act(h.name, h.address, mine && answers(h.name) === false ? null : `http://${h.name}`, [null, ...(isAddress(h.address) ? [{ label: 'Change', icon: 'edit' as const, run: () => setSheet(h) }] : []), { label: 'Delete', icon: 'trash', bad: true, run: () => drop(h) }])} />
-        })}</div> : <button type="button" className="card row name-first" disabled={facts.avahi === 'missing'} onClick={() => setSheet('new')}><Badge icon="printer" tint="berry" /><span className="row-text"><b>Add a name</b><small>For a printer, a camera or this Pi, so nobody types 192.168.1.8 again</small></span></button>}</Group>
+          return <Name key={`${h.name} ${h.address}`} name={h.name} icon={mine ? 'board' : kind} note={h.address} found={found[h.name]} to={mine ? `this device${adapter ? `, ${adapter.title}` : ''}` : h.up === false ? 'is off' : 'another device'} run={act(h.name, h.address, mine && answers(h.name) === false ? null : `http://${h.name}`, [null, ...(isAddress(h.address) ? [{ label: 'Change', icon: 'edit' as const, run: () => setSheet(h) }] : []), { label: 'Delete', icon: 'trash', bad: true, run: () => drop(h) }])} />
+        })}</div> : <button type="button" className="card row name-first" disabled={facts.avahi === 'missing'} onClick={() => setSheet('new')}><Badge icon="printer" tint="berry" /><span className="row-text"><b>Add a name</b><small>For a printer, a camera or this device, so nobody types 192.168.1.8 again</small></span></button>}</Group>
       </Scroll>
       {facts.avahi !== 'missing' && <button className="fab wide" onClick={() => setSheet('new')}><Icon name="plus" size={24} />New name</button>}
       {sheet === 'own' ? <OwnName facts={facts} onClose={() => setSheet(null)} /> : sheet && <HandSheet facts={facts} was={sheet === 'new' ? null : sheet} onClose={() => setSheet(null)} onDone={(name) => setAsked(name)} />}
@@ -141,12 +141,12 @@ function OwnName({ facts, onClose }: { facts: NameFacts; onClose: () => void }) 
   const wrong = name ? nameTrouble(name) ?? (listed ? `You gave ${name} to something else already.` : null) : null
   const free = useFree(name, same || !!wrong)
   return (
-    <FormSheet title="What should this Pi be called?" button="Change it" off={same || !name || !!wrong || free.is === 'taken' || free.is === 'asking'} onClose={onClose} run={async () => ((await renameDevice(name)) ? null : false)}>
-      <Field label="Name of the Pi" value={typed} onChange={setTyped} focus end={end} />
+    <FormSheet title="What should this device be called?" button="Change it" off={same || !name || !!wrong || free.is === 'taken' || free.is === 'asking'} onClose={onClose} run={async () => ((await renameDevice(name)) ? null : false)}>
+      <Field label="Name of the device" value={typed} onChange={setTyped} focus end={end} />
       {!same && <Says free={free} name={name} wrong={wrong} />}
       <ul className="card list name-points">
         <li className="row"><Badge icon="link" tint="berry" /><span className="row-text full"><b>{facts.own}{LOCAL} stops working</b><small>Bookmarks and shared folders need the new name</small></span></li>
-        <li className="row"><Badge icon="putBack" tint="green" /><span className="row-text full"><b>Nothing can go wrong for good</b><small>If the Pi can’t be found under the new name, it takes the old one back</small></span></li>
+        <li className="row"><Badge icon="putBack" tint="green" /><span className="row-text full"><b>Nothing can go wrong for good</b><small>If the device can’t be found under the new name, it takes the old one back</small></span></li>
       </ul>
     </FormSheet>
   )
@@ -175,20 +175,20 @@ function HandSheet({ facts, was, onClose, onDone }: { facts: NameFacts; was: Han
     <FormSheet title={was ? 'Change the name' : 'New name'} button={was ? 'Save' : 'Add it'} off={!name || !!wrong || same || !isAddress(address) || free.is === 'taken' || free.is === 'asking'} onClose={onClose} run={async () => {
       const no = await setHandName(was?.name ?? null, name, address)
       if (no !== null) return no || false // without a password nothing happened
-      tell({ text: `${name} leads to ${isMine(address) ? 'this Pi' : address} now.` })
+      tell({ text: `${name} leads to ${isMine(address) ? 'this device' : address} now.` })
       onDone(name)
       return null
     }}>
       <Field label="Name" hint="printer" value={typed} onChange={setTyped} focus={!was} end={end} />
       <Says free={free} name={name} wrong={wrong} />
-      <div className="task-choice"><p>Leads to</p><Chips label="Leads to" value={mine ? 'pi' : 'other'} options={[{ value: 'pi', name: 'This Pi', icon: 'board' }, { value: 'other', name: 'Another device', icon: 'network' }]} onChange={(v) => { buzz(6); setMine(v === 'pi'); setAddress(v === 'pi' ? (was && isMine(was.address) ? was.address : here) : was && !isMine(was.address) ? was.address : '') }} /></div>
+      <div className="task-choice"><p>Leads to</p><Chips label="Leads to" value={mine ? 'pi' : 'other'} options={[{ value: 'pi', name: 'This device', icon: 'board' }, { value: 'other', name: 'Another device', icon: 'network' }]} onChange={(v) => { buzz(6); setMine(v === 'pi'); setAddress(v === 'pi' ? (was && isMine(was.address) ? was.address : here) : was && !isMine(was.address) ? was.address : '') }} /></div>
       {!mine && <Field label="Address" kind="decimal" hint="192.168.1.8" value={address} onChange={(t) => setAddress(t.trim())} />}
       {(!mine || own.length > 1) && <div className="card list name-near" role="radiogroup" aria-label="Where it leads">
         {rows.map((x) => <button key={x.address} type="button" className="row" role="radio" aria-checked={x.address === address} onClick={() => { buzz(6); setAddress(x.address) }}><Icon name={x.icon} size={22} /><span className="row-text"><b>{x.title}</b><small>{x.address}</small></span><i className="radio" /></button>)}
         {!mine && near === null && <Spinner text="Looking for devices…" />}
         {!mine && near !== null && !others.length && <p className="footnote">Nobody was found. Type the address.</p>}
       </div>}
-      {facts.more === false && <p className="hint">The first name takes longer: the Pi installs avahi-utils, a small program (320 KB) that gives names out.</p>}
+      {facts.more === false && <p className="hint">The first name takes longer: the device installs avahi-utils, a small program (320 KB) that gives names out.</p>}
     </FormSheet>
   )
 }

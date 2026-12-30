@@ -266,7 +266,7 @@ const last = (folder: string) => folder.slice(folder.lastIndexOf('/') + 1)
 export function leftBehind(f: FlueSettings, site: FlueSite, apps: Service[]): { name: string; text: string } | null {
   if (site.files) {
     const kept = f.site?.some((s) => s.host !== site.host && s.files === site.files)
-    return { name: last(site.files), text: kept ? `The website ${last(site.files)} keeps its other address.` : `The website ${last(site.files)} goes offline, as it has no other address. Its files stay on the Pi, and you can put it online again at any time.` }
+    return { name: last(site.files), text: kept ? `The website ${last(site.files)} keeps its other address.` : `The website ${last(site.files)} goes offline, as it has no other address. Its files stay on the device, and you can put it online again at any time.` }
   }
   const to = site.route?.find((r) => r.path === '/')?.to ?? []
   const app = apps.find((s) => copyPorts(s).some((p) => to.includes(addressOf(p))))
@@ -327,7 +327,7 @@ export function askToDisconnect(site: FlueSite) {
 
 export const askToDropSite = (site: FlueSite, done?: () => void) => ask({
   title: `Take ${nameOf(site.host)} away?`,
-  text: opensNothing(site) ? 'Nothing is connected to it. You can make it again at any time.' : site.files ? 'Nobody sees the website there any more. Its files stay on the Pi, and you can put it online again at any time.' : 'Nobody reaches the app there any more. The app itself keeps running.',
+  text: opensNothing(site) ? 'Nothing is connected to it. You can make it again at any time.' : site.files ? 'Nobody sees the website there any more. Its files stay on the device, and you can put it online again at any time.' : 'Nobody reaches the app there any more. The app itself keeps running.',
   answers: [{ label: 'Cancel' }, { label: 'Take it away', run: () => void changeFlue((f) => dropSite(f, site.host)).then((gone) => gone && done?.()) }],
 })
 
@@ -373,7 +373,7 @@ export const adopt = (path: string, copy: boolean) => onDevice(admin(), (on) => 
 export async function folderTrouble(path: string): Promise<string | null> {
   if (!path.startsWith('/')) return 'Fill in the whole path of the folder, such as /srv/flue/my-site.'
   const is = await lookOnPi(path)
-  if (is === 'missing') return `There is no folder ${path} on the Pi.`
+  if (is === 'missing') return `There is no folder ${path} on the device.`
   if (is === 'bare') return `There is no index.html in ${path}. That is the page visitors see first.`
   return is === 'closed' ? `Flue may not look into ${path}. Choose the files on this ${COMPUTER} instead, or let everybody read that folder.` : null
 }
@@ -464,7 +464,7 @@ async function makeRoom({ title, says, app, unit }: Holder, port: number, then: 
     button: 'Stop it',
     points: [
       `Nobody reaches ${title} until you start it again.`,
-      app ? 'It also no longer starts with the Pi. Its files and settings stay.' : unit ? 'It also no longer starts with the Pi. You can change both under System services.' : 'It gets time to save its work. Whoever started it has to start it again.',
+      app ? 'It also no longer starts with the device. Its files and settings stay.' : unit ? 'It also no longer starts with the device. You can change both under System services.' : 'It gets time to save its work. Whoever started it has to start it again.',
       app ? `To use it together with Flue, let it listen on another port than ${port}. Then give it an address.` : `Flue then takes port ${port}.`,
     ],
   }))) return

@@ -65,7 +65,7 @@ export function BackupPage() {
                 <Steps plan={plan} id="weeks" name="Weeks to keep" note="Then one for each week" least={0} most={52} />
               </div>
             </Group>
-            <p className="footnote">Backups lie in the app's own part of this phone, where no other app can read them. They hold passwords and keys of your Pi. If you remove the app, they go too.</p>
+            <p className="footnote">Backups lie in the app's own part of this phone, where no other app can read them. They hold passwords and keys of your device. If you remove the app, they go too.</p>
           </>
         )}
       </Scroll>

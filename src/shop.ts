@@ -91,6 +91,8 @@ export const versionThere = (id: string, there: There = useThere.getState()) => 
 /** What an app needs and the device does not have, and all apps that need this one. */
 export const missingFor = (app: StoreApp, there: There = useThere.getState()) => app.needs.filter((n) => !versionThere(n, there))
 export const neededBy = (id: string) => get().list?.filter((a) => a.needs.includes(id)) ?? []
+/** What an update means for the user, if there is one. */
+export const heedOf = (app: StoreApp, there: There) => (!updateOf(app.id, there) ? null : app.id === 'stoker' ? 'Your services start again, one after the other. Their settings and files stay.' : app.id === 'flue' ? 'Your addresses keep working. Settings and certificates stay.' : 'What you made with it stays.')
 /** What the page of an app says about those it needs and those that need it. */
 export function tiesOf(app: StoreApp, list: StoreApp[], there: There) {
   const has = (a: StoreApp) => versionThere(a.id, there) !== null

@@ -269,8 +269,8 @@ impl Ssh {
         let Err(says) = self.keep_if_reached(reach, options, SETTLE, trial) else { return Ok(()) };
         // The old connection may still stand. Then there is no need to wait for the device to do it by itself.
         Err(SshError::new(ErrorKind::Unreachable, match self.script(device, SETTLE, &["undo", trial], b"").map(|o| o.status.code()) {
-            Ok(Some(0 | 45)) => format!("This {COMPUTER} could no longer reach the Pi, so the Pi took the change back. {says}").trim().to_string(),
-            _ => format!("This {COMPUTER} could no longer reach the Pi. The Pi takes the change back by itself within a minute."),
+            Ok(Some(0 | 45)) => format!("This {COMPUTER} could no longer reach the device, so the device took the change back. {says}").trim().to_string(),
+            _ => format!("This {COMPUTER} could no longer reach the device. The device takes the change back by itself within a minute."),
         }))
     }
 

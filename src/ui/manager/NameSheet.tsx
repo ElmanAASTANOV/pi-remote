@@ -60,15 +60,15 @@ function OwnName({ facts }: { facts: NameFacts }) {
     if (await renameDevice(name)) closeNameSheet()
   }
   return (
-    <Sheet label="Change the name of the Pi" busy={busy} save={() => void save()}
+    <Sheet label="Change the name of the device" busy={busy} save={() => void save()}
       head={<><Card icon="tag" title={`${facts.own}${LOCAL}`} note="now" /><Line much={same || !name ? 0 : 2} /><Card icon="tag" title={same || !name ? 'The new name' : name} note={same || !name ? 'type it below' : 'from then on'} none={same || !name} /></>}
       foot={<><button type="button" className="pill" disabled={busy} onClick={closeNameSheet}>Cancel</button><button className="sm-go nm-go" disabled={busy || same || listed || !name || !!wrong || free.is === 'taken' || free.is === 'asking'}>{busy ? <><span className="spinner" /> Trying the name…</> : 'Change the name'}</button></>}>
-      <h3>What should this Pi be called?</h3>
-      <Field label="New name of the Pi" value={typed} bad={!!wrong} onType={(t) => setTyped(t)} />
+      <h3>What should this device be called?</h3>
+      <Field label="New name of the device" value={typed} bad={!!wrong} onType={(t) => setTyped(t)} />
       {wrong || listed ? <p className="fl-says bad" role="alert">{wrong ?? `You gave ${name} to something else already.`}</p> : same ? <p className="fl-says">Short and easy to type. You see it at home, in the Terminal and when you sign in.</p> : <FreeSign free={free} name={name} />}
       <ul className="nm-points">
         <li><Icon name="link" size={16} /><span><b>{facts.own}{LOCAL} stops working</b><small>Bookmarks and shared folders need the new name.</small></span></li>
-        <li><Icon name="putBack" size={16} /><span><b>Nothing can go wrong for good</b><small>If the Pi can’t be found under the new name, it takes the old one back.</small></span></li>
+        <li><Icon name="putBack" size={16} /><span><b>Nothing can go wrong for good</b><small>If the device can’t be found under the new name, it takes the old one back.</small></span></li>
       </ul>
     </Sheet>
   )
@@ -97,7 +97,7 @@ function DeviceName({ facts, was }: { facts: NameFacts; was: HandName | null }) 
   const others = (near ?? []).filter((n) => !own.some((o) => o.address === n.address))
     .map((n) => ({ address: n.address, icon: (n.address === router ? 'router' : kindOfDevice(n.name)) as IconName, title: n.name ? bareName(n.name) : n.address === router ? 'Router' : 'Unknown device' }))
   const fits = (x: { address: string; title: string }) => !search || x.address.includes(search) || x.title.toLowerCase().includes(search)
-  const lists = [{ title: 'This Pi', rows: own.filter(fits) }, { title: 'At home', rows: others.filter(fits) }]
+  const lists = [{ title: 'This device', rows: own.filter(fits) }, { title: 'At home', rows: others.filter(fits) }]
   const none = lists.every((l) => l.rows.length === 0)
   async function save() {
     if (busy || !ready || same) return
@@ -105,7 +105,7 @@ function DeviceName({ facts, was }: { facts: NameFacts; was: HandName | null }) 
     const answer = await setHandName(was?.name ?? null, name, address)
     if (answer === '') return // no password
     if (answer) return setProblem(answer)
-    tell({ text: `${name} leads to ${mine ? 'this Pi' : address} now.` })
+    tell({ text: `${name} leads to ${mine ? 'this device' : address} now.` })
     closeNameSheet()
   }
   return (
@@ -115,7 +115,7 @@ function DeviceName({ facts, was }: { facts: NameFacts; was: HandName | null }) 
       <div className="nm-pair">
         <Field label="Name" value={typed} bad={!!wrong || taken || free.is === 'taken'} onType={(t) => { setTyped(t); setProblem(null) }} />
         <Line much={ready ? 2 : 0} />
-        <label className="fl-type"><input inputMode="decimal" aria-label="Address it leads to" placeholder="This Pi" value={picked} onChange={(e) => { const t = e.target.value.trim(); setAddress(t); setSearch(t.toLowerCase()); setProblem(null) }} {...plain} /></label>
+        <label className="fl-type"><input inputMode="decimal" aria-label="Address it leads to" placeholder="This device" value={picked} onChange={(e) => { const t = e.target.value.trim(); setAddress(t); setSearch(t.toLowerCase()); setProblem(null) }} {...plain} /></label>
       </div>
       {problem ? <p className="fl-says bad" role="alert">{problem}</p> : wrong || taken ? <p className="fl-says bad" role="alert">{wrong ?? `${name} is there already.`}</p> : <FreeSign free={free} name={name} />}
       <div className="nm-list" role="radiogroup" aria-label="Where should it lead?">
@@ -128,7 +128,7 @@ function DeviceName({ facts, was }: { facts: NameFacts; was: HandName | null }) 
         ))}
         {none && near !== null && <p>{isAddress(address) ? <>Nobody was found at <b>{address}</b>. You can still use it.</> : 'Type the whole address, such as 192.168.1.8.'}</p>}
       </div>
-      {facts.more === false && <p className="fl-says">The first name takes longer: the Pi installs avahi-utils, a small program (320 KB) that gives names out.</p>}
+      {facts.more === false && <p className="fl-says">The first name takes longer: the device installs avahi-utils, a small program (320 KB) that gives names out.</p>}
     </Sheet>
   )
 }

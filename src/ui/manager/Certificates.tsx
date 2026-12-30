@@ -57,7 +57,7 @@ export function Certificates() {
         {trouble}
         <Hero tone={late ? 'red' : 'blue'} icon="lock"
           title={late ? `${late === 1 ? 'One certificate ends' : `${late} certificates end`} soon` : safe ? <><b className="mg-count">{safe}</b> {safe < all ? `of ${all} addresses use https` : safe === 1 ? 'address uses https' : 'addresses use https'}</> : ways ? 'Turn http into https' : 'https for your addresses'}
-          about="https, also called TLS, encrypts what goes between the browser and the Pi. Nobody on the way can read along."
+          about="https, also called TLS, encrypts what goes between the browser and the device. Nobody on the way can read along."
           below={ways && <Way host={host} on={safe > 0} />} />
 
         {knowsFlue() && <HomeLocks />}
@@ -102,11 +102,11 @@ function Files({ certificates, made, hidden, canRenew, now, open: first }: { cer
   const count = certificates.length + made.length
   return (
     <section className={open ? 'ht-files open' : 'ht-files'}>
-      <button className="ht-fold" aria-expanded={open} onClick={() => setWanted(!open)}><Icon name="chevron" size={14} /><b>All certificates</b><small>{count ? `${count} on this Pi, with the day each one ends` : 'None that you may see'}</small></button>
+      <button className="ht-fold" aria-expanded={open} onClick={() => setWanted(!open)}><Icon name="chevron" size={14} /><b>All certificates</b><small>{count ? `${count} on this device, with the day each one ends` : 'None that you may see'}</small></button>
       {open && (
         <>
           {count > 0 ? <ul className="ht-certs">{made.map((c) => <Made key={`${c.home}${c.name}`} cert={c} />)}{certificates.map((c) => <Cert key={c.path} cert={c} now={now} canRenew={canRenew} />)}</ul>
-            : !hidden && <Empty icon="lock" title="None here" text="When an address gets a lock, or a web server or certbot has a certificate on this Pi, you see here how long it lasts." />}
+            : !hidden && <Empty icon="lock" title="None here" text="When an address gets a lock, or a web server or certbot has a certificate on this device, you see here how long it lasts." />}
           {adding && <AddCertificate onClose={() => setAdding(false)} />}
           <footer>
             {hasFlue && !adding && <button className="pill" onClick={() => setAdding(true)}><Icon name="plus" size={13} /> Add your own</button>}
@@ -160,8 +160,8 @@ function Another({ ports, taken }: { ports: number[]; taken: number[] }) {
   const [text, setText] = useState('')
   const port = Number(text)
   const valid = Number.isInteger(port) && port > 0 && port < 65_536
-  const says = !text ? 'The port it uses on the Pi, such as 8123' : !valid ? 'A port is a number up to 65535' : taken.includes(port) ? 'It is on the list already' : !ports.includes(port) ? 'Nothing uses this port right now' : 'Something uses this port. Good'
-  if (!open) return <li><button className="ht-more" onClick={() => setOpen(true)}><Icon name="plus" size={15} /> Another program on the Pi</button></li>
+  const says = !text ? 'The port it uses on the device, such as 8123' : !valid ? 'A port is a number up to 65535' : taken.includes(port) ? 'It is on the list already' : !ports.includes(port) ? 'Nothing uses this port right now' : 'Something uses this port. Good'
+  if (!open) return <li><button className="ht-more" onClick={() => setOpen(true)}><Icon name="plus" size={15} /> Another program on the device</button></li>
   return (
     <li>
       <form className="ht-app ht-new" onSubmit={(e) => { e.preventDefault(); setOpen(false); setText(''); void setHttps(`Port ${port}`, port, true) }}>

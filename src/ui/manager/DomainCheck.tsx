@@ -39,7 +39,7 @@ export function DomainCheck({ f, name, safe, fit }: { f: FlueSettings; name: str
         {facts && !busy && <u key={`${stops} ${good}`} className={stops >= 0 ? 'stays' : ''} style={{ ['--part' as string]: ((stops >= 0 ? stops : gates.length) + 0.5) / (gates.length + 1) }} />}
       </div>
       <header>
-        <p role="status"><b>{says}</b><small>{problem ?? 'The Pi asks Cloudflare which address your home has on the internet.'}</small></p>
+        <p role="status"><b>{says}</b><small>{problem ?? 'The device asks Cloudflare which address your home has on the internet.'}</small></p>
         <button type="button" className="pill" disabled={!name || busy} onClick={() => void check()}><Icon name="refresh" size={13} /> {facts ? 'Check again' : 'Check now'}</button>
       </header>
       {facts && <ol>

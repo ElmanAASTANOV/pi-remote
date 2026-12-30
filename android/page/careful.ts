@@ -77,13 +77,13 @@ export async function askToTurnWifiOff() {
         : { icon: 'phone', title: `You lose ${host()}`, note: `${through ? `This phone comes in through ${through.name}, and that needs this Wi-Fi` : 'This phone reaches it over this Wi-Fi'}, and no cable is in` },
       { icon: 'network', title: 'All that uses the network stops', note: 'Its services, addresses and shared folders' },
     ],
-    helps: { title: 'It comes back by itself', note: 'The Pi turns Wi-Fi on again after 60 seconds if this phone can’t reach it' },
+    helps: { title: 'It comes back by itself', note: 'The device turns Wi-Fi on again after 60 seconds if this phone can’t reach it' },
   })) await wifi.turnOff()
 }
 
 export const askToTurnBluetoothOff = hard(askToTurnOff, () => {
   const used = useBluetooth.getState().bluetooth?.devices.filter((d) => d.connected) ?? []
-  return { icon: 'bluetooth', keep: 'Keep it on', costs: [{ icon: 'headphones', title: `${count(used.length, 'device')} ${used.length === 1 ? 'disconnects' : 'disconnect'}`, note: used.map((d) => d.name).join(', ') }, { icon: 'refresh', title: 'It stays off', note: 'Also after a restart of the Pi' }] }
+  return { icon: 'bluetooth', keep: 'Keep it on', costs: [{ icon: 'headphones', title: `${count(used.length, 'device')} ${used.length === 1 ? 'disconnects' : 'disconnect'}`, note: used.map((d) => d.name).join(', ') }, { icon: 'refresh', title: 'It stays off', note: 'Also after a restart of the device' }] }
 })
 
 export async function askToTurnFirewallOff() {
@@ -94,7 +94,7 @@ export async function askToTurnFirewallOff() {
   if (await sure({
     icon: 'shield', title: 'Turn off the firewall?', keep: 'Keep it on', button: 'Turn off',
     costs: [
-      { icon: 'network', title: doors.length ? `All ${doors.length} ports are open` : 'Every port is open', note: 'To everybody who gets as far as the Pi' },
+      { icon: 'network', title: doors.length ? `All ${doors.length} ports are open` : 'Every port is open', note: 'To everybody who gets as far as the device' },
       ...(closed.length ? [{ icon: 'lock' as const, title: `Also the ${closed.length === 1 ? 'one' : closed.length} you closed`, note: closed.map((d) => d.port).slice(0, 6).join(', ') }] : []),
     ],
     helps: { title: 'Your choices stay', note: 'They count again as soon as you turn it on' },
@@ -108,10 +108,10 @@ export async function switchVpn(v: Vpn, on: boolean) {
   if (await sure({
     icon: 'vpn', title: `Disconnect ${v.name}?`, keep: 'Keep it connected', button: 'Disconnect',
     costs: [
-      v.kind === 'tailscale' || v.kind === 'zerotier' ? { icon: 'phone', title: 'No way in from outside', note: `You reach ${host()} only at home then` } : { icon: 'network', title: v.all ? 'The internet sees your own address' : 'Its network is out of reach', note: v.all ? 'All that the Pi sends goes out without the VPN' : 'Until you connect it again' },
+      v.kind === 'tailscale' || v.kind === 'zerotier' ? { icon: 'phone', title: 'No way in from outside', note: `You reach ${host()} only at home then` } : { icon: 'network', title: v.all ? 'The internet sees your own address' : 'Its network is out of reach', note: v.all ? 'All that the device sends goes out without the VPN' : 'Until you connect it again' },
       ...(v.addresses[0] ? [{ icon: 'tag' as const, title: 'One address stops', note: v.addresses[0] }] : []),
     ],
-    helps: { title: 'It comes back by itself', note: 'If this phone can’t reach the Pi within a minute' },
+    helps: { title: 'It comes back by itself', note: 'If this phone can’t reach the device within a minute' },
   })) await vpn.disconnect(v)
 }
 export const askToRemoveVpn = hard(vpn.askToRemove, () => ({ icon: 'trash', keep: 'Keep it' }))
@@ -136,7 +136,7 @@ export async function askToStopService(s: Service) {
     icon: 'stop', title: `Stop ${titleOf(s)}?`, keep: 'Let it run', button: 'Stop it',
     costs: [
       s.ports.length ? { icon: 'network', title: 'Nobody reaches it any more', note: `At port ${s.ports.join(', ')}` } : { icon: 'program', title: 'It does nothing any more' },
-      { icon: 'power', title: 'It stays off', note: s.autostart ? 'Until you start it, or the Pi starts anew' : 'Until you start it' },
+      { icon: 'power', title: 'It stays off', note: s.autostart ? 'Until you start it, or the device starts anew' : 'Until you start it' },
     ],
   })) await change(s, 'stop')
 }

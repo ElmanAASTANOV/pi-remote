@@ -2,7 +2,7 @@
 import { useUpdateOf } from '../../src/shop'
 import { useEffect, type ReactNode } from 'react'
 import { useMonitor } from '../../src/monitor'
-import { gapsIn, leaveFlue, openFlue, updateFlue, useFlue } from '../../src/flue'
+import { gapsIn, leaveFlue, openFlue, useFlue } from '../../src/flue'
 import { setPorts } from '../../src/firewall'
 import { placesOf } from '../../src/probe/firewall'
 import { listed, paceText, type FlueSettings } from '../../src/probe/flue'
@@ -13,6 +13,7 @@ import { FlueSign } from '../../src/ui/FlueSign'
 import { Icon, type IconName } from '../../src/ui/icons'
 import { SiteTile } from '../../src/ui/manager/WebParts'
 import { useWall } from '../../src/ui/ServiceReach'
+import { open } from './nav'
 import { Badge, buzz } from './parts'
 
 export const FlueBadge = () => <span className="badge flue-badge"><FlueSign size={23} /></span>
@@ -40,7 +41,7 @@ export function UpdateStrip() {
   const newer = useUpdateOf('flue')
   if (!flue?.version || !newer) return null
   if (doing) return <p className="strip" role="status"><i className="spinner" /><span>{doing.step}…</span></p>
-  return <div className="strip"><p><b>Flue {newer.version} is here</b><small>This device has {flue.version}. Nobody notices the change.</small></p><button className="soft" onClick={() => void updateFlue()}>Update</button></div>
+  return <div className="strip"><p><b>Flue {newer.version} is here</b><small>This device has {flue.version}. Nobody notices the change.</small></p><button className="soft" onClick={() => open({ is: 'store-app', id: 'flue' }, 'store')}>Show</button></div>
 }
 
 /** What the firewall should do about Flue. With `only`, it looks just at those ports. */

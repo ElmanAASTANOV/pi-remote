@@ -29,7 +29,7 @@ export function DomainCheck({ f, name, safe, fit }: { f: FlueSettings; name: str
   const shown = chosen ?? (g.facts ? g.gates.find((x) => x.mark !== 'good')?.id : null)
   return (
     <section className="card way-in" aria-label="What a visitor needs to get in">
-      <header><p role="status"><b>{g.says}</b><small>{g.problem ?? 'The Pi asks Cloudflare which address your home has on the internet'}</small></p>
+      <header><p role="status"><b>{g.says}</b><small>{g.problem ?? 'The device asks Cloudflare which address your home has on the internet'}</small></p>
         <button type="button" className="soft" disabled={!name || g.busy} onClick={() => { buzz(6); void g.check() }}>{g.busy ? <i className="spinner" /> : <Icon name="refresh" size={18} />}{g.facts ? 'Again' : 'Check'}</button></header>
       <ol>{g.gates.map((x) => (
         <li key={x.id} className={`way-gate is-${g.facts ? x.mark : 'unknown'}`}>

@@ -85,7 +85,7 @@ function Trying({ until }: { until: number | null }) {
       {until && (
         <p>
           <span className="fw-clock"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" /><circle key={until} className="run" cx="18" cy="18" r="15" /></svg><b>{Math.max(0, Math.ceil((until - now) / 1000))}</b></span>
-          <span><b>Checking that this {COMPUTER} still gets in…</b><small>If not, the Pi takes the change back by itself.</small></span>
+          <span><b>Checking that this {COMPUTER} still gets in…</b><small>If not, the device takes the change back by itself.</small></span>
         </p>
       )}
     </div>
@@ -106,7 +106,7 @@ function Ways({ f, works, busy }: { f: SshFacts; works: boolean; busy: string | 
       <Way icon="key" tint="green" title="With a key" text={works ? `This ${COMPUTER} shows its key, and nobody has to type anything` : 'Safer than a password, and nobody has to type anything'}>
         {works ? <span className="state good"><i />Ready</span> : <button className="pill go" disabled={off} onClick={() => void setUpMacKey()}>{spin('key')}Set up for this {COMPUTER}</button>}
       </Way>
-      <Way icon="edit" tint="amber" title="With a password" text={f.passwords ? (works ? 'You have a key, so you can turn this off' : 'The only way in for now') : 'Off. Only keys open the Pi'}>
+      <Way icon="edit" tint="amber" title="With a password" text={f.passwords ? (works ? 'You have a key, so you can turn this off' : 'The only way in for now') : 'Off. Only keys open the device'}>
         {spin('passwords')}<Switch on={f.passwords} label="Sign in with a password" disabled={off} onChange={(to) => void setPasswords(to)} />
       </Way>
       <Way icon="person" tint="brick" title="As root" text={f.root === 'no' ? 'Root can’t sign in' : f.root === 'key' ? 'Root gets in with a key of its own only' : 'Root gets in with its password. Better change that'}>
@@ -167,7 +167,7 @@ function Knocks({ f }: { f: SshFacts }) {
 const Back = ({ busy, boots }: { busy: boolean; boots: boolean }) => (
   <section className="sh-back">
     <Icon name="warning" size={20} />
-    <p><b>You are still inside. New connections are not possible.</b><small>{boots ? 'SSH comes back with the next restart of the Pi.' : 'It stays off after a restart too.'} {SYSTEM === 'windows' ? 'A Terminal that is open now can turn it on before that: sudo systemctl start ssh' : 'If this connection ends first, Pi Remote can’t turn it on again.'}</small></p>
+    <p><b>You are still inside. New connections are not possible.</b><small>{boots ? 'SSH comes back with the next restart of the device.' : 'It stays off after a restart too.'} {SYSTEM === 'windows' ? 'A Terminal that is open now can turn it on before that: sudo systemctl start ssh' : 'If this connection ends first, Pi Remote can’t turn it on again.'}</small></p>
     {SYSTEM !== 'windows' && <button className="pill go" disabled={busy} onClick={() => void turnOn()}>{busy && <span className="spinner" />}Turn SSH on</button>}
   </section>
 )

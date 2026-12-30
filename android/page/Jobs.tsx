@@ -41,8 +41,8 @@ export function JobsPage() {
   const showSystem = (on: boolean) => { setSystem(on); localStorage.setItem(SYSTEM, on ? 'yes' : 'no') }
   const next = kind === 'job' ? [...mine.filter((t) => t.on && t.next).map((t) => ({ title: t.title, next: t.next! })), ...cron.filter((j) => j.next).map((j) => ({ title: j.title, next: j.next! }))].sort((a, b) => a.next - b.next)[0] : undefined
   const total = boot?.parts.reduce((all, p) => all + p.seconds, 0) ?? 0
-  const say = (t: Task) => [t.running ? 'Runs now' : t.last ? (t.last.ok ? 'Worked' : `Failed with error ${t.last.code}`) + (t.last.at !== null ? `${t.last.ok ? '' : ','} ${age(now - t.last.at)}` : '') : null, !t.on ? 'paused' : kind === 'startup' ? (t.net ? 'once in the network' : 'as the Pi starts') : t.next ? `next in ${span(Math.max(0, t.next - now))}` : t.when && sayWhen(t.when)].filter(Boolean).join(', ')
-  const actions = (t: Task) => showActions({ title: t.title, note: `${kind === 'startup' ? 'When the Pi starts' : t.when ? sayWhen(t.when) : 'No set time'}, as ${t.user}${t.on && t.next ? `. Next: ${time(t.next)}` : ''}`, items: [
+  const say = (t: Task) => [t.running ? 'Runs now' : t.last ? (t.last.ok ? 'Worked' : `Failed with error ${t.last.code}`) + (t.last.at !== null ? `${t.last.ok ? '' : ','} ${age(now - t.last.at)}` : '') : null, !t.on ? 'paused' : kind === 'startup' ? (t.net ? 'once in the network' : 'as the device starts') : t.next ? `next in ${span(Math.max(0, t.next - now))}` : t.when && sayWhen(t.when)].filter(Boolean).join(', ')
+  const actions = (t: Task) => showActions({ title: t.title, note: `${kind === 'startup' ? 'When the device starts' : t.when ? sayWhen(t.when) : 'No set time'}, as ${t.user}${t.on && t.next ? `. Next: ${time(t.next)}` : ''}`, items: [
     t.running ? { label: 'Stop it', icon: 'stop', run: () => void changeTask(t, 'stop') } : { label: 'Run it now', icon: 'play', run: () => void changeTask(t, 'run') },
     { label: 'Its log', icon: 'log', run: () => open({ is: 'logs', unit: `pi-remote-${t.id}.service` }) },
     { label: 'Edit', icon: 'edit', run: () => open({ is: 'job', kind, id: t.id }) },
@@ -59,13 +59,13 @@ export function JobsPage() {
         <div className="top-chips"><Chips turns label="Which jobs" value={kind} onChange={setKind} options={[{ value: 'job', name: tab('job', 'Jobs'), icon: 'clock' }, { value: 'startup', name: tab('startup', 'At startup'), icon: 'power' }]} /></div>
         {pace}
         {problem && <p className="problem" role="alert">{problem}</p>}
-        <p className="verdict"><b>{kind === 'startup' ? (total ? `Ready in ${seconds(total)}` : 'When the Pi starts') : next ? `Next job in ${span(Math.max(0, next.next - now))}` : 'Let the Pi do it for you'}</b><span>{kind === 'startup' ? 'These scripts run at every start' : next ? `${next.title}, ${time(next.next)}` : 'A job runs by itself at the time you choose.'}</span></p>
+        <p className="verdict"><b>{kind === 'startup' ? (total ? `Ready in ${seconds(total)}` : 'When the device starts') : next ? `Next job in ${span(Math.max(0, next.next - now))}` : 'Let the device do it for you'}</b><span>{kind === 'startup' ? 'These scripts run at every start' : next ? `${next.title}, ${time(next.next)}` : 'A job runs by itself at the time you choose.'}</span></p>
         {kind === 'job' ? <Day mine={mine} cron={cron} now={now} /> : boot && total > 0 && <Rail boot={boot} total={total} />}
         {!tasks ? !problem && <Spinner text="Reading the jobs…" /> : mine.length > 0 ? (
           <Group title="Your own"><div className="card list">{mine.map((t) => (
             <Row key={t.id} lead={<Badge icon={t.running ? 'play' : !t.on ? 'pause' : t.last && !t.last.ok ? 'warning' : kind === 'job' ? 'clock' : 'power'} tint={t.running ? 'green' : !t.on ? 'slate' : t.last && !t.last.ok ? 'brick' : 'amber'} />} title={t.title} note={say(t)} end={busy.has(t.id) ? <i className="spinner" /> : <span className="next"><Icon name="dots" size={20} /></span>} onClick={() => actions(t)} />
           ))}</div></Group>
-        ) : <Empty icon={kind === 'job' ? 'clock' : 'power'} title={kind === 'job' ? 'No jobs yet' : 'Nothing runs at startup yet'} text={kind === 'job' ? 'Copy files at night, water the plants, restart a camera: write the commands and choose a time.' : 'Turn on the lights, connect a disk or send yourself the address of the Pi.'} />}
+        ) : <Empty icon={kind === 'job' ? 'clock' : 'power'} title={kind === 'job' ? 'No jobs yet' : 'Nothing runs at startup yet'} text={kind === 'job' ? 'Copy files at night, water the plants, restart a camera: write the commands and choose a time.' : 'Turn on the lights, connect a disk or send yourself the address of the device.'} />}
         <Group title="In cron" note="Set by hand or by programs on the device" action={<TextButton onClick={() => open({ is: 'cron' })}>Add</TextButton>}>
           <div className="card list">
             {cron.map((j) => <Row key={j.id} lead={<Badge icon={j.paused ? 'pause' : 'log'} tint="slate" />} title={j.title} note={`${j.when}${j.paused ? ', paused' : ''}`} end={busy.has(j.id) ? <i className="spinner" /> : <span className="next"><Icon name="dots" size={20} /></span>} onClick={() => cronActions(j)} />)}
@@ -160,13 +160,13 @@ function WhenPicker({ when, change, cron = false }: { when: When; change: (w: Wh
         {when.every === 'hours' && <>{number('Every so many hours', when.n, 1, 23, (n) => change({ ...when, n }))}{number('At minute', when.minute, 0, 59, (minute) => change({ ...when, minute }))}</>}
         {'at' in when && <label className="field"><span>Time</span><input type="time" value={when.at} required onChange={(e) => e.target.value && change({ ...when, at: e.target.value.slice(0, 5) })} /></label>}
         {own !== null && <Field label={cron ? 'Minute, hour, day, month, weekday' : 'As systemd writes it'} value={own} onChange={(text) => change({ every: 'own', text })} problem={good ? null : 'cron does not understand this. It takes five parts.'} />}
-        <p className="says"><Icon name="clock" size={20} /><span><b>{kind === 'start' ? 'Every time the Pi starts' : own !== null ? (cron && good ? describeSchedule(own) : 'At a time of your own') : sayWhen(when)}</b>{next.length > 0 && <small>Next: {next.join(', ')}</small>}</span></p>
+        <p className="says"><Icon name="clock" size={20} /><span><b>{kind === 'start' ? 'Every time the device starts' : own !== null ? (cron && good ? describeSchedule(own) : 'At a time of your own') : sayWhen(when)}</b>{next.length > 0 && <small>Next: {next.join(', ')}</small>}</span></p>
       </div>
     </Group>
   )
 }
 
-const About = ({ user }: { user: string }) => <p className="hint">{user === 'root' ? 'root may change everything on the Pi. A mistake can break the system.' : `It can do what ${user} can do, and starts in the home folder of ${user}.`}</p>
+const About = ({ user }: { user: string }) => <p className="hint">{user === 'root' ? 'root may change everything on the device. A mistake can break the system.' : `It can do what ${user} can do, and starts in the home folder of ${user}.`}</p>
 
 const useSureToDrop = (typed: boolean) => useBack(typed, () => ask({ title: 'Drop what you typed?', text: 'Nothing of it is saved yet.', answers: [{ label: 'Go back' }, { label: "Don't save", run: leavePage }] }))
 
@@ -300,7 +300,7 @@ export function CronForm({ line }: { line?: Job | undefined }) {
           {check}
         </div>
         <WhenPicker when={when} change={setWhen} cron />
-        {line ? <p className="hint after-map">It runs as {user}.</p> : <Group title="Who"><Chips label="Runs as" value={user} onChange={setUser} options={users} /><About user={user} />{user !== info.user && !info.sawOtherUsers && <p className="hint">The list does not show it afterwards, because the Pi asks for a password to read the jobs of {user}.</p>}</Group>}
+        {line ? <p className="hint after-map">It runs as {user}.</p> : <Group title="Who"><Chips label="Runs as" value={user} onChange={setUser} options={users} /><About user={user} />{user !== info.user && !info.sawOtherUsers && <p className="hint">The list does not show it afterwards, because the device asks for a password to read the jobs of {user}.</p>}</Group>}
         <Group title="What it prints">
           <div className="stack"><div className="card list"><SwitchRow title="Add it to a file" note={keep ? undefined : 'Otherwise cron mails it, and without a mail program it is lost'} on={keep} onChange={setKeep} /></div>
             {keep && <Field label="File" value={file} onChange={setFile} />}

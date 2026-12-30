@@ -89,7 +89,7 @@ function FolderMap({ space, used }: { space: Space; used: number }) {
 // ---- one disk
 
 const KINDS: Record<FileSystem, [string, string]> = {
-  ext4: ['For this Pi', 'ext4, the safest for Linux'], exfat: ['For Mac, Windows and the Pi', 'exFAT, takes files of any size'], vfat: ['For everything, also cameras', 'FAT32, files up to 4 GB'],
+  ext4: ['For this device', 'ext4, the safest for Linux'], exfat: ['For Mac, Windows and Linux', 'exFAT, takes files of any size'], vfat: ['For everything, also cameras', 'FAT32, files up to 4 GB'],
 }
 const PLACES: Record<string, string> = { '/': 'The system', '/boot': 'Start files', '/boot/firmware': 'Start files' }
 const titleOf = (p: DiskPart) => (p.mount && PLACES[p.mount]) || p.label || (p.mount ? placeName(p.mount) : p.type === 'swap' ? 'Extra memory' : `Part ${p.name}`)
@@ -115,7 +115,7 @@ export function DiskPage({ name }: { name: string }) {
         {d && (
           <>
             {busy && <p className="strip" role="status"><i className="spinner" />{busy.text}</p>}
-            {d.system && <p className="strip"><Icon name="shield" size={22} />The Pi runs from this disk. So it can only grow here, and nothing on it can go.</p>}
+            {d.system && <p className="strip"><Icon name="shield" size={22} />The device runs from this disk. So it can only grow here, and nothing on it can go.</p>}
             {!facts!.canDivide && !d.system && <p className="strip"><Icon name="warning" size={22} />This device lacks sfdisk or wipefs, so the app can open and close disks, but not divide them.</p>}
             <div className={busy ? 'pieces busy' : 'pieces'}>
               {pieces.map((p) => 'part' in p ? (
@@ -132,7 +132,7 @@ export function DiskPage({ name }: { name: string }) {
               <Row lead={<Badge icon="eject" tint="blue" />} title="Eject" note="Before you unplug it, so that nothing gets lost" onClick={busy ? undefined : () => void ejectDisk(d)} />
               {may && facts!.kinds.length > 0 && <Row lead={<Badge icon="trash" tint="brick" />} title="Erase the whole disk" note="It becomes one new part" bad onClick={busy ? undefined : () => setSheet('erase')} />}
             </div>}
-            <Group title="About it"><Facts facts={[['Name on the Pi', d.name], ['Table of parts', d.table], ['Read only', d.readOnly && 'Yes']]} /></Group>
+            <Group title="About it"><Facts facts={[['Name on the device', d.name], ['Table of parts', d.table], ['Read only', d.readOnly && 'Yes']]} /></Group>
           </>
         )}
       </Scroll>
@@ -156,11 +156,11 @@ function Part({ p, d, f, may, onClose }: { p: DiskPart; d: DiskDetails; f: DiskF
     <Sheet label={titleOf(p)} onClose={onClose}>
       <header className="sheet-head"><div><h2>{titleOf(p)}</h2><small>{p.mount && !swap ? `Open at ${p.mount}` : swap ? 'The system uses it when memory runs short' : p.type ? 'Closed. Open it to see its files' : 'Not formatted'}</small></div></header>
       <div className="sheet-form">
-        <Facts facts={[['Size', bytes(p.size)], ['In use', p.used !== null && `${bytes(p.used)}, ${percent((p.used / p.size) * 100)}`], ['Kind', p.type === 'vfat' ? 'FAT32' : p.type === 'exfat' ? 'exFAT' : (p.type ?? 'none')], ['Name on the Pi', p.name]]} />
+        <Facts facts={[['Size', bytes(p.size)], ['In use', p.used !== null && `${bytes(p.used)}, ${percent((p.used / p.size) * 100)}`], ['Kind', p.type === 'vfat' ? 'FAT32' : p.type === 'exfat' ? 'exFAT' : (p.type ?? 'none')], ['Name on the device', p.name]]} />
         <div className="card list">
           {p.mount?.startsWith('/') && <Row lead={<Badge icon="folder" tint="blue" />} title="Show its files" onClick={then(() => goTo(p.mount!))} />}
           {mine && p.type && <Row lead={<Badge icon={p.mount ? 'leave' : 'enter'} tint="teal" />} title={p.mount ? 'Close it' : 'Open it'} onClick={busy ? undefined : () => void (p.mount ? unmountPart(p) : mountPart(p))} end={busy && <i className="spinner" />} />}
-          {mine && p.type && <SwitchRow lead={<Badge icon="power" tint="green" />} title="Open at each start" note="The Pi starts without it if it is not there" on={p.always} disabled={busy} onChange={(to) => void setAlways(p, to)} />}
+          {mine && p.type && <SwitchRow lead={<Badge icon="power" tint="green" />} title="Open at each start" note="The device starts without it if it is not there" on={p.always} disabled={busy} onChange={(to) => void setAlways(p, to)} />}
           {grows > 0 && <Row lead={<Badge icon="plus" tint="green" />} title={`Make it ${bytes(grows)} larger`} note="With the free space behind it" onClick={busy ? undefined : then(() => void growPart(p, d, grows))} />}
           {may && !swap && p.type && <Row lead={<Badge icon="edit" tint="amber" />} title="Rename" onClick={busy ? undefined : () => setForm('rename')} />}
           {may && !swap && f.kinds.length > 0 && <Row lead={<Badge icon="refresh" tint="brick" />} title="Format" note="Everything on it goes" bad onClick={busy ? undefined : () => setForm('format')} />}

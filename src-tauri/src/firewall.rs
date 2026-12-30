@@ -17,9 +17,9 @@ const SCRIPT: &str = include_str!("firewall.sh");
 /// The first Stoker that tells the firewall when it starts a service.
 const STOKER_TELLS: [u32; 3] = [0, 1, 3];
 
-const NO_GROUPS: &str = "The system of this Pi can't tell the traffic of one app from the rest. A newer system can.";
+const NO_GROUPS: &str = "The system of this device can't tell the traffic of one app from the rest. A newer system can.";
 const OLD_STOKER: &str = "Update Stoker in Service Manager first. This version does not tell the firewall when it starts an app.";
-const BY_HAND: &str = "Somebody started this program by hand, so the Pi can't tell its traffic from the rest. Run it in Service Manager to change this.";
+const BY_HAND: &str = "Somebody started this program by hand, so the device can't tell its traffic from the rest. Run it in Service Manager to change this.";
 
 /// Anybody may read all of this. Only the count of visitors sent away takes root.
 const FACTS: &str = r#"
@@ -662,8 +662,8 @@ impl Ssh {
         match output.status.code() {
             Some(0) => Ok(()),
             Some(43) => Err(SshError::other("Only an administrator may change the firewall")),
-            Some(45) => Err(SshError::other("This Pi has no nftables, which the firewall needs. Install it in the Terminal: sudo apt install nftables")),
-            _ => Err(SshError::other(format!("The Pi did not take these rules, so nothing has changed. {}", says.lines().next().unwrap_or_default()).trim())),
+            Some(45) => Err(SshError::other("This device has no nftables, which the firewall needs. Install it in the Terminal: sudo apt install nftables")),
+            _ => Err(SshError::other(format!("The device did not take these rules, so nothing has changed. {}", says.lines().next().unwrap_or_default()).trim())),
         }
     }
 
@@ -682,12 +682,12 @@ impl Ssh {
         }
         let now_on = facts.is("on") && facts.is("live");
         if let Some(other) = facts.first("other").filter(|_| !now_on) {
-            return Err(SshError::other(format!("{other} looks after the ports of this Pi already. Turn it off first")));
+            return Err(SshError::other(format!("{other} looks after the ports of this device already. Turn it off first")));
         }
         if !facts.is("systemd") {
             return Err(SshError::other("The firewall needs systemd, which this system does not use"));
         }
-        let way = facts.way_in().ok_or_else(|| SshError::other("The app can't tell how it is connected to the Pi, so it could lock itself out. Nothing has changed"))?;
+        let way = facts.way_in().ok_or_else(|| SshError::other("The app can't tell how it is connected to the device, so it could lock itself out. Nothing has changed"))?;
         // Whatever the screen says, this way stays open.
         match rules.ports.iter_mut().find(|p| p.port == way.0) {
             Some(p) if p.open.contains(&way.1) => {}
@@ -696,7 +696,7 @@ impl Ssh {
         }
         let groups = groups_text(&rules);
         if !groups.is_empty() && !facts.is("groups") {
-            return Err(SshError::other("The system of this Pi can't tell the traffic of one app from the rest"));
+            return Err(SshError::other("The system of this device can't tell the traffic of one app from the rest"));
         }
         let trial = format!("{:x}", now_ms());
         self.change_firewall(device, TRY, &[&trial, &rules_text(&rules, way), &groups, &keep(&rules)?, SCRIPT])?;
@@ -711,8 +711,8 @@ impl Ssh {
         match undone.map(|o| o.status.code()) {
             // Nobody waits for a word on this trial any more: "keep" came through, only its answer got lost.
             Ok(Some(44)) if self.firewall_facts(&Device { run_as: None, ..device.clone() }, false).is_ok_and(|t| t.lines().any(|l| l == "is:on")) && since.elapsed() < Duration::from_secs(28) => Ok(()),
-            Ok(Some(0 | 44)) => Err(SshError::new(ErrorKind::Unreachable, format!("This {COMPUTER} could not reach the Pi under the new rules, so the Pi took the old ones back. Nothing has changed. {says}").trim())),
-            _ => Err(SshError::new(ErrorKind::Unreachable, format!("This {COMPUTER} could not reach the Pi under the new rules. The Pi takes the old ones back by itself within 30 seconds."))),
+            Ok(Some(0 | 44)) => Err(SshError::new(ErrorKind::Unreachable, format!("This {COMPUTER} could not reach the device under the new rules, so the device took the old ones back. Nothing has changed. {says}").trim())),
+            _ => Err(SshError::new(ErrorKind::Unreachable, format!("This {COMPUTER} could not reach the device under the new rules. The device takes the old ones back by itself within 30 seconds."))),
         }
     }
 }

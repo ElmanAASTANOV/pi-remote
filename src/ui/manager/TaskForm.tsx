@@ -70,9 +70,9 @@ export function TaskForm({ task, close }: { task: Task | null; close: () => void
         <h3>Who</h3>
         <div className="mg-who">
           <Choice label="Runs as" value={user} options={[...new Set([me, task?.user ?? me, 'root'])].map((u) => ({ value: u, name: u }))} onChange={setUser} />
-          <small>{user === 'root' ? 'root may change everything on the Pi. A mistake in the script can break the system.' : `It can do what ${user} can do, and starts in the home folder of ${user}.`}</small>
+          <small>{user === 'root' ? 'root may change everything on the device. A mistake in the script can break the system.' : `It can do what ${user} can do, and starts in the home folder of ${user}.`}</small>
         </div>
-        <label className="mg-boot"><Switch on={net} label="Wait for the network" onChange={setNet} /><span>Wait until the Pi is in the network</span></label>
+        <label className="mg-boot"><Switch on={net} label="Wait for the network" onChange={setNet} /><span>Wait until the device is in the network</span></label>
       </section>
       {problem && <p className="problem" role="alert">{problem}</p>}
       <div className="buttons"><button type="button" onClick={close}>Cancel</button><button className="sm-go" disabled={saving || script === null}>{saving ? <><span className="spinner" /> Saving…</> : task ? 'Save' : 'Add it'}</button></div>
@@ -114,13 +114,13 @@ export function WhenPicker({ when, change, inCron = false }: { when: When; chang
             <button key={d} type="button" aria-pressed={when.days.includes(d)} onClick={() => change({ ...when, days: when.days.includes(d) ? when.days.filter((x) => x !== d) : [...when.days, d] })}>{name}</button>
           ))}</div> at {time(when.at, (at) => change({ ...when, at }))}</>}
         {when.every === 'month' && <>On day {number(when.day, 1, 31, (day) => change({ ...when, day }), 'Day of the month')} at {time(when.at, (at) => change({ ...when, at }))}</>}
-        {kind === 'start' && <>Once, each time the Pi starts</>}
+        {kind === 'start' && <>Once, each time the device starts</>}
         {parts && PARTS.map((name, i) => <label key={name} className="mg-part">{name}<input className="sm-field command" value={parts[i] ?? ''} onChange={(e) => change({ every: 'own', text: PARTS.map((_, n) => (n === i ? e.target.value.replace(/\s/g, '') : parts[n] ?? '')).join(' ') })} {...plain} /></label>)}
         {!inCron && when.every === 'own' && <input className="sm-field command" aria-label="Time in the words of systemd" value={when.text} onChange={(e) => change({ every: 'own', text: e.target.value })} {...plain} />}
       </div>
       <p className="mg-says">
         <Icon name={good ? 'clock' : 'warning'} size={15} />
-        <span>{!good ? 'cron does not understand this. Each part takes a number, a list such as 8,20, a range such as 1-5, or * for every one.' : kind === 'start' ? <b>Every time the Pi starts.</b> : own !== null ? <><b>{describeSchedule(own)}.</b> {list && <>Next: {list}</>}</> : when.every === 'own' ? 'A calendar time as systemd writes it. The Pi checks it when you save.' : <><b>{sayWhen(when)}.</b> {next.length > 0 && <>Next: {list}</>}</>}{inCron && when.every === 'minutes' && 60 % when.n !== 0 && ' cron starts to count again at every full hour, so the last wait of an hour is shorter.'}{when.every === 'month' && when.day > 28 && ' Months without this day are left out.'}</span>
+        <span>{!good ? 'cron does not understand this. Each part takes a number, a list such as 8,20, a range such as 1-5, or * for every one.' : kind === 'start' ? <b>Every time the device starts.</b> : own !== null ? <><b>{describeSchedule(own)}.</b> {list && <>Next: {list}</>}</> : when.every === 'own' ? 'A calendar time as systemd writes it. The device checks it when you save.' : <><b>{sayWhen(when)}.</b> {next.length > 0 && <>Next: {list}</>}</>}{inCron && when.every === 'minutes' && 60 % when.n !== 0 && ' cron starts to count again at every full hour, so the last wait of an hour is shorter.'}{when.every === 'month' && when.day > 28 && ' Months without this day are left out.'}</span>
       </p>
     </section>
   )

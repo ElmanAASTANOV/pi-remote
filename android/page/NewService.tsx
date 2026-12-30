@@ -10,7 +10,7 @@ import { PLACES, placesOf, toggled, whoIn, type Place } from '../../src/probe/fi
 import { BALANCES, hostTrouble, urlOf, type Balance } from '../../src/probe/flue'
 import { APPS_FOLDER, configOf, draftOf, idFor, MOST_COPIES, movePort, newDraft, sameRun, titleOf, type Draft, type Parcel, type Runner, type Service } from '../../src/probe/services'
 import { useWayIn } from '../../src/reach'
-import { goTo, holderOf, installStoker, launch, leaveForm, madeName, openUrl, portTrouble, replaceFiles, saveChanges, setupOf, stopSending, takeFiles, THROUGH, useServices, webAddress, webHost } from '../../src/services'
+import { goTo, holderOf, launch, leaveForm, madeName, openUrl, portTrouble, replaceFiles, saveChanges, setupOf, stopSending, takeFiles, THROUGH, useServices, webAddress, webHost } from '../../src/services'
 import { ask, tell, useApp } from '../../src/store'
 import { Icon, type IconName } from '../../src/ui/icons'
 import { Fan } from '../../src/ui/ServiceCopies'
@@ -51,14 +51,14 @@ export function Setup({ draft: d, set, fixed = false, entries, needsFolder = fal
           <Field label="Name" hint="My app" {...text('name')} />
           <Field label={d.runner === 'node' ? 'Start file, which Node runs' : 'Start file, the program itself'} hint={d.runner === 'node' ? 'server.js' : 'my-app'} {...text('entry')} />
           {fits.length > 1 && <div className="chips edge" aria-label="Files found">{fits.map((e) => <button key={e.path} type="button" aria-pressed={d.entry === e.path} onClick={() => set({ entry: e.path })}>{e.path}</button>)}</div>}
-          {!fixed && needsFolder && <Field label="Folder on the Pi, where the files are" hint="/home/pi/my-app" {...text('dir')} />}
+          {!fixed && needsFolder && <Field label="Folder on the device, where the files are" hint="/home/pi/my-app" {...text('dir')} />}
         </div>
       </Group>
       <Ports draft={d} set={set} service={d.id || (madeName() ?? '')} host={host} />
       {children}
       <Group title="How it runs">
         <div className="card list">
-          <SwitchRow title="Start with the Pi" on={d.autostart} onChange={(autostart) => set({ autostart })} />
+          <SwitchRow title="Start with the device" on={d.autostart} onChange={(autostart) => set({ autostart })} />
           <Row title="More settings" note="Variables, arguments, user, memory" end={<span className={more ? 'unfold on' : 'unfold'}><Next /></span>} onClick={() => setMore(!more)} />
         </div>
         {more && (
@@ -68,7 +68,7 @@ export function Setup({ draft: d, set, fixed = false, entries, needsFolder = fal
             <div><p className="label">When it ends</p><Chips label="When it ends" value={d.restart} onChange={(restart) => set({ restart })} options={[{ value: 'always', name: 'Always start it again' }, { value: 'on-failure', name: 'If it failed' }, { value: 'never', name: 'Leave it' }]} /></div>
             <Field label="Memory limit in MB" kind="numeric" hint="none" {...text('memory')} />
             {!fixed && <div><p className="label">Runs as</p><Chips label="Runs as" value={d.user} onChange={(user) => set({ user })} options={users.map((u) => ({ value: u, name: u }))} />{d.user === 'root' && <p className="hint">root may do everything. Choose another user if you can.</p>}</div>}
-            {!fixed && !needsFolder && <Field label="Folder on the Pi, empty for a new one" hint={`${APPS_FOLDER}/${d.id || madeName() || idFor(d.name || 'my-app', others)}`} {...text('dir')} />}
+            {!fixed && !needsFolder && <Field label="Folder on the device, empty for a new one" hint={`${APPS_FOLDER}/${d.id || madeName() || idFor(d.name || 'my-app', others)}`} {...text('dir')} />}
           </div>
         )}
       </Group>
@@ -79,7 +79,6 @@ export function Setup({ draft: d, set, fixed = false, entries, needsFolder = fal
 /** The way from a visitor to the app and all its copies, with a port at each end. */
 function Ports({ draft: d, set, service, host }: { draft: Draft; set: (part: Partial<Draft>) => void; service: string; host: string }) {
   const { own, from, outside, wanted, answer, uses, many, missing, copies, names, led, direct, same } = useWayIn(d, service, host)
-  const doing = useServices((s) => s.doing)
   const newer = useUpdateOf('stoker')
   const { flue, settings, locked, doing: adding } = useFlue()
   const cores = useApp((s) => s.info!.cores) ?? 1
@@ -110,7 +109,7 @@ function Ports({ draft: d, set, service, host }: { draft: Draft; set: (part: Par
       {missing && <div className="strip after-map"><p><b>{many ? 'Copies need Flue' : `Port ${from} needs Flue`}</b><small>{many ? 'It shares the visitors between them.' : 'A small web server that leads visitors to your app.'} About 3 MB of memory.</small></p><button type="button" className="soft" disabled={!!adding} onClick={() => void addFlue(80, 443, false)}>{adding ? <i className="spinner" /> : 'Add Flue'}</button></div>}
       {many && !missing && !locked && !front && <p className="strip caution"><Icon name="warning" size={22} /><span>On port {own} itself, visitors only meet the first copy. Fill in a port for visitors, so Flue can share them.</span></p>}
       {flue?.version && locked && <div className="strip after-map"><p>Your password shows which ports Flue passes on.</p><button type="button" className="soft" onClick={unlock}>Show</button></div>}
-      {typeof answer === 'string' && <p className="problem after-map">{answer}{newer && <TextButton busy={doing !== null} onClick={() => void installStoker()}>Update Stoker</TextButton>}</p>}
+      {typeof answer === 'string' && <p className="problem after-map">{answer}{newer && <TextButton onClick={() => open({ is: 'store-app', id: 'stoker' }, 'store')}>Show in the Store</TextButton>}</p>}
       {uses?.map((u) => <p key={u.port} className="problem after-map" role="alert">Port {u.port} is used by {holderOf(u)}.{u.free && <button type="button" className="soft" onClick={() => set(movePort(d, u.port, u.free!))}>Use {u.free}</button>}</p>)}
       {[...names].map(([name, { url }]) => <button key={name} type="button" className="row url" onClick={() => copy(url, 'Address copied')}><Icon name={url.startsWith('https') ? 'lock' : 'network'} size={20} /><span className="row-text"><b>{url.replace(/^https?:\/\//, '')}</b></span><Icon name="copy" size={20} /></button>)}
       {outside > 0 && outside < 65536 && (from > 0 || !names.size) && <button type="button" className="row url" onClick={() => copy(webAddress(outside), 'Address copied')}><Icon name="network" size={20} /><span className="row-text"><b>{webAddress(outside).replace('http://', '')}</b>{many && direct && <small>Only the first copy</small>}</span><Icon name="copy" size={20} /></button>}
@@ -125,7 +124,7 @@ function Ports({ draft: d, set, service, host }: { draft: Draft; set: (part: Par
         <div className="stack inset">
           <Fan copies={[own || null, ...copies].map((port) => ({ port, up: !port || state(port)[0] !== 'bad' }))} balance={missing || !front ? null : d.balance} />
           <div className="card list balance" role="radiogroup" aria-label="How visitors are shared">{(Object.keys(BALANCES) as Balance[]).map((b) => <button key={b} type="button" className="row" role="radio" aria-checked={d.balance === b} onClick={() => { buzz(6); set({ balance: b }) }}><span className="row-text"><b>{BALANCES[b].name}</b><small>{BALANCES[b].about}</small></span><span className="radio" /></button>)}</div>
-          <p className="hint">Each copy needs its own memory. {cores === 1 ? 'This Pi has one processor core, so copies do not make it faster. They keep it going while one restarts.' : `This Pi has ${cores} processor cores. Up to ${cores} copies can make it faster.`}</p>
+          <p className="hint">Each copy needs its own memory. {cores === 1 ? 'This device has one processor core, so copies do not make it faster. They keep it going while one restarts.' : `This device has ${cores} processor cores. Up to ${cores} copies can make it faster.`}</p>
         </div>
       )}
     </Group>
@@ -136,7 +135,7 @@ function Ports({ draft: d, set, service, host }: { draft: Draft; set: (part: Par
 function Reach({ port, inner, who, setWho, out, setOut }: { port: number; inner: number | null; who: Place[]; setWho: (to: Place[]) => void; out: boolean; setOut: (to: boolean) => void }) {
   const f = useWall()
   if (!f) return null
-  if (!f.on) return port ? <Group title="Firewall"><div className="card list"><Row lead={<Badge icon="shield" tint="slate" />} title="It is off" note={`Everybody who gets as far as the Pi can use port ${port}`} end={<TextButton onClick={askToStart}>Turn on</TextButton>} /></div></Group> : null
+  if (!f.on) return port ? <Group title="Firewall"><div className="card list"><Row lead={<Badge icon="shield" tint="slate" />} title="It is off" note={`Everybody who gets as far as the device can use port ${port}`} end={<TextButton onClick={askToStart}>Turn on</TextButton>} /></div></Group> : null
   const places = placesOf(f)
   return (
     <Group title="Firewall" note={port ? `${whoIn(who, places)}.${inner !== null ? ` Port ${inner} behind it stays closed.` : ''}` : undefined}>
@@ -227,7 +226,7 @@ export function NewServicePage() {
     const made = madeName()
     const config = configOf({ ...draft, id: made ?? '' }, useServices.getState().list?.services.map((s) => s.name))
     const entry = parcel?.entries.find((x) => x.path === draft.entry.trim())
-    const wrong = typeof config === 'string' ? config : !parcel && !config.dir ? 'Fill in the folder on the Pi where the files are.' : (entry?.problem ?? null)
+    const wrong = typeof config === 'string' ? config : !parcel && !config.dir ? 'Fill in the folder on the device where the files are.' : (entry?.problem ?? null)
     const noName = name ? (hostTrouble(name) ?? (own ? null : 'Fill in the port your app listens on. Its web address leads there.')) : null
     setProblem(wrong ?? noName)
     if (wrong || noName || typeof config === 'string') return buzz(40)
@@ -253,9 +252,9 @@ export function NewServicePage() {
       <Bar title="New service" />
       {steps(0)}
       <Scroll>
-        <Empty icon="upload" title="Where is your app?" text="Nothing is built on the Pi, so bring it finished. A Node app brings its node_modules folder." />
+        <Empty icon="upload" title="Where is your app?" text="Nothing is built on the device, so bring it finished. A Node app brings its node_modules folder." />
         <Group title="On this phone"><Picks looking={looking} /></Group>
-        <Group title="On the Pi already"><div className="card list"><Row lead={<Badge icon="board" tint="teal" />} title="Use a folder there" note="Its files stay where they are" end={<Next />} onClick={() => { setOnPi(true); setStep('setup') }} /></div></Group>
+        <Group title="On the device already"><div className="card list"><Row lead={<Badge icon="board" tint="teal" />} title="Use a folder there" note="Its files stay where they are" end={<Next />} onClick={() => { setOnPi(true); setStep('setup') }} /></div></Group>
       </Scroll>
     </>
   )
@@ -289,7 +288,7 @@ export function NewServicePage() {
       ) : run?.state === 'done' ? (
         <>
           <Scroll>
-            <section className="hero green"><span className="disc"><Icon name="check" size={44} /></span><h2>{draft.name} is running</h2><p>{draft.autostart ? 'Stoker keeps it running and starts it together with the Pi.' : 'Stoker keeps it running.'}{draft.times > 1 && ` It runs in ${draft.times} copies.`}</p></section>
+            <section className="hero green"><span className="disc"><Icon name="check" size={44} /></span><h2>{draft.name} is running</h2><p>{draft.autostart ? 'Stoker keeps it running and starts it together with the device.' : 'Stoker keeps it running.'}{draft.times > 1 && ` It runs in ${draft.times} copies.`}</p></section>
             {port > 0 && <div className="card list"><Row lead={<Badge icon="network" tint="blue" />} title={address.replace('http://', '')} note="Tap to open it" end={<Next />} onClick={() => openUrl(address)} />{wall?.on && <Row lead={<Badge icon="shield" tint={held ? 'green' : 'brick'} />} title={held ? whoIn(who, placesOf(wall)) : 'The firewall did not change'} note={held ? undefined : 'Open the port on the Firewall page'} />}</div>}
           </Scroll>
           <footer className="thumb"><button className="strong wide" onClick={() => { goTo({ at: 'list' }); setTimeout(() => open({ is: 'service', name: id }, 'services')) }}>Show the service</button></footer>

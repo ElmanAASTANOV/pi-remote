@@ -26,12 +26,12 @@ export function FirewallPage() {
       <Bar title="Firewall" note={!f ? 'Reading…' : f.other ? `${f.other} looks after the ports` : f.on ? 'On' : 'Off, every port is open'} />
       <Scroll onRefresh={loadFirewall}>
         {problem && <p className="problem" role="alert">{problem}</p>}
-        {f?.broken && !until && <p className="problem" role="alert">The firewall should be on, but the Pi could not start it. Every port is open. Turn it on again.</p>}
+        {f?.broken && !until && <p className="problem" role="alert">The firewall should be on, but the device could not start it. Every port is open. Turn it on again.</p>}
         {!f ? !problem && <Spinner text="Looking at the ports…" /> : (
           <>
             <Scene f={f} />
-            <Trial until={until} text="Checking that this phone still reaches the Pi…" />
-            {f.other ? <p className="strip"><Icon name="shield" size={22} />This Pi has a firewall already. Pi Remote leaves it alone, so that the two don't get in each other's way. You change it in the Terminal.</p>
+            <Trial until={until} text="Checking that this phone still reaches the device…" />
+            {f.other ? <p className="strip"><Icon name="shield" size={22} />This device has a firewall already. Pi Remote leaves it alone, so that the two don't get in each other's way. You change it in the Terminal.</p>
               : f.on ? <div className="card list"><SwitchRow lead={<Badge icon="shield" tint="berry" />} title="Firewall" note={f.sentAway === null ? 'On' : `On, ${f.sentAway.toLocaleString('en')} sent away`} on disabled={!!until} onChange={() => void askToTurnFirewallOff()} /></div>
                 : <button className="strong wide" disabled={!!until} onClick={askToStart}><Icon name="shield" size={22} />Turn on the firewall</button>}
             {edit && spareDoors(f).map(({ app, spare, front }) => (
@@ -48,8 +48,8 @@ export function FirewallPage() {
               </div>
             </Group>
             <p className="footnote">
-              {f.inside.length > 0 && `${f.inside.map((d) => `${d.title} (${d.port})`).join(', ')} ${f.inside.length === 1 ? 'listens' : 'listen'} only on the Pi itself, so nobody else can reach ${f.inside.length === 1 ? 'it' : 'them'}. `}
-              {!f.other && `Updates of the Pi, names like pi.local${f.tailscale ? ' and Tailscale' : ''} always work.`}
+              {f.inside.length > 0 && `${f.inside.map((d) => `${d.title} (${d.port})`).join(', ')} ${f.inside.length === 1 ? 'listens' : 'listen'} only on the device itself, so nobody else can reach ${f.inside.length === 1 ? 'it' : 'them'}. `}
+              {!f.other && `Updates of the device, names like pi.local${f.tailscale ? ' and Tailscale' : ''} always work.`}
             </p>
           </>
         )}
@@ -136,7 +136,7 @@ function Ways({ f, id, onClose, onEdit }: { f: Firewall; id: string; onClose: ()
           <>
             <Head icon="enter" title={<>In at <Port port={portsText(rule)} open={rule.in} /></>} note={whoIn(rule.in, places)} />
             <Places places={places} open={rule.in} text="who" onFlip={(p, to) => flipIn(rule, p, to, (r) => void saveRule(r))} />
-            <Head icon="leave" title="Out" note="Where the Pi may use it" />
+            <Head icon="leave" title="Out" note="Where the device may use it" />
             <Places places={places} open={rule.out} text="what" onFlip={(p, to) => void saveRule({ ...rule, out: toggled(rule.out, p, to) })} />
             <div className="answers"><button className="harm" onClick={() => removeRule(rule)}>Remove</button><button className="soft" onClick={() => onEdit(rule)}>Edit</button></div>
           </>
@@ -208,7 +208,7 @@ function RuleForm({ f, rule, onClose, onShow }: { f: Firewall; rule: Rule; onClo
       <Chips label="Type" value={r.kind} onChange={(kind) => set({ ...r, kind })} options={[{ value: 'tcp', name: 'TCP' }, { value: 'udp', name: 'UDP' }, { value: 'both', name: 'Both' }]} />
       <Head icon="enter" title="In" note="Who may use this port" />
       <Places places={places} open={r.in} text="who" onFlip={(p, to) => flipIn(r, p, to, set)} />
-      <Head icon="leave" title="Out" note="Where the Pi may use it" />
+      <Head icon="leave" title="Out" note="Where the device may use it" />
       <Places places={places} open={r.out} text="what" onFlip={(p, to) => set({ ...r, out: toggled(r.out, p, to) })} />
     </FormSheet>
   )
@@ -229,7 +229,7 @@ function Start({ f }: { f: Firewall }) {
       <ul className="promises">
         <li><Icon name="check" size={20} /><p><b>Your apps keep working</b><small>Your home network{f.tailscale ? ' and Tailscale' : ''} can still use {stays.join(', ')}.</small></p></li>
         <li className="no"><Icon name="close" size={18} /><p><b>The internet stays out</b><small>Even if your router lets somebody through.</small></p></li>
-        <li><Icon name="lock" size={19} /><p><b>You can't lock yourself out</b><small>SSH stays open. If this phone can't reach the Pi for 30 seconds, the Pi goes back to how it was.</small></p></li>
+        <li><Icon name="lock" size={19} /><p><b>You can't lock yourself out</b><small>SSH stays open. If this phone can't reach the device for 30 seconds, the device goes back to how it was.</small></p></li>
       </ul>
       {spare.length > 0 && <div className="card list">{spare.map(({ app, spare: s, front }) => <SwitchRow key={s.port} title={`Close port ${s.port}`} note={`Visitors of ${app.title} use port ${front.port}`} on={shut.includes(s.port)} onChange={(on) => setShut(on ? [...shut, s.port] : shut.filter((p) => p !== s.port))} />)}</div>}
     </FormSheet>

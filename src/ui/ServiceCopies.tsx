@@ -35,7 +35,7 @@ export function Copies({ draft: d, set }: { draft: Draft; set: (part: Partial<Dr
           <div className="fl-balance" role="radiogroup" aria-label="How visitors are shared">
             {(Object.keys(BALANCES) as Balance[]).map((b) => <button key={b} type="button" role="radio" aria-checked={d.balance === b} onClick={() => set({ balance: b })}><b>{BALANCES[b].name}</b><small>{BALANCES[b].about}</small></button>)}
           </div>
-          <p className="hint">Each copy gets a port of its own as the variable PORT, and needs its own memory. {cores === 1 ? 'This Pi has one processor core, so copies do not make it faster. They keep it going while one restarts.' : `This Pi has ${cores} processor cores. Up to ${cores} copies can make it faster.`}</p>
+          <p className="hint">Each copy gets a port of its own as the variable PORT, and needs its own memory. {cores === 1 ? 'This device has one processor core, so copies do not make it faster. They keep it going while one restarts.' : `This device has ${cores} processor cores. Up to ${cores} copies can make it faster.`}</p>
         </>
       )}
     </>

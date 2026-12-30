@@ -17,8 +17,8 @@ const forCron = (command: string) => command.trim().replace(/(?<!\\)%/g, '\\%')
 type Kind = 'cron' | 'timer'
 const KINDS: { value: Kind; name: string }[] = [{ value: 'cron', name: 'Cron job' }, { value: 'timer', name: 'Systemd timer' }]
 const ABOUT: Record<Kind, string> = {
-  cron: 'One line in a list of cron, the classic way. A run is skipped if the Pi is off at that time, and there is no log of its own.',
-  timer: 'A script with a timer of systemd. It has a log, says if the last run worked, and makes up for a missed run when the Pi is on again.',
+  cron: 'One line in a list of cron, the classic way. A run is skipped if the device is off at that time, and there is no log of its own.',
+  timer: 'A script with a timer of systemd. It has a log, says if the last run worked, and makes up for a missed run when the device is on again.',
 }
 /** Where a new kind starts, as a time of one's own and the start of the Pi are written differently or not known there. */
 const START: When = { every: 'day', at: '03:00' }
@@ -115,7 +115,7 @@ export function JobForm({ line, task, close }: { line?: Job; task?: Task; close:
         <textarea className="sm-field mg-script" aria-label="Command" rows={cron ? 2 : 7} placeholder={cron ? '/home/pi/backup.sh --all' : 'Commands, as you would type them in the Terminal.\nrsync -a ~/photos/ /mnt/disk/photos/'} disabled={reading} value={reading ? 'Reading the script…' : command} onChange={(e) => setCommand(cron && !command.includes('\n') ? e.target.value.replace(/\n/g, ' ') : e.target.value)} {...plain}
           onKeyDown={(e) => { if (cron && e.key === 'Enter') { e.preventDefault(); e.currentTarget.form!.requestSubmit() } }} />
         <div className="mg-check">
-          <small>{cron ? 'One line. Write the full path of a script, because cron looks for programs in few folders.' : 'As many lines as you like. They are kept on the Pi as a script.'}</small>
+          <small>{cron ? 'One line. Write the full path of a script, because cron looks for programs in few folders.' : 'As many lines as you like. They are kept on the device as a script.'}</small>
           <button type="button" className="mg-add" disabled={!files.length || checking} onClick={() => void look()}>{checking ? <span className="spinner" /> : <Icon name="search" size={14} />} {checking ? 'Checking…' : 'Check the file'}</button>
         </div>
         {result && (
@@ -130,15 +130,15 @@ export function JobForm({ line, task, close }: { line?: Job; task?: Task; close:
         <h3>Who</h3>
         <div className="mg-who">
           <Choice label="Runs as" value={user} options={who.map((u) => ({ value: u, name: u }))} onChange={setUser} />
-          <small>{user === 'root' ? 'root may change everything on the Pi. A mistake in the command can break the system.' : `It can do what ${user} can do, and starts in the home folder of ${user}.`}</small>
+          <small>{user === 'root' ? 'root may change everything on the device. A mistake in the command can break the system.' : `It can do what ${user} can do, and starts in the home folder of ${user}.`}</small>
         </div>
-        {cron && !line && other && !info.sawOtherUsers && <p className="mg-says"><Icon name="lock" size={15} /><span>The Pi asks for your password when you add it. The job won’t show in the list afterwards, because the Pi asks for a password to read the jobs of {user} too.</span></p>}
+        {cron && !line && other && !info.sawOtherUsers && <p className="mg-says"><Icon name="lock" size={15} /><span>The device asks for your password when you add it. The job won’t show in the list afterwards, because the device asks for a password to read the jobs of {user} too.</span></p>}
       </section>
       {cron && <><section className="sm-card">
         <h3>What it prints</h3>
         <div className="mg-who">
           <Choice label="What it prints" value={keep} options={[{ value: 'no', name: 'Leave to cron' }, { value: 'file', name: 'Add to a file' }]} onChange={setKeep} />
-          {keep === 'file' ? <input className="sm-field command mg-out" aria-label="File for the output" value={file} onChange={(e) => setFile(e.target.value)} {...plain} /> : <small>{/>/.test(what) ? 'What the command does not write to a file itself, cron mails to the user.' : 'cron mails it to the user.'} Without a mail program on the Pi, it is lost.</small>}
+          {keep === 'file' ? <input className="sm-field command mg-out" aria-label="File for the output" value={file} onChange={(e) => setFile(e.target.value)} {...plain} /> : <small>{/>/.test(what) ? 'What the command does not write to a file itself, cron mails to the user.' : 'cron mails it to the user.'} Without a mail program on the device, it is lost.</small>}
         </div>
         {keep === 'file' && <small>{log.startsWith('/') ? `${user} must be allowed to write there.` : `In the home folder of ${user}. Errors go there too.`}</small>}
       </section>

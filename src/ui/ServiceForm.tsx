@@ -6,12 +6,12 @@ import { loadPeople, usePeople } from '../people'
 import { placesOf, whoIn, type Place } from '../probe/firewall'
 import { hostTrouble, isDomain, urlOf } from '../probe/flue'
 import { APPS_FOLDER, configOf, idFor, movePort, newDraft, readEnv, writeEnv, type Draft, type Parcel, type Runner } from '../probe/services'
-import { chooseFiles, goTo, holderOf, installStoker, launch, leaveForm, madeName, portTrouble, openUrl, stopSending, THROUGH, useServices, webAddress, webHost } from '../services'
+import { chooseFiles, goTo, holderOf, launch, leaveForm, madeName, portTrouble, openUrl, stopSending, THROUGH, useServices, webAddress, webHost } from '../services'
 import { useWayIn } from '../reach'
 import { useApp } from '../store'
 import { Choice } from './Monitor'
 import { homeOrDomain } from './manager/Where'
-import { useUpdateOf } from '../shop'
+import { showInStore, useUpdateOf } from '../shop'
 import { Icon } from './icons'
 import { Copies } from './ServiceCopies'
 import { boxed, Wires, type Wire } from './FlueWires'
@@ -75,7 +75,7 @@ export function Cards({ draft: d, set, fixed = false, entries, needsFolder = fal
           <datalist id={id}>{entries.filter((e) => e.runner === d.runner).map((e) => <option key={e.path} value={e.path} />)}</datalist>
         </Row>
         <Row name="Arguments" hint="Your app gets them at each start"><input {...text('args', 'none')} /></Row>
-        {!fixed && needsFolder && <Row name="Folder on the Pi" hint="Where the files are"><input {...text('dir', '/home/pi/my-app')} /></Row>}
+        {!fixed && needsFolder && <Row name="Folder on the device" hint="Where the files are"><input {...text('dir', '/home/pi/my-app')} /></Row>}
       </section>
       <section className="sm-card">
         <h3>How to reach it</h3>
@@ -94,8 +94,8 @@ export function Cards({ draft: d, set, fixed = false, entries, needsFolder = fal
           <option value="always">Always start it again</option><option value="on-failure">Start it again if it failed</option><option value="never">Leave it stopped</option>
         </select></Row>
         <Row name="Memory limit" hint="In MB. Above it, the service starts again"><input {...text('memory', 'none')} inputMode="numeric" /></Row>
-        {!fixed && !needsFolder && <Row name="Folder on the Pi" hint="Empty for a new one"><input {...text('dir', folder)} /></Row>}
-        <div className="sm-row"><span>Start with the Pi</span><Switch on={d.autostart} label="Start with the Pi" onChange={(autostart) => set({ autostart })} /></div>
+        {!fixed && !needsFolder && <Row name="Folder on the device" hint="Empty for a new one"><input {...text('dir', folder)} /></Row>}
+        <div className="sm-row"><span>Start with the device</span><Switch on={d.autostart} label="Start with the device" onChange={(autostart) => set({ autostart })} /></div>
       </section>
     </>
   )
@@ -104,7 +104,6 @@ export function Cards({ draft: d, set, fixed = false, entries, needsFolder = fal
 /** Draws the way from visitors to the app and all its copies, with the ports on it, and says if somebody else has one of them. */
 function Ports({ draft: d, set, text, service, host }: { host: string; draft: Draft; set: (part: Partial<Draft>) => void; text: (name: keyof Draft, hint?: string) => object; service: string }) {
   const { own, from, outside, wanted, answer, uses, many, missing, copies, names, ways, led, direct, same } = useWayIn(d, service, host)
-  const doing = useServices((s) => s.doing)
   const newer = useUpdateOf('stoker')
   const { flue, settings, locked, doing: adding } = useFlue()
   const shown = [...names].slice(0, 4)
@@ -146,7 +145,7 @@ function Ports({ draft: d, set, text, service, host }: { host: string; draft: Dr
         {missing && <div className="fl-need"><FlueSign size={24} /><p><b>{many ? 'Copies need Flue' : `Port ${from} needs Flue`}</b><small>{many ? 'It shares the visitors between them.' : 'A small web server that leads visitors to your app.'} About 3 MB of memory.</small></p><button type="button" className="sm-go fl-go" disabled={!!adding} onClick={() => void addFlue(80, 443, false)}>{adding ? <><span className="spinner" /> {adding.step}…</> : 'Add Flue'}</button></div>}
         {many && !missing && !locked && !front && <p className="sm-caution"><Icon name="warning" size={16} /><span>On port {own} itself, visitors only meet the first copy. Fill in a port on the left, so Flue can share them.</span></p>}
         {flue?.version && locked && <p className="sm-caution"><Icon name="key" size={16} /><span>Your password shows which ports Flue passes on.</span><button type="button" className="pill" onClick={unlock}>Show them</button></p>}
-        {typeof answer === 'string' && <p className="sm-caution"><Icon name="warning" size={16} /><span>{answer}</span>{newer && <button type="button" className="pill" disabled={doing !== null} onClick={() => void installStoker()}>{doing ? 'Updating…' : 'Update now'}</button>}</p>}
+        {typeof answer === 'string' && <p className="sm-caution"><Icon name="warning" size={16} /><span>{answer}</span>{newer && <button type="button" className="pill" onClick={() => showInStore('stoker')}>Show in the Store</button>}</p>}
         {uses?.map((u) => (
           <p key={u.port} className="sm-caution bad"><Icon name="warning" size={16} /><span>Port {u.port} is used by {holderOf(u)}.</span>
             {u.free && <button type="button" className="pill" onClick={() => set(movePort(d, u.port, u.free!))}>Use {u.free}</button>}</p>
@@ -250,7 +249,7 @@ export function NewService() {
     // Once it is on the device, another name must not send the files again.
     const config = configOf({ ...draft, id: made ?? '' }, useServices.getState().list?.services.map((s) => s.name))
     const entry = parcel?.entries.find((x) => x.path === draft.entry.trim())
-    const wrong = typeof config === 'string' ? config : !parcel && !config.dir ? 'Fill in the folder on the Pi where the files are.' : (entry?.problem ?? null)
+    const wrong = typeof config === 'string' ? config : !parcel && !config.dir ? 'Fill in the folder on the device where the files are.' : (entry?.problem ?? null)
     const name = host?.trim().toLowerCase()
     const noName = name ? (hostTrouble(name) ?? (own ? null : 'Fill in the port your app listens on. Its web address leads there.')) : null
     setProblem(wrong ?? noName)
@@ -289,9 +288,9 @@ export function NewService() {
             <span className="sm-stack" aria-hidden="true"><i><Icon name="node" size={26} /></i><i><Icon name="folder" size={26} /></i><i><Icon name="program" size={26} /></i></span>
             <b>{looking ? 'Looking through the files…' : 'Drop your app here'}</b>
             <span>A folder or single files. Or <u>choose them</u>.</span>
-            <small>Nothing is built on the Pi. A Node app brings its node_modules folder, a program is finished.</small>
+            <small>Nothing is built on the device. A Node app brings its node_modules folder, a program is finished.</small>
           </button>
-          <p className="sm-other">Are the files on the Pi already? <button className="link" onClick={() => { setOnPi(true); setStep(1) }}>Use a folder there</button></p>
+          <p className="sm-other">Are the files on the device already? <button className="link" onClick={() => { setOnPi(true); setStep(1) }}>Use a folder there</button></p>
         </>
       )}
 
@@ -352,7 +351,7 @@ function Done({ draft, id, url, who, domain }: { draft: Draft; id: string; url: 
     <section className="sm-card sm-done">
       <span><Icon name="check" size={34} /></span>
       <h2>{draft.name} is running</h2>
-      <p>{draft.autostart ? 'Stoker keeps it running and starts it together with the Pi.' : 'Stoker keeps it running.'}{draft.times > 1 && ` It runs in ${draft.times} copies.`}</p>
+      <p>{draft.autostart ? 'Stoker keeps it running and starts it together with the device.' : 'Stoker keeps it running.'}{draft.times > 1 && ` It runs in ${draft.times} copies.`}</p>
       {port > 0 && <p className="sm-address"><Icon name="network" size={15} /><code>{address}</code><Copy text={address} /></p>}
       {port > 0 && who && <p className="fw-say"><Icon name="shield" size={15} />{who}.</p>}
       <div className="sm-launch-end">

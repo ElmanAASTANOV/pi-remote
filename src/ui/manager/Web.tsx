@@ -50,8 +50,8 @@ export function Web() {
     return (
       <div className="fl-stage">
         <Scene lanes={3} busy={!locked && !problem} />
-        <h2>Flue is on this Pi</h2>
-        <p role="status">{locked ? 'Its addresses and keys are for administrators. Type your password once to see them.' : problem ?? <><span className="spinner" /> Reading its addresses. A small Pi may take a few seconds.</>}</p>
+        <h2>Flue is on this device</h2>
+        <p role="status">{locked ? 'Its addresses and keys are for administrators. Type your password once to see them.' : problem ?? <><span className="spinner" /> Reading its addresses. A small device may take a few seconds.</>}</p>
         {locked && <button className="sm-go fl-go" onClick={unlock}><Icon name="key" size={15} /> Show them</button>}
       </div>
     )

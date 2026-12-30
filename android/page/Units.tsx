@@ -73,7 +73,7 @@ export function UnitPage({ id }: { id: string }) {
         {u.why && <p className="problem">{u.why}.</p>}
         <p className="lead">{known?.is ?? u.title}.{known?.loss && <small>Without it: {known.loss}</small>}</p>
         <div className="card list">
-          <SwitchRow lead={<Badge icon="power" tint="green" />} title="Starts with the Pi" note={u.boot === 'fixed' ? 'The system decides when it starts' : u.boot === 'blocked' ? "Somebody blocked it, so it can't start" : undefined} on={u.boot === 'on'} disabled={busy || u.boot === 'fixed' || u.boot === 'blocked'} onChange={(to) => void changeUnit(u, to ? 'on' : 'off')} />
+          <SwitchRow lead={<Badge icon="power" tint="green" />} title="Starts with the device" note={u.boot === 'fixed' ? 'The system decides when it starts' : u.boot === 'blocked' ? "Somebody blocked it, so it can't start" : undefined} on={u.boot === 'on'} disabled={busy || u.boot === 'fixed' || u.boot === 'blocked'} onChange={(to) => void changeUnit(u, to ? 'on' : 'off')} />
           <Row lead={<Badge icon="log" tint="slate" />} title="Its log" end={<Next />} onClick={() => open({ is: 'logs', unit: u.id })} />
           {u.added && u.file && <Row lead={<Badge icon="edit" tint="amber" />} title="Edit its file" note={u.file} end={<Next />} onClick={() => open({ is: 'editor', path: u.file!, as: 'root' })} />}
           {on && u.pid && <Row lead={<Badge icon="close" tint="brick" />} title="Force it to quit" bad onClick={busy ? undefined : () => void changeUnit(u, 'kill')} />}

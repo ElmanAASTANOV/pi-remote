@@ -355,7 +355,7 @@ The page is [`site/index.html`](site/index.html), with its styles in [`site/styl
 | Open a service in the browser, or copy its address | Its address is under its name in Service Manager, with a button to copy it. On the service's page, click the address to open it |
 | Put a new version of your app on the Pi | Service Manager, click the service, then "Upload new version" |
 | Add an app to the Pi, update it or remove it | Store. The sign of the Store shows how many have a newer version |
-| Update Stoker | The Store, or "Update now" at the top of Service Manager. It shows only when there is a newer one |
+| Update Stoker | Its page in the Store. When there is a newer one, a line at the top of Service Manager leads there |
 | Start, stop or restart a service of the system | Service Manager, System services |
 | Run a script every day or every few minutes | Service Manager, Scheduled, "New job". Choose a cron job or a systemd timer there. "Check the file" says if the script is there and may run |
 | Run a script at each start | Service Manager, At startup, "New script" |
@@ -436,7 +436,7 @@ Service Manager keeps your own apps running on the Pi. When you open it the firs
 - When a service ends, and its settings don't say otherwise, Stoker starts it again after 1 second, then 2, 4 and so on, up to 30. After 10 runs in a row that each lasted less than 30 seconds, it gives up until you start the service again.
 - You can change and read the log of services that run as your own user. Those of others take root, and so does passing on a port below 1024.
 - The settings are files in `/etc/stoker/services`, one per service. On the Pi, `stoker help` shows how to do the same from a shell. See [Settings of a service](#settings-of-a-service).
-- When the Store has a newer Stoker, Service Manager offers to update the one on the Pi. Services keep their settings, files and logs. What ran runs again, what was stopped stays so. If the new one does not start, the old one comes back.
+- When the Store has a newer Stoker, Service Manager says so, and "Show in the Store" opens its page with "Update". Services keep their settings, files and logs. What ran runs again, what was stopped stays so. If the new one does not start, the old one comes back.
 - After an update, and when the Pi starts, services start one after the other: the next one waits until the last has calmed down, 20 seconds at most.
 - You remove Stoker on its page in the Store. The settings, logs and files of your services stay, unless you choose to delete them. From a shell, `sudo stoker uninstall` keeps them and `sudo stoker uninstall --everything` deletes them.
 
@@ -516,7 +516,7 @@ The page Web of Service Manager gives apps and websites an address such as `phot
 - An address can ask for a key, and limit how often a visitor may ask.
 - Flue needs port 80. If Stoker passes it on for one of your apps, it moves to Flue and the app keeps running. If another program has it, the app names it and asks: stop it, or let Flue use 8080 and 8443. It never offers to stop SSH, the network or containers.
 - "My apps" shows what Flue itself uses, under "Behind your apps".
-- When the Store has a newer Flue, the page Web offers to update the one on the Pi. The new one takes over the open ports, so visitors still get answers. This works from Flue 0.1.2 on. If the new one does not start, the old one comes back.
+- When the Store has a newer Flue, the page Web says so, and "Show in the Store" opens its page with "Update". The new one takes over the open ports, so visitors still get answers. This works from Flue 0.1.2 on. If the new one does not start, the old one comes back.
 - You remove Flue on its page in the Store. Its settings and certificates stay, unless you choose to delete them. Your apps and the folders of your websites stay in any case.
 
 ### Local names

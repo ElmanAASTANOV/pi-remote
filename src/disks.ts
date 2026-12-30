@@ -66,7 +66,7 @@ const held = (p: DiskPart) => (p.used ? [`It holds ${bytes(p.used)} right now.`]
 
 export const mountPart = (p: DiskPart) => change('mount', p, 'Opening…', `${nameOf(p)} is open.`)
 export const unmountPart = (p: DiskPart) => change('unmount', p, 'Closing…', `${nameOf(p)} is closed.`)
-export const setAlways = (p: DiskPart, to: boolean) => change(to ? 'auto' : 'manual', p, 'Saving…', to ? `The Pi opens ${nameOf(p)} at each start.` : `The Pi no longer opens ${nameOf(p)} at each start.`)
+export const setAlways = (p: DiskPart, to: boolean) => change(to ? 'auto' : 'manual', p, 'Saving…', to ? `The device opens ${nameOf(p)} at each start.` : `The device no longer opens ${nameOf(p)} at each start.`)
 export const renamePart = (p: DiskPart, label: string) => change('rename', p, 'Renaming…', `It is now called ${label}.`, { label })
 export const ejectDisk = (d: DiskDetails) => change('eject', d, 'Ejecting…', 'You can unplug it now.').then((done) => { if (done) openDisk(null) })
 
@@ -81,7 +81,7 @@ export const deletePart = (p: DiskPart) => sure(
   () => change('delete', p, 'Deleting…', `${nameOf(p)} is gone, and its place is free.`))
 
 export const eraseDisk = (d: DiskDetails, to: NewPart) => sure(
-  { title: `Erase the whole ${d.label}?`, button: 'Erase everything', type: d.name, points: [`This is ${[d.model, bytes(d.size)].filter(Boolean).join(', ')}, called ${d.name} on the Pi.`, LOST, ...(d.parts.length > 1 ? [`All ${d.parts.length} parts go: ${d.parts.map(nameOf).join(', ')}.`] : [])] },
+  { title: `Erase the whole ${d.label}?`, button: 'Erase everything', type: d.name, points: [`This is ${[d.model, bytes(d.size)].filter(Boolean).join(', ')}, called ${d.name} on the device.`, LOST, ...(d.parts.length > 1 ? [`All ${d.parts.length} parts go: ${d.parts.map(nameOf).join(', ')}.`] : [])] },
   () => change('erase', d, 'Erasing…', `${to.label} is ready.`, to))
 
 export const addPart = (d: DiskDetails, gap: Pick<Gap, 'start' | 'length'>, to: NewPart) => change('add', d, 'Making the part…', `${to.label} is ready.`, to, gap)
@@ -89,7 +89,7 @@ export const addPart = (d: DiskDetails, gap: Pick<Gap, 'start' | 'length'>, to: 
 export const growPart = (p: DiskPart, d: DiskDetails, by: number) => sure(
   { title: `Make ${d.system ? 'the system' : nameOf(p)} ${bytes(by)} larger?`, button: 'Make it larger', points: [
     'It takes the free space right behind it. Your files stay.',
-    ...(d.system ? ['The Pi runs from it right now. If the power fails in the middle of this, it may no longer start. Copy what matters first.'] : ['Don’t unplug the disk until it is done.']),
+    ...(d.system ? ['The device runs from it right now. If the power fails in the middle of this, it may no longer start. Copy what matters first.'] : ['Don’t unplug the disk until it is done.']),
     'The app can’t make it smaller again.',
   ] },
   () => change('grow', p, 'Growing…', `${d.system ? 'The system' : nameOf(p)} now has ${bytes(by)} more room.`))
