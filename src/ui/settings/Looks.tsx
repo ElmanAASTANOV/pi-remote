@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { backend, toSshError, type Look } from '../../backend'
 import { chooseDock, DOCK_MODES, useDockMode, type DockMode } from '../../dock'
+import { useApp } from '../../store'
 import { chooseTextSize, TEXT_SIZES, useTextSize } from '../../textSize'
-import { BUILT_IN, chooseWallpaper, isLiving, LIVING, useOwnPicture, useWallpaper } from '../../wallpaper'
+import { BUILT_IN, chooseWallpaper, LIVING, useOwnPicture, useWallpaper, type LivingId } from '../../wallpaper'
 import { Icon } from '../icons'
 import { Picture } from '../Picture'
 import { ALIVE } from '../Wallpaper'
@@ -118,23 +119,55 @@ function DockChoice() {
   )
 }
 
+const LiveMark = () => <span className="live-mark"><i />Live</span>
+
+/** The small picture moves for a moment when it comes in sight, and while the pointer is on it, so one can see that it is alive. */
+function LiveTile({ id, name, chosen }: { id: LivingId; name: string; chosen: boolean }) {
+  const [moves, setMoves] = useState(false)
+  const tile = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    let end: ReturnType<typeof setTimeout> | undefined
+    const sight = new IntersectionObserver(([now]) => {
+      if (!now!.isIntersecting) return
+      sight.disconnect()
+      setMoves(true)
+      end = setTimeout(() => setMoves(tile.current!.matches(':hover')), 6000)
+    }, { threshold: 0.6 })
+    sight.observe(tile.current!)
+    return () => { sight.disconnect(); clearTimeout(end) }
+  }, [])
+  const Alive = ALIVE[id]
+  return (
+    <button ref={tile} className="live-tile" role="radio" aria-checked={chosen} aria-label={`${name}, live`} onClick={() => chooseWallpaper(id)}
+      onMouseEnter={() => setMoves(true)} onMouseLeave={() => setMoves(false)}>
+      <Alive small moves={moves && !matchMedia('(prefers-reduced-motion: reduce)').matches} /><LiveMark />{name}
+    </button>
+  )
+}
+
 function Wallpapers() {
   const { id, ownUrl } = useWallpaper()
+  const host = useApp((s) => s.info!.host)
   const [problem, setProblem] = useState<string | null>(null)
   const input = useRef<HTMLInputElement>(null)
   return (
     <>
       <h3 className="over">Wallpaper <small>One of these, or any picture from your {COMPUTER}</small></h3>
-      <div className="tiles" role="radiogroup" aria-label="Wallpaper">
-        {BUILT_IN.map((w) => (
-          <button key={w.id} role="radio" aria-checked={id === w.id} onClick={() => chooseWallpaper(w.id)}><Picture id={w.id} small />{w.name}</button>
-        ))}
-        {LIVING.map((w) => {
-          const Alive = ALIVE[w.id]
-          return <button key={w.id} role="radio" aria-checked={id === w.id} title="Shows what the device does right now" onClick={() => chooseWallpaper(w.id)}><Alive small />{w.name}</button>
-        })}
-        {ownUrl && <button role="radio" aria-checked={id === 'own'} onClick={() => chooseWallpaper('own')}><img className="thumb" src={ownUrl} alt="" draggable={false} />Your picture</button>}
-        <button className="add-picture" aria-label={ownUrl ? 'Choose another picture' : 'Add your picture'} onClick={() => input.current!.click()}><span className="thumb"><Icon name="plus" size={24} /></span>{ownUrl ? 'Another picture…' : 'Add your picture…'}</button>
+      <div className="walls">
+        <div className="tiles" role="radiogroup" aria-label="Wallpaper">
+          {LIVING.map((w) => <LiveTile key={w.id} {...w} chosen={id === w.id} />)}
+          {BUILT_IN.map((w) => (
+            <button key={w.id} role="radio" aria-checked={id === w.id} onClick={() => chooseWallpaper(w.id)}><Picture id={w.id} small />{w.name}</button>
+          ))}
+          {ownUrl && <button role="radio" aria-checked={id === 'own'} onClick={() => chooseWallpaper('own')}><img className="thumb" src={ownUrl} alt="" draggable={false} />Your picture</button>}
+          <button className="add-picture" aria-label={ownUrl ? 'Choose another picture' : 'Add your picture'} onClick={() => input.current!.click()}><span className="thumb"><Icon name="plus" size={24} /></span>{ownUrl ? 'Another picture…' : 'Add your picture…'}</button>
+        </div>
+        <div className="live-cost">
+          <p className="live-what"><LiveMark />These move with what {host} does right now.</p>
+          <div><Icon name="mac" size={19} /><p><b>Your {COMPUTER} draws it</b>That takes some processor and battery, and more while {host} is busy.</p></div>
+          <div><Icon name="board" size={19} /><p><b>{host} reports for it</b>One short reading every 5 seconds takes a little processor and network.</p></div>
+          <p className="live-rest"><Icon name="pause" size={14} />Both stop while you use another app or a window fills the screen.</p>
+        </div>
       </div>
       <input ref={input} type="file" accept="image/*" hidden aria-label="Picture"
         onChange={(e) => {
@@ -144,7 +177,6 @@ function Wallpapers() {
           if (file) useOwnPicture(file).catch((err) => setProblem(err instanceof Error ? err.message : toSshError(err).message))
         }} />
       {problem && <p className="problem" role="alert">{problem}</p>}
-      {isLiving(id) && <p className="hint">This wallpaper shows what the device does right now. It stands still while you use another app.</p>}
       <p className="hint">The app keeps its own copy of a picture you choose on this {COMPUTER}.</p>
     </>
   )

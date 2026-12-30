@@ -4,7 +4,7 @@
  */
 import { memo, type CSSProperties } from 'react'
 import type { Paces } from '../living'
-import { fixed, Living, many, own, some } from './Living'
+import { fixed, Living, many, own, some, type LivingProps } from './Living'
 
 const PACES: Paces = {
   'ha-turn': { rate: (l) => 0.45 + l.cpu * 3.2 },
@@ -174,4 +174,4 @@ const Drawing = memo(function Drawing({ small }: { small: boolean }) {
   </>
 })
 
-export const Harbour = ({ small = false }: { small?: boolean }) => <Living name="harbour" paces={PACES} small={small}><Drawing small={small} /></Living>
+export const Harbour = (props: LivingProps) => <Living name="harbour" paces={PACES} {...props}><Drawing small={!!props.small} /></Living>

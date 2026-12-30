@@ -16,6 +16,7 @@ export const LIVING = [
   { id: 'volcano', name: 'Volcano' },
   { id: 'harbour', name: 'Harbour' },
   { id: 'station', name: 'Space station' },
+  { id: 'motherboard', name: 'Motherboard' },
 ] as const
 
 export type LivingId = (typeof LIVING)[number]['id']

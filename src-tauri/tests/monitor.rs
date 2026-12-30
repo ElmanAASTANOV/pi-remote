@@ -89,7 +89,7 @@ fn tells_the_wallpaper_how_it_is() {
                     Err(_) => break, // the checks below tell what is missing, once the stream has ended
                 }
             }
-            let below = b.ssh.script(&pi, "\nps -o comm= --ppid \"$(pgrep -f '[w]allpaper Volcano')\"", &[], b"").unwrap();
+            let below = b.ssh.script(&pi, "\nps -o comm= --ppid \"$(pgrep -f '[l]iving wallpapers')\"", &[], b"").unwrap();
             job.stop();
             assert_eq!(watching.join().unwrap().unwrap_err().kind, ErrorKind::Stopped);
             (all, String::from_utf8_lossy(&below.stdout).trim().to_string())
@@ -102,7 +102,7 @@ fn tells_the_wallpaper_how_it_is() {
         assert!(part(last, "disk").iter().all(|l| l.split_whitespace().count() > 12 && !l.contains(" loop")), "{last}");
         assert!(!all.contains("sh:"), "{all}");
         std::thread::sleep(Duration::from_millis(1500));
-        let left = b.ssh.script(&pi, "\nps -eo pid,ppid,etime,args | grep '[w]allpaper Volcano'", &[], b"").unwrap();
+        let left = b.ssh.script(&pi, "\nps -eo pid,ppid,etime,args | grep '[l]iving wallpapers'", &[], b"").unwrap();
         assert!(left.stdout.is_empty(), "stays behind on {name}: {}", String::from_utf8_lossy(&left.stdout));
     }
 }

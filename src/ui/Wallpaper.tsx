@@ -1,11 +1,12 @@
 import { isLiving, useWallpaper } from '../wallpaper'
+import { Board } from './Board'
 import { Harbour } from './Harbour'
 import { Picture } from './Picture'
 import { Station } from './Station'
 import { Volcano } from './Volcano'
 
 /** Those that show what the device does. */
-export const ALIVE = { volcano: Volcano, harbour: Harbour, station: Station }
+export const ALIVE = { volcano: Volcano, harbour: Harbour, station: Station, motherboard: Board }
 
 export function Wallpaper() {
   const { id, ownUrl } = useWallpaper()

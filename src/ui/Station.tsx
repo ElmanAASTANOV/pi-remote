@@ -4,7 +4,7 @@
  */
 import { memo } from 'react'
 import type { Paces } from '../living'
-import { fixed, Living, many, own, some } from './Living'
+import { fixed, Living, many, own, some, type LivingProps } from './Living'
 
 const PACES: Paces = {
   'st-burn': { rate: (l) => 0.6 + l.cpu * 0.8 },
@@ -170,4 +170,4 @@ const Drawing = memo(function Drawing({ small }: { small: boolean }) {
   </>
 })
 
-export const Station = ({ small = false }: { small?: boolean }) => <Living name="station" paces={PACES} small={small}><Drawing small={small} /></Living>
+export const Station = (props: LivingProps) => <Living name="station" paces={PACES} {...props}><Drawing small={!!props.small} /></Living>

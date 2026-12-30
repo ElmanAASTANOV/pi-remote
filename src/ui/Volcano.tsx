@@ -1,7 +1,7 @@
 /** The wallpaper Volcano. The volcano is the processor and its heat, the lake is memory, the river and the dam are the disk, and the wind is the network. */
 import { memo } from 'react'
 import type { Paces } from '../living'
-import { fixed, Living, many, own, some } from './Living'
+import { fixed, Living, many, own, some, type LivingProps } from './Living'
 
 const PACES: Paces = {
   'vo-rise': { rate: (l) => 0.55 + l.cpu * 1.4 },
@@ -201,4 +201,4 @@ const Drawing = memo(function Drawing({ small }: { small: boolean }) {
   </>
 })
 
-export const Volcano = ({ small = false }: { small?: boolean }) => <Living name="volcano" paces={PACES} small={small}><Drawing small={small} /></Living>
+export const Volcano = (props: LivingProps) => <Living name="volcano" paces={PACES} {...props}><Drawing small={!!props.small} /></Living>

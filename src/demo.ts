@@ -11,7 +11,8 @@
  * ?macbuttons leaves room for the Mac's window buttons, which the website draws,
  * ?clock=wrong gives the device a clock that is late and set by hand,
  * ?wallpaper=<id> starts with that wallpaper on an empty desktop,
- * ?busy=<how> is what a living wallpaper shows: =rest, =download, =backup, =cpu (lava, waves or an alarm come after 30 seconds), =memory or =all,
+ * ?busy=<how> is what a living wallpaper shows: =rest, =download, =backup, =cpu (lava, waves or an alarm come after 30 seconds), =gpu, =memory or =all,
+ * ?disk=nvme, =ssd or =hdd has another kind of disk than a memory card, and ?cable a cable instead of Wi-Fi,
  * ?login makes the device want a password to sign in, ?password one for sudo (both are "raspberry"), ?model=<name> gives it another model (empty for a PC).
  */
 import type { Backend, Device, DragEvent, Entry, Look, Snapshot, SshError, Target, TrashItem } from './backend'
@@ -35,6 +36,9 @@ const more = made
   .replace('"mountpoint": "[SWAP]", "model": null, "ro": false}]}', '"mountpoint": "[SWAP]", "model": null, "ro": false}, {"name": "sda", "size": 512110190592, "type": "disk", "model": "Portable SSD T7", "vendor": "Samsung", "tran": "usb", "rota": false, "rm": false, "ro": false, "children": [{"name": "sda1", "size": 400000000000, "type": "part", "fstype": "ext4", "label": "photos", "mountpoint": "/mnt/disk"}, {"name": "sda2", "size": 60000000000, "type": "part", "fstype": "exfat", "label": "BACKUP", "mountpoint": null}]}]}\n\n==pi:demo== cards\nmmcblk0 SD 03/2023 0x000003 SR32G')
   .replace('16% /boot/firmware', '16% /boot/firmware\n/dev/sda1 ext4 384000000 291000000 73400000 80% /mnt/disk')
 let text = query.has('model') ? more.replace('Raspberry Pi Zero 2 W Rev 1.0', query.get('model')!) : more
+const DISKS: Record<string, string> = { nvme: '"name": "nvme0n1",', ssd: '"name": "sdb", "tran": "sata", "rota": false,', hdd: '"name": "sdb", "tran": "sata", "rota": true,' }
+if (query.has('disk')) text = text.replace('"name": "mmcblk0",', DISKS[query.get('disk')!] ?? '$&')
+if (query.has('cable')) text = text.replaceAll('wlan0', 'eth0')
 let fail = query.get('fail')
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
 /** What the demo says about a newer version of the app: ?update has one, =fails can't install it, =offline can't ask. */

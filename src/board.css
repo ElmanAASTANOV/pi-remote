@@ -1,0 +1,77 @@
+/* The wallpaper Motherboard. living.ts sets how strong each part is, from 0 to 1, and moves the animations. */
+.motherboard {
+  --cpu: .55; --heat: .3; --lava: 0; --read: .7; --write: .6; --down: .7; --up: .6; --mem: .6; --swap: 0; --gpu: .6; /* for the small picture */
+  --board1: #2f8f86; --board2: #236f6c; --board3: #174d50; --copper: #57b3a3; --idle: #3f9c91; --print: #d9efe5; --gold: #e3b757; --solder: #cfdad8; --grain: #2b3a40;
+  --slot: #22303a; --chip: #1c272e; --stick: #1f6a58; --metal: #c3ccd0; --lid: #d7dde0; --socket: #e6e2d5; --carrier: #2f7a57; --card: #37434e; --card-back: #1d262d; --fin: #aab6bb; --coil: #56646c; --can: #4b5a63; --can-top: #d5dde0;
+  --label: #f3efe4; --case: #3a4751; --module: #1d5f8a; --cord: #dfe6e8; --glass: #0c1418; --digit: #7ff0ff;
+  --in: #8dfff0; --out: #ffc861; --work: #d8f6ff; --game: #d5b2ff;
+}
+@media (prefers-color-scheme: dark) {
+  .motherboard {
+    --board1: #14303a; --board2: #0c1d26; --board3: #060e14; --copper: #26505a; --idle: #193a44; --print: #6f929b; --gold: #b98f3e; --solder: #7e8c92; --grain: #0b1216;
+    --slot: #0d151b; --chip: #0a1014; --stick: #123a35; --metal: #76828a; --lid: #8f9aa1; --socket: #3a4349; --carrier: #1c4a38; --card: #1a232b; --card-back: #0b1015; --fin: #4d5a62; --coil: #2a353c; --can: #26313a; --can-top: #7d8a92;
+    --label: #aeb5b4; --case: #18222a; --module: #123a57; --cord: #5b6970;
+    --in: #3df0d6; --out: #ffae3b; --work: #8fdcff; --game: #b98cff;
+  }
+}
+.mb-board1 { stop-color: var(--board1); } .mb-board2 { stop-color: var(--board2); } .mb-board3 { stop-color: var(--board3); }
+.mb-dim1 { fill: #000; opacity: .2; } .mb-dim2 { fill: #000; opacity: .38; }
+.mb-gold { fill: var(--gold); } .mb-gold-can { fill: var(--gold); } .mb-dark { fill: var(--chip); }
+.mb-socket { fill: var(--socket); } .mb-carrier { fill: var(--carrier); } .mb-slot { fill: var(--slot); } .mb-chip { fill: var(--chip); } .mb-metal { fill: var(--metal); } .mb-fin { fill: var(--fin); }
+.mb-solder { fill: var(--solder); } .mb-grain { fill: var(--grain); } .mb-can { fill: var(--can); } .mb-can-top { fill: var(--can-top); } .mb-coin, .mb-coin .mb-can-top { fill: var(--metal); } .mb-holes { fill: #000; opacity: .45; }
+.mb-print { fill: none; stroke: var(--print); stroke-width: 2; opacity: .4; } .mb-idle { fill: none; stroke: var(--idle); stroke-width: 2.5; stroke-linejoin: round; opacity: .65; } .mb-via { fill: var(--idle); }
+
+/* the lines: light runs along them */
+.mb-copper { fill: none; stroke: var(--copper); stroke-width: 5; stroke-linejoin: round; }
+.mb-cpu { --light: var(--work); --on: var(--cpu); } .mb-gpu { --light: var(--game); --on: var(--gpu); }
+.mb-read { --light: var(--in); --on: var(--read); } .mb-write { --light: var(--out); --on: var(--write); } .mb-down { --light: var(--in); --on: var(--down); } .mb-up { --light: var(--out); --on: var(--up); }
+.mb-lane { opacity: clamp(0, (var(--on) - .02) * 5, 1); }
+.mb-run { fill: none; stroke: var(--light); stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 24 96; animation: mb-run 2.4s linear infinite; }
+.mb-halo { stroke-width: 15; opacity: .26; }
+@keyframes mb-run { from { stroke-dashoffset: 240px; } to { stroke-dashoffset: 0; } }
+
+/* the processor: a ring of light for its work, and its temperature */
+.mb-lid { fill: color-mix(in srgb, #ff6a24 calc(var(--heat) * 80%), var(--lid)); }
+.mb-lid-hot { fill: #ff5a1c; opacity: calc(var(--heat) * .3); } .mb-lid-edge { fill: none; stroke: #000; stroke-width: 2; opacity: .16; }
+.mb-ring { fill: none; stroke: #0b151a; stroke-width: 9; opacity: .5; } .mb-load { stroke: color-mix(in oklch, #ff7a3a calc(var(--heat) * 115%), var(--digit)); opacity: 1; stroke-dasharray: 1 2; stroke-dashoffset: calc(1 - var(--cpu)); }
+.mb-glass { fill: var(--glass); } .mb-stroke { fill: none; stroke: #fff; stroke-width: 9; stroke-linecap: round; opacity: .055; }
+.mb-stroke.on { stroke: color-mix(in oklch, #ff6a35 calc(var(--heat) * 115%), var(--digit)); opacity: 1; } .mb-degree { fill: none; stroke: color-mix(in oklch, #ff6a35 calc(var(--heat) * 115%), var(--digit)); stroke-width: 3.6; }
+.mb-hot { opacity: clamp(0, var(--heat) * 1.25, 1); }
+.mb-heat { opacity: clamp(0, (var(--heat) - .12) * 1.6, .85); }
+.mb-rise { fill: none; stroke: #ffb27a; stroke-width: 6; stroke-linecap: round; animation: mb-rise 3.6s ease-in infinite; }
+@keyframes mb-rise { 0% { transform: translateY(34px); opacity: 0; } 30% { opacity: .8; } 100% { transform: translateY(-66px); opacity: 0; } }
+/* busy for long: the coils that feed it glow */
+.mb-alarm { opacity: var(--lava); } .mb-pulse { transform-box: fill-box; transform-origin: center; animation: mb-pulse 1.2s ease-in-out infinite alternate; }
+@keyframes mb-pulse { from { opacity: .25; transform: scale(.85); } to { opacity: .95; transform: scale(1.08); } }
+.mb-coil { fill: color-mix(in srgb, #ff3b22 calc(var(--lava) * 88%), var(--coil)); }
+
+/* memory: a light for each part of it that is in use */
+.mb-stick { fill: var(--stick); } .mb-bar { fill: #0b1418; opacity: .75; }
+.mb-light { fill: color-mix(in srgb, #ff6a35 calc((var(--mem) - .82) * 550%), var(--in)); opacity: clamp(.09, (var(--mem) - var(--from)) * 36, 1); }
+
+/* the graphics card */
+.mb-card { fill: var(--card); } .mb-card-back { fill: var(--card-back); } .mb-card-line { fill: none; stroke: var(--metal); stroke-width: 2.5; opacity: .5; }
+.mb-well { fill: #0a1014; } .mb-hub { fill: var(--metal); } .mb-hub-ring { fill: none; stroke: var(--metal); stroke-width: 4; opacity: .6; }
+.mb-fan { fill: #5a6872; animation: mb-fan 3s linear infinite; }
+@keyframes mb-fan { to { transform: rotate(360deg); } }
+.mb-gpu-light { fill: var(--game); opacity: calc(.12 + var(--gpu) * .88); }
+
+/* the disk */
+.mb-case { fill: var(--case); } .mb-case-edge { fill: none; stroke: #000; stroke-width: 2.5; opacity: .22; } .mb-label { fill: var(--label); } .mb-stripe { fill: #e07a45; } .mb-m2 { fill: var(--stick); } .mb-sd { fill: var(--slot); } .mb-sd-line { fill: none; stroke: #fff; stroke-width: 3; opacity: .16; }
+.mb-tray { fill: #0c151a; opacity: .7; } .mb-platter { fill: #cfd8dc; } .mb-tracks { fill: none; stroke: #7f8d94; stroke-width: 1.4; opacity: .6; } .mb-spindle { fill: #98a5ab; stroke: #5c6a71; stroke-width: 2; } .mb-arm { fill: #e4e9eb; stroke: #6b7980; stroke-width: 2; }
+.mb-disc { fill: #fff; opacity: .62; animation: mb-disc 2.6s linear infinite; }
+@keyframes mb-disc { to { transform: rotate(360deg); } }
+.mb-seek { animation: mb-seek 2.8s ease-in-out infinite; }
+@keyframes mb-seek { 0%, 100% { transform: rotate(4deg); } 18%, 30% { transform: rotate(-22deg); } 45%, 52% { transform: rotate(-6deg); } 70%, 82% { transform: rotate(-30deg); } }
+.mb-lamp-off { fill: #000; opacity: .4; } .mb-blink { fill: var(--light); opacity: 0; animation: mb-blink 1s linear infinite; }
+@keyframes mb-blink { 0%, 45% { opacity: 1; } 55%, 100% { opacity: .15; } }
+
+/* the network: rings go to the antenna for a download, and away from it for an upload */
+.mb-module { fill: var(--module); } .mb-plug { fill: var(--cord); } .mb-cord { fill: none; stroke: var(--cord); stroke-width: 22; } .mb-in-cord { stroke-width: 5; }
+.mb-antenna { stroke: var(--slot); stroke-width: 15; stroke-linecap: round; } .mb-antenna-light { stroke: #fff; stroke-width: 2.5; stroke-linecap: round; opacity: .28; }
+.mb-air { fill: none; stroke: var(--light); stroke-width: 4.5; opacity: clamp(0, (var(--on) - .02) * 5, 1); }
+.mb-in { animation: mb-in 3.3s linear infinite; } .mb-out { animation: mb-out 3.3s linear infinite; }
+@keyframes mb-in { from { transform: scale(1.5); opacity: 0; } 35% { opacity: .75; } to { transform: scale(.12); opacity: 1; } }
+@keyframes mb-out { from { transform: scale(.12); opacity: 1; } 65% { opacity: .75; } to { transform: scale(1.5); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) { .motherboard :is(.mb-heat, .mb-blink) { opacity: 0; } }
