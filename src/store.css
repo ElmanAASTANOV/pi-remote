@@ -8,7 +8,7 @@
 .st-ring .way { fill: none; stroke: #fff; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; transition: stroke-dashoffset .3s linear; }
 .st-fail { position: absolute; right: 0; top: 0; width: 34%; height: 34%; display: grid; place-items: center; border-radius: 50%; font-size: calc(13 * var(--px)); line-height: 1; color: #fff; background: #c8402f; box-shadow: 0 0 0 1.500px #fff; }
 .st-count { position: absolute; right: -3px; top: -4px; min-width: 20px; height: 20px; padding: 0 5px; display: grid; place-items: center; border-radius: 10px; font-size: 12px; font-weight: 700; color: #fff; background: #d8402f; box-shadow: 0 1px 4px #0005; pointer-events: none; }
-.la-sign { position: relative; display: block; } .la-sign .st-count { right: 4px; top: 4px; }
+.la-sign { position: relative; display: block; } .la-sign > svg { display: block; } .la-sign .st-count { right: 4px; top: 4px; }
 
 /* the frame of an app */
 .st-frame { flex: 1; min-width: 0; display: grid; place-items: center; border-radius: 0 0 12px 12px; overflow: hidden; } .st-frame iframe { grid-area: 1 / 1; width: 100%; height: 100%; border: 0; opacity: 0; } .st-frame iframe.ready { opacity: 1; transition: opacity .12s; }

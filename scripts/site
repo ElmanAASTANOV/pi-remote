@@ -20,6 +20,7 @@ path="${rest#"${rest%%/*}"}" # "" or "/pi-remote"
 out="dist-site$path"
 
 rm -rf dist-site
+node scripts/get-store.mjs # the demo shows the apps of the Store
 VITE_DEMO=1 node_modules/.bin/vite build --base ./ --outDir "$out/demo" --emptyOutDir --logLevel warn
 cp -R site/. "$out/"
 rm "$out/_headers"

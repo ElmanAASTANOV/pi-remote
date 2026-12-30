@@ -95,6 +95,7 @@ export function leaveServices() {
 export async function installStoker(): Promise<boolean> {
   const before = get().stoker
   const update = !!before?.version && before.running
+  const followed = watching !== null // not if the Store asks for it
   leaveServices() // an update breaks the running list off
   set({ doing: 'install', problem: null })
   try {
@@ -108,11 +109,11 @@ export async function installStoker(): Promise<boolean> {
     set({ doing: null })
     if (update) {
       refused(e, 'Could not update Stoker. ')
-      void openServices()
+      if (followed) void openServices()
     } else if (toSshError(e).kind !== 'stopped') set({ problem: toSshError(e).message })
     return false
   }
-  void openServices()
+  if (followed) void openServices()
   return true
 }
 
@@ -132,6 +133,7 @@ const askToUpdate = (why = '', onYes?: () => void) =>
 export function askToRemoveStoker() {
   const count = get().list?.services.length ?? 0
   const go = async (everything: boolean) => {
+    const followed = watching !== null
     leaveServices()
     set({ doing: 'remove' })
     try {
@@ -143,7 +145,7 @@ export function askToRemoveStoker() {
       refused(e)
     }
     set({ doing: null })
-    void openServices()
+    if (followed) void openServices()
   }
   // What nobody can bring back asks once more.
   const sure = async (everything: boolean) => {

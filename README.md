@@ -23,7 +23,7 @@
   </picture>
 </p>
 
-Pi Remote is a light app for Mac, Linux and Windows that opens a macOS style desktop for a Raspberry Pi. For [Android](#android) there is an app that works like a phone: a home screen with apps, a control panel and settings. Your computer or phone draws everything. The Pi only runs small shell scripts, and nothing gets installed on it, unless you use a feature that needs it. To keep your own apps running, the app puts [Stoker](#service-manager-and-stoker), a small program, on the Pi. To give them web addresses, it puts [Flue](#web-addresses-and-flue), a small web server, next to it. For the [firewall](#firewall), it puts a script and a systemd service there, and each [timer or startup script](#the-other-pages) you make is a script with a systemd service of its own. Connecting only reads. Files, users, networks and processes change only when you say so.
+Pi Remote is a light app for Mac, Linux and Windows that opens a macOS style desktop for a Raspberry Pi. For [Android](#android) there is an app that works like a phone: a home screen with apps, a control panel and settings. Your computer or phone draws everything. The Pi only runs small shell scripts, and nothing gets installed on it, unless you use a feature that needs it. The [Store](#store) has apps to add. To keep your own apps running, [Stoker](#service-manager-and-stoker), a small program, comes from there onto the Pi. To give them web addresses, [Flue](#web-addresses-and-flue), a small web server, goes next to it. For the [firewall](#firewall), it puts a script and a systemd service there, and each [timer or startup script](#the-other-pages) you make is a script with a systemd service of its own. Connecting only reads. Files, users, networks and processes change only when you say so.
 
 It also works with other Linux machines you reach over SSH. Debian and systems made from it fit best. Stoker, Flue and the firewall need systemd, and Stoker and Flue also need an ARM processor, so they do not run on a PC.
 
@@ -181,10 +181,10 @@ It also works with other Linux machines you reach over SSH. Debian and systems m
     <td valign="top">
       <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/tasks-dark.webp"><img src="site/img/tasks-light.webp" alt="Three columns with cards, each with a title, a description and a name"></picture>
       <h3>Tasks</h3>
-      What is left to do, in three columns. Drag a task from one to the next and give it to somebody. All of it is in <a href="#tasks">one Markdown file</a> on the Pi.
+      What is left to do, in three columns. Drag a task from one to the next and give it to somebody. All of it is in <a href="#tasks">one Markdown file</a> on the Pi. It comes from the <a href="#store">Store</a>.
     </td>
     <td valign="top">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/apps-dark.webp"><img src="site/img/apps-light.webp" alt="The six apps on dark glass over the desktop, with the Dock below"></picture>
+      <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/apps-dark.webp"><img src="site/img/apps-light.webp" alt="The apps on dark glass over the desktop, with the Dock below"></picture>
       <h3>Apps and the Dock</h3>
       See all apps at once and choose which stay in the Dock, and in which order. Drag them in, along and out, as on a Mac.
     </td>
@@ -208,12 +208,9 @@ You need a Mac with an Apple chip and SSH access to the device. Download `Pi-Rem
 ```sh
 git clone https://github.com/ElmanAASTANOV/pi-remote.git
 cd pi-remote
-rustup target add arm-unknown-linux-musleabihf aarch64-unknown-linux-musl
 pnpm install
 pnpm app:dmg
 ```
-
-The `rustup` line lets your Mac build Stoker for 32-bit and 64-bit Pis.
 
 1. Open the DMG file, which a build leaves in `src-tauri/target/release/bundle/dmg`, and drag the app into Applications.
 2. The app is not signed with an Apple Developer account. If macOS stops the first start, click Done, then "Open Anyway" under System Settings, Privacy & Security.
@@ -263,7 +260,7 @@ From version 0.9.0 on, each release has `Pi-Remote.apk` for phones with Android 
 3. To go without the password, open Settings, SSH, and tap "Set up" next to "With a key". The app then makes a key for this phone.
 
 - The app has everything the desktop has, except what a phone can't do, such as windows side by side, columns in Files or dragging files out.
-- The home screen has twelve apps: Files, Monitor, Services, Terminal, Tasks, Names, Logs, Settings, Web, Schedule, Backup and Trash.
+- The home screen has twelve apps: Files, Monitor, Services, Terminal, Store, Names, Logs, Settings, Web, Schedule, Backup and Trash. Those from the Store come next to them.
 - **Files** shows favourites, disks and what you opened last. A folder is a list, icons of any size or a gallery, in groups if you like. Photos show the small picture that the camera put into them, so the Pi sends only the first 96 KB of each. Hold a file to mark several.
 - **Monitor** has a page for each part of the Pi and for each program: what it uses, its log and its open files.
 - **Services** shows your apps and, next to them, what the system runs. Under "Access" you choose who may use the port of an app.
@@ -357,7 +354,8 @@ The page is [`site/index.html`](site/index.html), with its styles in [`site/styl
 | See what each service uses, or its log | Service Manager. Click a service for charts, log and settings |
 | Open a service in the browser, or copy its address | Its address is under its name in Service Manager, with a button to copy it. On the service's page, click the address to open it |
 | Put a new version of your app on the Pi | Service Manager, click the service, then "Upload new version" |
-| Update Stoker | "Update now" at the top of Service Manager. It shows only when there is a newer one |
+| Add an app to the Pi, update it or delete it | Store. The sign of the Store shows how many have a newer version |
+| Update Stoker | The Store, or "Update now" at the top of Service Manager. It shows only when there is a newer one |
 | Start, stop or restart a service of the system | Service Manager, System services |
 | Run a script every day or every few minutes | Service Manager, Scheduled, "New job". Choose a cron job or a systemd timer there. "Check the file" says if the script is there and may run |
 | Run a script at each start | Service Manager, At startup, "New script" |
@@ -373,14 +371,27 @@ The page is [`site/index.html`](site/index.html), with its styles in [`site/styl
 | Choose who may sign in over SSH, and manage their keys | Settings, SSH, People. The switch lets a user in or keeps them out. Click the user for keys, password and more |
 | Turn on I²C, SPI, 1-Wire or the serial port, or switch a pin | Settings, Hardware |
 | Format, divide, enlarge or eject a disk | Settings, Storage, "Manage…" on the disk |
-| Write down a task | Open Tasks in Apps, then "New task". Give it a title, and a description, state and name if you like |
+| Write down a task | Get Tasks from the Store and open it, then "New task". Give it a title, and a description, state and name if you like |
 | Change, move or delete a task | Click it. Or drag it to another column, click its ring when it is done, or right-click it |
-| Start a new task file, or keep it in another place | Tasks, the path at the bottom left. "New empty file" leaves the old one where it is |
+| Start a new task file, or keep it in another place | Tasks, the path at the bottom left. It asks if your tasks should come along |
 | Move around in the process list | Arrow keys. Left and Right close and open a branch, Cmd-Backspace asks to end it |
+
+## Store
+
+The Store has apps that you can add to your Pi: Tasks, Stoker and Flue so far. It lists what is in [pi-remote-apps](https://github.com/ElmanAASTANOV/pi-remote-apps), where a [guide](https://github.com/ElmanAASTANOV/pi-remote-apps/blob/main/GUIDE.md) says how to make one of your own.
+
+- Your computer or phone gets an app from GitHub, checks that it is signed, and brings it to the Pi. The Pi needs no internet for that.
+- Its sign shows at once, pale and with a ring that says how far it is. If the connection breaks, the app waits and tries again. If it does not get through, a click tries once more.
+- The apps lie on the Pi, in `/usr/local/lib/pi-remote/apps`. So each computer and phone that opens this Pi has them.
+- A number on the sign of the Store says how many have a newer version. "Update all" gets them.
+- "Delete from the device…" is on the page of an app and in the menu of its sign. What you made with it stays.
+- The window of an app runs in a closed box on your computer. It has no network, and reaches neither your computer nor the Pi. It can only ask Pi Remote for what its page in the Store lists, such as one file.
+- Apps share the one connection to the Pi. Each asks one thing at a time, at most 30 in a minute, and reads nothing while you don't see it.
+- Tasks was a part of Pi Remote until version 0.20. If you have tasks on a Pi, the app gets Tasks from the Store once by itself.
 
 ## Tasks
 
-Tasks keeps everything in one Markdown file on the Pi. Nothing new runs there. The first time, Tasks offers to create `Tasks.md` in your home folder. "Change" chooses another folder or name, or a file that you have.
+Tasks comes from the [Store](#store). It keeps everything in one Markdown file on the Pi. Nothing new runs there. The first time, Tasks offers to create `Tasks.md` in your home folder. "Change" chooses another folder or name, or a file that you have.
 
 ```markdown
 # Tasks
@@ -408,7 +419,7 @@ Tasks keeps everything in one Markdown file on the Pi. Nothing new runs there. T
 
 ## Service Manager and Stoker
 
-Service Manager keeps your own apps running on the Pi. When you open it the first time, it asks if it may install Stoker, a small program written in Rust that starts your apps with the Pi and starts them again when they fail.
+Service Manager keeps your own apps running on the Pi. When you open it the first time, it asks if it may get Stoker from the [Store](#store), a small program written in Rust that starts your apps with the Pi and starts them again when they fail.
 
 - It needs a Raspberry Pi or another ARM device, 32-bit or 64-bit, with systemd.
 - It runs Node apps and finished programs, from Rust, Go or C for example. Nothing is built on the Pi: a Node app arrives with its `node_modules`, a program is built for the Pi's chip. The app warns you about files that were made for a Mac or another chip.
@@ -423,7 +434,7 @@ Service Manager keeps your own apps running on the Pi. When you open it the firs
 - When a service ends, and its settings don't say otherwise, Stoker starts it again after 1 second, then 2, 4 and so on, up to 30. After 10 runs in a row that each lasted less than 30 seconds, it gives up until you start the service again.
 - You can change and read the log of services that run as your own user. Those of others take root, and so does passing on a port below 1024.
 - The settings are files in `/etc/stoker/services`, one per service. On the Pi, `stoker help` shows how to do the same from a shell. See [Settings of a service](#settings-of-a-service).
-- When the app brings a newer Stoker, it offers to update the one on the Pi. Services keep their settings, files and logs. What ran runs again, what was stopped stays so. If the new one does not start, the old one comes back.
+- When the Store has a newer Stoker, Service Manager offers to update the one on the Pi. Services keep their settings, files and logs. What ran runs again, what was stopped stays so. If the new one does not start, the old one comes back.
 - After an update, and when the Pi starts, services start one after the other: the next one waits until the last has calmed down, 20 seconds at most.
 - "Remove Stoker from the device…" is in the menu with the three dots. It asks whether to keep the settings, logs and files of your services. From a shell, `sudo stoker uninstall` keeps them and `sudo stoker uninstall --everything` deletes them.
 
@@ -490,7 +501,7 @@ Stoker reads the files in `/etc/stoker/services` only when it starts itself. If 
 
 ### Web addresses and Flue
 
-The page Web of Service Manager gives apps and websites an address such as `photos.local`, which works on the computers and phones at home without a domain. [Flue](https://github.com/ElmanAASTANOV/flue), a small web server, does the work. It is not on the Pi until you click "Add Flue", and Stoker keeps it running. In the Android app, this is the app Web.
+The page Web of Service Manager gives apps and websites an address such as `photos.local`, which works on the computers and phones at home without a domain. [Flue](https://github.com/ElmanAASTANOV/pi-remote-apps/tree/main/apps/flue), a small web server from the [Store](#store), does the work. It is not on the Pi until you click "Add Flue", and Stoker keeps it running. In the Android app, this is the app Web.
 
 - Each address has an arrow to what it opens. Pull the arrow to another app or website to change it. On a phone, tap the address and choose "Connect to something else". The app asks first, and "Undo" takes it back.
 - Click an app to see its requests on their way: from the address on the left to the copy on the right that answers. "Show each request" lists them instead and follows the newest one until you scroll up. On a phone, tap the app and choose "Show its requests". Flue remembers the last 60 requests, in memory and only while you look. It leaves out what comes after the `?` in an address.
@@ -503,7 +514,7 @@ The page Web of Service Manager gives apps and websites an address such as `phot
 - An address can ask for a key, and limit how often a visitor may ask.
 - Flue needs port 80. If Stoker passes it on for one of your apps, it moves to Flue and the app keeps running. If another program has it, the app names it and asks: stop it, or let Flue use 8080 and 8443. It never offers to stop SSH, the network or containers.
 - "My apps" shows what Flue itself uses, under "Behind your apps".
-- When the app brings a newer Flue, it offers to update the one on the Pi. The new one takes over the open ports, so visitors still get answers. This works from Flue 0.1.2 on. If the new one does not start, the old one comes back.
+- When the Store has a newer Flue, the page Web offers to update the one on the Pi. The new one takes over the open ports, so visitors still get answers. This works from Flue 0.1.2 on. If the new one does not start, the old one comes back.
 - "Remove Flue from the device…" is in the menu with the three dots on the page Web. It asks whether to keep settings and certificates. Your apps and the folders of your websites stay in any case.
 
 ### Local names
@@ -560,6 +571,7 @@ Settings, Firewall decides who gets in at each port of the Pi, and where its app
 | `pnpm app:dmg` | The same, and a DMG file in `src-tauri/target/release/bundle/dmg` to pass on. It is for Macs with an Apple chip and not signed with an Apple Developer account, so other Macs must allow it once under System Settings, Privacy & Security |
 | `pnpm release patch` | Let GitHub publish a new version, see [below](#publish-a-new-version). `minor` and `major` for larger changes |
 | `pnpm try` | Open the built app with the two mock Pis (needs Docker) |
+| `node scripts/get-store.mjs` | Get the apps of the Store into `test/store`, for the tests and the demo. If `../pi-remote-apps` is there and built, they come from there |
 | `pnpm dev:demo` | Work on the screens in a browser with made-up data, at http://127.0.0.1:1421. `?open=Pi%20Zero%202` opens a device at once, `?ping=800` makes the line slow |
 | `pnpm site` | Build the landing page with the demo, and show it at http://127.0.0.1:1422/pi-remote/ |
 | `SITE_URL=https://example.com/pi-remote pnpm site:build` | Only build it, for that address. `dist-site` then holds all a web server needs |
@@ -616,9 +628,9 @@ It puts the key and its password into `~/.tauri/pi-remote-android.p12` and `~/.t
 | `pnpm check` | Types |
 | `pnpm test` | Reading the device's answers, the System Monitor's sums and process tree, Wi-Fi, Bluetooth, VPNs and their files, users, disks, kinds, order and groups of files, favourites, the folder map, changes that wait for the device, cron schedules, permissions, line ends |
 | `PI_REMOTE_VM=2250 pnpm test:ssh --test firewall -- --ignored` | Where apps may go, and a restart with the firewall on. Docker can't do that, so it takes a machine of its own, such as Debian in QEMU, with its SSH on this port of the Mac. Everything on it may get lost |
-| `pnpm fake-pi`, then `pnpm test:ssh` | SSH, host keys, signing in with a password, the terminal, file actions, copies to another disk, Trash, uploads, downloads, backups, acting as others, live readings, logs, ending processes, Wi-Fi, users, date and time, restarting, Bluetooth, VPNs, the processor speed, the firewall, Stoker and Flue, against the mock Pis. `far_away` puts a line with 400 ms delay in between and counts the trips. `connections` counts how many connections the app opens. It empties the Trash on `fake-pi` |
+| `node scripts/get-store.mjs`, `pnpm fake-pi`, then `pnpm test:ssh` | SSH, host keys, signing in with a password, the terminal, file actions, copies to another disk, Trash, uploads, downloads, backups, acting as others, live readings, logs, ending processes, Wi-Fi, users, date and time, restarting, Bluetooth, VPNs, the processor speed, the firewall, Stoker and Flue, against the mock Pis. `far_away` puts a line with 400 ms delay in between and counts the trips. `connections` counts how many connections the app opens. It empties the Trash on `fake-pi` |
 | `pnpm --dir android test:ssh` | The same against the SSH client of the phone app, and that it gets through a network that loses answers |
-| `scripts/test-stoker` | Stoker, the program in `stoker/` that keeps services running, on the running `fake-pi` |
+| `test/box/run` | Tries to break out of the closed box that app windows run in, on this computer: first with the box left open, to prove that the test notices. `test/box/run-android` does it on a phone. Its app is one of its own |
 | `PI_REMOTE_OPEN=fake-pi pnpm try` | Opens that device at once and prints the timings |
 
 ## Mock Pis
@@ -661,12 +673,15 @@ Their WireGuard, Tailscale and ZeroTier are made up as well. A WireGuard file wh
 - `src-tauri/src/clock.rs`: the date, time and time zone of the device
 - `src-tauri/src/power.rs`: restarts the device or turns it off, and tells when it is back
 - `src-tauri/src/monitor.rs`: the live readings, process details, logs and ending processes
+- `src-tauri/src/store.rs` and `web.rs`: get the signed list and the apps from GitHub, and bring them to the device. `store.pub` is the key that signs them
+- `src-tauri/src/closed.rs` and `closed.js`: the closed box that app windows run in
+- `src/shop.ts`, `src/apps.ts` and `src/ui/Store.tsx`: the Store and the list of apps. `android/page/Store.tsx` is that of the phone
+- `src/box.ts` and `src/useBox.ts`: what a window in the box may ask for, and the rules for connections. `src/appFiles.ts` remembers which files the user gave to an app
+- `src/pulse.ts`: the one small reading that wallpapers and apps share
 - `src-tauri/src/stoker.rs`: puts Stoker on the device, updates and removes it, and passes requests on
 - `src-tauri/src/parcel.rs`: looks through files before they go to the Pi, and warns about parts made for another system
-- `stoker/`: the program that keeps services running. It shares no code with the app
 - `src-tauri/src/flue.rs`: puts Flue on the device, updates and removes it, and sends websites
 - `src-tauri/src/trust.rs`: lets this computer trust the certificates of Flue, and refuses any that counts for more than names at home
-- `src-tauri/flue/`: the version of Flue the app brings, and its checksums. The build gets the two programs from the [release of Flue](https://github.com/ElmanAASTANOV/flue/releases), or from `../flue/dist` if they fit
 - `src/flue.ts`, `src/site.ts`, `src/reach.ts`, `src/walk.ts` and `src/probe/flue.ts`: what both apps need for web addresses and websites
 - `src/gates.ts`: what a visitor from the internet passes on the way to the Pi. Both apps ask it
 - `src/ui/manager/`: the pages Web and Certificates of the desktop app. Those of the phone are `Web.tsx`, `Site.tsx`, `Keys.tsx` and `Https.tsx` in `android/page/`
@@ -685,7 +700,6 @@ Their WireGuard, Tailscale and ZeroTier are made up as well. A WireGuard file wh
 - `src/dock.ts`: when the Dock hides and comes back, and which apps stay in it. `src/ui/DockApps.tsx` shows and moves them
 - `src/launcher.ts` and `src/ui/Launcher.tsx`: the view of all apps
 - `src/lift.ts`: carries icons and cards with the pointer, and lets the others slide
-- `src/tasks.ts` and `src/ui/Task*.tsx`: the app Tasks. `src/probe/tickets.ts` reads and writes its file, `src/taskPlace.ts` remembers where that is
 - `src/ui/Window.tsx`: moves and resizes windows, and fills a half of the screen with them
 - `src/firewall.ts` and `src/ui/settings/Firewall*.tsx`: the firewall page. `src-tauri/src/firewall.rs` makes the rules, `firewall.sh` puts them in place on the device
 - `src/textSize.ts`: the five text sizes. The styles count in `--px`, which is one pixel at normal size
