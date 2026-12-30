@@ -5,6 +5,6 @@ set -eu
 cd "$(dirname "$0")"
 cargo build --quiet
 show=${DISPLAY:+} ; [ "$(uname)" != Linux ] || [ -n "${DISPLAY:-}" ] || show="xvfb-run -a"
-BOX_OPEN=all $show target/debug/box-test
-BOX_OPEN=wall $show target/debug/box-test
-$show target/debug/box-test
+bad=0
+for open in all wall ''; do BOX_OPEN=$open $show target/debug/box-test || bad=1; done
+exit $bad

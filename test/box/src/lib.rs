@@ -116,8 +116,9 @@ fn file(path: &str) -> Option<Vec<u8>> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let mut context = tauri::generate_context!();
     if left_open() != "all" {
-        closed::prepare();
+        closed::prepare(&mut context);
     }
     listen();
     let builder = tauri::Builder::default();
@@ -150,7 +151,7 @@ pub fn run() {
             });
             Ok(())
         })
-        .run(tauri::generate_context!())
+        .run(context)
         .unwrap();
 }
 
