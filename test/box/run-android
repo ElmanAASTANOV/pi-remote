@@ -1,0 +1,26 @@
+#!/bin/bash
+# The same as ./run on an Android phone, real or virtual, that is plugged in: ./run-android [serial]
+set -euo pipefail
+cd "$(dirname "$0")"
+a() { adb ${SERIAL:+-s "$SERIAL"} "$@"; }
+SERIAL=${1:-}
+tauri=$PWD/../../android/node_modules/.bin/tauri
+rm -rf gen
+"$tauri" android init --ci > /dev/null
+java=gen/android/app/src/main/java/dev/piremote
+cp android/MainActivity.kt $java/boxtest/
+cp -R ../../android/gen/android/app/src/main/java/dev/piremote/closed $java/
+case "$(a shell getprop ro.product.cpu.abi | tr -d '\r')" in arm64*) chip=aarch64 ;; *) chip=x86_64 ;; esac
+"$tauri" android build --debug --apk --target $chip
+a install -r gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
+bad=0
+for open in 1 0; do
+  a shell setprop debug.box.open $open
+  a logcat -c
+  a shell am start -S -n dev.piremote.boxtest/.MainActivity > /dev/null
+  for _ in $(seq 60); do sleep 1; result=$(a logcat -d -s BOX:I | sed 's/^.*BOX *: //'); [[ $result == *RESULT* ]] && break; done
+  echo "$result"
+  [[ $result == *"RESULT good"* ]] || bad=1
+done
+a uninstall dev.piremote.boxtest > /dev/null
+exit $bad
