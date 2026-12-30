@@ -4,7 +4,7 @@ import { changeFlue, knowsFlue, loadFlue, useFlue, useKnown } from '../../flue'
 import { goToPage } from '../../manager'
 import { dropHandName, findName, loadNames, openNameSheet, startAvahi, useNames, type Found } from '../../names'
 import { adaptersOf, bareName, isAddress, kindOfDevice, LOCAL, type HandName, type NameFacts } from '../../probe/names'
-import { answersTo, FLUE, opensNothing, urlOf, type FlueSettings, type FlueSite } from '../../probe/flue'
+import { answersTo, FLUE, namesOfFlue, opensNothing, urlOf, type FlueSettings, type FlueSite } from '../../probe/flue'
 import { copyPorts, titleOf, type Service } from '../../probe/services'
 import { leaveServices, openServices, openUrl, useServices } from '../../services'
 import { ask, showMenu, useApp } from '../../store'
@@ -18,8 +18,6 @@ import { NamesScene, type Asked, type Talk } from './NamesScene'
 import { Hero, Loading, useReading } from './shared'
 import { SiteTile } from './WebParts'
 
-/** The addresses that Flue tells the home network, with the device's own name left out. */
-export const namesOfFlue = (f: FlueSettings | null, own: string) => (f?.site ?? []).filter((s) => s.host.endsWith(LOCAL) && !s.host.startsWith('*') && s.host !== `${own}${LOCAL}`)
 const NO_APPS: Service[] = []
 
 export function LocalNames() {

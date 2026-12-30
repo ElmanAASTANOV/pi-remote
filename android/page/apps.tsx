@@ -9,7 +9,9 @@ export const APPS = {
   tasks: 'Tasks',
   settings: 'Settings',
   web: 'Web',
+  names: 'Names',
   schedule: 'Schedule',
+  logs: 'Logs',
   backup: 'Backup',
   trash: 'Trash',
 } as const
@@ -18,7 +20,7 @@ export const ALL = Object.keys(APPS) as AppId[]
 export const isApp = (id: string): id is AppId => id in APPS
 
 /** What a new group is called, by the kind of what is in it. */
-export const kindOf = (app: AppId) => (app === 'files' || app === 'backup' || app === 'trash' ? 'Files' : app === 'web' ? 'Network' : 'System')
+export const kindOf = (app: AppId) => (app === 'files' || app === 'backup' || app === 'trash' ? 'Files' : app === 'web' || app === 'names' ? 'Network' : 'System')
 
 const SIGNS: Record<AppId, [top: string, low: string, drawing: ReactNode]> = {
   files: ['#e9a04a', '#c97a2a', <g strokeLinejoin="round"><path d="M13 22a4 4 0 0 1 4-4h9l5 5h16a4 4 0 0 1 4 4v3H13z" fill="#fbe3b8" /><rect x="13" y="26" width="38" height="22" rx="4" fill="#fff6e3" /></g>],
@@ -27,6 +29,8 @@ const SIGNS: Record<AppId, [top: string, low: string, drawing: ReactNode]> = {
   services: ['#9a4032', '#66241c', <g strokeLinejoin="round"><path d="M34 11c2 8-5 11-9 17-4 5.5-5 9-5 12a12.5 12.5 0 0 0 25 0c0-5-2.5-8.5-4.5-12-1 3-2.5 4.5-4.5 5.5 1.5-8 1-16-2-22.5z" fill="#f2a65a" /><path d="M32.5 34c1 4-5 6-5 11a5.2 5.2 0 0 0 10.4 0c0-4-3.4-6-5.4-11z" fill="#fff1d6" /></g>],
   terminal: ['#22323e', '#0d161d', <g fill="none" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round"><path d="m17 22 10 9-10 9" stroke="#f2a65a" /><path d="M32 42h14" stroke="#e8eef2" /></g>],
   tasks: ['#6a7be0', '#4353b8', <g><g fill="#fff"><rect x="12" y="14" width="11.5" height="30" rx="3.6" opacity=".5" /><rect x="26.2" y="14" width="11.5" height="21" rx="3.6" opacity=".75" /><rect x="40.5" y="14" width="11.5" height="13" rx="3.6" /></g><circle cx="43" cy="43" r="10.5" fill="#37b679" stroke="#fff" strokeWidth="2.6" /><path d="m38.2 43.3 3.4 3.4 6.2-7" fill="none" stroke="#fff" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" /></g>],
+  names: ['#c65b93', '#8a2f60', <g><path d="M15 19v12a5 5 0 0 0 1.5 3.5l15 15a4.600 4.600 0 0 0 6.500 0l10.500-10.500a4.600 4.600 0 0 0 0-6.500l-15-15A5 5 0 0 0 30 16H18a3 3 0 0 0-3 3z" fill="#fff" fillOpacity=".92" /><circle cx="23.5" cy="24.5" r="3.4" fill="#a33e72" /></g>],
+  logs: ['#3a94a8', '#1c5f70', <g stroke="#fff" strokeWidth="4" strokeLinecap="round"><path d="M15 20h34" /><path d="M15 29h26" opacity=".6" /><path d="M15 38h31" opacity=".6" /><path d="M15 47h15" stroke="#ffc27a" /></g>],
   web: ['#2fae84', '#177256', <g fill="none" stroke="#fff" strokeWidth="3.4"><circle cx="32" cy="32" r="17" fill="#ffffff26" /><path d="M15 32h34M32 15c9 9 9 25 0 34M32 15c-9 9-9 25 0 34" /></g>],
   schedule: ['#8d78d8', '#5b46a6', <g><circle cx="32" cy="32" r="18" fill="#fff" /><path d="M32 21v11l8 5" fill="none" stroke="#5b46a6" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></g>],
   backup: ['#5aaef2', '#2c6cb0', <g fill="none" stroke="#fff" strokeWidth="4.2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 32a15 15 0 1 0 5-11.2" /><path d="M20 13v9h9" /><path d="M32 24v9l6 4" /></g>],

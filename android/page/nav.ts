@@ -23,7 +23,7 @@ export type Page =
   /** The addresses Flue leads visitors by, the form for one of them, and keys for programs. */
   | { is: 'requests'; name: string }
   | { is: 'web' } | { is: 'site' } | { is: 'keys' }
-  | { is: 'units' } | { is: 'jobs' } | { is: 'cron' } | { is: 'look' } | { is: 'wallpaper' } | { is: 'updates' } | { is: 'new-service' } | { is: 'task-file' }
+  | { is: 'names' } | { is: 'units' } | { is: 'jobs' } | { is: 'cron' } | { is: 'look' } | { is: 'wallpaper' } | { is: 'updates' } | { is: 'new-service' } | { is: 'task-file' }
   | { is: 'unit'; name: string }
   | { is: 'logs'; unit: string }
   | { is: 'job'; kind: 'job' | 'startup'; id: string | null }
@@ -32,13 +32,13 @@ export type Page =
   | { is: 'editor'; path: string; as: string | null }
 
 /** These are the first pages of apps of their own. */
-const FIRST: Partial<Record<Page['is'], AppId>> = { monitor: 'monitor', trash: 'trash', backup: 'backup', web: 'web', jobs: 'schedule' }
+const FIRST: Partial<Record<Page['is'], AppId>> = { monitor: 'monitor', trash: 'trash', backup: 'backup', web: 'web', jobs: 'schedule', names: 'names' }
 /** Where all others belong when you come to them from outside of any app. */
 const OWNER: Partial<Record<Page['is'], AppId>> = {
   service: 'services', 'new-service': 'services', 'service-settings': 'services', 'new-version': 'services', requests: 'services', 'task-file': 'tasks', units: 'services', unit: 'services', logs: 'services',
   folder: 'files', file: 'files', editor: 'files', site: 'web', keys: 'web', https: 'web', job: 'schedule', cron: 'schedule',
 }
-const firstOf = (p: Page) => (p.is === 'backup' && p.at !== undefined ? undefined : FIRST[p.is])
+const firstOf = (p: Page) => (p.is === 'backup' && p.at !== undefined ? undefined : p.is === 'logs' && !p.unit ? 'logs' : FIRST[p.is])
 
 /** Where something is on the screen, for a page that grows out of it. */
 export interface Spot { x: number; y: number; w: number; h: number }

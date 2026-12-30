@@ -22,7 +22,7 @@ export const isGroup = (id: string): id is GroupId => /^g\d+$/.test(id)
 
 /** Close to the thumb. The rows above are free. */
 export const FIRST: Layout = {
-  at: { tasks: 4, settings: 8, web: 9, schedule: 10, g0: 11, files: 12, monitor: 13, services: 14, terminal: 15 },
+  at: { tasks: 4, names: 5, logs: 6, settings: 8, web: 9, schedule: 10, g0: 11, files: 12, monitor: 13, services: 14, terminal: 15 },
   groups: { g0: { name: 'Safety', apps: ['backup', 'trash'] } },
 }
 

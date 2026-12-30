@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { closeNameSheet, dropHandName, renameDevice, setHandName, useNames, whoHas } from '../../names'
+import { closeNameSheet, dropHandName, renameDevice, setHandName, useNames } from '../../names'
+import { useFree, type Free } from '../../freeName'
 import { adaptersOf, bareName, isAddress, kindOfDevice, LOCAL, nameTrouble, wholeName, type HandName, type NameFacts } from '../../probe/names'
 import { tell, useApp } from '../../store'
 import { Icon, type IconName } from '../icons'
@@ -8,29 +9,6 @@ import { Line } from './WebParts'
 
 /** The last two keep password programs out: a name is no login. */
 const plain = { autoComplete: 'off', autoCapitalize: 'off', autoCorrect: 'off', spellCheck: false, 'data-1p-ignore': true, 'data-lpignore': 'true' } as const
-/** So many ms after the last letter, the Pi asks the network. */
-const PAUSE = 600
-
-export type Free = { is: 'nothing' | 'asking' | 'free' | 'unknown' } | { is: 'taken'; by: string }
-/** Asks at home whether somebody has the name already. `mine` are addresses that may have it. */
-export function useFree(name: string, skip: boolean, mine: (string | null)[] = []): Free {
-  const [free, setFree] = useState<Free>({ is: 'nothing' })
-  const own = mine.join()
-  useEffect(() => {
-    if (skip || !name) return setFree({ is: 'nothing' })
-    let over = false
-    setFree({ is: 'asking' })
-    const timer = setTimeout(() => {
-      whoHas(name).then((by) => !over && setFree(by && !own.split(',').includes(by) ? { is: 'taken', by } : { is: 'free' }), () => !over && setFree({ is: 'unknown' }))
-    }, PAUSE)
-    return () => {
-      over = true
-      clearTimeout(timer)
-    }
-  }, [name, skip, own])
-  return free
-}
-
 /** Says under the field if the name is free. */
 export const FreeSign = ({ free, name }: { free: Free; name: string }) =>
   free.is === 'asking' ? <p className="nm-free" role="status"><i className="nm-ears" />Asking at home who has {name}…</p>

@@ -19,10 +19,12 @@ import { KeysPage } from './Keys'
 import { begin, follow, settle } from './launch'
 import { clearLayers, resetLayers, useLayers } from './layers'
 import { groundOf, useLook } from './theme'
+import { LogsHome, LogsPage } from './Logs'
 import { LookPage, WallpaperPage } from './Look'
 import { MonitorPageView } from './Monitor'
 import { onMoving, whileMoving } from './move'
 import { forgetGone, Leaving, resetNav, startWith, useNav, type Page } from './nav'
+import { NamesPage } from './Names'
 import { NetworkPage } from './Network'
 import { NewServicePage, NewVersion, ServiceSettings } from './NewService'
 import { OpenApps } from './OpenApps'
@@ -38,7 +40,7 @@ import { DiskPage, StoragePage } from './Storage'
 import { TaskFilePage, TasksPage } from './Tasks'
 import { TerminalPage } from './Terminal'
 import { TimePage, ZonesPage } from './Time'
-import { LogsPage, UnitPage, UnitsPage } from './Units'
+import { UnitPage, UnitsPage } from './Units'
 import { VpnPage } from './Vpn'
 import { AllowSheet, UpdatesPage } from './Updates'
 import { isDarkWall } from './Wall'
@@ -69,6 +71,7 @@ function show(page: Page): ReactNode {
     case 'storage': return <StoragePage />
     case 'disk': return <DiskPage name={page.name} />
     case 'backup': return page.at === undefined ? <BackupPage /> : <BackupFolder at={page.at} path={page.path ?? '/'} />
+    case 'names': return <NamesPage />
     case 'units': return <UnitsPage />
     case 'unit': return <UnitPage id={page.name} />
     case 'logs': return <LogsPage unit={page.unit} />
@@ -86,7 +89,7 @@ function show(page: Page): ReactNode {
   }
 }
 const FIRST: Record<Exclude<AppId, 'terminal'>, () => ReactNode> = {
-  files: FilesHome, monitor: MonitorPageView, services: ServicesHome, settings: SettingsHome, web: WebPage, schedule: JobsPage, backup: BackupPage, trash: TrashPage, tasks: TasksPage,
+  files: FilesHome, monitor: MonitorPageView, services: ServicesHome, settings: SettingsHome, web: WebPage, schedule: JobsPage, backup: BackupPage, trash: TrashPage, tasks: TasksPage, names: NamesPage, logs: LogsHome,
 }
 const keyOf = (p: Page) => (p.is === 'file' ? `${p.folder}/${p.entry.name}` : Object.values(p).join(':'))
 const keyAt = (app: AppId, at: number, page?: Page) => (page ? `${app}/${at}${page.is}${keyOf(page)}` : `${app}/`)

@@ -332,7 +332,7 @@ export function useCountdown(seconds: number) {
 /** A form in a sheet. `run` gets the button that was pressed and gives back what is wrong, or null when all is done. */
 export function FormSheet({ title, text, sign, button, other, off, wait = 0, start = null, onClose, run, children }: {
   title: string; text?: ReactNode; sign?: ReactNode; button: string; other?: string; off?: boolean; /** Seconds before the button works. */ wait?: number; /** What was wrong before it opened. */ start?: string | null
-  onClose: () => void; run: (button: string) => string | null | undefined | void | Promise<string | null | undefined | void>; children?: ReactNode
+  onClose: () => void; /** False keeps it open without a word. */ run: (button: string) => string | null | undefined | void | false | Promise<string | null | undefined | void | false>; children?: ReactNode
 }) {
   const [problem, setProblem] = useState(start)
   const [busy, setBusy] = useState<string | null>(null)
@@ -343,6 +343,7 @@ export function FormSheet({ title, text, sign, button, other, off, wait = 0, sta
     const answer = run(pressed)
     let wrong = answer
     if (answer instanceof Promise) { setProblem(null); setBusy(pressed); wrong = await answer; setBusy(null) }
+    if (wrong === false) return
     if (!wrong) return onClose()
     buzz(40)
     setProblem(wrong as string)
