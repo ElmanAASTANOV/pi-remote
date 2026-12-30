@@ -8,7 +8,7 @@ Report it privately on GitHub: [open a private report](https://github.com/ElmanA
 
 Say which version you use, what somebody could do with the problem, and how to make it happen. Leave out real passwords, keys and addresses.
 
-Repairs come with a new version of the app. A repair of Stoker or [Flue](https://github.com/ElmanAASTANOV/flue) also comes with the app, which then offers to update the one on the Pi.
+Repairs come with a new version of the app. A repair of an app from the Store, such as Stoker or Flue, comes through the Store. For those, see [their own page](https://github.com/ElmanAASTANOV/pi-remote-apps/blob/main/SECURITY.md).
 
 ## What the app trusts
 
@@ -34,7 +34,7 @@ Repairs come with a new version of the app. A repair of Stoker or [Flue](https:/
 | Backups | In the folder `backups` next to the device list, or in the folder you choose, readable only by you, not encrypted. They hold what the backup read on the device, with its keys and passwords. A disk formatted for Windows can't keep others out |
 | The variables of a service | `/etc/stoker/services` on the device, readable only by root, not encrypted |
 
-The app itself contacts only GitHub, to look for new versions, and the devices you open. It sends no usage data.
+The app itself contacts only GitHub, to look for new versions of itself and of the apps in the Store, and the devices you open. It sends no usage data.
 
 ## What runs as root on the device
 
@@ -51,6 +51,15 @@ A VPN file can hold commands that run as root when it connects. The app leaves t
 
 Take care when you act as root in a folder that belongs to somebody you don't trust. They can change it while the app works in it. "Open as" that user instead.
 
+## Apps from the Store
+
+- The list of apps is signed, and names each file by its checksum. The key to check it is a part of Pi Remote. A list that is not signed with it, or that is older than the last one, does not count, and a file that differs from its checksum never gets onto the device. Root checks it there once more before it takes it.
+- Only root can add or change an app on the device. If somebody changes the files of a window there, it no longer opens.
+- A window runs in a closed box on your computer or phone. It has no network at all, no access to your computer, and no way into Pi Remote. A test tries to break out of it for each change, on Mac, Linux and Windows.
+- A window can only ask Pi Remote for something. It gets the files that its page in the Store names, those you choose for it, and nothing else.
+- Stoker and Flue are programs that run on the device, so they are not in such a box.
+- An app can keep the processor of your computer busy, and Pi Remote with it. Every app in the Store was looked at before it got there.
+
 ## Stoker
 
 - Stoker itself runs as root, and starts each service as the user in its settings. A service gets the rights and groups of that user. It is not shut in any further, so choose a user with few rights, and not root.
@@ -64,7 +73,7 @@ Take care when you act as root in a folder that belongs to somebody you don't tr
 - For https at home, Flue makes its own certificates. The key that signs them never leaves the device.
 - Your computer trusts them only after you click the button for it and agree in the window of the system. The app refuses a certificate that is not limited to names at home, so a device that somebody took over can't use it to pose as other websites.
 - The guide for phones comes over plain http and only to private addresses. Somebody who controls your network could swap the certificate on its way, so use it at home.
-- Its own [security page](https://github.com/ElmanAASTANOV/flue/blob/main/SECURITY.md) says more.
+- Its own [security page](https://github.com/ElmanAASTANOV/pi-remote-apps/blob/main/SECURITY.md#flue) says more.
 
 ## Firewall
 

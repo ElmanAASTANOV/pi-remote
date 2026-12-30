@@ -31,8 +31,13 @@ const admin = () => (useApp.getState().info?.user === 'root' ? null : 'root')
 /** The list is one small file, and only this computer reads it, not the device. So once in half a day is enough. */
 const AGAIN = 12 * 60 * 60_000
 
-export async function lookAtStore(byHand = false) {
-  if (get().looking || (!byHand && Date.now() - get().lookedAt < AGAIN)) return
+/** Whoever asks while it looks waits for the same answer. */
+let looks: Promise<void> | null = null
+export function lookAtStore(byHand = false): Promise<void> {
+  if (!looks && !byHand && Date.now() - get().lookedAt < AGAIN) return Promise.resolve()
+  return (looks ??= look(byHand).finally(() => { looks = null }))
+}
+async function look(byHand: boolean) {
   set({ looking: true, problem: null })
   try {
     const version = get().version || (await backend.appVersion())
