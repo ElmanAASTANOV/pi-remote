@@ -3,7 +3,7 @@
 # What you save and join is kept in /run, so it is gone after a restart of the stand-in. For trying things out:
 #   Neighbour      any password with "right" in it works
 #   Cafe guests    joins, but from there this Mac can't reach the stand-in, so it comes back after a minute
-#   Found by scan  only shows up after a new search
+#   Found by scan  only shows up after a new search. Only root may search, and as with the real one, nobody else hears that it did not
 #   a VPN whose server is cut.example.com cuts this Mac off, and one at gone.example.com never connects
 #   an address set by hand works in 192.168.1.x with the router 192.168.1.1. With any other this Mac is cut off
 umask 000 # all users of the stand-in share it
@@ -76,7 +76,8 @@ case "$*" in
       "802-11-wireless.ssid:$(get "$uuid" ssid)" "802-11-wireless.hidden:$(setting "$uuid" hidden no)" ${key:+"802-11-wireless-security.key-mgmt:$key"} \
       "ipv4.method:$(setting "$uuid" method auto)" "ipv4.addresses:$(get "$uuid" addresses)" "ipv4.gateway:$(get "$uuid" gateway)" "ipv4.dns:$(get "$uuid" dns)" ;;
   *"WIFI general"*) echo enabled ;;
-  *"--rescan yes"*) sleep 1; touch $S/scanned ;;
+  *"general permissions"*) may=auth; [ "$(id -u)" != 0 ] || may=yes; printf 'org.freedesktop.NetworkManager.%s\n' "enable-disable-wifi:$may" "wifi.scan:$may" ;;
+  *"--rescan yes"*) [ "$(id -u)" = 0 ] || exit 0; sleep 1; touch $S/scanned ;;
   *"wifi list"*)
     now=$(cat $S/active 2>/dev/null); now=$(get "$now" ssid); used=
     air | while IFS='|' read -r signal security channel frequency rate station name; do

@@ -381,8 +381,8 @@ export interface Backend {
   processLog(on: Target, kind: string, name: string): Promise<string>
   /** Gives back those that still run. */
   endProcesses(on: Target, processes: string[], force: boolean): Promise<{ left: number[] }>
-  /** The text for readWifi. A new scan takes a few seconds. */
-  wifi(id: string, scan: boolean): Promise<string>
+  /** The text for readWifi. A new scan takes a few seconds, and on many devices only root may start one. */
+  wifi(on: Target, scan: boolean): Promise<string>
   /** Gives back the id of what it saved. */
   saveWifi(on: Target, network: NewNetwork): Promise<string>
   setWifiPassword(on: Target, uuid: string, password: string): Promise<void>
@@ -632,7 +632,7 @@ async function tauri(): Promise<Backend> {
       return invoke('show_bluetooth', { ...at(on), watch, steps })
     },
     tellWatch: (watch, text) => invoke('tell_watch', { watch, text }),
-    wifi: (id, scan) => invoke('wifi', { id, scan }),
+    wifi: (on, scan) => invoke('wifi', { ...at(on), scan }),
     saveWifi: (on, network) => invoke('save_wifi', { ...at(on), network }),
     setWifiPassword: (on, uuid, password) => invoke('set_wifi_password', { ...at(on), uuid, password }),
     wifiDetails: (id, uuid) => invoke('wifi_details', { id, uuid }),
@@ -792,7 +792,7 @@ function counted(b: Backend): Backend {
     emptyTrash: (on, names) => track('Deleting for good', false, b.emptyTrash(on, names)),
     givePassword: (on, password) => track('Checking the password', false, b.givePassword(on, password)),
     endProcesses: (on, ...rest) => track('Ending a program', false, b.endProcesses(on, ...rest)),
-    wifi: (id, scan) => track(scan ? 'Searching for networks' : 'Reading Wi-Fi', false, b.wifi(id, scan)),
+    wifi: (on, scan) => track(scan ? 'Searching for networks' : 'Reading Wi-Fi', false, b.wifi(on, scan)),
     saveWifi: (on, network) => track(`Saving ${network.name}`, false, b.saveWifi(on, network)),
     setWifiPassword: (...all) => track('Saving the password', false, b.setWifiPassword(...all)),
     wifiDetails: (...all) => track('Reading the settings', false, b.wifiDetails(...all)),

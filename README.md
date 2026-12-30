@@ -310,7 +310,7 @@ The page is [`site/index.html`](site/index.html), with its styles in [`site/styl
 | Use a picture of yours as the wallpaper | Settings, Appearance, "Add your picture…" |
 | Get a new version of the app | The app looks for one when it starts, and asks. To let it update by itself, turn that on in the message or in Settings, App updates |
 | Change the wallpaper or the text size, choose light or dark | Settings, Appearance. A right-click on the desktop also opens it |
-| Join a Wi-Fi network | Click the Wi-Fi sign in the menu bar, or Settings, Network |
+| Join a Wi-Fi network | Click the Wi-Fi sign in the menu bar, or Settings, Network. "Search" there looks for new ones. On many devices only root may do that, so the app asks for your password once |
 | Change the address, user, port or saved password of a device | The pen next to it in the list of devices |
 | See the Wi-Fi password and all settings, or change them | Settings, Network. For other saved networks, click the name in the list |
 | Set up a Wi-Fi network without joining it | Settings, Network. "Save…" next to one nearby, or "Add network…" |

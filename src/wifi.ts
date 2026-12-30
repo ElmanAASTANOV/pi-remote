@@ -17,6 +17,10 @@ interface State {
   wifi: Wifi | null
   busy: 'reading' | 'scanning' | null
   problem: string | null
+  /** How the last search ended. Null if nobody searched since the list was read. */
+  search: 'done' | 'refused' | null
+  /** Only root may search on this device. */
+  rootSearches: boolean
   asking: Asking | null
   /** The network the device is joining right now. */
   joining: string | null
@@ -24,7 +28,7 @@ interface State {
   details: Record<string, WifiDetails>
 }
 
-const NOTHING: State = { wifi: null, busy: null, problem: null, asking: null, joining: null, details: {} }
+const NOTHING: State = { wifi: null, busy: null, problem: null, search: null, rootSearches: false, asking: null, joining: null, details: {} }
 export const useWifi = create<State>(() => NOTHING)
 const { getState: get, setState: set } = useWifi
 const here = () => useApp.getState().device
@@ -38,14 +42,35 @@ export async function loadWifi(scan = false) {
   const device = here()
   if (!device || get().busy) return
   set({ busy: scan ? 'scanning' : 'reading', problem: null })
+  const read = async (as: string | null) => {
+    const wifi = readWifi(await onDevice(as, (on) => backend.wifi(on, scan)))
+    if (here() !== device) return
+    set((s) => ({ wifi, details: wifi.activeId && wifi.details ? { ...s.details, [wifi.activeId]: wifi.details } : s.details,
+      search: !scan ? null : wifi.refused ? 'refused' : 'done', rootSearches: s.rootSearches || wifi.refused }))
+  }
   try {
-    const wifi = readWifi(await backend.wifi(device.id, scan))
-    if (here() === device) set((s) => ({ wifi, details: wifi.activeId && wifi.details ? { ...s.details, [wifi.activeId]: wifi.details } : s.details }))
+    if (scan && get().rootSearches) await read(admin())
+    else {
+      await read(null)
+      // As root it may, and for that the device can want the password.
+      if (scan && here() === device && get().search === 'refused') await read(admin())
+    }
   } catch (e) {
-    if (here() === device) set({ problem: toSshError(e).message })
+    const { kind, message } = toSshError(e)
+    if (here() === device) set({ search: get().rootSearches ? 'refused' : null, problem: kind === 'stopped' ? null : message })
   } finally {
     if (here() === device) set({ busy: null })
   }
+}
+
+/** What to say where the list of networks is empty, or old because the device did not search. Null if the list says it all. */
+export function aboutNearby({ wifi, search, busy }: Pick<State, 'wifi' | 'search' | 'busy'>): { title: string; note: string } | null {
+  if (!wifi) return null
+  if (!wifi.on) return { title: 'Wi-Fi is off', note: 'Turn it on to see networks.' }
+  if (busy === 'scanning') return wifi.nearby.length ? null : { title: 'Looking for networks…', note: 'This takes a few seconds.' }
+  if (search === 'refused') return { title: 'The device did not search', note: 'Only root may do that, so it needs your password.' }
+  if (wifi.nearby.length) return null
+  return search === 'done' ? { title: 'No other network in reach', note: 'The device just searched.' } : { title: 'No other network known yet', note: 'Let the device search for them.' }
 }
 
 export const savedAs = (name: string) => get().wifi?.saved.find((s) => s.name === name) ?? null

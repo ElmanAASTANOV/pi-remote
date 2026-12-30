@@ -453,7 +453,7 @@ const answers: Backend = {
     monitor.stopWatch(watch)
     services.stopServiceWatch(watch)
   },
-  ...demoPeople(),
+  ...demoPeople(query.has('password'), () => passwordGiven),
   ...time,
   ...bluetooth,
   ...speed.answers,

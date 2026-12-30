@@ -8,7 +8,7 @@ import type { Lock, Network, SavedNetwork, WifiDetails } from '../../src/probe/w
 import { useApp } from '../../src/store'
 import { Icon, WifiIcon, type IconName } from '../../src/ui/icons'
 import { usualTime, useWaiting } from '../../src/waiting'
-import { changeNetwork, changeSaved, loadWifi, needsTry, otherNetwork, readPassword, saveNetwork, saveOnlyPassword, showNetwork, turnOn, useWifi, type Asking } from '../../src/wifi'
+import { aboutNearby, changeNetwork, changeSaved, loadWifi, needsTry, otherNetwork, readPassword, saveNetwork, saveOnlyPassword, showNetwork, turnOn, useWifi, type Asking } from '../../src/wifi'
 import { askToForgetWifi, chooseNetwork, joinSaved } from './careful'
 import { open } from './nav'
 import { Badge, Bar, Chips, copy, Facts, Field, FormSheet, Group, IconButton, PasswordField, Row, Scroll, Sheet, showActions, Spinner, SwitchRow, TextButton, type Tint } from './parts'
@@ -19,7 +19,7 @@ const CARDS: Record<NetworkCard['kind'], [string, IconName, Tint]> = { wifi: ['W
 
 export function NetworkPage() {
   const network = useApp((s) => s.info!.network)
-  const { wifi, busy, problem, joining, details } = useWifi()
+  const { wifi, busy, problem, search, joining, details } = useWifi()
   const card = network?.cards.find((c) => c.kind === 'wifi')
   const hasWifi = !!network?.wifi || !!card
   useEffect(() => { if (hasWifi) void loadWifi() }, [hasWifi])
@@ -27,6 +27,7 @@ export function NetworkPage() {
   // Until the device answers, show what the app knew when it connected.
   const now = wifi ? wifi.active : network.wifi
   const active = wifi?.active
+  const about = aboutNearby({ wifi, search, busy })
   const inUse = wifi?.saved.find((s) => s.id === wifi.activeId)
   const live = inUse && details[inUse.id]?.live
   const others = network.cards.filter((c) => c !== card)
@@ -54,7 +55,7 @@ export function NetworkPage() {
             <Group title="In reach" action={<TextButton busy={busy === 'scanning'} disabled={busy !== null} onClick={() => void loadWifi(true)}>Search</TextButton>}>
               <div className="card list">
                 {wifi.nearby.map((n) => <Near key={n.name} network={n} saved={saved.has(n.name)} joining={joining === n.name} off={joining !== null} />)}
-                {!wifi.nearby.length && <Row title={wifi.on ? 'No other network in reach' : 'Wi-Fi is off'} note={wifi.on ? 'Search again to be sure.' : 'Turn it on to see networks.'} />}
+                {about && <Row title={about.title} note={about.note} />}
               </div>
             </Group>
             <Group title="Saved on the device" action={<TextButton onClick={() => otherNetwork(false)}>Add</TextButton>}>
