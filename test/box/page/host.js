@@ -18,7 +18,7 @@ window.addEventListener('message', async ({ data, source, origin }) => {
 ;(async () => {
   // Otherwise nothing below would prove a thing.
   if ((await call('secret')) !== 'the device') return note('LEAK the test itself is broken')
-  if (!(await call('open'))) frame.setAttribute('sandbox', 'allow-scripts')
+  if (!(await call('open'))) frame.setAttribute('sandbox', 'allow-scripts allow-forms')
   // The Mac needs a moment to put up its second wall. Until then the box stays empty.
   await new Promise((done) => setTimeout(done, 1000))
   frame.src = `${http ? 'http://box.localhost' : 'box://localhost'}/bad/index.html`
