@@ -1,11 +1,11 @@
 /** The VPNs of the device, and the networks it shares with your other devices. Not those of this phone. */
 import { useRef, useState, type RefObject } from 'react'
-import { askToRemoveVpn } from './careful'
+import { askToRemoveVpn, switchVpn } from './careful'
 import { connected, isForeign, KINDS, type Vpn } from '../../src/probe/vpn'
 import { isZeroTierId, nameFrom, nameProblem, readVpnFile, type VpnFile } from '../../src/probe/vpnFile'
 import { tell } from '../../src/store'
 import { Icon } from '../../src/ui/icons'
-import { addVpn, connect, disconnect, joinZeroTier, loadVpns, openLink, setAuto, signIn, useVpn } from '../../src/vpn'
+import { addVpn, joinZeroTier, loadVpns, openLink, setAuto, signIn, useVpn } from '../../src/vpn'
 import { canSwitch, carries, factsOf, isOn, lacks, lacksDns, mainOf, missing, sayState, sayWay, SIGNS, sorted } from '../../src/vpnWords'
 import { pasted } from './phone'
 import { Bar, copy, Facts, Field, FormSheet, Group, PasswordField, Row, Scroll, showActions, Spinner, Switch, TextButton, useEvery } from './parts'
@@ -94,7 +94,7 @@ const List = ({ all }: { all: Vpn[] }) => <div className="card list">{all.map((v
 function Line({ vpn: v }: { vpn: Vpn }) {
   const busy = useVpn((s) => s.busy)
   const doing = busy?.id === v.id ? busy.what : null
-  const turn = (to: boolean) => void (to ? connect(v) : disconnect(v))
+  const turn = (to: boolean) => void switchVpn(v, to)
   const tone = doing || v.state === 'off' ? '' : v.state === 'failed' || v.silent ? ' bad' : v.state === 'on' ? ' good' : ''
   const more = () => showActions({ title: v.name, note: factsOf(v) || undefined, lead: <span className="row-sign"><Icon name={SIGNS[v.kind]} size={24} /></span>, items: [
     ...(canSwitch(v) ? [{ label: isOn(v) ? 'Disconnect' : 'Connect', icon: isOn(v) ? 'leave' as const : 'enter' as const, disabled: !!busy, run: () => turn(!isOn(v)) }] : []),

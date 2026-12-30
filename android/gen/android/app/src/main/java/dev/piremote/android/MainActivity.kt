@@ -39,9 +39,11 @@ class MainActivity : TauriActivity() {
     page = webView
   }
 
-  /** Light signs in the upper bar over a dark page, or as the look of the phone says. */
+  /** Light signs in both bars over a dark page. The page knows best, since it can look other than the phone. */
   fun ground(dark: Boolean) = runOnUiThread {
-    val night = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES
-    WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = !dark && !night
+    WindowInsetsControllerCompat(window, window.decorView).apply {
+      isAppearanceLightStatusBars = !dark
+      isAppearanceLightNavigationBars = !dark
+    }
   }
 }

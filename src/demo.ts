@@ -247,10 +247,11 @@ function checkFiles(on: Target, input = '') {
 }
 const PROGRAMS = new Set(['/usr/bin/python3', '/bin/sh', '/bin/bash', '/usr/bin/curl', '/usr/local/bin/check-temp'])
 
+const people = demoPeople(query.has('password'), () => passwordGiven)
 const answers: Backend = {
   ...tools,
   ...backups,
-  tool: (on, name, args, input) => (name === 'cron-check' ? wait(450).then(() => checkFiles(on, input)) : name === 'cron' ? wait(400).then(() => editCron(args)) : name === 'port-holder' ? services.portHolder(args[0]!) : names.tool(on, name, args, input).then((t) => t ?? tools.tool(on, name, args, input))),
+  tool: (on, name, args, input) => (name === 'cron-check' ? wait(450).then(() => checkFiles(on, input)) : name === 'cron' ? wait(400).then(() => editCron(args)) : name === 'wifi-off' ? people.wifiOff() : name === 'port-holder' ? services.portHolder(args[0]!) : names.tool(on, name, args, input).then((t) => t ?? tools.tool(on, name, args, input))),
   findName: names.findName,
   async trash(on, folder, names) {
     await check(on, folder, 'change')
@@ -462,7 +463,7 @@ const answers: Backend = {
     monitor.stopWatch(watch)
     services.stopServiceWatch(watch)
   },
-  ...demoPeople(query.has('password'), () => passwordGiven),
+  ...people,
   ...time,
   ...bluetooth,
   tellWatch: async (watch, text) => { if (!monitor.tell(watch, text)) await bluetooth.tellWatch(watch, text) },

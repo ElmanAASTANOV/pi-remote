@@ -1,0 +1,34 @@
+/** How things move. The styles hold where each one ends up, and motion only leads there, so nothing can get stuck half way. */
+
+export const OUT = 'cubic-bezier(.2, .9, .24, 1)'
+export const SPRING = 'cubic-bezier(.22, 1.18, .32, 1)'
+export const IN = 'cubic-bezier(.4, 0, .8, .3)'
+
+const still = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: true }
+export const isCalm = () => still.matches
+
+/** Runs over the styles of `e`, and says when it is over. Something newer that moves the same thing ends it early. */
+export function move(e: Element | null | undefined, frames: Keyframe[], ms: number, easing = OUT, delay = 0): Promise<void> {
+  if (!e) return Promise.resolve()
+  const run = e.animate(frames, { duration: still.matches ? 1 : ms, easing, delay: still.matches ? 0 : delay, fill: 'backwards' })
+  return run.finished.then(() => {}, () => {})
+}
+
+/** Where a thing in motion is right now, so that the next movement can begin there. */
+export const placeNow = (e: Element) => { const t = getComputedStyle(e).transform; return t === 'none' ? 'none' : t }
+export const stopMoving = (e: Element) => e.getAnimations().forEach((a) => a.cancel())
+
+/** Living wallpapers rest while something moves over them. */
+let moving = 0
+const told = new Set<(moves: boolean) => void>()
+export const onMoving = (tell: (moves: boolean) => void) => { told.add(tell); return () => void told.delete(tell) }
+export function busyMoving(on: boolean) {
+  const before = moving > 0
+  moving = Math.max(0, moving + (on ? 1 : -1))
+  if (before !== moving > 0) told.forEach((t) => t(moving > 0))
+}
+export async function whileMoving(all: Promise<unknown>[]) {
+  busyMoving(true)
+  await Promise.all(all)
+  busyMoving(false)
+}

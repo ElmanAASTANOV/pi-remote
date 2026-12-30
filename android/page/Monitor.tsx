@@ -1,10 +1,11 @@
 /** Live readings, one subject at a time. They stop as soon as this page is out of sight. */
 import { useEffect, useMemo, useState } from 'react'
 import { bytes, percent, rate, span } from '../../src/format'
-import { askToEnd, cannotEnd, startWatching, stopWatching, useMonitor, type MonitorPage } from '../../src/monitor'
+import { cannotEnd, startWatching, stopWatching, useMonitor, type MonitorPage } from '../../src/monitor'
 import type { Observed, Process } from '../../src/probe/monitor'
 import { useApp } from '../../src/store'
 import { Chart, Legend, type Series } from '../../src/ui/Chart'
+import { askToEndProcess } from './careful'
 import { Bar, Chips, Empty, IconButton, Restarting, Row, Scroll, showActions, Spinner } from './parts'
 import { RefreshBar } from './Refresh'
 
@@ -24,7 +25,7 @@ export function MonitorPageView() {
   const spans = () => showActions({ title: 'Show the last', items: RANGES.map((r) => ({ label: r < 60 ? `${r} seconds` : `${r / 60} minutes`, icon: r === range ? 'check' : 'clock', run: () => useMonitor.setState({ range: r }) })) })
   return (
     <>
-      <Bar title="System Monitor" note={paused ? 'Paused' : live ? <><i className="dot is-running" />Live</> : 'Waiting for the device'}>{shown !== 'processes' && <IconButton icon="clock" label="How far the charts reach back" onClick={spans} />}</Bar>
+      <Bar title="Monitor" note={paused ? 'Paused' : live ? <><i className="dot is-running" />Live</> : 'Waiting for the device'}>{shown !== 'processes' && <IconButton icon="clock" label="How far the charts reach back" onClick={spans} />}</Bar>
       <Chips label="Show" value={shown} options={PAGES} onChange={(p) => useMonitor.setState({ page: p })} />
       <Scroll>
         <RefreshBar />
@@ -124,7 +125,7 @@ function Processes({ now }: { now: Observed }) {
     items: [
       { label: `${percent(p.cpu)} CPU, ${bytes(p.memory, 1024)} memory`, icon: 'gauge', note: p.command, run: () => {} },
       null,
-      { label: 'End it', icon: 'close', bad: true, disabled: !!cannotEnd(p), note: cannotEnd(p) ?? undefined, run: () => askToEnd(p) },
+      { label: 'End it', icon: 'close', bad: true, disabled: !!cannotEnd(p), note: cannotEnd(p) ?? undefined, run: () => askToEndProcess(p) },
     ],
   })
   return (

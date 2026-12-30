@@ -2,6 +2,7 @@
 import { create } from 'zustand'
 import { toSshError } from '../../src/backend'
 import { useMonitor } from '../../src/monitor'
+import { readPower, type Power } from '../../src/probe/monitor'
 import { useApp } from '../../src/store'
 import { watchGlance } from './phone'
 
@@ -11,13 +12,15 @@ export interface Glance {
   memory: { total: number; available: number } | null
   heat: number | null
   disk: { used: number; free: number } | null
+  /** Null if it is no Pi, or can't tell. */
+  power: Power | null
   /** Counters since the device started: all time, and the time it had nothing to do. */
   raw: { all: number; idle: number }
 }
 
 /** Reads one line of the script. `before` is the last reading. */
 export function readGlance(line: string, before: Glance | null): Glance | null {
-  const [cpu = '', total, available, heat, disk = ''] = line.split('|')
+  const [cpu = '', total, available, heat, disk = '', power = ''] = line.split('|')
   // Of the ten counters, the last two are part of the first two already.
   const times = cpu.trim().split(/\s+/).slice(1, 9).map(Number)
   if (!cpu.startsWith('cpu') || times.length < 4 || times.some(Number.isNaN)) return null
@@ -31,6 +34,7 @@ export function readGlance(line: string, before: Glance | null): Glance | null {
     memory: Number(total) && available ? { total: Number(total) * 1024, available: Number(available) * 1024 } : null,
     heat: heat ? Number(heat) / 1000 : null,
     disk: used && free !== undefined ? { used, free } : null,
+    power: readPower(power),
     raw: { all, idle },
   }
 }

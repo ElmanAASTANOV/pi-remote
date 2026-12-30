@@ -175,5 +175,6 @@ export async function askToStop() {
     title: 'Turn off the firewall?',
     button: 'Turn it off',
     points: [`${PLACES.home.in[0]!.toUpperCase()}${PLACES.home.in.slice(1)}${f.tailscale ? ', Tailscale' : ''} and whoever else gets as far as the Pi can then use every port${closed ? `, also the ${closed === 1 ? 'one' : closed} you closed` : ''}.`, 'Your choices stay for the next time.'],
-  })) await apply({ ...get().firewall!, on: false })
+  })) await stop()
 }
+export const stop = () => apply({ ...get().firewall!, on: false })

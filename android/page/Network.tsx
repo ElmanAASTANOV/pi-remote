@@ -9,7 +9,7 @@ import { useApp } from '../../src/store'
 import { Icon, WifiIcon, type IconName } from '../../src/ui/icons'
 import { usualTime, useWaiting } from '../../src/waiting'
 import { aboutNearby, changeNetwork, changeSaved, loadWifi, needsTry, otherNetwork, readPassword, saveNetwork, saveOnlyPassword, showNetwork, turnOn, useWifi, type Asking } from '../../src/wifi'
-import { askToForgetWifi, chooseNetwork, joinSaved } from './careful'
+import { askToForgetWifi, askToTurnWifiOff, chooseNetwork, joinSaved } from './careful'
 import { open } from './nav'
 import { Badge, Bar, Chips, copy, Facts, Field, FormSheet, Group, IconButton, PasswordField, Row, Scroll, Sheet, showActions, Spinner, SwitchRow, TextButton, type Tint } from './parts'
 
@@ -48,6 +48,7 @@ export function NetworkPage() {
             {inUse && !joining && <button className="soft" onClick={() => showNetwork('details', inUse)}><Icon name="lock" size={20} />Password and settings</button>}
           </section>
         )}
+        {wifi?.known && wifi.on && !joining && <div className="card list after-map"><SwitchRow title="Wi-Fi" note="On" on onChange={() => void askToTurnWifiOff()} /></div>}
         {wifi && !wifi.known && <p className="strip"><Icon name="warning" size={20} />This device does not use NetworkManager, so the app can't list or change its networks.</p>}
         {hasWifi && !wifi && busy && <Spinner text="Reading the networks around the device…" />}
         {wifi?.known && (

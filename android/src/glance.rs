@@ -6,10 +6,11 @@ use crate::devices::Device;
 use crate::ssh::{Ssh, SshError};
 use crate::upload::Job;
 
-// One line for each round: the counters of the processor, memory in KB, heat, and storage in KB. page/glance.ts reads them.
+// One line for each round: the counters of the processor, memory in KB, heat, storage in KB, and what a Pi says about its
+// power supply. page/glance.ts reads them.
 // The use of the processor takes two readings, so the second one comes soon.
 const GLANCE: &str = r#"
-n=0 disk=
+n=0 disk= power=
 while :; do
   read -r cpu < /proc/stat
   total= available=
@@ -18,14 +19,17 @@ while :; do
   done < /proc/meminfo
   heat=
   if [ -r /sys/class/thermal/thermal_zone0/temp ]; then read -r heat < /sys/class/thermal/thermal_zone0/temp; fi 2>/dev/null
-  if [ $((n % $2)) = 0 ]; then disk=$(df -Pk / 2>/dev/null | { read -r l; read -r l a used free l; echo "$used $free"; }); fi
-  echo "$cpu|$total|$available|$heat|$disk" || exit
+  if [ $((n % $2)) = 0 ]; then
+    disk=$(df -Pk / 2>/dev/null | { read -r l; read -r l a used free l; echo "$used $free"; })
+    power=$(vcgencmd get_throttled 2>/dev/null)
+  fi
+  echo "$cpu|$total|$available|$heat|$disk|$power" || exit
   n=$((n + 1))
   # Waits for the end of the input meanwhile. Then nobody reads any more, and the session is free for others at once.
   if [ $n = 1 ]; then t=1; else t=$1; fi; timeout --foreground "$t" cat > /dev/null && exit
 done
 "#;
-/// Seconds between two looks at the storage, which changes slowly and takes a program to read.
+/// Seconds between two looks at the storage and the power supply, which change slowly and take a program to read.
 const SELDOM: u32 = 60;
 
 impl Ssh {

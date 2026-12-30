@@ -33,12 +33,16 @@ function pictureOf(model: string | null, key: string) {
   return picture
 }
 
+/** Drawing it takes most of a second on a phone, but only once for each version of the app. */
+export const isDrawn = (model: string | null) => pictures.has(model ?? '') || !!kept()[model ?? '']
+export function draw(model: string | null) {
+  const key = model ?? ''
+  if (!pictures.has(key)) pictures.set(key, pictureOf(model, key))
+  return pictures.get(key)
+}
+
 /** A still picture of the device. */
 export function BoardView({ model }: { model: string | null }) {
-  const picture = useMemo(() => {
-    const key = model ?? ''
-    if (!pictures.has(key)) pictures.set(key, pictureOf(model, key))
-    return pictures.get(key)
-  }, [model])
+  const picture = useMemo(() => draw(model), [model])
   return picture ? <img className="board-view" src={picture} alt="" draggable={false} /> : null
 }

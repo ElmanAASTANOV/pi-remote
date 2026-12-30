@@ -1,14 +1,14 @@
-/** Where you are in the app: one of five places at the bottom, each with its own stack of pages, and what lies on top. */
-import { useEffect, useRef } from 'react'
+/** Where you are: on the home screen or in an app. Each app keeps its own pages one over the other, and what lies on top closes first. */
+import { createContext, useContext, useEffect, useRef } from 'react'
 import { create } from 'zustand'
 import type { Entry } from '../../src/backend'
 import { newApp, useFlue } from '../../src/flue'
 import { goToPage, useManager } from '../../src/manager'
 import { useServices } from '../../src/services'
 import { useApp, type SettingsPage } from '../../src/store'
+import type { AppId } from './apps'
 import { openWindows } from './windows'
 
-export type Tab = 'home' | 'files' | 'services' | 'terminal' | 'more'
 export type Page =
   | { is: 'monitor' }
   | { is: 'service'; name: string }
@@ -23,7 +23,7 @@ export type Page =
   /** The addresses Flue leads visitors by, the form for one of them, and keys for programs. */
   | { is: 'requests'; name: string }
   | { is: 'web' } | { is: 'site' } | { is: 'keys' }
-  | { is: 'units' } | { is: 'jobs' } | { is: 'cron' } | { is: 'look' } | { is: 'new-service' }
+  | { is: 'units' } | { is: 'jobs' } | { is: 'cron' } | { is: 'look' } | { is: 'wallpaper' } | { is: 'new-service' }
   | { is: 'unit'; name: string }
   | { is: 'logs'; unit: string }
   | { is: 'job'; kind: 'job' | 'startup'; id: string | null }
@@ -31,52 +31,123 @@ export type Page =
   | { is: 'new-version'; name: string }
   | { is: 'editor'; path: string; as: string | null }
 
-interface Nav {
-  tab: Tab
-  stacks: Record<Tab, Page[]>
-  /** Tabs that were open once. They stay as they were left. */
-  seen: Tab[]
-  /** Which way the last step went, for the movement. */
-  way: 'in' | 'out' | 'side'
+/** These are the first pages of apps of their own. */
+const FIRST: Partial<Record<Page['is'], AppId>> = { monitor: 'monitor', trash: 'trash', backup: 'backup', web: 'web', jobs: 'schedule' }
+/** Where all others belong when you come to them from outside of any app. */
+const OWNER: Partial<Record<Page['is'], AppId>> = {
+  service: 'services', 'new-service': 'services', 'service-settings': 'services', 'new-version': 'services', requests: 'services', units: 'services', unit: 'services', logs: 'services',
+  folder: 'files', file: 'files', editor: 'files', site: 'web', keys: 'web', https: 'web', job: 'schedule', cron: 'schedule',
 }
-const START: Nav = { tab: 'home', stacks: { home: [], files: [], services: [], terminal: [], more: [] }, seen: ['home'], way: 'side' }
+const firstOf = (p: Page) => (p.is === 'backup' && p.at !== undefined ? undefined : FIRST[p.is])
+
+/** Where something is on the screen, for a page that grows out of it. */
+export interface Spot { x: number; y: number; w: number; h: number }
+/**
+ * `in` and `out` go through the pages of one app, `open` and `home` lead from and to the home screen, `switch` goes from one
+ * app to another, and `cut` shows at once what something else has moved already.
+ */
+export type Way = 'in' | 'out' | 'open' | 'home' | 'switch' | 'cut'
+
+interface Nav {
+  /** Null on the home screen. */
+  app: AppId | null
+  stacks: Partial<Record<AppId, Page[]>>
+  /** Apps that are open, the last one first. They stay as you left them. */
+  order: AppId[]
+  /** The last step, for the movement. */
+  step: { n: number; way: Way; from?: Spot | undefined }
+  /** Which app led to this one, and how many pages it had before. Back returns there. */
+  via: Partial<Record<AppId, { from: AppId; had: number }>>
+  /** The page you just left for good. It stays until it is out of sight. */
+  gone: { app: AppId; at: number; page: Page } | null
+}
+const START: Nav = { app: null, stacks: {}, order: [], step: { n: 0, way: 'cut' }, via: {}, gone: null }
 export const useNav = create<Nav>(() => START)
 const { getState: get, setState: set } = useNav
 
-export const resetNav = () => set(START)
+export const resetNav = () => set((s) => ({ ...START, step: { n: s.step.n + 1, way: 'cut' } }))
+const stackOf = (app: AppId) => get().stacks[app] ?? []
+const step = (way: Way, from?: Spot) => ({ n: get().step.n + 1, way, from })
+const same = (a: Page, b: Page) => JSON.stringify(a) === JSON.stringify(b)
 
-export function open(page: Page, tab = get().tab) {
-  set((s) => ({ tab, way: tab === s.tab ? 'in' : 'side', seen: s.seen.includes(tab) ? s.seen : [...s.seen, tab], stacks: { ...s.stacks, [tab]: [...s.stacks[tab], page] } }))
+/** One app that leads to another gets you back. Whoever comes from the home screen goes back there. */
+const cameFrom = (app: AppId, had: number): Nav['via'] => {
+  const { app: from, via } = get()
+  const { [app]: _, ...others } = via
+  return from && from !== app ? { ...others, [app]: { from, had } } : others
 }
 
-/** A second tap on the place you are in goes back to its first page, as in other apps. */
-export function showTab(tab: Tab) {
-  // Something is open or not saved, and knows itself how to end.
-  if (tab === get().tab && layers.length) return back()
-  set((s) => s.tab === tab
-    ? { way: 'out', stacks: { ...s.stacks, [tab]: [] } }
-    : { tab, way: 'side', seen: s.seen.includes(tab) ? s.seen : [...s.seen, tab] })
+/** Shows an app as it was left. `from` is the place it grows out of, without one that is its sign on the home screen. */
+export function openApp(app: AppId, from?: Spot, way?: Way) {
+  const { app: now, order } = get()
+  if (now === app) return
+  set({ app, order: [app, ...order.filter((a) => a !== app)], gone: null, via: cameFrom(app, -1), step: step(way ?? (now ? 'switch' : 'open'), from) })
 }
 
-/** Keeps this many pages of the tab you are in. */
-export const cutTo = (count: number) => set((s) => ({ way: 'out', stacks: { ...s.stacks, [s.tab]: s.stacks[s.tab].slice(0, count) } }))
+/** Shows a page: in the app you are in, or else in the one it belongs to. */
+export function open(page: Page, to?: AppId, from?: Spot) {
+  const { app: now, order, stacks } = get()
+  const first = to ? undefined : firstOf(page)
+  if (first) {
+    const pages = stackOf(first)
+    if (first !== now && pages.length) set({ stacks: { ...stacks, [first]: [] } })
+    return openApp(first, from)
+  }
+  const app = to ?? now ?? OWNER[page.is] ?? 'settings'
+  const pages = stackOf(app)
+  const at = app === now ? -1 : pages.findIndex((p) => same(p, page))
+  set({
+    app, gone: null, via: app === now ? get().via : cameFrom(app, at >= 0 ? at : pages.length), order: [app, ...order.filter((a) => a !== app)], step: step(app === now ? 'in' : now ? 'switch' : 'open', from),
+    stacks: { ...stacks, [app]: at >= 0 ? pages.slice(0, at + 1) : [...pages, page] },
+  })
+}
+
+export function goHome(way: Way = 'home') {
+  if (get().app) set({ app: null, gone: null, via: {}, step: step(way) })
+}
+
+/** Ends an app, as a swipe in the view of all open ones does. */
+export function endApp(app: AppId) {
+  const { [app]: _, ...stacks } = get().stacks
+  set((s) => ({ stacks, order: s.order.filter((a) => a !== app), ...(s.app === app && { app: null, step: step('cut') }) }))
+}
+
+/** Keeps this many pages of the app you are in. */
+export function cutTo(count: number) {
+  const { app, stacks } = get()
+  if (!app) return
+  const pages = stackOf(app)
+  const { via } = get()
+  const back = count === via[app]?.had && pages.length === count + 1 ? via[app].from : null
+  if (count >= pages.length) return
+  set({
+    step: step('out'), gone: { app, at: pages.length - 1, page: pages.at(-1)! }, stacks: { ...stacks, [app]: pages.slice(0, Math.max(0, count)) },
+    ...(back && { app: back, order: [back, ...get().order.filter((a) => a !== back)], via: without(via, app) }),
+  })
+}
+const without = (via: Nav['via'], app: AppId) => { const { [app]: _, ...others } = via; return others }
+export const forgetGone = () => { if (get().gone) set({ gone: null }) }
 
 /** Takes the page you see away, whatever asks before the back gesture. */
-export const leavePage = () => cutTo(get().stacks[get().tab].length - 1)
+export const leavePage = () => cutTo(stackOf(get().app!).length - 1)
 
 /** Takes all pages of one kind away, wherever they lie. */
 export function drop(is: Page['is']) {
-  const { stacks } = get()
-  if (!Object.values(stacks).some((pages) => pages.some((p) => p.is === is))) return
-  set({ way: 'out', stacks: Object.fromEntries(Object.entries(stacks).map(([tab, pages]) => [tab, pages.filter((p) => p.is !== is)])) as Nav['stacks'] })
+  const { app } = get()
+  const top = app && stackOf(app).at(-1)
+  if (top && top.is === is) leavePage()
+  if (!Object.values(get().stacks).some((pages) => pages.some((p) => p.is === is))) return
+  set((s) => ({ stacks: Object.fromEntries(Object.entries(s.stacks).map(([a, pages]) => [a, pages.filter((p) => p.is !== is)])) }))
 }
 
 /** The form for a new app, as it was left if it is open already. */
 function showForm() {
-  const { stacks, tab, seen } = get()
-  const at = stacks.services.findIndex((p) => p.is === 'new-service')
+  const pages = stackOf('services')
+  const at = pages.findIndex((p) => p.is === 'new-service')
   if (at < 0) return open({ is: 'new-service' }, 'services')
-  if (tab !== 'services' || at < stacks.services.length - 1) set({ tab: 'services', way: 'side', seen: [...new Set([...seen, 'services' as const])], stacks: { ...stacks, services: stacks.services.slice(0, at + 1) } })
+  if (get().app === 'services') return cutTo(at + 1)
+  set((s) => ({ stacks: { ...s.stacks, services: pages.slice(0, at + 1) } }))
+  openApp('services')
 }
 export function openNewApp(host?: string) {
   newApp(host)
@@ -90,12 +161,17 @@ const layers: { close: () => void }[] = []
 const watchers = new Set<() => void>()
 const changed = () => watchers.forEach((w) => w())
 
+/** True inside of a page that is on its way out, which has nothing to say any more. */
+export const Leaving = createContext(false)
+
 /** While `on`, the back gesture calls `close` before it does anything else. */
 export function useBack(on: boolean, close: () => void) {
   const now = useRef(close)
   now.current = close
+  const leaving = useContext(Leaving)
+  const counts = on && !leaving
   useEffect(() => {
-    if (!on) return
+    if (!counts) return
     const layer = { close: () => now.current() }
     layers.push(layer)
     changed()
@@ -103,18 +179,21 @@ export function useBack(on: boolean, close: () => void) {
       layers.splice(layers.indexOf(layer), 1)
       changed()
     }
-  }, [on])
+  }, [counts])
 }
 
-/** False on the first page, where Android takes the app away. */
-export const canGoBack = () => layers.length > 0 || get().stacks[get().tab].length > 0 || get().tab !== 'home'
+/** False on the home screen, where Android takes the app away. */
+export const canGoBack = () => layers.length > 0 || get().app !== null
 
 export function back() {
   const top = layers.at(-1)
-  const { tab, stacks } = get()
+  const { app } = get()
   if (top) top.close()
-  else if (stacks[tab].length) cutTo(stacks[tab].length - 1)
-  else if (tab !== 'home') showTab('home')
+  else if (app && stackOf(app).length) leavePage()
+  else if (app && get().via[app]) {
+    const { from } = get().via[app]!
+    set((s) => ({ app: from, gone: null, via: without(s.via, app), order: [from, ...s.order.filter((a) => a !== from)], step: step('out') }))
+  } else goHome()
 }
 
 /** Android asks us only while there is somewhere to go back to. */
@@ -147,16 +226,17 @@ useManager.subscribe(({ page }) => {
   if (page !== 'web' && page !== 'certs') return
   const is = page === 'web' ? 'web' : 'https'
   goToPage('apps')
-  if (get().stacks[get().tab].at(-1)?.is !== is) open({ is })
+  const { app } = get()
+  if ((app && stackOf(app).at(-1)?.is) !== is) open({ is })
 })
 
 const SETTINGS: Partial<Record<SettingsPage, Page>> = { network: { is: 'network' }, bluetooth: { is: 'bluetooth' }, vpn: { is: 'vpn' }, firewall: { is: 'firewall' }, ssh: { is: 'ssh' }, hardware: { is: 'hardware' }, storage: { is: 'storage' }, backup: { is: 'backup' }, users: { is: 'users' }, time: { is: 'time' }, look: { is: 'look' } }
 openWindows((app, path, as) => {
   const { place } = useServices.getState()
-  if (app === 'services') place.at === 'service' ? open({ is: 'service', name: place.name }, 'services') : showTab('services')
-  if (app === 'settings') open(SETTINGS[useApp.getState().settingsPage] ?? { is: 'monitor' }, 'more')
+  if (app === 'services') place.at === 'service' ? open({ is: 'service', name: place.name }, 'services') : openApp('services')
+  if (app === 'settings') open(SETTINGS[useApp.getState().settingsPage] ?? { is: 'look' }, 'settings')
   if (app === 'editor' && path) open({ is: 'editor', path, as })
   if (app === 'monitor') open({ is: 'monitor' })
-  if (app === 'terminal') showTab('terminal')
+  if (app === 'terminal') openApp('terminal')
   if (app === 'files' && path) open({ is: 'folder', path, as }, 'files')
 })
