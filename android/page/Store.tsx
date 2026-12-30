@@ -2,7 +2,7 @@
 import { useRef, useState } from 'react'
 import { useThere, type StoreApp } from '../../src/apps'
 import { bytes } from '../../src/format'
-import { askToRemove, colorOf, lookAtStore, rightsOf, sizeOf, starOf, stopApp, updateAll, usePicture, useShop, useStoreList, useUpdateOf, useUpdates, tiesOf, versionThere, wantApp, whyNot } from '../../src/shop'
+import { askToRemove, colorOf, lookAtStore, percent, rightsOf, sizeOf, starOf, stopApp, updateAll, usePicture, useShop, useStoreList, useSteps, useUpdateOf, useUpdates, tiesOf, versionThere, wantApp, whyNot } from '../../src/shop'
 import { Icon, StoreIcon } from '../../src/ui/icons'
 import { buzz } from './buzz'
 import { open, openApp } from './nav'
@@ -63,7 +63,7 @@ function Row({ app, at }: { app: StoreApp; at: number }) {
     <div className="card shop" style={{ ...colorOf(app), animationDelay: `${40 + at * 40}ms` }}>
       <button className="shop-more" aria-label={`About ${app.name}`} onClick={() => open({ is: 'store-app', id: app.id })} />
       <Sign app={app} />
-      <span className="row-text"><b>{app.name}</b><small>{app.about}</small>{coming ? <small className="shop-state">{coming.says}</small> : has && <small className="shop-state"><Icon name="check" size={14} />On your device</small>}</span>
+      <span className="row-text"><b>{app.name}</b><small>{app.about}</small>{coming ? <small className="shop-state">{coming.says}{coming.state !== 'failed' && percent(coming)}</small> : has && <small className="shop-state"><Icon name="check" size={14} />On your device</small>}</span>
       <Do app={app} />
     </div>
   )
@@ -79,7 +79,7 @@ function Do({ app, wide }: { app: StoreApp; wide?: boolean }) {
   const coming = useThere((s) => s.coming[app.id])
   const newer = useUpdateOf(app.id)
   if (coming && coming.state !== 'failed' && wide) return (
-    <button className="shop-bar" role="status" aria-label={`${coming.says}. Stop getting ${app.name}`} onClick={() => stopApp(app.id)}><i style={{ transform: `scaleX(${coming.part})` }} /><span>{coming.says}</span><b>Stop</b></button>
+    <button className="shop-bar" role="status" aria-label={`${coming.says}. Stop getting ${app.name}`} onClick={() => stopApp(app.id)}><i style={{ transform: `scaleX(${coming.part})` }} /><span>{coming.says}{percent(coming)}</span><b>Stop</b></button>
   )
   if (coming && coming.state !== 'failed') return (
     <span className="shop-way" role="status"><small>{coming.says}</small>
@@ -93,11 +93,16 @@ function Do({ app, wide }: { app: StoreApp; wide?: boolean }) {
 }
 
 export function StoreAppPage({ id }: { id: string }) {
+  const app = useShop((s) => s.list)?.find((a) => a.id === id)
+  return app ? <AppInStore app={app} /> : <><Bar title="Store" /><Empty icon="warning" title="The Store has no such app" /></>
+}
+
+function AppInStore({ app }: { app: StoreApp }) {
+  const { id } = app
   const list = useShop((s) => s.list)
-  const app = list?.find((a) => a.id === id)
+  const steps = useSteps(app)
   const has = useThere((s) => versionThere(id, s))
   const coming = useThere((s) => s.coming[id])
-  if (!app) return <><Bar title="Store" /><Empty icon="warning" title="The Store has no such app" /></>
   const size = sizeOf(app)
   return (
     <>
@@ -111,12 +116,12 @@ export function StoreAppPage({ id }: { id: string }) {
           <div className="shop-row"><Do app={app} wide />{has && !coming && <button className="shop-glass" onClick={() => { buzz(); void askToRemove(id) }}><Icon name="trash" size={18} />Remove</button>}</div>
           <Shot app={app} />
         </section>
-        <dl className="shop-facts">
+        {steps ? <Steps steps={steps} color={colorOf(app)} /> : <dl className="shop-facts">
           <div><dt>{has ? 'On your device' : 'Newest version'}</dt><dd>{has ?? app.version}</dd></div>
           {has && has !== app.version && <div><dt>Newest</dt><dd>{app.version}</dd></div>}
           {size !== undefined && <div><dt>Size</dt><dd>{bytes(size)}</dd></div>}
           <div><dt>Needs</dt><dd>{app.needs.map((n) => list?.find((a) => a.id === n)?.name ?? n).join(', ') || 'Nothing'}</dd></div>
-        </dl>
+        </dl>}
         <Ties app={app} />
         {!!app.points?.length && <ul className="shop-points" style={colorOf(app)}>{app.points.map((p) => <li key={p} className="card"><i><Icon name="check" size={18} /></i>{p}</li>)}</ul>}
         <Group title="What it may do"><ul className="card shop-list">{rightsOf(app).map((r) => <li key={r}>{r}</li>)}</ul>{app.type === 'window' && <p className="footnote">It has no network of its own and reaches nothing else on your device.</p>}</Group>
@@ -133,4 +138,19 @@ function Ties({ app }: { app: StoreApp }) {
   return ties.map(({ a, title, says }) => (
     <button key={a.id} className="card shop tie" style={colorOf(a)} onClick={() => open({ is: 'store-app', id: a.id })}><Sign app={a} /><span className="row-text"><b>{title}</b><small>{says}</small></span><Icon name="chevron" size={18} /></button>
   ))
+}
+
+/** Where an app is on its way: from GitHub to this phone, on to the device, and into its place there. */
+function Steps({ steps, color }: { steps: NonNullable<ReturnType<typeof useSteps>>; color: ReturnType<typeof colorOf> }) {
+  return (
+    <ol className="card shop-steps" style={color}>
+      {steps.map((s, i) => (
+        <li key={s.title} className={s.is} aria-current={s.is === 'now' ? 'step' : undefined}>
+          <i>{s.is === 'done' ? <Icon name="check" size={20} /> : <Icon name={(['download', 'upload', 'gear'] as const)[i]!} size={20} />}</i>
+          <span><b>{s.title}</b><small>{s.says}</small></span>
+          <em><u style={{ transform: `scaleX(${s.is === 'done' ? 1 : s.is === 'now' ? Math.max(s.at, 0.04) : 0})` }} className={s.is === 'now' && i === 2 ? 'open' : ''} /></em>
+        </li>
+      ))}
+    </ol>
+  )
 }
