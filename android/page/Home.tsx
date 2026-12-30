@@ -38,17 +38,24 @@ export function useNow(every: number) {
 export const isTroubled = (phase: string) => phase === 'failed' || phase === 'waiting'
 export const useTrouble = () => useServices((s) => s.list?.services.filter((x) => isTroubled(x.phase)).length ?? 0)
 
-/** `active` while you are here, `shown` also while it moves out of sight. */
-export function Home({ active, shown }: { active: boolean; shown: boolean }) {
+/** It stays drawn below the apps, so that it is there at once when you come back. What lies below a page costs nothing. */
+export function Home({ active }: { active: boolean }) {
   const wall = useWallpaper((s) => s.id)
   const dark = useLook((s) => s.dark)
   const off = useGlance((s) => s.off)
   const recents = useLayers((s) => s.recents)
   const box = useRef<HTMLDivElement>(null)
   useHomeTouch(box, active)
+  // The readings start once the way here is over, since each of them draws something.
+  const [rests, setRests] = useState(active)
+  useEffect(() => {
+    if (!active) return setRests(false)
+    const timer = setTimeout(() => setRests(true), 500)
+    return () => clearTimeout(timer)
+  }, [active])
   return (
-    <div ref={box} className={`home${isDarkWall(wall, dark) ? ' on-dark' : ''}${off ? ' is-off' : ''}`} style={{ visibility: shown ? 'visible' : 'hidden' }} inert={!active || recents}>
-      <Activity mode={active ? 'visible' : 'hidden'}><Readings /></Activity>
+    <div ref={box} className={`home${isDarkWall(wall, dark) ? ' on-dark' : ''}${off ? ' is-off' : ''}`} inert={!active || recents}>
+      <Activity mode={rests ? 'visible' : 'hidden'}><Readings /></Activity>
       <div className="home-wall"><Wall /></div>
       <div className="home-shade" />
       <div className="home-face">

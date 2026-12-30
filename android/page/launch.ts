@@ -4,7 +4,7 @@
  * be drawn anew in each frame, such as a cut or round corners that change, makes it stutter.
  */
 import type { AppId } from './apps'
-import { move, whileMoving } from './move'
+import { goneSoFar, letGo, move, moveAway, whileMoving } from './move'
 import type { Spot } from './nav'
 
 const OPEN = 400
@@ -30,10 +30,12 @@ export function launch(app: AppId, from: Spot | undefined, go: () => void) {
   const mine = (began = performance.now())
   c.style.visibility = 'visible'
   setTimeout(() => { if (began === mine) hide() }, 1500) // in case that no page came
+  const before = goneSoFar()
   void whileMoving([
     move(c, [{ ...at(spot), opacity: 0 }, { opacity: 1, offset: 0.16 }, { transform: 'none', opacity: 1 }], OPEN),
     move(document.querySelector('.home-face'), [{ transform: 'none', opacity: 1 }, { transform: 'scale(.92)', opacity: 0 }], OPEN),
   ])
+  letGo(before)
   requestAnimationFrame(() => setTimeout(go))
 }
 
@@ -51,8 +53,8 @@ export async function leave(page: HTMLElement | undefined, app: AppId | null): P
   const mine = (began = performance.now())
   const spot = (app && spotOf(signOf(app))) ?? middle()
   c.style.visibility = 'visible'
-  void move(page, [{ opacity: 1 }, { opacity: 0, offset: 0.35 }, { opacity: 0 }], SHUT + 40, 'linear') // gone until the page is taken out of sight
-  await move(c, [{ transform: 'none', opacity: 1 }, { opacity: 1, offset: 0.6 }, { ...at(spot), opacity: 0 }], SHUT, 'cubic-bezier(.3, 0, .15, 1)')
+  void moveAway(page, [{ opacity: 1 }, { opacity: 0 }], 130, 'ease-out')
+  await moveAway(c, [{ transform: 'none', opacity: 1 }, { opacity: 1, offset: 0.6 }, { ...at(spot), opacity: 0 }], SHUT, 'cubic-bezier(.3, 0, .15, 1)')
   if (began === mine) hide()
 }
 function hide() { const c = card(); if (c) c.style.visibility = 'hidden' }

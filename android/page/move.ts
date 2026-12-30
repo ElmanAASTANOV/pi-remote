@@ -14,6 +14,21 @@ export function move(e: Element | null | undefined, frames: Keyframe[], ms: numb
   return run.finished.then(() => {}, () => {})
 }
 
+/** What went away, and stays where it went until the page has really taken it out. Else it would jump back for a moment. */
+let gone: Animation[] = []
+export function moveAway(e: Element | null | undefined, frames: Keyframe[], ms: number, easing = OUT): Promise<void> {
+  if (!e) return Promise.resolve()
+  const run = e.animate(frames, { duration: still.matches ? 1 : ms, easing, fill: 'both' })
+  gone.push(run)
+  return run.finished.then(() => {}, () => {})
+}
+/** What has gone away so far. Give it to `letGo` once it is out of sight, or something newer moves it. */
+export const goneSoFar = () => gone
+export function letGo(these: Animation[]) {
+  gone = gone.filter((a) => !these.includes(a))
+  these.forEach((a) => a.cancel())
+}
+
 /** Where a thing in motion is right now, so that the next movement can begin there. */
 export const placeNow = (e: Element) => { const t = getComputedStyle(e).transform; return t === 'none' ? 'none' : t }
 export const stopMoving = (e: Element) => e.getAnimations().forEach((a) => a.cancel())

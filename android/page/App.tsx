@@ -1,4 +1,5 @@
 import { Activity, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { useCovered } from '../../src/living'
 import { useApp } from '../../src/store'
 import { useWallpaper } from '../../src/wallpaper'
@@ -20,7 +21,7 @@ import { clearLayers, resetLayers, useLayers } from './layers'
 import { groundOf, useLook } from './theme'
 import { LookPage, WallpaperPage } from './Look'
 import { MonitorPageView } from './Monitor'
-import { move, onMoving, placeNow, whileMoving } from './move'
+import { goneSoFar, letGo, move, moveAway, onMoving, placeNow, whileMoving } from './move'
 import { forgetGone, Leaving, resetNav, startWith, useNav, type Page, type Way } from './nav'
 import { NetworkPage } from './Network'
 import { NewServicePage, NewVersion, ServiceSettings } from './NewService'
@@ -112,8 +113,8 @@ export function App() {
 function run(way: Way, left: AppId | null, now: HTMLElement | undefined, old: HTMLElement | undefined): Promise<unknown>[] {
   if (way === 'open' || way === 'switch') return [arrive(now)]
   if (way === 'home') return [leave(old, left), move(document.querySelector('.home-face'), [{ transform: 'scale(.92)', opacity: 0 }, { transform: 'none', opacity: 1 }], 380)]
-  if (way === 'in') return [move(now, [{ transform: 'translateX(100%)' }, { transform: 'none' }], 380), move(old, [{ transform: old ? placeNow(old) : 'none' }, { transform: 'translateX(-28%)' }], 380)]
-  if (way === 'out') return [move(now, [{ transform: 'translateX(-28%)' }, { transform: 'none' }], 340), move(old, [{ transform: old ? placeNow(old) : 'none' }, { transform: 'translateX(102%)' }], 340)]
+  if (way === 'in') return [move(now, [{ transform: 'translateX(100%)' }, { transform: 'none' }], 380), moveAway(old, [{ transform: old ? placeNow(old) : 'none' }, { transform: 'translateX(-28%)' }], 380)]
+  if (way === 'out') return [move(now, [{ transform: 'translateX(-28%)' }, { transform: 'none' }], 340), moveAway(old, [{ transform: old ? placeNow(old) : 'none' }, { transform: 'translateX(102%)' }], 340)]
   return []
 }
 
@@ -137,10 +138,14 @@ function Inside() {
     ran.current = step.n
     if (step.way !== 'cut') clearLayers()
     const page = sectionOf(now)
-    void whileMoving(run(step.way, old?.app ?? null, page, old ? sectionOf(old.key) : undefined)).then(() => {
+    const before = goneSoFar()
+    const all = run(step.way, old?.app ?? null, page, old ? sectionOf(old.key) : undefined)
+    letGo(before)
+    void whileMoving(all).then(() => {
       if (ran.current !== step.n) return
-      setOld(null)
-      forgetGone()
+      // The page has to be out of sight before it lets go of where it went.
+      flushSync(() => { setOld(null); forgetGone() })
+      letGo(goneSoFar())
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once for each step
   }, [step.n])
@@ -157,7 +162,7 @@ function Inside() {
   const seen = (key: string) => key === now || key === old?.key
   return (
     <div className="inside">
-      <Home active={app === null} shown={app === null || old?.key === 'home'} />
+      <Home active={app === null} />
       <main className="stage" data-way={step.way}>
         {ALL.map((id) => {
           if (!order.includes(id)) return null
