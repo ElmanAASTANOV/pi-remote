@@ -631,6 +631,7 @@ Their WireGuard, Tailscale and ZeroTier are made up as well. A WireGuard file wh
 - `src-tauri/src/probe.sh`: the script that runs on the device at connect
 - `src-tauri/src/ssh.rs`: the shared SSH connections and host key checks. Only this part opens connections. Whatever else needs the device asks it: `script` for an answer, `stream` for news as they come, `start` for a command of its own, `transfer` for large files and `shell` for a terminal
 - `src-tauri/src/seats.rs`: how many connections and sessions there may be. `src-tauri/tests/connections.rs` fails if there are more, or if another file opens one
+- `src/pace.ts`: how often a page reads whose facts change seldom, on the desktop and the phone. It reads only while somebody can see the page
 - `src-tauri/src/own.rs`, `link.rs`, `process.rs`, `find.rs` and `shells.rs`: the SSH client inside the app, for Windows and the phone
 - `src-tauri/src/keychain.rs`: saves passwords in the Mac's keychain, the keyring of Linux or the Credential Manager of Windows
 - `src-tauri/src/system.rs` and `src/system.ts`: what Mac, Linux and Windows do differently

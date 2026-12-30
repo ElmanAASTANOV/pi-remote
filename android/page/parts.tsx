@@ -2,6 +2,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as Touch, type ReactNode, type TouchEvent } from 'react'
 import { create } from 'zustand'
 import { Icon, type IconName } from '../../src/ui/icons'
+import { usePageVisible, useReadings } from '../../src/pace'
 import { tell } from '../../src/store'
 import { buzz } from './buzz'
 import { showRecents } from './layers'
@@ -244,15 +245,9 @@ export function PasswordField({ label = 'Password', value, onChange, hint, focus
 
 // ---- what the pages of the device settings share
 
-/** Runs now and then, but only while its page is in sight and the app is in front. */
+/** Reads now and then, but only while its page is in sight and the app is in front. See src/pace.ts. */
 export function useEvery(run: () => unknown, seconds: number) {
-  const now = useRef(run)
-  now.current = run
-  useEffect(() => {
-    void now.current()
-    const timer = setInterval(() => { if (!document.hidden) void now.current() }, seconds * 1000)
-    return () => clearInterval(timer)
-  }, [seconds])
+  useReadings(async () => { await run() }, seconds, usePageVisible())
 }
 
 export const Group = ({ title, note, action, children }: { title: string; note?: ReactNode; action?: ReactNode; children: ReactNode }) => (

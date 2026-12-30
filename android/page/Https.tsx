@@ -12,7 +12,8 @@ import { Code } from '../../src/ui/Code'
 import { Icon } from '../../src/ui/icons'
 import { Scheme } from '../../src/ui/Scheme'
 import { open } from './nav'
-import { Badge, Bar, copy, Field, FormSheet, Group, Next, Row, Scroll, Sheet, showActions, Spinner, SwitchRow, TextButton, useEvery } from './parts'
+import { Badge, Bar, copy, Field, FormSheet, Group, Next, Row, Scroll, Sheet, showActions, Spinner, SwitchRow, TextButton } from './parts'
+import { useReading } from './Refresh'
 import { SiteBadge, AppBadge, UpdateStrip, useApps, WallHints } from './WebParts'
 
 export function HttpsPage() {
@@ -23,7 +24,7 @@ export function HttpsPage() {
   const [giving, setGiving] = useState(false)
   const flue = useFlue()
   const running = useApps()
-  useEvery(loadHttps, 30)
+  const pace = useReading('certs', loadHttps)
   // The apps come from Stoker. If it is not there, the list stays empty.
   useEffect(() => {
     if (!live) return
@@ -46,6 +47,7 @@ export function HttpsPage() {
     <>
       <Bar title="Secure addresses" />
       <Scroll onRefresh={async () => { await loadHttps(); if (await loadFlue()) await loadExtras() }}>
+        {pace}
         {[problem, flue.problem].filter(Boolean).map((p) => <p key={p} className="problem" role="alert">{p}</p>)}
         {!facts ? !problem && <Spinner text="Looking for certificates…" /> : (
           <>

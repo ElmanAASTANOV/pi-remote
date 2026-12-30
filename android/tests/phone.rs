@@ -166,10 +166,11 @@ fn reads_the_numbers_of_the_first_page() {
             assert!(works(&lines[0]) < works(&lines[1]) && works(&lines[1]) < works(&lines[2]), "{lines:?}");
             for line in &lines {
                 let parts: Vec<&str> = line.split('|').collect();
-                assert!(parts.len() == 5 && line.starts_with("cpu "), "{line}");
+                assert!(parts.len() == 6 && line.starts_with("cpu "), "{line}");
                 let [total, available] = [1, 2].map(|i| parts[i].parse::<u64>().unwrap());
                 assert!(available > 0 && available < total, "{line}");
                 assert!(parts[4].split(' ').all(|n| n.parse::<u64>().unwrap() > 0), "{line}");
+                assert!(parts[5].starts_with("throttled=0x") || name == "fake-pi-old", "only one of them has the tools of a Pi: {line}");
             }
         });
     }

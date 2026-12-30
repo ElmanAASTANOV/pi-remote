@@ -132,18 +132,23 @@ export function QuickLayer() {
   )
 }
 
+/** Whoever opens the panel again soon sees what it read before. A change made in the app shows at once anyway. */
+const FRESH = 30_000
+let read = { of: '', at: 0 }
 /** Reads what the tiles say as the panel comes out. */
 function Read() {
   const live = useApp((s) => s.live && !s.away)
-  const user = useApp((s) => s.info?.user)
+  const of = useApp((s) => `${s.device?.id} ${s.info?.user} ${s.info?.bootedAt}`)
   useEffect(() => {
     if (!live) return
-    void loadWifi()
-    void loadBluetooth()
-    void loadFirewall()
+    const fresh = read.of === of && Date.now() - read.at < FRESH
+    if (!fresh) read = { of, at: Date.now() }
+    if (!fresh || !useWifi.getState().wifi) void loadWifi()
+    if (!fresh || !useBluetooth.getState().bluetooth) void loadBluetooth()
+    if (!fresh || !useFirewall.getState().firewall) void loadFirewall()
     if (!useVpn.getState().vpns) void loadVpns()
     if (!usePeople.getState().people) void loadPeople()
-  }, [live, user])
+  }, [live, of])
   return null
 }
 

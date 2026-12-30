@@ -3,6 +3,7 @@ import { age, bytes, percent, rate, span } from '../format'
 import { RATES, setEvery, showPage, showProcess, startWatching, stopWatching, useMonitor, type MonitorPage } from '../monitor'
 import { gpuOf } from '../probe/graphics'
 import type { Observed, Process, Rate, Sample } from '../probe/monitor'
+import { usePageVisible } from '../pace'
 import { useSpace } from '../space'
 import { openSettings, useApp, type AppName } from '../store'
 import { shortModel } from '../board/boards'
@@ -15,17 +16,6 @@ import { isCard, Medium, partOf } from './Medium'
 import { Processes } from './Processes'
 
 const RANGES = [{ seconds: 120, name: '2 min' }, { seconds: 300, name: '5 min' }, { seconds: 600, name: '10 min' }]
-
-/** Tells whether this page can be seen at all. */
-function usePageVisible() {
-  const [visible, setVisible] = useState(!document.hidden)
-  useEffect(() => {
-    const change = () => setVisible(!document.hidden)
-    document.addEventListener('visibilitychange', change)
-    return () => document.removeEventListener('visibilitychange', change)
-  }, [])
-  return visible
-}
 
 /** Tells whether somebody can see a window of this app. Whatever reads from the device again and again stops when not, so
  *  that the device rests. */

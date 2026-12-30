@@ -5,10 +5,12 @@ import { bytes, deviceTime, span } from '../../src/format'
 import { changeJournal, changeUnit, deviceNow, exportLog, followJournal, readAllUnits, readFacts, useManager } from '../../src/manager'
 import { ALL_LOGS, heights, type LogFilter, type LogLine, type Severity } from '../../src/probe/journal'
 import { knownFor, type Unit } from '../../src/probe/units'
+import { usePageVisible, useSeldom } from '../../src/pace'
 import { useApp } from '../../src/store'
 import { Icon } from '../../src/ui/icons'
 import { open } from './nav'
-import { Badge, Bar, Chips, Empty, Facts, FormSheet, Group, IconButton, Next, Row, Scroll, Sheet, showActions, Spinner, SwitchRow, useEvery } from './parts'
+import { Badge, Bar, Chips, Empty, Facts, FormSheet, Group, IconButton, Next, Row, Scroll, Sheet, showActions, Spinner, SwitchRow } from './parts'
+import { useReading } from './Refresh'
 
 type View = 'running' | 'failed' | 'added' | 'off' | 'all'
 const VIEWS: { value: View; name: string; of: (u: Unit) => boolean }[] = [
@@ -22,7 +24,7 @@ export function UnitsPage() {
   const { units, problem } = useManager()
   const [view, setView] = useState<View>('running')
   const [words, setWords] = useState('')
-  useEvery(readAllUnits, 10)
+  const pace = useReading('units', readAllUnits)
   const find = words.trim().toLowerCase()
   const shown = useMemo(() => (units ?? []).filter((u) => (find ? `${u.name} ${u.title} ${knownFor(u.name)?.is ?? ''}`.toLowerCase().includes(find) : VIEWS.find((v) => v.value === view)!.of(u))), [units, view, find])
   const count = (v: (typeof VIEWS)[number]) => units?.filter(v.of).length ?? 0
@@ -31,6 +33,7 @@ export function UnitsPage() {
     <>
       <Bar title="System services"><IconButton icon="log" label="Log of the system" onClick={() => open({ is: 'logs', unit: '' })} /></Bar>
       <Scroll onRefresh={readAllUnits}>
+        {pace}
         {problem && <p className="problem" role="alert">{problem}</p>}
         {!units ? !problem && <Spinner text="Reading what runs in the background…" /> : (
           <>
@@ -54,7 +57,7 @@ export function UnitPage({ id }: { id: string }) {
   const busy = useManager((s) => s.busy.has(id))
   const [file, setFile] = useState<string | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
-  useEvery(readAllUnits, 10)
+  useSeldom('units', readAllUnits, usePageVisible())
   useEffect(() => {
     let mine = true
     backend.tool({ id: useApp.getState().device!.id, as: null }, 'unit-file', [id]).then((t) => mine && setFile(t), (e) => mine && setProblem(toSshError(e).message))

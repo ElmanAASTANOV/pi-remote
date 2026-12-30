@@ -12,6 +12,7 @@ import { ask, refresh, useApp } from '../../src/store'
 import { Icon } from '../../src/ui/icons'
 import { leavePage, open, useBack } from './nav'
 import { Badge, Bar, buzz, Chips, Empty, Field, FormSheet, Group, LongField, Next, Row, Scroll, showActions, Spinner, SwitchRow, TextButton, useEvery } from './parts'
+import { useReading } from './Refresh'
 
 type Kind = 'job' | 'startup'
 const seconds = (s: number) => (s >= 60 ? `${Math.floor(s / 60)} min ${Math.round(s % 60)} s` : `${s < 10 ? s.toFixed(1) : Math.round(s)} s`)
@@ -23,7 +24,7 @@ export function JobsPage() {
   const [line, setLine] = useState<Job | null>(null)
   const [timersOpen, setTimersOpen] = useState(false)
   const [, tick] = useState(0)
-  useEvery(readAllTasks, 15)
+  const pace = useReading('jobs', readAllTasks)
   useEvery(() => tick((n) => n + 1), 5)
   useEffect(() => void readLastBoot(), [])
   const now = deviceNow()
@@ -48,6 +49,7 @@ export function JobsPage() {
       <Bar title="Scheduled jobs" />
       <Scroll onRefresh={() => Promise.all([readAllTasks(), refresh()])}>
         <div className="top-chips"><Chips label="Which jobs" value={kind} onChange={setKind} options={[{ value: 'job', name: 'At set times', icon: 'clock' }, { value: 'startup', name: 'At startup', icon: 'power' }]} /></div>
+        {pace}
         {problem && <p className="problem" role="alert">{problem}</p>}
         <p className="verdict"><b>{kind === 'startup' ? (total ? `Ready in ${seconds(total)}` : 'When the Pi starts') : next ? `Next job in ${span(Math.max(0, next.next - now))}` : 'Let the Pi do it for you'}</b><span>{kind === 'startup' ? 'These scripts run at every start' : next ? `${next.title}, ${time(next.next)}` : 'A job runs by itself at the time you choose.'}</span></p>
         {kind === 'job' ? <Day mine={mine} cron={cron} now={now} /> : boot && total > 0 && <Rail boot={boot} total={total} />}

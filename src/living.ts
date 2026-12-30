@@ -70,6 +70,8 @@ export const useCovered = create<{ covered: boolean; still: boolean }>(() => ({ 
 
 const EVERY = 5
 const TRY_AGAIN = 15_000
+/** What covers the picture on a phone often goes away again soon. Until then it reads on, as a new start costs the device more. */
+const SOON = 10_000
 /** Enough to know if the processor was busy for long. */
 const KEEP = 20
 
@@ -187,6 +189,7 @@ export function bringToLife(svg: SVGSVGElement, paces: Paces, onDegrees?: OnDegr
   let following: string | null = null
   let stop: (() => void) | null = null
   let device: string | null = null
+  let ending: ReturnType<typeof setTimeout> | undefined
   onDegrees?.(svg, null)
   const aim = (levels: Levels) => moves.aim(levels, calm.matches)
   const hear = (now: Observed) => {
@@ -195,22 +198,27 @@ export function bringToLife(svg: SVGSVGElement, paces: Paces, onDegrees?: OnDegr
     aim(levels)
     onDegrees?.(svg, now.samples.at(-1)!.temperature)
   }
+  const end = () => { stop?.(); stop = following = null; ending = undefined }
   const check = () => {
     const app = useApp.getState()
     const monitor = useMonitor.getState()
     const here = app.info && app.live && !app.away ? (app.device?.id ?? null) : null
-    const seen = !document.hidden && !isResting() && !covers(app.windows) && !useCovered.getState().covered
+    const { covered, still } = useCovered.getState()
+    const open = !document.hidden && !isResting() && !covers(app.windows)
     svg.classList.toggle('gone', !here)
     if (device !== here) { aim(CALM); onDegrees?.(svg, null) }
     device = here
-    moves.run(!!here && seen && !calm.matches && !useCovered.getState().still)
+    moves.run(!!here && open && !covered && !calm.matches && !still)
     // While the System Monitor reads, its readings are enough.
-    const wanted = here && seen && !monitor.live ? here : null
+    const may = here && open && !monitor.live ? here : null
+    const wanted = covered && may !== following ? null : may
     if (wanted !== following) {
       stop?.()
       stop = wanted ? follow(wanted, hear) : null
       following = wanted
     }
+    if (covered && following) ending ??= setTimeout(end, SOON)
+    else { clearTimeout(ending); ending = undefined }
     if (here && monitor.live && monitor.now) hear(monitor.now)
   }
   check()
@@ -218,8 +226,9 @@ export function bringToLife(svg: SVGSVGElement, paces: Paces, onDegrees?: OnDegr
   const listen = (on: EventTarget, name: string) => { on.addEventListener(name, check); ends.push(() => on.removeEventListener(name, check)) }
   listen(document, 'visibilitychange'); listen(window, 'focus'); listen(window, 'blur'); listen(calm, 'change')
   return () => {
-    ends.forEach((end) => end())
-    stop?.()
+    ends.forEach((e) => e())
+    clearTimeout(ending)
+    end()
     moves.run(false)
   }
 }
