@@ -2,12 +2,12 @@
 import { useUpdateOf } from '../../src/shop'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { create } from 'zustand'
-import { addressesOf, askToRemoveFlue, knowsFlue, loadFlue, openSite, useFlue, useKnown } from '../../src/flue'
+import { addressesOf, knowsFlue, loadFlue, openSite, useFlue, useKnown } from '../../src/flue'
 import { bytes, percent, rate } from '../../src/format'
 import { useMonitor } from '../../src/monitor'
 import { BALANCES, balanceOf, FLUE, listed, waysTo } from '../../src/probe/flue'
 import { copyKey, copyPorts, phaseText, shortSpan, titleOf, USES, type Sample, type Service, type Use } from '../../src/probe/services'
-import { askToRemoveStoker, change, followLog, installStoker, leaveServices, openServices, sizeOf, useServices, webAddress } from '../../src/services'
+import { change, followLog, installStoker, leaveServices, openServices, sizeOf, useServices, webAddress } from '../../src/services'
 import { useApp } from '../../src/store'
 import { Chart, Legend, Spark, type Series, type Tone } from '../../src/ui/Chart'
 import { Icon, type IconName } from '../../src/ui/icons'
@@ -62,7 +62,7 @@ function Apps() {
   useAddresses()
   const { stoker, list, problem, doing } = useServices()
   const away = useApp((s) => !!s.away)
-  const more = () => showActions({ title: 'Service Manager', note: stoker?.version ? `Stoker ${stoker.version}` : undefined, items: [{ label: 'Remove Stoker', icon: 'trash', bad: true, run: askToRemoveStoker }] })
+  const more = () => showActions({ title: 'Service Manager', note: stoker?.version ? `Stoker ${stoker.version}` : undefined, items: [{ label: 'Show Stoker in the Store', icon: 'store', run: () => open({ is: 'store-app', id: 'stoker' }, 'store') }] })
   const ready = stoker?.version && stoker.running && !stoker.problem
   const mine = list?.services.filter((s) => s.name !== FLUE) ?? []
   const bad = mine.filter(needsLook).length
@@ -88,7 +88,7 @@ function Setup({ stopped, busy, problem }: { stopped: boolean; busy: boolean; pr
   return (
     <Empty icon="heart" title={stopped ? 'Stoker is not running' : `Keep your apps running on ${host}`} text={stopped ? 'It is on the device, but somebody stopped it. None of its services run.' : 'This needs Stoker, a small program on your device. It takes about 1 MB of disk and 1 MB of memory. You can remove it here at any time.'}>
       {problem && <p className="problem" role="alert">{problem}</p>}
-      <button className="strong wide" disabled={busy} onClick={() => void installStoker()}>{busy ? <Spinner text="One moment…" /> : stopped ? 'Start Stoker' : 'Install Stoker'}</button>
+      <button className="strong wide" disabled={busy} onClick={() => (stopped ? void installStoker() : open({ is: 'store-app', id: 'stoker' }, 'store'))}>{busy ? <Spinner text="One moment…" /> : stopped ? 'Start Stoker' : 'Get Stoker from the Store'}</button>
     </Empty>
   )
 }
@@ -200,7 +200,7 @@ export function ServicePage({ name }: { name: string }) {
     <>
       <Bar title={titleOf(s)} note={<><i className={`dot is-${s.phase}`} />{phaseText(s)}{s.uptime_s !== null && ` for ${shortSpan(s.uptime_s)}`}</>}>
         <IconButton icon="dots" label="More" onClick={() => showActions({ title: titleOf(s), note: s.dir, items: own ? [
-          { label: 'Show the addresses', icon: 'network', run: () => open({ is: 'web' }) }, null, { label: 'Remove Flue', icon: 'trash', bad: true, run: () => void askToRemoveFlue() },
+          { label: 'Show the addresses', icon: 'network', run: () => open({ is: 'web' }) }, null, { label: 'Show in the Store', icon: 'store', run: () => open({ is: 'store-app', id: 'flue' }, 'store') },
         ] : [
           { label: 'Settings', icon: 'gear', note: 'Name, ports, variables', run: () => open({ is: 'service-settings', name: s.name }) },
           ...(knowsFlue() && flue && s.ports.length ? [{ label: named ? 'Add another web address' : 'Give it a web address', icon: 'network' as const, note: 'A name such as weather.local', run: give }] : []),

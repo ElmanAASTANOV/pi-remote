@@ -1,7 +1,8 @@
 import { useEffect, useState, type PointerEvent, type ReactNode } from 'react'
 import { bytes, percent } from '../../format'
 import { setPorts } from '../../firewall'
-import { newApp, addFlue, addKey, askToDisconnect, askToDropPort, askToDropSite, askToRemoveFlue, askToRemoveKey, askToTrashWebsite, chooseWebsite, gapsIn, leaveFlue, openFlue, openSite, unlock, useFlue } from '../../flue'
+import { newApp, addKey, askToDisconnect, askToDropPort, askToDropSite, askToRemoveKey, askToTrashWebsite, chooseWebsite, gapsIn, leaveFlue, openFlue, openSite, unlock, useFlue } from '../../flue'
+import { showInStore } from '../../shop'
 import { takers } from '../../drag'
 import { placesOf } from '../../probe/firewall'
 import { opensNothing, addressOf, BALANCES, keyOfPort, listed, paceText, shownBy, urlOf, waysTo, type FlueSettings, type FlueTarget, type Shown } from '../../probe/flue'
@@ -70,7 +71,7 @@ function Setup({ kept, busy, problem }: { kept: boolean; busy: string | null; pr
       <p>Flue is a small web server for {host}. It stands in front of your apps and leads each visitor to the right one.</p>
       <ul>{GOOD_FOR.map(([icon, title, text]) => <li key={title}><Icon name={icon} size={20} /><b>{title}</b><small>{text}</small></li>)}</ul>
       {problem && <p className="problem" role="alert">{problem}</p>}
-      <button className="sm-go fl-go" autoFocus disabled={!!busy} onClick={() => void addFlue()}>{busy ? <><span className="spinner" /> {busy}…</> : 'Add Flue'}</button>
+      <button className="sm-go fl-go" autoFocus disabled={!!busy} onClick={() => showInStore('flue')}>{busy ? <><span className="spinner" /> {busy}…</> : 'Get Flue from the Store'}</button>
       <small>{kept ? 'Your settings from last time are still there. ' : ''}About 3 MB of disk and 3 MB of memory.{stoker && !stoker.version ? ' It comes with Stoker, which keeps it running.' : ''} You can remove it here at any time.</small>
     </div>
   )
@@ -97,7 +98,7 @@ function Open({ settings: f }: { settings: FlueSettings }) {
     { label: 'Show what it uses and its log', run: () => { goToPage('apps'); goTo({ at: 'service', name: 'flue' }) } },
     { label: 'Show its settings file', run: () => openApp('files', true, '/etc/flue', 'root') },
     null,
-    { label: 'Remove Flue from the device…', run: () => void askToRemoveFlue() },
+    { label: 'Show Flue in the Store', run: () => showInStore('flue') },
   ]
   const count = sites.length - shown.free.length + forwards.length
   return (

@@ -1,7 +1,7 @@
 /** Asks before a change that can do harm. The button only works after ten seconds, and then comes the password of root. */
 import { create } from 'zustand'
 import { toSshError } from './backend'
-import { askForAdmin, tell, useApp } from './store'
+import { ask, askForAdmin, tell, useApp } from './store'
 
 export const THINK = 10
 
@@ -34,6 +34,23 @@ export async function guard(danger: Danger): Promise<boolean> {
     useGuard.setState({ asked: { ...danger, answer } })
   })
   return yes && askForAdmin()
+}
+
+/**
+ * The one question before an app leaves the device, the same for each app from the Store. `text` says what stops and what
+ * stays. `lost` is for apps with data of their own on the device: what goes too if the user wants that. Only this one asks
+ * twice, since nobody can bring it back.
+ */
+export function askToRemoveApp(name: string, text: string, go: (everything: boolean) => Promise<void>, lost?: string[]) {
+  ask({
+    title: `Remove ${name} from the device?`,
+    text: `${text} You can get it again from the Store.`,
+    answers: [
+      { label: 'Remove', run: () => void askForAdmin().then((yes) => { if (yes) void go(false) }) },
+      ...(lost ? [{ label: 'Remove and delete its data…', run: () => void guard({ title: `Remove ${name} and all its data?`, button: 'Delete all of it', type: 'delete', points: lost }).then((yes) => { if (yes) void go(true) }) }] : []),
+      { label: 'Cancel' },
+    ],
+  })
 }
 
 /** Says why something did not work. Stays quiet if the user stopped it. */
