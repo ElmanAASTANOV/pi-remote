@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type PointerEvent } from 'react'
 import { useThere, type StoreApp } from '../apps'
 import { bytes } from '../format'
-import { askToRemove, boxOf, colorOf, getApp, heedOf, lookAtStore, openStoreApp, percent, rightsOf, sizeOf, starOf, stopApp, updateAll, updateOf, usePicture, useShop, useStoreList, useSteps, useUpdateOf, useUpdates, tiesOf, versionThere, wantApp, whyNot } from '../shop'
+import { askToRemove, boxOf, checkForUpdates, colorOf, getApp, heedOf, lookAtStore, openStoreApp, percent, rightsOf, sizeOf, starOf, stopApp, updateAll, updateOf, usePicture, useShop, useStoreList, useSteps, useUpdateOf, useUpdates, tiesOf, versionThere, wantApp, whyNot } from '../shop'
 import { showMenu } from '../store'
 import { Icon, StoreIcon } from './icons'
 
@@ -48,7 +48,7 @@ export function Store() {
     <div className="st-app" ref={page}>
       <header className="st-head">
         <h2>Apps for your device</h2>
-        <button title="Look for new apps" aria-label="Look for new apps" disabled={looking} onClick={() => void lookAtStore(true)}>{looking ? <span className="spinner" /> : <Icon name="refresh" size={17} />}</button>
+        <button disabled={looking} onClick={() => void checkForUpdates()}>{looking ? 'Checking…' : 'Check for updates'}</button>
       </header>
       {problem && !list && <div className="st-none" role="alert"><Icon name="network" size={34} /><h3>The Store does not answer</h3><p>{problem}</p><button className="st-get" disabled={looking} onClick={() => void lookAtStore(true)}>{looking ? 'Looking…' : 'Try again'}</button></div>}
       {problem && list && <p className="st-note" role="alert"><Icon name="warning" size={16} /><span>{problem} You see the list from the last time.</span></p>}

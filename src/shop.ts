@@ -35,12 +35,19 @@ const admin = () => (useApp.getState().info?.user === 'root' ? null : 'root')
 
 /** The list is one small file, and only this computer reads it, not the device. So once in half a day is enough. */
 const AGAIN = 12 * 60 * 60_000
+/** Whoever has the Store open wants to see what is new, so there it is old after a minute. */
+const AGAIN_OPEN = 60_000
 
 /** Whoever asks while it looks waits for the same answer. */
 let looks: Promise<void> | null = null
-export function lookAtStore(byHand = false): Promise<void> {
-  if (!looks && !byHand && Date.now() - get().lookedAt < AGAIN) return Promise.resolve()
+export function lookAtStore(byHand = false, again = AGAIN): Promise<void> {
+  if (!looks && !byHand && Date.now() - get().lookedAt < again) return Promise.resolve()
   return (looks ??= look(byHand).finally(() => { looks = null }))
+}
+/** For the button. It also says so if there is nothing new. */
+export async function checkForUpdates() {
+  await lookAtStore(true)
+  if (get().list && !get().problem && !updatesOf(useThere.getState()).length) tell({ text: 'All your apps are up to date.' })
 }
 /** Waits only if this app is not on the list yet. */
 export const knowApp = async (id: string) => { if (!entryOf(id)) await lookAtStore() }
@@ -118,10 +125,11 @@ export function updateOf(id: string, there: There = useThere.getState()): StoreA
   return has && app && isNewer(app.version, has) && !whyNot(app, there.machine) ? app : null
 }
 /** All that have a newer version, by their ids. */
+const updatesOf = (there: There) => [...there.apps.map((a) => a.id), ...Object.keys(there.programs)].filter((id) => updateOf(id, there))
 export function useUpdates(): string[] {
   const there = useThere()
   useShop((s) => s.list)
-  return [...there.apps.map((a) => a.id), ...Object.keys(there.programs)].filter((id) => updateOf(id, there))
+  return updatesOf(there)
 }
 /** The same for one of them. */
 export function useUpdateOf(id: string): StoreApp | null {
@@ -133,11 +141,11 @@ export function useUpdateOf(id: string): StoreApp | null {
 export const programGone = (...ids: string[]) => useThere.setState((s) => ({ programs: Object.fromEntries(Object.entries(s.programs).filter(([id]) => !ids.includes(id))) }))
 /** Reads the list while the Store shows. */
 export const useStoreList = () => useEffect(() => {
-  // Also once the internet is back.
-  const look = () => void lookAtStore()
+  // Also once the internet is back, and when somebody comes back to a Store that was open all along.
+  const look = () => void lookAtStore(false, AGAIN_OPEN)
   look()
-  addEventListener('online', look)
-  return () => removeEventListener('online', look)
+  for (const when of ['online', 'focus']) addEventListener(when, look)
+  return () => { for (const when of ['online', 'focus']) removeEventListener(when, look) }
 }, [])
 
 // ---- how they look
