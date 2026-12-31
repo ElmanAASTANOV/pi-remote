@@ -10,7 +10,7 @@ const web = vi.hoisted(() => {
 vi.mock('./backend', async (original) => ({
   ...(await original<typeof import('./backend')>()),
   backend: {
-    appVersion: async () => '0.22.1',
+    appVersion: async () => '0.23.0',
     storeList: async (fresh: boolean) => {
       if (fresh) web.asked++
       return { apps: [{ id: 'tasks', name: 'Tasks', version: web.version, type: 'window', 'pi-remote': '0.20.0', needs: [], may: [], files: { all: { name: 'tasks', sha256: '', size: 1 } } }], problem: fresh ? web.problem : null, newest: fresh && !web.problem }
@@ -18,8 +18,8 @@ vi.mock('./backend', async (original) => ({
   },
 }))
 
-import { useThere } from './apps'
-import { checkForUpdates, lookAtStore, updateOf, useShop } from './shop'
+import { useThere, type StoreApp } from './apps'
+import { categoryOf, checkForUpdates, choiceOf, lookAtStore, updateOf, useShop } from './shop'
 import { useApp } from './store'
 
 const MINUTE = 60_000
@@ -54,4 +54,17 @@ test('the button always asks, and says if there is nothing new', async () => {
   Object.assign(web, { version: '0.1.1', problem: 'Can’t reach GitHub.' })
   await checkForUpdates()
   expect([useShop.getState().problem, useApp.getState().notice]).toEqual(['Can’t reach GitHub.', null])
+})
+
+test('offers the categories that have apps, and all apps if there is nothing to choose', () => {
+  const app = (id: string, category?: string) => ({ id, category }) as StoreApp
+  const list = [app('flue', 'services'), app('tasks', 'productivity'), app('stoker', 'services'), app('chess', 'games'), app('old')]
+  const ids = (chosen: string, of = list) => choiceOf(of, chosen).apps.map((a) => a.id)
+  expect(choiceOf(list, '').choices.map((c) => c.name)).toEqual(['All apps', 'Services', 'Productivity'])
+  expect([ids('services'), ids('productivity')]).toEqual([['flue', 'stoker'], ['tasks']])
+  // One that is unknown here, or none at all, shows only under all apps.
+  expect([ids(''), ids('games'), ids('developer')]).toEqual(Array(3).fill(list.map((a) => a.id)))
+  expect([categoryOf(list[0]!)?.name, categoryOf(list[3]!), categoryOf(list[4]!)]).toEqual(['Services', null, null])
+  // A list from before there were categories.
+  expect(choiceOf([app('tasks'), app('flue')], 'services')).toEqual({ choices: [], value: '', apps: [app('tasks'), app('flue')] })
 })

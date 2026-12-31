@@ -218,6 +218,9 @@ pub struct Entry {
     /// For all devices, or one for each kind of processor.
     #[serde(default)]
     pub files: BTreeMap<String, AppFile>,
+    /// What it is for, such as services. The page has the names, and shows one that it does not know only under all apps.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub category: Option<String>,
     /// How the Store shows it: its colour, what it is good for, and how it looks on a light and on a dark screen.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<String>,
@@ -704,6 +707,15 @@ mod tests {
         let other = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, [9; 32]);
         assert!(open_list(&text, &other).unwrap_err().contains("not signed"));
         assert!(open_list("<html>", &key).unwrap_err().contains("no list"));
+    }
+
+    #[test]
+    fn hands_on_the_category_and_ignores_what_only_a_newer_version_knows() {
+        let (text, key) = signed(&list(1, "tasks").replace("\"about\"", "\"category\":\"games\",\"later\":[1],\"about\""));
+        let page = serde_json::to_value(&open_list(&text, &key).unwrap().apps[0]).unwrap();
+        assert_eq!((page["category"].as_str(), page.get("later")), (Some("games"), None));
+        let (text, key) = signed(&list(1, "tasks"));
+        assert!(serde_json::to_value(&open_list(&text, &key).unwrap().apps[0]).unwrap().get("category").is_none());
     }
 
     #[test]

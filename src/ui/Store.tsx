@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type PointerEvent } from 'react'
 import { useThere, type StoreApp } from '../apps'
 import { bytes } from '../format'
-import { askToRemove, boxOf, checkForUpdates, colorOf, getApp, heedOf, lookAtStore, openStoreApp, percent, rightsOf, sizeOf, starOf, stopApp, updateAll, updateOf, usePicture, useShop, useStoreList, useSteps, useUpdateOf, useUpdates, tiesOf, versionThere, wantApp, whyNot } from '../shop'
+import { askToRemove, boxOf, categoryOf, checkForUpdates, colorOf, getApp, heedOf, lookAtStore, openStoreApp, percent, rightsOf, sizeOf, choiceOf, starOf, stopApp, updateAll, updateOf, usePicture, useShop, useStoreList, useSteps, useUpdateOf, useUpdates, tiesOf, versionThere, wantApp, whyNot } from '../shop'
 import { showMenu } from '../store'
 import { Icon, StoreIcon } from './icons'
 
@@ -33,6 +33,7 @@ export function Store() {
   const open = useShop((s) => s.page)
   const setOpen = (page: string | null) => useShop.setState({ page })
   useEffect(() => () => useShop.setState({ page: null }), [])
+  const [category, setCategory] = useState('')
   const top = useRef(0)
   const page = useRef<HTMLDivElement>(null)
   // It keeps its place while its app is on the way.
@@ -40,7 +41,8 @@ export function Store() {
   if (list && (!known || !list.some((a) => a.id === star.current))) star.current = starOf(list)?.id
   useLayoutEffect(() => { if (!open && page.current) page.current.scrollTop = top.current }, [open])
   const app = list?.find((a) => a.id === open)
-  if (app) return <Page app={app} back={(sign) => { leave(app.id, sign); setOpen(null) }} show={setOpen} />
+  const { choices, value, apps } = choiceOf(list ?? [], category)
+  if (app) return <Page app={app} from={choices.find((c) => c.value === value)?.name ?? 'All apps'} back={(sign) => { leave(app.id, sign); setOpen(null) }} show={setOpen} choose={(c) => { top.current = 0; setCategory(c); setOpen(null) }} />
   const waiting = updates.filter((id) => !coming[id] || coming[id].state === 'failed')
   const show = (id: string, sign?: Element | null) => { top.current = page.current?.scrollTop ?? 0; leave(id, sign); setOpen(id) }
   const first = list?.find((a) => a.id === star.current)
@@ -55,8 +57,8 @@ export function Store() {
       {waiting.length > 0 && <p className="st-note new"><Icon name="download" size={16} /><span><b>{waiting.length === 1 ? '1 app has' : `${waiting.length} apps have`}</b> a newer version.</span><button onClick={() => void updateAll(waiting)}>{waiting.length === 1 ? 'Update' : 'Update all'}</button></p>}
       {!list ? !problem && <p className="st-wait"><span className="spinner" /> Looking at the Store…</p> : <>
         {first && <Star app={first} show={(e) => show(first.id, e.currentTarget.closest('.st-star')?.querySelector('.st-sign'))} />}
-        <h3 className="st-title">All apps</h3>
-        <ul className="st-list">{list.map((a, i) => <Card key={a.id} app={a} at={i} show={(sign) => show(a.id, sign)} />)}</ul>
+        {choices.length ? <div className="st-kinds" role="group" aria-label="Category">{choices.map((c) => <button key={c.value} aria-pressed={c.value === value} onClick={() => setCategory(c.value)}>{c.name}</button>)}</div> : <h3 className="st-title">All apps</h3>}
+        <ul className="st-list">{apps.map((a, i) => <Card key={a.id} app={a} at={i} show={(sign) => show(a.id, sign)} />)}</ul>
         <p className="st-foot"><Icon name="lock" size={14} />Apps come from GitHub, signed. This computer gets them and brings them over, so the device needs no internet.</p>
       </>}
     </div>
@@ -109,7 +111,7 @@ function Card({ app, at, show }: { app: StoreApp; at: number; show: (sign?: Elem
   return (
     <li ref={el} style={{ ...colorOf(app), animationDelay: `${60 + at * 45}ms` }} onPointerMove={light} onContextMenu={(e) => showMenu(e, itemsOf(app, about))}>
       <button className="st-more" aria-label={`About ${app.name}`} onClick={about} />
-      <div className="st-top"><Ghost app={app} /><Gliding app={app} /></div>
+      <div className="st-top"><Ghost app={app} /><Gliding app={app} />{categoryOf(app) && <small>{categoryOf(app)!.name}</small>}</div>
       <b>{app.name}</b>
       <p>{app.about}</p>
       <footer>
@@ -150,11 +152,12 @@ function Do({ app, large }: { app: StoreApp; large?: boolean }) {
   return <span className="st-do"><button className={`st-get${opens ? ' open' : ''}${opens && came.current ? ' came' : ''}`} disabled={!known} onClick={() => (opens ? openStoreApp(app.id) : wantApp(app.id))}>{!has ? 'Get' : newer ? 'Update' : 'Open'}</button></span>
 }
 
-function Page({ app, back, show }: { app: StoreApp; back: (sign?: Element | null) => void; show: (id: string) => void }) {
+function Page({ app, from, back, show, choose }: { app: StoreApp; /** What the button back leads to. */ from: string; back: (sign?: Element | null) => void; show: (id: string) => void; choose: (category: string) => void }) {
   const has = useThere((s) => versionThere(app.id, s))
   const list = useShop((s) => s.list)
   const page = useRef<HTMLDivElement>(null)
   const size = sizeOf(app)
+  const category = categoryOf(app)
   const steps = useSteps(app)
   const heed = heedOf(app, useThere())
   useLayoutEffect(() => { page.current!.scrollTop = 0 }, [app.id])
@@ -163,7 +166,7 @@ function Page({ app, back, show }: { app: StoreApp; back: (sign?: Element | null
       <header className="st-hero st-ground">
         <Ghost app={app} />
         <div className="st-words">
-          <button className="st-back" autoFocus onClick={() => back(page.current?.querySelector('.st-sign'))}><Icon name="back" size={16} />All apps</button>
+          <button className="st-back" autoFocus onClick={() => back(page.current?.querySelector('.st-sign'))}><Icon name="back" size={16} />{from}</button>
           <Gliding key={app.id} app={app} />
           <h2>{app.name}</h2>
           <p>{app.about}</p>
@@ -176,6 +179,7 @@ function Page({ app, back, show }: { app: StoreApp; back: (sign?: Element | null
         <div><dt>On your device</dt><dd>{has ?? 'Not yet'}</dd></div>
         <div><dt>Newest version</dt><dd>{app.version}</dd></div>
         {size !== undefined && <div><dt>Size</dt><dd>{bytes(size)}</dd></div>}
+        {category && <div><dt>Category</dt><dd><button onClick={() => choose(category.value)}>{category.name}</button></dd></div>}
         <div><dt>Needs</dt><dd>{app.needs.length ? app.needs.map((n) => <button key={n} onClick={() => show(n)}>{list?.find((a) => a.id === n)?.name ?? n}</button>) : 'Nothing else'}</dd></div>
       </dl>}
       <Ties app={app} show={show} />

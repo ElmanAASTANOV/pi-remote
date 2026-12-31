@@ -2,11 +2,11 @@
 import { useRef, useState } from 'react'
 import { useThere, type StoreApp } from '../../src/apps'
 import { bytes } from '../../src/format'
-import { askToRemove, boxOf, checkForUpdates, colorOf, heedOf, lookAtStore, percent, rightsOf, sizeOf, starOf, stopApp, updateAll, usePicture, useShop, useStoreList, useSteps, useUpdateOf, useUpdates, tiesOf, versionThere, wantApp, whyNot } from '../../src/shop'
+import { askToRemove, boxOf, categoryOf, checkForUpdates, colorOf, heedOf, lookAtStore, percent, rightsOf, sizeOf, choiceOf, starOf, stopApp, updateAll, usePicture, useShop, useStoreList, useSteps, useUpdateOf, useUpdates, tiesOf, versionThere, wantApp, whyNot } from '../../src/shop'
 import { Icon, StoreIcon } from '../../src/ui/icons'
 import { buzz } from './buzz'
 import { open, openApp } from './nav'
-import { Bar, Empty, Group, Scroll, Spinner } from './parts'
+import { Bar, Chips, Empty, Group, Scroll, Spinner } from './parts'
 import { useLook } from './theme'
 
 export function StoreHome() {
@@ -19,6 +19,8 @@ export function StoreHome() {
   const star = useRef<string>(undefined)
   if (list && (!known || !list.some((a) => a.id === star.current))) star.current = starOf(list)?.id
   const first = list?.find((a) => a.id === star.current)
+  const [category, setCategory] = useState('')
+  const { choices, value, apps } = choiceOf(list ?? [], category)
   return (
     <>
       <Bar title="Store" note="Apps for your device" />
@@ -28,7 +30,8 @@ export function StoreHome() {
         {!list ? (looking || !problem ? <Spinner text="Looking at the Store…" /> : <Empty icon="network" title="The Store does not answer" text={problem}><button className="strong" onClick={() => void lookAtStore(true)}>Try again</button></Empty>) : <>
           {first && <Star app={first} />}
           <div className="shop-head"><h2 className="shop-title">All apps</h2><button className="soft" disabled={looking} onClick={() => { buzz(); void checkForUpdates() }}>{looking ? 'Checking…' : 'Check for updates'}</button></div>
-          {list.map((a, i) => <Row key={a.id} app={a} at={i} />)}
+          {choices.length > 0 && <Chips label="Category" value={value} options={choices} onChange={(to) => { buzz(6); setCategory(to) }} />}
+          {apps.map((a, i) => <Row key={a.id} app={a} at={i} />)}
         </>}
         <p className="footnote">Apps come from GitHub, signed. This phone gets them and brings them over, so the device needs no internet.</p>
       </Scroll>
@@ -63,7 +66,7 @@ function Row({ app, at }: { app: StoreApp; at: number }) {
     <div className="card shop" style={{ ...colorOf(app), animationDelay: `${40 + at * 40}ms` }}>
       <button className="shop-more" aria-label={`About ${app.name}`} onClick={() => open({ is: 'store-app', id: app.id })} />
       <Sign app={app} />
-      <span className="row-text"><b>{app.name}</b><small>{app.about}</small>{coming ? <small className="shop-state">{coming.says}{coming.state !== 'failed' && percent(coming)}</small> : has && <small className="shop-state"><Icon name="check" size={14} />On your device</small>}</span>
+      <span className="row-text"><b>{app.name}</b><small>{app.about}</small>{categoryOf(app) && <small className="shop-kind">{categoryOf(app)!.name}</small>}{coming ? <small className="shop-state">{coming.says}{coming.state !== 'failed' && percent(coming)}</small> : has && <small className="shop-state"><Icon name="check" size={14} />On your device</small>}</span>
       <Do app={app} />
     </div>
   )
@@ -111,6 +114,7 @@ function AppInStore({ app }: { app: StoreApp }) {
       <Scroll className="stack">
         <section className="shop-hero shop-ground" style={colorOf(app)}>
           <Sign app={app} />
+          {categoryOf(app) && <small>{categoryOf(app)!.name}</small>}
           <h2>{app.name}</h2>
           <p>{app.about}</p>
           {coming?.state === 'failed' && <p className="shop-wrong" role="alert"><Icon name="warning" size={18} />{coming.says}</p>}
