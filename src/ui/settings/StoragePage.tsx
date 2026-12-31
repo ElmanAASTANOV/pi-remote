@@ -1,56 +1,58 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect } from 'react'
 import { rich, say } from '../../language'
-import { openDisk, useDisks } from '../../disks'
+import { fillOf, loadDisks, loadHealth, openDisks, useDisks, warningsOf } from '../../disks'
 import { bytes, percent } from '../../format'
 import type { DeviceInfo, Disk, Volume } from '../../probe/read'
-import type { Space } from '../../probe/space'
 import { measure, useSpace, type Measured } from '../../space'
-import { openApp } from '../../store'
 import { openMonitor } from '../../monitor'
-import { useTextSize } from '../../textSize'
-import { readableTreemap } from '../../treemap'
-import { Icon } from '../icons'
+import { AppIcon, Icon } from '../icons'
 import { isCard, Medium, partOf } from '../Medium'
-import { DiskView } from './DiskView'
-import { Page } from './parts'
-import { PhysicalDisk, placeName } from './PhysicalDisk'
+import { DiskSign, placeName } from '../disks/DiskSign'
+import { Meter, Page } from './parts'
 
+/** How full everything is. What can be done about it is in the window of its own, see ../disks. */
 export function StoragePage({ info }: { info: DeviceInfo }) {
   const { volumes, disks } = info
   const main = volumes.find((v) => v.mount === '/') ?? volumes[0]
-  const others = volumes.filter((v) => v !== main)
   const disk = main && disks.find((d) => main.source.startsWith(`/dev/${d.name}`))
   const measured = useSpace((s) => (main ? s[main.mount] : undefined))
+  const facts = useDisks((s) => s.facts)
   useEffect(() => {
     if (main && !useSpace.getState()[main.mount]) void measure(main.mount, main.used)
   }, [main?.mount])
-
-  const close = useDisks((s) => s.open)
-  if (close) return <DiskView name={close} />
+  useEffect(() => void loadDisks().then(() => loadHealth()), [])
+  // Places that no disk of the device holds, such as a folder of another computer.
+  const far = volumes.filter((v) => v !== main && !v.source.startsWith('/dev/'))
   return (
     <Page icon="storage" tint="amber" title={say('storage.storage')} about={main ? say('storage.freeOf', { free: bytes(main.free), size: bytes(main.size) }) : say('storage.disksDevice')}
       actions={<button className="pill" onClick={() => openMonitor('storage')}>{say('storage.showActivity')}</button>}>
       {main && <MainDisk volume={main} disk={disk} measured={measured} />}
-      {main && measured?.space && measured.space.folders.length > 0 && <FolderMap space={measured.space} used={main.used} />}
-      {others.length > 0 && (
-        <>
-          <h3 className="over">{say('storage.otherPlaces')}</h3>
-          <div className="cards-wide">
-            {others.map((v) => (
-              <button className="net-card volume-card" key={v.mount} title={say('storage.openFiles', { mount: v.mount })} onClick={() => openApp('files', true, v.mount)}>
-                <Medium small card={isCard(v.source)} part={partOf(v)} />
-                <span><h3>{placeName(v.mount)}</h3><small>{v.mount}</small><b>{bytes(v.free)}</b><small>{say('storage.freeUse', { size: bytes(v.size), percent: percent(partOf(v) * 100) })}</small></span>
+      {disks.length + far.length > 0 && (
+        <section className="group st-disks">
+          {disks.map((d) => {
+            const fill = fillOf(d, volumes)
+            const details = facts?.disks.find((x) => x.name === d.name)
+            const wrong = details && warningsOf(details)[0]
+            return (
+              <button key={d.name} type="button" className="row" title={say('storage.openInDisks', { name: d.label })} onClick={() => openDisks({ at: 'disk', name: d.name })}>
+                <DiskSign kind={d.kind} />
+                <span className="st-text">
+                  <b>{d.label}</b>
+                  <small className={wrong ? 'bad' : undefined}>{wrong ?? (fill ? say('storage.freeOf', { free: bytes(fill.free), size: bytes(d.size) }) : say('storage.notOpen', { size: bytes(d.size) }))}</small>
+                  {fill && <Meter part={fill.part} label={say('physicalDisk.inUse', { percent: percent(fill.part * 100) })} />}
+                </span>
+                <Icon name="chevron" size={12} />
               </button>
-            ))}
-          </div>
-        </>
+            )
+          })}
+          {far.map((v) => <div key={v.mount} className="row"><DiskSign kind="disk" /><span className="st-text"><b>{placeName(v.mount)}</b><small>{say('storage.freeOf', { free: bytes(v.free), size: bytes(v.size) })}</small><Meter part={partOf(v)} label={say('physicalDisk.inUse', { percent: percent(partOf(v) * 100) })} /></span></div>)}
+        </section>
       )}
-      {disks.length > 0 && (
-        <>
-          <h3 className="over">{say('storage.physicalDisks')} <small>{say('storage.whatPluggedHowDivided')}</small></h3>
-          {disks.map((d) => <PhysicalDisk key={d.name} disk={d} volumes={volumes} onManage={() => openDisk(d.name)} />)}
-        </>
-      )}
+      <section className="st-open">
+        <AppIcon app="disks" />
+        <p><b>{say('storage.moreInDisks')}</b><small>{say('storage.moreInDisksText')}</small></p>
+        <button className="pill go" onClick={() => openDisks()}>{say('storage.openDisks')}</button>
+      </section>
     </Page>
   )
 }
@@ -81,51 +83,5 @@ function MainDisk({ volume: v, disk, measured }: { volume: Volume; disk: Disk | 
         </div>
       </div>
     </section>
-  )
-}
-
-const [WIDE, HIGH] = [600, 280]
-const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1)
-
-/** A map of the folders that take up the most, each tile as large as its folder. Those too small for a tile follow as a list. */
-function FolderMap({ space, used }: { space: Space; used: number }) {
-  const { scale } = useTextSize()
-  const { tiles, small, rest } = useMemo(() => {
-    const rest = Math.max(0, used - space.folders.reduce((sum, f) => sum + f.bytes, 0))
-    const together = (small: Space['folders']) => ({ path: '', bytes: rest + small.reduce((sum, f) => sum + f.bytes, 0), kind: 'rest' as const })
-    // A name takes about 8 points for each letter. Long ones may lose their end.
-    const wide = (path: string) => Math.min(130, Math.max(78, (path ? nameOf(path) : say('storage.smallerOnes')).length * 8 + 24))
-    return { ...readableTreemap(space.folders, (f) => f.bytes, together, WIDE, HIGH, (t) => t.width >= wide(t.item.path) * scale && t.height >= 50 * scale), rest }
-  }, [space, used, scale])
-  const most = small[0]?.bytes ?? 1
-  return (
-    <>
-      <h3 className="over">{say('storage.whatFillsUse', { used: bytes(used) })} <small>{say('storage.clickFolderOpen')}</small></h3>
-      <div className="folder-map" style={{ aspectRatio: `${WIDE} / ${HIGH}` }}>
-        {tiles.map(({ item: f, x, y, width, height }) => {
-          const place = { left: `${(x / WIDE) * 100}%`, top: `${(y / HIGH) * 100}%`, width: `${(width / WIDE) * 100}%`, height: `${(height / HIGH) * 100}%` }
-          const roomy = height > 74 * scale && width > 110 * scale
-          const words = <><b>{f.path ? nameOf(f.path) : say('storage.smallerOnes')}</b><span>{bytes(f.bytes)}</span>{roomy && <small>{f.path || (small.length > 0 && say('storage.listedBelow'))}</small>}</>
-          return f.path
-            ? <button key={f.path} className={`tile-place share-${f.kind}`} style={place} title={`${f.path}, ${bytes(f.bytes)}`} aria-label={`${f.path}, ${bytes(f.bytes)}`} onClick={() => openApp('files', true, f.path)}><span>{words}</span></button>
-            : <div key="rest" className="tile-place share-rest" style={place} title={say('storage.allSmallerFolders', { bytes: bytes(f.bytes) })}><span>{words}</span></div>
-        })}
-      </div>
-      {small.length > 0 && (
-        <ul className="group small-folders" aria-label={say('storage.smallerFolders')}>
-          {small.map((f) => (
-            <li key={f.path}>
-              <button className={`share-${f.kind}`} title={say('storage.openFiles2', { path: f.path })} onClick={() => openApp('files', true, f.path)}>
-                <i><Icon name="folder" size={16} /></i>
-                <span><b>{nameOf(f.path)}</b><small>{f.path}</small></span>
-                <em><u style={{ width: `${Math.max(2, (f.bytes / most) * 100)}%` }} /></em>
-                <strong>{bytes(f.bytes)}</strong>
-              </button>
-            </li>
-          ))}
-          {rest > most * 0.02 && <li className="rest"><span>{say('storage.filesOutsideTheseFolders')}</span><strong>{bytes(rest)}</strong></li>}
-        </ul>
-      )}
-    </>
   )
 }

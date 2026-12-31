@@ -166,6 +166,12 @@ export function AppIcon({ app }: { app: AppName }) {
           <path d="M16 25h32l-2.600 21a4 4 0 0 1-4 3.500H22.600a4 4 0 0 1-4-3.500z" fill="#fff" fillOpacity=".22" /><path d="M24 30v-7a8 8 0 0 1 16 0v7" /><path d="M32 33v9M28 38.500l4 4 4-4" stroke="#ffe08a" />
         </g>
       )}
+      {app === 'disks' && (
+        <g>
+          <rect x="13" y="14" width="38" height="17" rx="5" fill="#fff" fillOpacity=".95" /><rect x="13" y="34" width="38" height="17" rx="5" fill="#fff" fillOpacity=".62" />
+          <path d="M20 22.500h16M20 42.500h9" stroke="#3d64b8" strokeWidth="4" strokeLinecap="round" /><circle cx="44" cy="22.5" r="2.7" fill="#2fae84" /><circle cx="44" cy="42.5" r="2.7" fill="#2fae84" />
+        </g>
+      )}
       {app === 'settings' && (
         <g stroke="#fff" strokeWidth="4" strokeLinecap="round">
           <path d="M15 21h34M15 32h34M15 43h34" opacity=".55" />

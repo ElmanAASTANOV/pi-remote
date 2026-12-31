@@ -253,7 +253,7 @@ button:active { filter: brightness(.93); }
 .tip { position: absolute; bottom: calc(100% + 14px); padding: 4px 10px; border-radius: 7px; white-space: nowrap; background: var(--window); box-shadow: 0 0 0 .5px var(--edge), 0 4px 12px #0003; opacity: 0; pointer-events: none; }
 .dock button:is(:hover, :focus-visible) .tip { opacity: 1; }
 .plate { stroke: #ffffff2e; stroke-width: 1; }
-.app-icon.settings .plate { fill: #5d7480; } .app-icon.terminal .plate { fill: #14202a; }
+.app-icon.settings .plate { fill: #5d7480; } .app-icon.disks .plate { fill: #4d78cf; } .app-icon.terminal .plate { fill: #14202a; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } .spinner { animation-duration: 2s; } }
 
 /* files */

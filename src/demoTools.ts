@@ -13,7 +13,7 @@ const off: Partial<Fake> = { state: 'inactive', sub: 'dead', pid: 0, memory: 0, 
 
 interface FakeTask { title: string; user: string; script: string; when: string; net: boolean; on: boolean; ranAt: number | null; ok: boolean; running: boolean }
 
-export function demoTools(passwordGiven: () => boolean): Pick<Backend, 'tool' | 'watchTool' | 'saveText' | 'macKeys'> & { stop(watch: number): boolean } {
+export function demoTools(passwordGiven: () => boolean, opened: (folder: string) => void = () => {}): Pick<Backend, 'tool' | 'watchTool' | 'saveText' | 'macKeys'> & { stop(watch: number): boolean } {
   const units = new Map<string, Fake>(Object.entries({
     'avahi-daemon': service('Avahi mDNS/DNS-SD Stack', 3),
     bluetooth: service('Bluetooth service', 4),
@@ -151,18 +151,34 @@ export function demoTools(passwordGiven: () => boolean): Pick<Backend, 'tool' | 
     { n: 1, start: 2048, length: 390_625 * 2048, type: 'ext4', label: 'photos', mount: '/mnt/disk', always: true, used: 298e9 },
     { n: 2, start: 2048 + 390_625 * 2048, length: 29_297 * 2048, type: 'exfat', label: 'BACKUP', mount: null, always: false, used: 0 },
   ]
+  /** Fresh from the shop. */
+  const fresh: FakePart[] = []
+  const DRIVES: Record<string, { parts: FakePart[]; length: number; more: object }> = {
+    sda: { parts: stick, length: 1_000_215_216, more: { pttype: 'gpt', tran: 'usb', rm: false, rota: false, vendor: 'Samsung', model: 'Portable SSD T7' } },
+    sdb: { parts: fresh, length: 7_814_037_168, more: { pttype: null, tran: 'usb', rm: false, rota: true, vendor: 'WD', model: 'Elements 4TB' } },
+  }
+  const plugged = new Set(Object.keys(DRIVES))
   const card = { root: 15 * G }
-  let plugged = true
   const kidsOf = (disk: string, parts: FakePart[], cut: string) => parts.map((p) => ({ name: `${disk}${cut}${p.n}`, size: p.length * 512, type: 'part', fstype: p.type, mountpoint: p.mount, label: p.label, uuid: `${disk}-${p.n}-${p.label}` }))
   const diskText = () => {
     const own: FakePart[] = [
       { n: 1, start: 8192, length: 1_048_576, type: 'vfat', label: 'bootfs', mount: '/boot/firmware', always: true, used: 78e6 },
       { n: 2, start: 1_056_768, length: card.root, type: 'ext4', label: 'rootfs', mount: '/', always: true, used: 11.4e9 },
     ]
-    const all: [string, FakePart[], number, object][] = [['mmcblk0', own, 62_333_952, { pttype: 'dos', tran: null, rm: false }], ...(plugged ? [['sda', stick, 1_000_215_216, { pttype: 'gpt', tran: 'usb', rm: false, rota: false, vendor: 'Samsung', model: 'Portable SSD T7' }] as [string, FakePart[], number, object]] : [])]
-    const cut = (d: string) => (d === 'sda' ? '' : 'p')
-    return `@disks\n${JSON.stringify({ blockdevices: all.map(([name, parts, length, more]) => ({ name, size: length * 512, type: 'disk', ro: false, ...more, children: kidsOf(name, parts, cut(name)) })) })}\n@places\n${all.flatMap(([name, parts, length]) => [`${name} 0 ${length} 0 1`, ...parts.map((p) => `${name}${cut(name)}${p.n} ${p.start} ${p.length} ${p.n} 1`)]).join('\n')}\n@system\nmmcblk0\n@always\n${all.flatMap(([name, parts]) => parts.filter((p) => p.always).map((p) => `UUID=${name}-${p.n}-${p.label} ${p.mount} x`)).join('\n')}\n@df\n${all.flatMap(([name, parts]) => parts.filter((p) => p.mount).map((p) => `/dev/${name}${cut(name)}${p.n} ${p.length * 512} ${p.used} 0 1% ${p.mount}`)).join('\n')}\n@tools\nmkfs.ext4\nmkfs.exfat\nmkfs.vfat\nsfdisk\nwipefs\nresize2fs\n`
+    const all: [string, FakePart[], number, object][] = [['mmcblk0', own, 62_333_952, { pttype: 'dos', tran: null, rm: false }], ...[...plugged].map((name): [string, FakePart[], number, object] => [name, DRIVES[name]!.parts, DRIVES[name]!.length, { ...DRIVES[name]!.more, ...(DRIVES[name]!.parts.length ? { pttype: 'gpt' } : {}) }])]
+    const cut = (d: string) => (d.startsWith('sd') ? '' : 'p')
+    return `@disks\n${JSON.stringify({ blockdevices: all.map(([name, parts, length, more]) => ({ name, size: length * 512, type: 'disk', ro: false, ...more, children: kidsOf(name, parts, cut(name)) })) })}\n@places\n${all.flatMap(([name, parts, length]) => [`${name} 0 ${length} 0 1`, ...parts.map((p) => `${name}${cut(name)}${p.n} ${p.start} ${p.length} ${p.n} 1`)]).join('\n')}\n@system\nmmcblk0\n@always\n${all.flatMap(([name, parts]) => parts.filter((p) => p.always).map((p) => `UUID=${name}-${p.n}-${p.label} ${p.mount} x`)).join('\n')}\n@df\n${all.flatMap(([name, parts]) => parts.filter((p) => p.mount).map((p) => `/dev/${name}${cut(name)}${p.n} ${p.length * 512} ${p.used} 0 1% ${p.mount}`)).join('\n')}\n@tools\nmkfs.ext4\nmkfs.exfat\nmkfs.vfat\nsfdisk\nwipefs\nresize2fs\napt-get\n${smart ? 'smartctl\n' : ''}@worn\nmmcblk0 0x02 0x01 0x01\n`
   }
+  let smart = !new URLSearchParams(location.search).has('nosmart')
+  const healthText = () => [...plugged].map((name) => `@disk ${name} 1\n${JSON.stringify(name === 'sda'
+    ? { smart_status: { passed: true }, temperature: { current: 41 }, power_on_time: { hours: 5210 }, nvme_smart_health_information_log: { critical_warning: 0, percentage_used: 6, media_errors: 0 } }
+    : { smart_status: { passed: true }, temperature: { current: 33 }, power_on_time: { hours: 3 }, ata_smart_attributes: { table: [] } })}\n`).join('')
+
+  // ---- folders that others at home can open
+  let samba: 'on' | 'missing' = new URLSearchParams(location.search).has('nosamba') ? 'missing' : 'on'
+  const shared: { name: string; folder: string; change: boolean; guests: boolean; people: string }[] = samba === 'on' ? [{ name: 'Photos', folder: '/mnt/disk', change: true, guests: false, people: 'pi anna' }] : []
+  const signins = new Set(samba === 'on' ? ['pi', 'anna'] : [])
+  const shareText = () => `@own pi-zero\n@way 192.168.1.20\n@local yes\n@samba ${samba}\n@ours\n${shared.map((s) => `[${s.name}]\npath = ${s.folder}\n${s.guests ? 'guest ok = yes' : `guest ok = no\nvalid users = ${s.people}`}\nread only = ${s.change ? 'no' : 'yes'}\n`).join('')}@away\n@all\n[global]\n@end\n`
 
   // ---- hardware
   const ways: Record<string, [string, string]> = { i2c: ['on', 'on'], spi: ['off', 'off'], onewire: ['on', 'on'], serial: ['on', 'on'], console: ['off', 'off'], camera: ['on', 'on'] }
@@ -247,19 +263,53 @@ export function demoTools(passwordGiven: () => boolean): Pick<Backend, 'tool' | 
       case 'disk-facts': return diskText()
       case 'disk': {
         if (no) return failWith(...no)
-        const p = stick.find((x) => b === `sda${x.n}`)
-        await wait(['format', 'erase', 'grow', 'add'].includes(a) ? 1700 : 500)
-        const fresh = (n: number, start: number, length: number): FakePart => ({ n, start, length, type: d, label: e, mount: `/mnt/${e}`, always: false, used: 3e7 })
-        if (a === 'erase') stick.splice(0, stick.length, fresh(1, 2048, 1_000_212_480))
-        else if (a === 'add') stick.push(fresh(Math.max(0, ...stick.map((x) => x.n)) + 1, Number(args[6]), Number(args[7])))
-        else if (a === 'eject') plugged = false
+        const drive = DRIVES[b.slice(0, 3)] ?? DRIVES.sda!
+        const parts = drive.parts
+        const p = parts.find((x) => b === `${b.slice(0, 3)}${x.n}`)
+        await wait(['format', 'erase', 'setup', 'grow', 'add'].includes(a) ? 1700 : 500)
+        const made = (n: number, start: number, length: number): FakePart => {
+          opened(`/mnt/${e}`)
+          return { n, start, length, type: d, label: e, mount: `/mnt/${e}`, always: a === 'setup', used: 3e7 }
+        }
+        if (a === 'erase' || a === 'setup') parts.splice(0, parts.length, made(1, 2048, drive.length - 4096))
+        else if (a === 'add') parts.push(made(Math.max(0, ...parts.map((x) => x.n)) + 1, Number(args[6]), Number(args[7])))
+        else if (a === 'eject') plugged.delete(b)
         else if (a === 'grow' && !p) card.root = 62_333_952 - 1_056_768
-        else if (p && a === 'delete') stick.splice(stick.indexOf(p), 1)
-        else if (p && a === 'format') stick[stick.indexOf(p)] = fresh(p.n, p.start, p.length)
-        else if (p && a === 'grow') p.length = (stick.filter((x) => x.start > p.start).sort((x, y) => x.start - y.start)[0]?.start ?? 1_000_215_182) - p.start
+        else if (p && a === 'delete') parts.splice(parts.indexOf(p), 1)
+        else if (p && a === 'format') parts[parts.indexOf(p)] = made(p.n, p.start, p.length)
+        else if (p && a === 'grow') p.length = (parts.filter((x) => x.start > p.start).sort((x, y) => x.start - y.start)[0]?.start ?? drive.length - 34) - p.start
         else if (p) Object.assign(p, a === 'mount' ? { mount: `/mnt/${p.label}` } : a === 'unmount' ? { mount: null } : a === 'rename' ? { label: e } : { always: a === 'auto' })
         return ''
       }
+      case 'disk-health':
+        if (no) return failWith(...no)
+        await wait(a === 'install' ? 1800 : 500)
+        if (a === 'install') smart = true
+        return healthText()
+      case 'share-facts': return shareText()
+      case 'share':
+        if (no) return failWith(...no)
+        await wait(2500)
+        samba = 'on'
+        return ''
+      case 'share-people': return no ? failWith(...no) : [...signins].join('\n')
+      case 'share-person':
+        if (no) return failWith(...no)
+        signins.add(b)
+        return ''
+      case 'share-set': {
+        if (no) return failWith(...no)
+        await wait(700)
+        const now = { name: c, folder: d, change: e === 'yes', guests: f === 'yes', people: args[6] ?? '' }
+        const at = shared.findIndex((s) => s.name === b)
+        if (shared.some((s, i) => i !== at && s.name.toLowerCase() === c.toLowerCase())) return failWith('other', '\u000esaid.shareNameTaken\u001fname=' + c + '\u000f')
+        shared.splice(at < 0 ? shared.length : at, at < 0 ? 0 : 1, now)
+        return ''
+      }
+      case 'share-remove':
+        if (no) return failWith(...no)
+        shared.splice(shared.findIndex((s) => s.name === b), 1)
+        return ''
       case 'hw-facts': return `@state\ntool=yes\npins=yes\n@ways\n${Object.entries(ways).map(([k, v]) => `${k} ${v.join(' ')}`).join('\n')}\n@found\nonewire 28-3c01d607a1b2\nonewire 28-3c01d6075f10\n`
       case 'hw-set':
         if (no) return failWith(...no)

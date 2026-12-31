@@ -1,14 +1,16 @@
-import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
+import { useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import { rich, say } from '../../language'
-import { addPart, deletePart, ejectDisk, eraseDisk, formatPart, growPart, loadDisks, mountPart, openDisk, renamePart, setAlways, unmountPart, useDisks, type NewPart } from '../../disks'
+import { addPart, deletePart, ejectDisk, eraseDisk, formatPart, growPart, mountPart, renamePart, setAlways, unmountPart, useDisks, type NewPart } from '../../disks'
 import { bytes, percent } from '../../format'
 import { cleanLabel, growsInto, SECTOR, type DiskDetails, type DiskFacts, type DiskPart, type FileSystem, type Gap } from '../../probe/disks'
-import { openApp } from '../../store'
+import { openApp, useApp } from '../../store'
 import { Icon } from '../icons'
-import { Page, Switch } from './parts'
-import { DiskSign, placeName } from './PhysicalDisk'
+import { Page, Switch } from '../settings/parts'
+import { DiskSign, placeName } from './DiskSign'
+import { WhatFills } from './FolderMap'
+import { HealthCard } from './HealthCard'
 
-const KINDS: Record<FileSystem, { name: string; text: string }> = {
+export const KINDS: Record<FileSystem, { name: string; text: string }> = {
   ext4: { name: say('diskView.forThisDevice'), text: say('diskView.ext4SafestLinuxMac') },
   exfat: { name: say('diskView.macWindowsLinux'), text: say('diskView.exfatTakesFilesAny') },
   vfat: { name: say('diskView.everythingAlsoCameras'), text: say('diskView.fat32FilesUp4') },
@@ -21,17 +23,16 @@ export function DiskView({ name }: { name: string }) {
   const { facts, problem, busy } = useDisks()
   const [chosen, setChosen] = useState<string | null>(null)
   const [erasing, setErasing] = useState(false)
-  useEffect(() => void loadDisks(), [name])
+  const main = useApp((s) => s.info!.volumes.find((v) => v.mount === '/'))
   const d = facts?.disks.find((x) => x.name === name)
   const parts = d ? (d.whole ? [d.whole] : d.parts) : []
   const pieces: ({ key: string; size: number; part: DiskPart } | { key: string; size: number; gap: Gap })[] = d ? [
     ...parts.map((part) => ({ key: part.name, size: part.size, part })), ...d.gaps.map((gap) => ({ key: `+${gap.start}`, size: gap.size, gap })),
   ].sort((a, b) => ('part' in a ? a.part.start : a.gap.start) - ('part' in b ? b.part.start : b.gap.start)) : []
-  const shown = pieces.find((p) => p.key === chosen) ?? pieces.toSorted((a, b) => b.size - a.size)[0]
+  const shown = pieces.find((p) => p.key === chosen) ?? pieces.toSorted((a, b) => Number('gap' in a) - Number('gap' in b) || b.size - a.size)[0]
   const may = !!d && !d.system && !d.readOnly && facts!.canDivide
   return (
-    <Page icon="storage" tint="amber" title={d?.label ?? say('diskView.disk')} about={d ? [d.model, bytes(d.size), `/dev/${d.name}`].filter(Boolean).join(', ') : facts ? say('diskView.noLongerThere') : say('diskView.reading')}
-      actions={<button className="pill" onClick={() => openDisk(null)}><Icon name="back" size={13} /> {say('diskView.storage')}</button>}>
+    <Page icon="storage" tint="amber" title={d?.label ?? say('diskView.disk')} about={d ? [d.model, bytes(d.size), `/dev/${d.name}`].filter(Boolean).join(', ') : facts ? say('diskView.noLongerThere') : say('diskView.reading')}>
       {problem && <p className="problem" role="alert">{problem}</p>}
       {!facts && !problem && <div className="reading"><span className="spinner" /> {say('diskView.lookingDisk')}</div>}
       {facts && !d && <p className="sh-none"><Icon name="storage" size={26} /><span>{say('diskView.deviceNoLongerShows')}</span></p>}
@@ -39,7 +40,7 @@ export function DiskView({ name }: { name: string }) {
         <>
           <section className={busy ? 'dk-hero busy' : 'dk-hero'}>
             <header>
-              <svg viewBox="96 76 48 48" aria-hidden="true"><DiskSign kind={d.kind} /></svg>
+              <DiskSign kind={d.kind} />
               <div><small>{d.system ? say('diskView.deviceRunsFrom') : d.whole ? say('diskView.notDivided') : say('diskView.parts', { n: parts.length })}</small><h3>{busy ? busy.text : d.gaps.length ? say('diskView.notUsedByAny', { size: bytes(d.gaps.reduce((n, g) => n + g.size, 0)) }) : say('diskView.fullyUsed')}</h3></div>
               {d.system && <span className="dk-lock"><Icon name="lock" size={14} /> {say('diskView.protected')}</span>}
               {busy && <span className="spinner" />}
@@ -58,6 +59,8 @@ export function DiskView({ name }: { name: string }) {
           {!facts!.canDivide && !d.system && <p className="sh-note"><Icon name="warning" size={16} /><span>{say('diskView.deviceLacksSfdiskOr')}</span></p>}
           {shown && 'part' in shown && <PartPanel key={shown.key} p={shown.part} d={d} f={facts!} may={may} />}
           {shown && 'gap' in shown && <GapPanel key={`${shown.key} ${shown.gap.length}`} gap={shown.gap} d={d} f={facts!} may={may} onMade={() => setChosen(null)} />}
+          <HealthCard d={d} />
+          {d.system && main && <WhatFills volume={main} />}
           {!d.system && (
             <section className="sh-off dk-all">
               <p><b>{say('diskView.wholeDisk')}</b><small>{erasing ? say('diskView.becomesOneNewPart') : say('diskView.ejectBeforeUnplugSo')}</small></p>
@@ -113,8 +116,8 @@ function PartPanel({ p, d, f, may }: { p: DiskPart; d: DiskDetails; f: DiskFacts
   )
 }
 
-const LabelField = ({ value, set }: { value: string; set: (value: string) => void }) => (
-  <label className="dk-name"><span>{say('diskView.name')}</span><input className="field" value={value} autoFocus maxLength={24} spellCheck={false} autoComplete="off" autoCorrect="off" onChange={(e) => set(e.target.value)} />{value && cleanLabel(value) !== value && <small>{say('diskView.diskCalls', { value: cleanLabel(value) || '…' })}</small>}</label>
+export const LabelField = ({ value, set, hint }: { value: string; set: (value: string) => void; hint?: string }) => (
+  <label className="dk-name"><span>{say('diskView.name')}</span><input className="field" value={value} placeholder={hint} autoFocus={!hint} maxLength={24} spellCheck={false} autoComplete="off" autoCorrect="off" onChange={(e) => set(e.target.value)} />{value && cleanLabel(value) !== value && <small>{say('diskView.diskCalls', { value: cleanLabel(value) || '…' })}</small>}</label>
 )
 
 function NameForm({ start, close, onDone }: { start: string; close: () => void; onDone: (label: string) => void }) {

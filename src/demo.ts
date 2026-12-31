@@ -35,7 +35,7 @@ import made from './probe/fixtures/made-up-zero2.txt?raw'
 const query = new URLSearchParams(location.search)
 const more = made
   .replace('30015896 6114320  22607016      22% /', '30015896 11114320 17607016 39% /') // the same as in demoMonitor.ts
-  .replace('"mountpoint": "[SWAP]", "model": null, "ro": false}]}', '"mountpoint": "[SWAP]", "model": null, "ro": false}, {"name": "sda", "size": 512110190592, "type": "disk", "model": "Portable SSD T7", "vendor": "Samsung", "tran": "usb", "rota": false, "rm": false, "ro": false, "children": [{"name": "sda1", "size": 400000000000, "type": "part", "fstype": "ext4", "label": "photos", "mountpoint": "/mnt/disk"}, {"name": "sda2", "size": 60000000000, "type": "part", "fstype": "exfat", "label": "BACKUP", "mountpoint": null}]}]}\n\n==pi:demo== cards\nmmcblk0 SD 03/2023 0x000003 SR32G')
+  .replace('"mountpoint": "[SWAP]", "model": null, "ro": false}]}', '"mountpoint": "[SWAP]", "model": null, "ro": false}, {"name": "sda", "size": 512110190592, "type": "disk", "model": "Portable SSD T7", "vendor": "Samsung", "tran": "usb", "rota": false, "rm": false, "ro": false, "children": [{"name": "sda1", "size": 400000000000, "type": "part", "fstype": "ext4", "label": "photos", "mountpoint": "/mnt/disk"}, {"name": "sda2", "size": 60000000000, "type": "part", "fstype": "exfat", "label": "BACKUP", "mountpoint": null}]}, {"name": "sdb", "size": 4000787030016, "type": "disk", "model": "Elements 4TB", "vendor": "WD", "tran": "usb", "rota": true, "rm": false, "ro": false}]}\n\n==pi:demo== cards\nmmcblk0 SD 03/2023 0x000003 SR32G')
   .replace('16% /boot/firmware', '16% /boot/firmware\n/dev/sda1 ext4 384000000 291000000 73400000 80% /mnt/disk')
 let text = query.has('model') ? more.replace('Raspberry Pi Zero 2 W Rev 1.0', query.get('model')!) : more
 const DISKS: Record<string, string> = { nvme: '"name": "nvme0n1",', ssd: '"name": "sdb", "tran": "sata", "rota": false,', hdd: '"name": "sdb", "tran": "sata", "rota": true,' }
@@ -214,7 +214,7 @@ const backups = demoBackups(
   (on) => check(on, '/', 'open'), (id) => stopped.has(id), query.has('slow'), query.has('nobackup'),
 )
 
-const { stop: stopTool, ...tools } = demoTools(() => passwordGiven)
+const { stop: stopTool, ...tools } = demoTools(() => passwordGiven, (path) => disk.set(path, node('folder', '', '755')))
 const names = demoNames((on) => (on.as !== 'root' ? ['denied', 'Only an administrator may do this'] : passwordGiven ? null : ['needsPassword', 'The device asks for your password first']), () => services.names(), (name) => {
   text = text.replace(/(==pi:demo== hostname\n)\S+/, (_, head) => head + name)
 }, () => services.apps().some((a) => a.doors.some((d) => d.port === 80)))

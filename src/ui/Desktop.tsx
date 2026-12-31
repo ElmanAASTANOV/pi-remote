@@ -13,6 +13,7 @@ import { Carry } from './Carry'
 import { ClockMenu } from './Clock'
 import { Away, DeviceMenu } from './DeviceMenu'
 import { DesktopItems } from './DesktopItems'
+import { Disks } from './disks/Disks'
 import { DockApps } from './DockApps'
 import { Editor } from './Editor'
 import { explain } from './errors'
@@ -62,6 +63,7 @@ export function Desktop() {
             {w.app === 'settings' && <Settings />}
             {w.app === 'services' && <Services />}
             {w.app === 'store' && <Store />}
+            {w.app === 'disks' && <Disks />}
             {!isBuiltIn(w.app) && <AppWindow win={w} active={w.id === front?.id} />}
             {w.app === 'terminal' && <Terminal win={w} active={w.id === front?.id} />}
           </Safe>

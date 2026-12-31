@@ -30,15 +30,17 @@ export const canStay = (app: AppName) => app !== 'editor'
 function loadKept(): AppName[] {
   try {
     const all = JSON.parse(localStorage.getItem(KEPT) ?? 'null')
-    if (Array.isArray(all)) return withStore(all)
+    if (Array.isArray(all)) return withNew(all)
   } catch { /* the usual ones, then */ }
-  return withStore(['files', 'monitor', 'settings', 'services', 'terminal'])
+  return withNew(['files', 'monitor', 'settings', 'services', 'terminal'])
 }
-/** It came with version 0.20. Once, so that whoever takes it out of the Dock is rid of it. */
-function withStore(apps: AppName[]): AppName[] {
-  if (localStorage.getItem('dockStore')) return apps
-  localStorage.setItem('dockStore', 'yes')
-  const all = apps.includes('store') ? apps : [...apps, 'store']
+/** Apps that came later get their place once, so that whoever takes one out of the Dock is rid of it. The Store came with 0.20, Disks with 0.27. */
+const CAME: [app: AppName, key: string][] = [['store', 'dockStore'], ['disks', 'dockDisks']]
+function withNew(apps: AppName[]): AppName[] {
+  const fresh = CAME.filter(([, key]) => !localStorage.getItem(key))
+  if (!fresh.length) return apps
+  for (const [, key] of fresh) localStorage.setItem(key, 'yes')
+  const all = [...apps, ...fresh.map(([app]) => app).filter((app) => !apps.includes(app))]
   localStorage.setItem(KEPT, JSON.stringify(all))
   return all
 }
