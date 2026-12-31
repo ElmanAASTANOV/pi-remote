@@ -5,6 +5,7 @@
 import { execFileSync } from 'node:child_process'
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
 import { isNewer, numbers, stop } from './builds.mjs'
+import { forGitHub, isEmpty } from './notes.mjs'
 
 const { TAG, KIND, NOTES = '', GITHUB_OUTPUT } = process.env
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim()
@@ -20,14 +21,11 @@ if (!version) stop(`"${KIND}" is not patch, minor, major or this.`)
 // The app only ever goes up, so nobody would get this one.
 if (!isNewer(version, [a, b, c])) stop(`${TAG || `Version ${version.join('.')} in package.json`} is not newer than ${last}.`)
 
-// GitHub can write the notes too. Of those, the app shows only the titles.
-const said = NOTES.replaceAll('\r', '').split('\n')
-  .filter((l) => !/^(#|<!--|\*\*Full Changelog\*\*)/.test(l.trim()))
-  .map((l) => l.replace(/ by @\S+ in https:\S+$/, '').trimEnd()).join('\n').trim()
 const titles = () => git('log', '--no-merges', '--format=%s', last ? `${last}..HEAD` : 'HEAD').split('\n').filter((l) => !/^Release \d/.test(l)).join('\n')
-const notes = said || titles()
-if (!notes) stop(`Nothing has changed since ${last}.`)
+const said = isEmpty(NOTES) ? titles() : NOTES
+if (isEmpty(said)) stop(`Nothing has changed since ${last}.`)
 
-writeFileSync('notes.txt', `${notes}\n`)
+const notes = forGitHub(said, version.join('.'))
+writeFileSync('notes.txt', notes)
 if (GITHUB_OUTPUT) appendFileSync(GITHUB_OUTPUT, `version=${version.join('.')}\n`)
 console.log(`Version ${version.join('.')}, after ${last ?? 'none'}. What is new:\n${notes}`)

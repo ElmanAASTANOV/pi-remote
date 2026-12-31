@@ -621,17 +621,19 @@ Settings, Firewall decides who gets in at each port of the Pi, and where its app
 
 A push changes nothing for people who use the app. They get a new version only from a release. There are two ways to start one, and GitHub does the rest:
 
-- On GitHub, open Releases, "Draft a new release", and choose a new tag with the next number, such as `v0.7.1`. Say what is new, one line each, and publish it.
+- On GitHub, open Releases, "Draft a new release", and choose a new tag with the next number, such as `v0.7.1`. Say what is new as below, and publish it.
 - Or let it count for you: Actions, Release, "Run workflow", and choose how large the change is. `pnpm release patch` does the same from the command line, with the [GitHub CLI](https://cli.github.com):
 
 ```sh
 pnpm release patch                       # 0.2.0 becomes 0.2.1, for repairs
-pnpm release minor "What is new
-One line for each change"                # 0.2.1 becomes 0.3.0, for new features
+pnpm release minor "## Added
+- One line for each change
+## Fixed
+- Another one"                           # 0.2.1 becomes 0.3.0, for new features
 pnpm release this                        # the number stays, if it was raised before
 ```
 
-Without a text, the titles of the commits since the last version say what is new. The workflow builds the app for the Mac, Linux, Windows and Android, signs it, and puts the files on GitHub. That takes about 20 minutes. If a step fails, nobody gets the version. Run the failed jobs again, or repair it and publish a higher number.
+The titles are Added, Changed, Fixed, Removed and Security. The page of the release on GitHub gets those that have something below them, and the version as its heading. The app shows one list, and says what was fixed, changed or removed in the line itself. Without a text, the titles of the commits since the last version say what is new. The workflow builds the app for the Mac, Linux, Windows and Android, signs it, and puts the files on GitHub. That takes about 20 minutes. If a step fails, nobody gets the version. Run the failed jobs again, or repair it and publish a higher number.
 
 - A release runs no tests. They run for each pull request only, so what is pushed to `main` without one gets out untested.
 - The version is the number of the tag. The one in `package.json` and the files in `src-tauri` and `android` is only for what you build yourself.
