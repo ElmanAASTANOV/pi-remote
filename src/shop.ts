@@ -1,7 +1,7 @@
 /** The Store: which apps there are, which of them the device has, and getting, updating and deleting them. */
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { create } from 'zustand'
-import { list, say } from './language'
+import { LANGUAGE, list, say } from './language'
 import { newUpload } from './actions'
 import { forgetFiles } from './appFiles'
 import { appOf, hasProgram, hasWindow, isNewer, isThere, NOTHING_THERE, titleOfApp, useThere, type Coming, type StoreApp, type There } from './apps'
@@ -51,15 +51,18 @@ export async function checkForUpdates() {
 }
 /** Waits only if this app is not on the list yet. */
 export const knowApp = async (id: string) => { if (!entryOf(id)) await lookAtStore() }
+/** An app in the language of the user, or in English if it has no texts in that one. */
+export const inWordsOf = (app: StoreApp, language: string): StoreApp => ({ ...app, ...app.texts?.[language] })
 async function look(byHand: boolean) {
   set({ looking: true, problem: null })
   try {
     const version = get().version || (await backend.appVersion())
-    let now = await backend.storeList(byHand)
+    const read = async (fresh: boolean) => { const all = await backend.storeList(fresh); return { ...all, apps: all.apps.map((a) => inWordsOf(a, LANGUAGE)) } }
+    let now = await read(byHand)
     // The one from the last time shows until a newer one is here.
     if (!byHand && !now.newest) {
       set({ list: now.apps, version })
-      now = await backend.storeList(true)
+      now = await read(true)
     }
     set({ list: now.apps, problem: now.problem, version, lookedAt: now.newest ? Date.now() : 0 })
   } catch (e) {

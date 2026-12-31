@@ -168,7 +168,7 @@ test('what waited never reaches another device', async () => {
 
 test('a program is asked only about files that the user gave', async () => {
   const { ask, frame } = open('peek', [], {}, 'tool', '/srv/a.db')
-  expect(JSON.parse(frame.name).opened).toBe('/srv/a.db')
+  expect(JSON.parse(frame.name)).toMatchObject({ opened: '/srv/a.db', language: 'en' })
   const say = async (more: object) => { const a = ask('ask', more); await pass(300); return a }
   expect((await say({ name: 'tables', file: '/etc/shadow' })).error?.kind).toBe('denied')
   give('pi', null, 'peek', '/srv/a.db')
