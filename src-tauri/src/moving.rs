@@ -33,12 +33,12 @@ done
 
 fn failure(name: &str, code: i32, says: &str) -> Failure {
     let e = match code {
-        22 => SshError::other("A folder can't move into itself"),
-        26 => SshError::other(format!("Only a part of it could be copied to the other disk. The original is still whole. {says}").trim()),
-        27 => SshError::other("This is a mounted disk, so it stays where it is"),
-        28 => SshError::other("This folder holds your home folder or the Trash, so it stays where it is"),
+        22 => SshError::other(said!("said.folderCantMoveInto")),
+        26 => SshError::other(said!("said.onlyPartCouldBe", says = says)),
+        27 => SshError::other(said!("said.mountedDiskSoStaysWhere")),
+        28 => SshError::other(said!("said.folderHoldsYourHome")),
         _ if says.contains("Permission denied") || says.contains("Operation not permitted") => error_for(13, "").unwrap(),
-        _ => error_for(code, says).unwrap_or_else(|| SshError::other(if says.is_empty() { "The device could not move this" } else { says })),
+        _ => error_for(code, says).unwrap_or_else(|| SshError::other(if says.is_empty() { said!("said.deviceCouldNotMove") } else { says })),
     };
     Failure { name: name.to_string(), kind: e.kind, message: e.message }
 }

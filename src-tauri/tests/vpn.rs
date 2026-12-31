@@ -93,23 +93,23 @@ fn wireguard_comes_goes_and_never_cuts_us_off() {
         let id = |name: &str| pi.facts(&pi.me).lines().find(|l| l.starts_with("nm:") && l.ends_with(&format!(":{name}"))).map(|l| l.splitn(3, ':').take(2).collect::<Vec<_>>().join(":")).unwrap();
         assert_eq!(pi.tool(&pi.me, "vpn-add", &["nm", "Berlin"], "").unwrap_err().kind, ErrorKind::Denied);
         add("Berlin", "vpn.example.com").unwrap();
-        assert!(add("berlin", "vpn.example.com").unwrap_err().message.contains("already has a VPN"));
-        assert!(add("eth0", "vpn.example.com").unwrap_err().message.contains("network card called eth0"));
+        assert!(add("berlin", "vpn.example.com").unwrap_err().message.contains("said.deviceAlreadyHasVpn"));
+        assert!(add("eth0", "vpn.example.com").unwrap_err().message.contains("said.deviceAlreadyHasNetwork"));
         assert_eq!(pi.sh("cat /etc/NetworkManager/system-connections/pi-remote-*.nmconnection | grep -c SECRET; stat -c %a /etc/NetworkManager/system-connections/pi-remote-*"), "1\n600");
 
         let berlin = id("Berlin");
         assert!(pi.facts(&pi.me).contains(&format!("{berlin}:wireguard:no:::Berlin")));
-        assert!(pi.fails("vpn", &["auto", &berlin], "").contains("Connect it first"));
+        assert!(pi.fails("vpn", &["auto", &berlin], "").contains("said.connectFirstSoApp"));
         pi.tool(&pi.root, "vpn", &["up", &berlin], "").unwrap();
         let facts = pi.facts(&pi.me);
         assert!(facts.contains(&format!("{berlin}:wireguard:no:Berlin:activated:Berlin")) && facts.contains("10.7.0.2") && !facts.contains("SECRET"), "{facts}");
         pi.tool(&pi.root, "vpn", &["up", &berlin], "").unwrap_or_default();
         pi.tool(&pi.root, "vpn", &["auto", &berlin], "").unwrap();
         assert!(pi.facts(&pi.me).contains(&format!("{berlin}:wireguard:yes:")));
-        assert!(pi.fails("vpn-remove", &[&berlin], "").contains("Disconnect it first"));
+        assert!(pi.fails("vpn-remove", &[&berlin], "").contains("said.disconnectFirst"));
         pi.tool(&pi.root, "vpn", &["down", &berlin], "").unwrap();
         pi.tool(&pi.root, "vpn-remove", &[&berlin], "").unwrap();
-        assert!(pi.fails("vpn", &["up", &berlin], "").contains("no longer has this VPN"));
+        assert!(pi.fails("vpn", &["up", &berlin], "").contains("said.deviceNoLongerHasVpn"));
 
         // A server that does not answer leaves nothing behind.
         add("Gone", "gone.example.com").unwrap();
@@ -121,7 +121,7 @@ fn wireguard_comes_goes_and_never_cuts_us_off() {
         let cut = id("Cut");
         let since = Instant::now();
         let e = pi.tool(&pi.root, "vpn", &["up", &cut], "").unwrap_err();
-        assert!(e.message.contains("could no longer reach"), "{e:?}");
+        assert!(e.message.contains("said.couldNoLongerReach"), "{e:?}");
         while pi.sh("systemctl is-active -q ssh && ! [ -e /sys/class/net/Cut ] && echo yes || true") != "yes" {
             assert!(since.elapsed() < Duration::from_secs(70), "the device did not come back");
             std::thread::sleep(Duration::from_secs(1));
@@ -159,7 +159,7 @@ fn openvpn_connects_to_a_true_server() {
         assert!(facts.contains(&format!("{}:active:disabled", unit("Work"))) && facts.contains("10.81.0.") && !facts.contains("PRIVATE KEY"), "{facts}");
         pi.tool(&pi.root, "vpn", &["auto", &unit("Work")], "").unwrap();
         assert!(pi.facts(&pi.me).contains(&format!("{}:active:enabled", unit("Work"))));
-        assert!(pi.fails("vpn-remove", &[&unit("Work")], "").contains("Disconnect it first"));
+        assert!(pi.fails("vpn-remove", &[&unit("Work")], "").contains("said.disconnectFirst"));
         pi.tool(&pi.root, "vpn", &["down", &unit("Work")], "").unwrap();
         pi.tool(&pi.root, "vpn-remove", &[&unit("Work")], "").unwrap();
 
@@ -168,10 +168,10 @@ fn openvpn_connects_to_a_true_server() {
         pi.tool(&pi.root, "vpn", &["down", &unit("Good")], "").unwrap();
         add("Bad", "anna\nwrong", 1195);
         let e = pi.fails("vpn", &["up", &unit("Bad")], "");
-        assert!(e.contains("did not take the user name or the password") && !e.contains("wrong"), "{e}");
+        assert!(e.contains("said.serverDidNotTake") && !e.contains("wrong"), "{e}");
         // Nobody answers there.
         add("Nobody", "\n", 1196);
-        assert!(pi.fails("vpn", &["up", &unit("Nobody")], "").contains("did not answer within 20 seconds"));
+        assert!(pi.fails("vpn", &["up", &unit("Nobody")], "").contains("said.serverDidNotAnswer"));
         for name in ["Good", "Bad", "Nobody"] {
             pi.tool(&pi.root, "vpn-remove", &[&unit(name)], "").unwrap();
         }
@@ -183,7 +183,7 @@ fn openvpn_connects_to_a_true_server() {
 #[test]
 fn tailscale_and_zerotier() {
     both("vpn-mesh", |pi| {
-        assert!(pi.fails("vpn-signin", &[], "").contains("has no Tailscale"));
+        assert!(pi.fails("vpn-signin", &[], "").contains("said.deviceHasNoTailscale"));
         pi.mock("tailscale");
         pi.mock("zerotier-cli");
         for service in ["tailscaled", "zerotier-one"] {
@@ -191,7 +191,7 @@ fn tailscale_and_zerotier() {
         }
         let state = |s: &str| assert!(pi.facts(&pi.me).contains(&format!("\"BackendState\": \"{s}\"")), "{s}: {}", pi.facts(&pi.me));
         state("Running");
-        assert!(pi.fails("vpn-remove", &["tailscale"], "").contains("Disconnect it first"));
+        assert!(pi.fails("vpn-remove", &["tailscale"], "").contains("said.disconnectFirst"));
         pi.tool(&pi.root, "vpn", &["down", "tailscale"], "").unwrap();
         state("Stopped");
         pi.tool(&pi.root, "vpn", &["up", "tailscale"], "").unwrap();

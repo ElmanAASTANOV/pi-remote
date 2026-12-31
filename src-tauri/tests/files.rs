@@ -161,7 +161,7 @@ fn a_full_disk_leaves_the_old_text_in_place() {
     let after = b.ssh.read_text(&d, &file).unwrap().text;
     let left = b.ssh.list_folder(&d, &dir).unwrap().entries.len();
     on_pi(&b, "\nsudo -n umount \"$1\"", &[&dir]);
-    assert!(result.unwrap_err().message.contains("no space left"));
+    assert!(result.unwrap_err().message.contains("said.deviceHasNoSpace"));
     assert_eq!((after.as_str(), left), ("precious\n", 1));
 }
 
@@ -188,7 +188,7 @@ fn moves_into_folders_without_loss() {
 
     // Not into itself, also by way of a link, and not the home folder.
     for to in ["/in", "/in/deep", "/link"] {
-        assert!(mv("", to, &[("in", "in")]).unwrap()[0].message.contains("into itself"), "{to}");
+        assert!(mv("", to, &[("in", "in")]).unwrap()[0].message.contains("said.folderCantMoveInto"), "{to}");
     }
     assert_eq!(sh("cat in/deep/x"), "x");
     let home = b.ssh.move_items(&d, "/home", &dir, &[("pi".into(), "pi".into())]);
@@ -242,8 +242,8 @@ fn copies_without_loss_also_to_another_disk() {
     let failed = cp("", "/goal", &[("-a", "-a"), ("gone", "gone"), ("-a", "-a 3")]).unwrap();
     assert_eq!(failed.iter().map(|f| (f.name.as_str(), f.kind.clone())).collect::<Vec<_>>(), [("-a", ErrorKind::Exists), ("gone", ErrorKind::Missing)]);
     assert_eq!(sh("cat goal/-a 'goal/-a 3'"), "old\na");
-    assert!(cp("", "/in/deep", &[("in", "in")]).unwrap()[0].message.contains("into itself"));
-    assert!(b.ssh.copy_items(&d, &Job::default(), &copy("/", &dir, &[("proc", "proc")], false), |_, _| {}).unwrap()[0].message.contains("nothing to copy"));
+    assert!(cp("", "/in/deep", &[("in", "in")]).unwrap()[0].message.contains("said.folderCantGoInto"));
+    assert!(b.ssh.copy_items(&d, &Job::default(), &copy("/", &dir, &[("proc", "proc")], false), |_, _| {}).unwrap()[0].message.contains("said.systemMakesUpAs"));
 
     // To another disk. A move takes the old one away, but only then.
     let other = on_pi(&b, "\nmktemp -d /dev/shm/pi-remote-test-XXXXXX", &[]);
@@ -258,7 +258,7 @@ fn copies_without_loss_also_to_another_disk() {
     // Too large for it: nothing starts and the old one stays.
     sh("head -c 70M /dev/zero > large");
     let full = b.ssh.copy_items(&d, &Job::default(), &copy(&dir, &other, &[("large", "large")], true), |_, _| {}).unwrap_err();
-    assert!(full.message.contains("not enough space"), "{full:?}");
+    assert!(full.message.contains("said.thereNotEnoughSpace"), "{full:?}");
     assert_eq!(sh("stat -c %s large"), "73400320");
 
     // Only the goal has to allow a copy, and it says who may help.

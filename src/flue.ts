@@ -1,6 +1,6 @@
 /** The live side of Flue, the small web server in front of the apps: its settings, what it does right now, adding and removing it. */
 import { create } from 'zustand'
-import { list, LOCALE, say, sentences } from './language'
+import { dates, list, say, sentences } from './language'
 import { newUpload } from './actions'
 import { backend, newWatch, toSshError, type FlueState, type HomeTrust } from './backend'
 import { chooseHere } from './choose'
@@ -686,7 +686,7 @@ export const askToStopTrust = () => ask({
 })
 
 export const SOON = 30
-export const dayOf = (at: number) => new Date(at).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' })
+export const dayOf = (at: number) => dates({ day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(at))
 
 /** What the pages about certificates tell of one address. `now` is the clock of the device. */
 export function lockOf(f: FlueSettings, site: FlueSite, certificates: FlueCertificate[], apps: Service[], now: number) {

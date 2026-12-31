@@ -147,11 +147,11 @@ fi
 /// Turns one of the codes above into words.
 fn failure(name: &str, code: i32) -> Failure {
     let e = match code {
-        25 => SshError::new(ErrorKind::NoTrash, "It can't go to the Trash, because it is on another disk or the disk is full"),
-        27 => SshError::other("This is a mounted disk, so it can't be deleted here"),
-        28 => SshError::other("This folder holds your home folder or the Trash, so it can't be deleted here"),
-        29 => SshError::other("Not all of it could be deleted. Some of it may belong to another user."),
-        _ => error_for(code, "").unwrap_or_else(|| SshError::other("The device could not move this")),
+        25 => SshError::new(ErrorKind::NoTrash, said!("said.cantGoTrashBecause")),
+        27 => SshError::other(said!("said.mountedDiskSoCant")),
+        28 => SshError::other(said!("said.folderHoldsYourHomeFolder")),
+        29 => SshError::other(said!("said.notAllCouldBe")),
+        _ => error_for(code, "").unwrap_or_else(|| SshError::other(said!("said.deviceCouldNotMove"))),
     };
     Failure { name: name.to_string(), kind: e.kind, message: e.message }
 }

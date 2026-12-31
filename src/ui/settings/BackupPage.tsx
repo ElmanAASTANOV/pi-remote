@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { LOCALE, rich, say, sentences } from '../../language'
+import { dates, rich, say, sentences } from '../../language'
 import { stopUpload } from '../../actions'
 import { backend, toSshError, type BackupItem, type BackupPlan, type BackupRun, type Backups, type Entry } from '../../backend'
 import { askToDelete, backUp, choosePlace, cleanPath, DAY, extras, flip, folderProblem, holds, loadBackups, PARTS, putBack, saveFromBackup, setPlan, useBackups } from '../../backup'
@@ -11,11 +11,11 @@ import { useRate } from '../Notices'
 import { Page, Switch } from './parts'
 
 /** By the clock of this computer, since the backups are here. */
-const time = (at: number) => new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit' }).format(at)
+const time = (at: number) => dates({ hour: '2-digit', minute: '2-digit' }).format(at)
 const daysAgo = (at: number) => Math.round((new Date().setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / DAY)
 function day(at: number) {
   const days = daysAgo(at)
-  return days === 0 ? say('backup.today') : days === 1 ? say('backup.yesterday') : new Intl.DateTimeFormat(LOCALE, { weekday: 'long', day: 'numeric', month: 'short' }).format(at)
+  return days === 0 ? say('backup.today') : days === 1 ? say('backup.yesterday') : dates({ weekday: 'long', day: 'numeric', month: 'short' }).format(at)
 }
 const when = (at: number) => {
   const days = daysAgo(at)
@@ -93,7 +93,7 @@ function Week({ runs }: { runs: BackupRun[] }) {
     <ol className="bk-days" aria-label={say('backup.lastTwoWeeks')}>
       {days.map((d) => {
         const n = runs.filter((r) => same(r.at, d)).length
-        return <li key={d} className={n ? 'has' : ''} title={say('backup.dayHas', { day: day(d), what: n ? say('backup.backupsCount', { n }) : say('backup.none') })}><i /><small>{new Intl.DateTimeFormat(LOCALE, { weekday: 'narrow' }).format(d)}</small></li>
+        return <li key={d} className={n ? 'has' : ''} title={say('backup.dayHas', { day: day(d), what: n ? say('backup.backupsCount', { n }) : say('backup.none') })}><i /><small>{dates({ weekday: 'narrow' }).format(d)}</small></li>
       })}
     </ol>
   )
@@ -245,7 +245,7 @@ function Browser({ run, path }: { run: BackupRun; path: string }) {
               <li key={i.name} style={{ animationDelay: `${Math.min(n, 12) * 18}ms` }}>
                 <button className="bk-item" disabled={i.kind !== 'd'} onClick={() => go(at)}>
                   <EntryIcon entry={fake(i)} />
-                  <span><b title={i.name}>{i.name}</b><small>{[i.kind === 'l' ? say('backup.link') : bytes(i.size), i.modified ? new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' }).format(i.modified / 1e6) : null].filter(Boolean).join(', ')}</small></span>
+                  <span><b title={i.name}>{i.name}</b><small>{[i.kind === 'l' ? say('backup.link') : bytes(i.size), i.modified ? dates({ day: 'numeric', month: 'short', year: 'numeric' }).format(i.modified / 1e6) : null].filter(Boolean).join(', ')}</small></span>
                 </button>
                 <span className="bk-do">
                   <button className="pill" onClick={() => void saveFromBackup(run.at, [at])}><Icon name="download" size={13} /> {say('backup.saveToThis')}</button>

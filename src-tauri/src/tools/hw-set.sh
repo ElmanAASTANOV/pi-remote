@@ -1,5 +1,5 @@
 root
-[ -n "$c" ] && has raspi-config || say 'This needs raspi-config, which this device does not have'
+[ -n "$c" ] && has raspi-config || say said.needsRaspiConfigWhich
 w=$1 to=$2 n=1
 [ "$to" != on ] || n=0
 [ "$(state "$w")" != "$to" ] || exit 0
@@ -22,5 +22,5 @@ case $w in
   *) exit 2 ;;
 esac
 sync
-[ "$(state "$w")" = "$to" ] || say "It did not work. ${says:-The settings are as before.}"
+[ "$(state "$w")" = "$to" ] || { [ -z "$says" ] || say said.didNotWork says "$says"; say said.didNotWorkSettings; }
 exit 0

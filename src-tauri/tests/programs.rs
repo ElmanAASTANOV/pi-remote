@@ -120,8 +120,8 @@ fn a_tool(b: &Bench, pi: &Device, me: &Device) {
     ]);
     assert_eq!(store.list(false).unwrap().apps[0].opens, ["db"]);
     get(&store, "peek").unwrap();
-    assert!(get(&store, "empty").unwrap_err().message.contains("no app"));
-    assert!(get(&store, "broken").unwrap_err().message.contains("does not run"));
+    assert!(get(&store, "empty").unwrap_err().message.contains("said.noApp"));
+    assert!(get(&store, "broken").unwrap_err().message.contains("said.itsProgramDoesNot"));
     let there = b.ssh.store_there(pi).unwrap();
     assert_eq!((there.apps.len(), there.apps[0]["opens"][0].as_str()), (1, Some("db")));
     let mode = b.ssh.script(pi, "\nstat -c '%U %a' /usr/local/lib/pi-remote/apps/peek/program /usr/local/lib/pi-remote/apps/peek/app.json", &[], b"").unwrap();
@@ -133,7 +133,7 @@ fn a_tool(b: &Bench, pi: &Device, me: &Device) {
     assert_eq!(ok(&b.ssh.app_ask(me, &asked("peek", "tool", None, "x")).unwrap())["as"], "root");
     let gone = b.ssh.app_ask(pi, &asked("peek", "tool", None, "boom")).unwrap_err();
     assert_eq!((gone.kind, gone.message.as_str()), (ErrorKind::Missing, "The file is gone"));
-    assert!(b.ssh.app_ask(pi, &asked("peek", "tool", None, "large")).unwrap_err().message.contains("too much"));
+    assert!(b.ssh.app_ask(pi, &asked("peek", "tool", None, "large")).unwrap_err().message.contains("said.tooMuchShowAt"));
     assert_eq!(b.ssh.app_ask(pi, &asked("nobody", "tool", None, "x")).unwrap_err().kind, ErrorKind::Missing);
 
     // What it writes lands in a new file, and nothing takes the place of another one.
@@ -166,12 +166,12 @@ fn a_service(b: &Bench, pi: &Device, me: &Device) {
     let bell = |name: &str| b.ssh.app_ask(pi, &asked("bell", "service", None, name)).unwrap();
     let left = "\nls -d /usr/local/lib/pi-remote/apps/bell /var/lib/pi-remote/bell /etc/stoker/services/bell.toml 2>/dev/null; id -un app-bell 2>/dev/null; true";
 
-    assert!(get(&store, "bell").unwrap_err().message.contains("needs stoker"));
+    assert!(get(&store, "bell").unwrap_err().message.contains("said.needsWhichNotOn"));
     b.ssh.stoker_install(me).unwrap();
 
     // A service of the user with this name stays as it is.
     call(json!({ "do": "save", "new": true, "config": { "name": "bell", "runner": "program", "entry": "x", "user": "pi" } })).unwrap();
-    assert!(get(&store, "bell").unwrap_err().message.contains("have a service called bell"));
+    assert!(get(&store, "bell").unwrap_err().message.contains("said.youHaveServiceCalled"));
     call(json!({ "do": "remove", "name": "bell", "files": true })).unwrap();
     assert_eq!(sh(left), "");
 

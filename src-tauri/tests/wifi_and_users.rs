@@ -143,8 +143,8 @@ fn manages_accounts(b: &Bench, pi: &Device, admin: &Device, name: &str) {
     assert_ne!(before, mark(admin));
 
     // The app must not cut its own way to the device.
-    assert!(b.ssh.set_admin(admin, "pi", false).unwrap_err().message.contains("needs this user"));
-    assert!(b.ssh.delete_user(admin, "pi", true, true).unwrap_err().message.contains("needs this user"));
+    assert!(b.ssh.set_admin(admin, "pi", false).unwrap_err().message.contains("said.appNeedsUserReach"));
+    assert!(b.ssh.delete_user(admin, "pi", true, true).unwrap_err().message.contains("said.appNeedsUserReach"));
     assert!(b.ssh.delete_user(admin, "root", true, true).is_err());
 
     // Programs that still run are only ended when asked to.
@@ -161,7 +161,7 @@ fn manages_accounts(b: &Bench, pi: &Device, admin: &Device, name: &str) {
     b.ssh.delete_user(admin, name, false, false).unwrap();
     assert!(b.ssh.list_folder(pi, "/home").unwrap().entries.iter().any(|e| e.name == name));
     b.ssh.script(admin, "\nrm -r -- \"/home/${1:?}\"; useradd -d /home/anna -- \"$1\"", &[name], b"").unwrap();
-    assert!(b.ssh.delete_user(admin, name, true, false).unwrap_err().message.contains("not only this user's own"));
+    assert!(b.ssh.delete_user(admin, name, true, false).unwrap_err().message.contains("said.homeFolderNotOnly"));
     assert!(b.ssh.list_folder(pi, "/home").unwrap().entries.iter().any(|e| e.name == "anna"));
     b.ssh.delete_user(admin, name, false, false).unwrap();
 }

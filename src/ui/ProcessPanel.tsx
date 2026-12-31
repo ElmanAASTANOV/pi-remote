@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { say } from '../language'
 import { toSshError } from '../backend'
 import { parentOf } from '../files'
-import { bytes, percent, rate, span } from '../format'
+import { bytes, percent, rate, since } from '../format'
 import { askToEnd, cannotEnd, detailsOf, useMonitor } from '../monitor'
 import { readDetails, type Details, type Observed, type Process } from '../probe/monitor'
 import { branch } from '../probe/processes'
@@ -61,7 +61,7 @@ export function ProcessPanel({ process: p, ended, now, select }: { process: Proc
         <Line name={say('processPanel.startedBy')}>{parent && link(parent)}</Line>
         <Line name={say('processPanel.subprocesses')}>{children.length > 0 && <>{children.slice(0, 8).map((c) => <div key={c.pid}>{link(c)}</div>)}{children.length > 8 && say('processPanel.andMore', { n: children.length - 8 })}</>}</Line>
         <Line name={say('processPanel.threads')}>{p.threads}</Line>
-        <Line name={say('processPanel.runsFor')}>{span(p.age * 1000)}</Line>
+        <Line name={say('processPanel.runsFor')}>{since(p.age * 1000)}</Line>
         <Line name={say('processPanel.mostMemory')}>{details?.memoryPeak && bytes(details.memoryPeak, 1024)}</Line>
         <Line name={say('processPanel.inSwap')}>{details?.swap ? bytes(details.swap, 1024) : null}</Line>
         <Line name={say('processPanel.readAll')}>{details?.read ? bytes(details.read) : null}</Line>

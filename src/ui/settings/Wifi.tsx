@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { whole } from '../../format'
-import { LOCALE, rich, say } from '../../language'
+import { dates, rich, say } from '../../language'
 import type { DeviceInfo, NetworkCard } from '../../probe/read'
 import type { SavedNetwork } from '../../probe/wifi'
 import { showMenu } from '../../store'
@@ -10,7 +10,7 @@ import { strength } from '../WifiMenu'
 import { Copy, MoreAddresses, State, Switch } from './parts'
 import { WifiFacts } from './WifiFacts'
 
-const day = (at: number) => new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' }).format(at)
+const day = (at: number) => dates({ day: 'numeric', month: 'short', year: 'numeric' }).format(at)
 
 const SIGNAL = { strong: 'wifi.signalStrong', fair: 'wifi.signalFair', weak: 'wifi.signalWeak' } as const
 
@@ -33,7 +33,7 @@ export function Wifi({ network, card }: { network: NonNullable<DeviceInfo['netwo
       <section className={now ? 'signal-card' : 'signal-card none'}>
         <Waves signal={joining ? 0 : (now?.signal ?? 0)} busy={joining !== null} />
         <div>
-          <small>Wi-Fi{card && <> <span className="card-name">{card.name}</span></>}</small>
+          <small>{say('network.wiFi')}{card && <> <span className="card-name">{card.name}</span></>}</small>
           <h3>{joining ? say('wifi.joining', { joining }) : (now?.name ?? (wifi && !wifi.on ? say('wifi.turnedOff') : say('wifi.notConnected')))}</h3>
           {joining ? <p>{say('wifi.deviceMayBeOut')}</p>
             : now ? <p>{say(SIGNAL[strength(now.signal)], { signal: now.signal })}</p>

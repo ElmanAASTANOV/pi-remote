@@ -13,9 +13,12 @@
  */
 import { createElement, Fragment, type ReactNode } from 'react'
 import { HERE } from './system'
+import { azerbaijaniDates, azerbaijaniList } from './azerbaijani'
+import { az } from './texts/az'
+import { de } from './texts/de'
 import { en } from './texts/en'
 
-export type Language = 'en' | 'test'
+export type Language = 'en' | 'de' | 'az' | 'test'
 type Form = 'zero' | 'one' | 'two' | 'few' | 'many' | 'mac' | 'linux' | 'windows' | 'phone'
 export type Text = string | ({ other: string } & { [F in Form]?: string })
 export type Name = keyof typeof en
@@ -31,8 +34,13 @@ type Said<N extends Name> = (typeof en)[N] extends infer T ? (T extends string ?
 type Counted<N extends Name> = (typeof en)[N] extends { one: string } ? 'n' : never
 type Given<H extends string, V, M extends string = never> = [H | M] extends [never] ? [] : [{ [K in H]: K extends 'n' ? number : V } & { [K in M]: (words: ReactNode) => ReactNode }]
 
-const LOCALES: Record<Language, string> = { en: 'en-GB', test: 'de-DE' }
+const LOCALES: Record<Language, string> = { en: 'en-GB', de: 'de-DE', az: 'az-Latn-AZ', test: 'de-DE' }
 const KEY = 'language'
+
+/** The languages one can choose, each by its own name. The page of the phone still has texts of its own in English only. */
+export const LANGUAGES: { id: Language; name: string }[] = HERE === 'phone' ? [{ id: 'en', name: 'English' }] : [{ id: 'en', name: 'English' }, { id: 'de', name: 'Deutsch' }, { id: 'az', name: 'Azərbaycanca' }]
+/** What somebody chose. "auto" is the language of the computer. */
+export type LanguageChoice = 'auto' | Language
 
 /** A made-up language: each text is a third longer and marked, so one sees at once what is still in the code and what has no room. */
 const stretch = (text: string) => {
@@ -43,30 +51,48 @@ const stretch = (text: string) => {
 const testTexts = () => Object.fromEntries(Object.entries<Text>(en).map(([name, text]) =>
   [name, typeof text === 'string' ? stretch(text) : Object.fromEntries(Object.entries(text).map(([form, words]) => [form, stretch(words)]))])) as Texts
 
-function read(): Language {
-  const saved = typeof localStorage === 'undefined' ? null : localStorage.getItem(KEY)
-  return saved === 'test' ? saved : 'en'
+const has = (id: string | null | undefined): id is Language => id === 'test' || LANGUAGES.some((l) => l.id === id)
+export function languageChoice(): LanguageChoice {
+  const saved = localStorage.getItem(KEY)
+  return has(saved) ? saved : 'auto'
+}
+/** The first of these languages, such as "de-AT", that the app speaks. */
+export const languageOf = (wanted: readonly string[]) => wanted.map((w) => w.split('-')[0]!.toLowerCase()).find((w) => w !== 'test' && has(w)) as Language | undefined ?? 'en'
+export const languageFor = (choice: LanguageChoice) => (choice === 'auto' ? languageOf(navigator.languages) : choice)
+
+/** Tests run without a page, and in English. */
+export const LANGUAGE: Language = typeof document === 'undefined' ? 'en' : languageFor(languageChoice())
+if (typeof document !== 'undefined') document.documentElement.lang = LANGUAGE === 'test' ? 'en' : LANGUAGE
+
+/** Keeps the choice. True if the page has to load again to show it. */
+export function keepLanguage(choice: LanguageChoice): boolean {
+  localStorage.setItem(KEY, choice)
+  return languageFor(choice) !== LANGUAGE
 }
 
-export const LANGUAGE = read()
-/** For dates and numbers. */
+/** For capital letters and the names of countries. Dates and numbers have functions below. */
 export const LOCALE = LOCALES[LANGUAGE]
-const texts: Texts = LANGUAGE === 'test' ? testTexts() : en
-const forms = new Intl.PluralRules(LOCALE)
-const whole = new Intl.NumberFormat(LOCALE)
+const texts: Texts = { en, de, az, get test() { return testTexts() } }[LANGUAGE]
+/** Chrome does not know Azerbaijani. It writes numbers as German does, and has the same forms for one and many. */
+const NUMBERS = LANGUAGE === 'az' ? 'de-DE' : LOCALE
+const forms = new Intl.PluralRules(NUMBERS)
+const whole = new Intl.NumberFormat(NUMBERS)
+
+/** Dates and times in this language. The options are those of Intl.DateTimeFormat. */
+export const dates = (options: Intl.DateTimeFormatOptions): { format: (at: number | Date) => string } => (LANGUAGE === 'az' ? azerbaijaniDates(options) : new Intl.DateTimeFormat(LOCALE, options))
 
 /** A number as this language writes it: 1,234 or 1.234. Not for ports and the like, which are names made of digits. */
 export const count = (n: number) => whole.format(n)
 
 /** With this many places after the point: 3.5 or 3,5. */
-export const digits = (n: number, places: number) => n.toLocaleString(LOCALE, { minimumFractionDigits: places, maximumFractionDigits: places, useGrouping: false })
+export const digits = (n: number, places: number) => n.toLocaleString(NUMBERS, { minimumFractionDigits: places, maximumFractionDigits: places, useGrouping: false })
 
 const and = new Intl.ListFormat(LOCALE, { type: 'conjunction' })
 /** "a", "a and b", "a, b and c" */
-export const list = (words: (string | number)[]) => and.format(words.map(String))
+export const list = (words: (string | number)[]) => (LANGUAGE === 'az' ? azerbaijaniList(words.map(String), 'və') : and.format(words.map(String)))
 const or = new Intl.ListFormat(LOCALE, { type: 'disjunction' })
 /** "a", "a or b", "a, b or c" */
-export const either = (words: string[]) => or.format(words)
+export const either = (words: string[]) => (LANGUAGE === 'az' ? azerbaijaniList(words, 'və ya') : or.format(words))
 /** Puts whole sentences after each other, and leaves out those that are not there. */
 export const sentences = (...all: (string | false | null | undefined)[]) => all.filter(Boolean).join(' ')
 

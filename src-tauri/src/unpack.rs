@@ -3,7 +3,6 @@
 //! On the Mac its own tar does that. On Linux and Windows the app does it by itself.
 
 use crate::ssh::SshError;
-use crate::system::COMPUTER;
 use crate::upload::Job;
 use std::io::Write;
 use std::path::Path;
@@ -27,11 +26,11 @@ pub struct Trouble {
 }
 
 fn no_space() -> Trouble {
-    Trouble { error: SshError::other(format!("There is not enough space on this {COMPUTER}")), here: true }
+    Trouble { error: SshError::other(said!("said.thereNotEnoughSpaceOn")), here: true }
 }
 
 fn could_not(why: &str) -> SshError {
-    SshError::other(format!("Could not save it on this {COMPUTER}. {}", why.chars().take(300).collect::<String>()))
+    SshError::other(said!("said.couldNotSaveOn2", why = why.chars().take(300).collect::<String>()))
 }
 
 #[cfg(target_os = "macos")]
@@ -73,7 +72,7 @@ mod mac {
             let trouble = says.lines().filter(|l| !l.starts_with("x ")).collect::<Vec<_>>().join(" ");
             let trouble = (!unpacked.success() && !trouble.is_empty()).then(|| match trouble {
                 t if t.contains("No space left") => no_space(),
-                t if t.contains("Illegal byte sequence") => Trouble { error: SshError::other("Some of the names are not valid text, so this Mac can't keep them"), here: false },
+                t if t.contains("Illegal byte sequence") => Trouble { error: SshError::other(said!("said.someNamesAreNot")), here: false },
                 t => Trouble { error: could_not(&t), here: false },
             });
             Ok(Unpacked { left_out: clashes(&says, &self.end.landing), trouble })

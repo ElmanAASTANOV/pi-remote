@@ -1,6 +1,6 @@
 root; systemd
 what=$1 u=$2 trial=$3
-[ "$(systemctl show -p LoadState --value "$u")" != not-found ] || say "The device no longer has $u"
+[ "$(systemctl show -p LoadState --value "$u")" != not-found ] || say said.deviceNoLongerHas2 unit "$u"
 [ "$(systemctl show -p NeedDaemonReload --value "$u")" != yes ] || systemctl daemon-reload
 if [ "$trial" ]; then
   case $what in
@@ -22,4 +22,6 @@ code=$?
 # The usual text only tells which commands to type. The last lines of the log say more.
 last=$(journalctl -q -u "$u" -n 3 -o cat --no-pager 2>/dev/null | cut -c1-200)
 case $says in *'See "systemctl status'*) says= ;; esac
-say "${says:-It did not work.}${last:+ Its log ends with: $last}"
+[ "$last" ] || { [ -z "$says" ] || tell "$says"; say said.didNotWorkAtAll; }
+[ -z "$says" ] || say said.itsLogEndsWith says "$says" last "$last"
+say said.didNotWorkIts last "$last"

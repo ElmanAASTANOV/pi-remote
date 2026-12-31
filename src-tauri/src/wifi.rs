@@ -254,10 +254,10 @@ fn check_address(a: &Address) -> Result<(), SshError> {
 fn check_password(password: &str) -> Result<(), SshError> {
     let hex = password.len() == 64 && password.bytes().all(|b| b.is_ascii_hexdigit());
     if !hex && !(8..=63).contains(&password.len()) {
-        return Err(SshError::other("A Wi-Fi password has 8 to 63 characters"));
+        return Err(SshError::other(said!("said.wiFiPasswordHas")));
     }
     if password.bytes().any(|b| !(b' '..=b'~').contains(&b)) {
-        return Err(SshError::other("A Wi-Fi password can only have plain letters, digits and signs"));
+        return Err(SshError::other(said!("said.wiFiPasswordCan")));
     }
     Ok(())
 }
@@ -265,14 +265,14 @@ fn check_password(password: &str) -> Result<(), SshError> {
 /// For a network the device already has. Its tool drops spaces at the start, and by then the old password is gone.
 fn check_changed_password(password: &str) -> Result<(), SshError> {
     if password.starts_with(' ') {
-        return Err(SshError::other("The device can't change to a password that starts with a space. Forget this network and add it again"));
+        return Err(SshError::other(said!("said.deviceCantChangePassword")));
     }
     check_password(password)
 }
 
 fn is_uuid(text: &str) -> Result<(), SshError> {
     let good = text.len() >= 8 && text.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-');
-    if good { Ok(()) } else { Err(SshError::other("The app does not know this network")) }
+    if good { Ok(()) } else { Err(SshError::other(said!("said.appDoesNotKnowNetwork"))) }
 }
 
 fn new_uuid() -> Result<String, SshError> {
@@ -324,11 +324,11 @@ impl Ssh {
         let stderr = String::from_utf8_lossy(&output.stderr);
         match output.status.code() {
             Some(0) => Ok(String::from_utf8_lossy(&output.stdout).into_owned()),
-            Some(44) => Err(SshError::missing("The device no longer has this network")),
-            Some(40) => Err(SshError::other("This device does not use NetworkManager, so the app can't change its networks")),
-            Some(42) => Err(SshError::other(format!("The device did not take these settings. {}", stderr.trim()))),
-            Some(43) => Err(SshError::other("The device is still busy with another network")),
-            _ if stderr.contains("unknown connection") || stderr.contains("no such connection") => Err(SshError::missing("The device no longer has this network")),
+            Some(44) => Err(SshError::missing(said!("said.deviceNoLongerHas"))),
+            Some(40) => Err(SshError::other(said!("said.deviceDoesNotUse"))),
+            Some(42) => Err(SshError::other(said!("said.deviceDidNotTakeThese", says = stderr.trim()))),
+            Some(43) => Err(SshError::other(said!("said.deviceStillBusyWithAnother"))),
+            _ if stderr.contains("unknown connection") || stderr.contains("no such connection") => Err(SshError::missing(said!("said.deviceNoLongerHas"))),
             _ => Err(SshError::other(stderr.trim())),
         }
     }
@@ -336,7 +336,7 @@ impl Ssh {
     /// Saves a network without joining it. Gives back its id.
     pub fn save_wifi(&self, device: &Device, network: &NewNetwork) -> Result<String, SshError> {
         if network.name.is_empty() || network.name.len() > 32 {
-            return Err(SshError::other("The name of a Wi-Fi network has 1 to 32 characters"));
+            return Err(SshError::other(said!("said.nameWiFiNetwork")));
         }
         if !network.password.is_empty() {
             check_password(&network.password)?;

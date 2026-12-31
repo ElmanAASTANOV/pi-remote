@@ -5,6 +5,7 @@ mod common;
 use common::{docker, Bench, Spare};
 use pi_remote::bluetooth::Step;
 use pi_remote::devices::{Device, RunAs};
+use pi_remote::said;
 use pi_remote::ssh::ErrorKind;
 use pi_remote::upload::Job;
 use std::sync::{Arc, Mutex};
@@ -82,7 +83,7 @@ fn searches_pairs_connects_and_forgets() {
     assert!(!is(&b, &d, MOUSE, "Connected"));
     change("connect", MOUSE, "").unwrap();
     assert!(is(&b, &d, MOUSE, "Connected"));
-    assert!(change("connect", HEADPHONES, "").unwrap_err().contains("does not answer"));
+    assert!(change("connect", HEADPHONES, "").unwrap_err().contains("said.doesNotAnswerTurn"));
     change("trust", HEADPHONES, "").unwrap();
     assert!(is(&b, &d, HEADPHONES, "Trusted"));
     change("distrust", HEADPHONES, "").unwrap();
@@ -134,19 +135,19 @@ fn searches_pairs_connects_and_forgets() {
 
     let (steps, end) = pair(&b, &d, OLD_SPEAKER, "9999");
     assert_eq!(steps, [Step::Pairing, Step::Pin { only_digits: false }]);
-    assert!(end.unwrap_err().contains("did not take the code"));
+    assert!(end.unwrap_err().contains("said.didNotTakeCode"));
     pair(&b, &d, OLD_SPEAKER, "1234").1.unwrap();
     assert!(is(&b, &d, OLD_SPEAKER, "Paired"));
 
     // Paired, but nothing plays its sound
     let (steps, end) = pair(&b, &d, SPEAKER, "");
     end.unwrap();
-    assert!(matches!(steps.last(), Some(Step::Done { connected: false, why: Some(why) }) if why.contains("pipewire")), "{steps:?}");
-    assert!(pair(&b, &d, FAR_MOUSE, "").1.unwrap_err().contains("does not answer"));
+    assert!(matches!(steps.last(), Some(Step::Done { connected: false, why: Some(why) }) if why == said!("said.noProgramOnDevice")), "{steps:?}");
+    assert!(pair(&b, &d, FAR_MOUSE, "").1.unwrap_err().contains("said.doesNotAnswerTurn"));
 
     change("forget", PHONE, "").unwrap();
     assert!(about(&b, &d, PHONE).is_none());
-    assert!(change("forget", PHONE, "").unwrap_err().contains("no longer knows it"));
+    assert!(change("forget", PHONE, "").unwrap_err().contains("said.deviceNoLongerKnows"));
 
     // A phone that begins. First nobody lets it in, then somebody does
     let visible = |b: &Bench| b.ssh.bluetooth(&d).unwrap().contains("\"Discoverable\" b true");
@@ -166,7 +167,7 @@ fn searches_pairs_connects_and_forgets() {
     // The radio itself
     b.ssh.change_bluetooth(&root, "off", "", "").unwrap();
     assert!(!is(&b, &d, MOUSE, "Connected"));
-    assert_eq!(change("connect", MOUSE, "").unwrap_err(), "Bluetooth is off.");
+    assert_eq!(change("connect", MOUSE, "").unwrap_err(), said!("said.bluetoothOff"));
     b.ssh.change_bluetooth(&root, "on", "", "").unwrap();
     change("connect", MOUSE, "").unwrap();
     docker(&["exec", &spare.0, "systemctl", "stop", "bluetooth"]);

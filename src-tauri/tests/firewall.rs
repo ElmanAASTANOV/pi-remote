@@ -10,6 +10,7 @@ use pi_remote::devices::{Device, RunAs};
 use pi_remote::firewall::{Fresh, Kind, Out, Place, Port, Rule, Rules};
 use pi_remote::ssh::ErrorKind;
 use pi_remote::upload::Job;
+use pi_remote::said;
 use serde_json::json;
 use std::time::{Duration, Instant};
 use Place::{Home, Internet, Tailscale};
@@ -112,7 +113,7 @@ fn lets_in_whom_it_should() {
     assert_eq!(all(3000), ["hello"; 3]);
 
     // Only root may
-    assert_eq!(b.ssh.set_firewall(d, rules(&[])).unwrap_err().message, "Only an administrator may change the firewall");
+    assert_eq!(b.ssh.set_firewall(d, rules(&[])).unwrap_err().message, said!("said.onlyAdministratorMayChange"));
     assert_eq!(on("nft list tables; ls /etc/pi-remote 2>/dev/null || true"), "");
 
     // On: each port has its own guests, others get no answer from the internet and a clear no from home
@@ -163,7 +164,7 @@ fn lets_in_whom_it_should() {
     // Another firewall is in charge
     on("mkdir -p /etc/ufw; echo ENABLED=yes > /etc/ufw/ufw.conf");
     assert_eq!(b.ssh.firewall(d, false).unwrap().other.as_deref(), Some("ufw"));
-    assert!(b.ssh.set_firewall(root, rules(&[])).unwrap_err().message.starts_with("ufw looks after"));
+    assert!(b.ssh.set_firewall(root, rules(&[])).unwrap_err().message.contains("said.looksAfterPortsDevice"));
 
     // A Pi without Tailscale: the app does not hear of it
     on("ip link delete tailscale0; rm /etc/ufw/ufw.conf");
@@ -189,7 +190,7 @@ fn takes_bad_rules_back() {
     on("cp /usr/sbin/nft /usr/sbin/nft.real; printf '#!/bin/sh\\n[ \"$1\" != -f ] || [ -e /tmp/honest ] || { /usr/sbin/nft.real \"$@\" && exec /usr/sbin/nft.real insert rule inet pi_remote input tcp dport 22 ct state new drop; exit; }\\nexec /usr/sbin/nft.real \"$@\"\\n' > /usr/sbin/nft");
     let since = Instant::now();
     let error = b.ssh.set_firewall(root, rules(&[(3030, &[])])).unwrap_err();
-    assert!(error.message.contains("took the old ones back"), "{error:?}");
+    assert!(error.message.contains("said.couldNotReachDevice"), "{error:?}");
     assert!(since.elapsed() < Duration::from_secs(40), "{:?}", since.elapsed());
     on("mv /usr/sbin/nft.real /usr/sbin/nft; /usr/local/lib/pi-remote/firewall load");
     assert_eq!(on("cat /etc/pi-remote/firewall/rules.nft; nft list table inet pi_remote | grep -v packets"), before);

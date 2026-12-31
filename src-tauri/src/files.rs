@@ -170,7 +170,7 @@ tmp=$(mktemp "$d/.pi-remote-XXXXXXXX" 2>/dev/null) || { beside=no; tmp=$(mktemp)
 trap 'rm -f -- "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
 cat > "$tmp" || exit
-[ "$(wc -c < "$tmp")" -eq "$2" ] || { echo 'the text did not arrive in full' >&2; exit 1; }
+[ "$(wc -c < "$tmp")" -eq "$2" ] || { printf '\016said.textDidNotArrive\017\n' >&2; exit 1; }
 sum=$(sha256sum < "$f") || exit
 old=
 [ "$4" = force ] || [ "${sum%% *}" = "$3" ] || exit 18
@@ -187,7 +187,7 @@ if [ $beside = yes ] && [ "$(stat -c %h -- "$f")" = 1 ] \
   && [ "$(about "$f")" = "$(about "$tmp")" ]; then
   mv -fT -- "$tmp" "$f" || exit
 else
-  cat "$tmp" > "$f" || { trap - EXIT; echo "saving stopped half way, your text is safe on the device in $tmp" >&2; exit 1; }
+  cat "$tmp" > "$f" || { trap - EXIT; printf '\016said.savingStoppedHalfWay\037file=%s\017\n' "$tmp" >&2; exit 1; }
 fi
 sum=$(sha256sum < "$f") || exit
 printf '%s\0%s' "${sum%% *}" "$old"
@@ -196,18 +196,18 @@ printf '%s\0%s' "${sum%% *}" "$old"
 /// What a script's exit code, or a well known message, means. None if neither says.
 pub(crate) fn error_for(code: i32, stderr: &str) -> Option<SshError> {
     Some(match code {
-        MISSING => error(ErrorKind::Missing, "It is no longer there"),
+        MISSING => error(ErrorKind::Missing, said!("said.noLongerThere")),
         DENIED => SshError {
             helper: stderr.lines().find_map(|l| l.strip_prefix("helper=")).map(user_or_root),
-            ..error(ErrorKind::Denied, "Your user on the device is not allowed to do this")
+            ..error(ErrorKind::Denied, said!("said.yourUserOnDeviceNot"))
         },
-        EXISTS => error(ErrorKind::Exists, "Something with this name is already there"),
-        CHANGED => error(ErrorKind::Changed, "The file changed on the device since you opened it"),
-        NOT_A_FILE => error(ErrorKind::Other, "This only works on a plain file or folder"),
-        32 => SshError::other("This is a mounted disk, or it holds your home folder. Open it and choose what you need."),
-        TOO_LARGE => error(ErrorKind::TooLarge, "This file is larger than 2 MB, too large to edit here"),
-        _ if stderr.contains("No space left") => SshError::other("The device has no space left. Nothing was changed."),
-        _ if stderr.contains("Read-only file system") => SshError::other("This part of the device is read only"),
+        EXISTS => error(ErrorKind::Exists, said!("said.somethingWithNameAlready")),
+        CHANGED => error(ErrorKind::Changed, said!("said.fileChangedOnDevice")),
+        NOT_A_FILE => error(ErrorKind::Other, said!("said.onlyWorksOnPlain")),
+        32 => SshError::other(said!("said.mountedDiskOrHolds")),
+        TOO_LARGE => error(ErrorKind::TooLarge, said!("said.fileLargerThan2")),
+        _ if stderr.contains("No space left") => SshError::other(said!("said.deviceHasNoSpace")),
+        _ if stderr.contains("Read-only file system") => SshError::other(said!("said.partDeviceReadOnly")),
         _ => return None,
     })
 }
@@ -230,19 +230,19 @@ pub(crate) fn check_path(path: &str) -> Result<(), SshError> {
     if path.starts_with('/') && !path.contains('\0') {
         Ok(())
     } else {
-        Err(SshError::other("That is not a full path"))
+        Err(SshError::other(said!("said.notFullPath")))
     }
 }
 
 pub(crate) fn check_name(name: &str) -> Result<(), SshError> {
     let problem = if name.trim().is_empty() {
-        "Enter a name"
+        said!("said.enterName")
     } else if name == "." || name == ".." {
-        "Linux keeps this name for itself"
+        said!("said.linuxKeepsNameFor")
     } else if name.contains(['/', '\0']) {
-        "A name can't contain /"
+        said!("said.nameCantContain")
     } else if name.len() > 255 {
-        "This name is too long"
+        said!("said.nameTooLong")
     } else {
         return Ok(());
     };
@@ -259,7 +259,7 @@ impl Ssh {
             return Ok(output.stdout);
         }
         Err(error_for(code, &stderr).unwrap_or_else(|| {
-            SshError::other(if stderr.is_empty() { "The device could not do this and gave no reason".into() } else { stderr })
+            SshError::other(if stderr.is_empty() { said!("said.deviceCouldNotDo").into() } else { stderr })
         }))
     }
 
@@ -299,7 +299,7 @@ impl Ssh {
     pub fn set_mode(&self, device: &Device, path: &str, mode: &str) -> Result<(), SshError> {
         check_path(path)?;
         if !(3..=4).contains(&mode.len()) || !mode.bytes().all(|b| (b'0'..=b'7').contains(&b)) {
-            return Err(SshError::other("Permissions must be three or four digits from 0 to 7"));
+            return Err(SshError::other(said!("said.permissionsMustBeThree")));
         }
         // On a folder, chmod keeps the special bits unless they are written out, so always send five digits.
         self.file_script(device, CHMOD, &[path, &format!("{mode:0>5}")], b"").map(drop)
@@ -308,16 +308,16 @@ impl Ssh {
     pub fn read_text(&self, device: &Device, path: &str) -> Result<TextFile, SshError> {
         check_path(path)?;
         let output = self.file_script(device, &format!("{DENY}{READ}"), &[path, &MAX_TEXT.to_string()], b"")?;
-        let split = output.iter().position(|b| *b == b'\n').ok_or_else(|| SshError::other("The file could not be read"))?;
+        let split = output.iter().position(|b| *b == b'\n').ok_or_else(|| SshError::other(said!("said.fileCouldNotBe")))?;
         let head = String::from_utf8_lossy(&output[..split]).into_owned();
         let body = &output[split + 1..];
         if body.len() > MAX_TEXT {
-            return Err(error(ErrorKind::TooLarge, "This file is larger than 2 MB, too large to edit here"));
+            return Err(error(ErrorKind::TooLarge, said!("said.fileLargerThan2")));
         }
         let text = std::str::from_utf8(body)
             .ok()
             .filter(|t| !t.contains('\0'))
-            .ok_or_else(|| error(ErrorKind::NotText, "This is not a text file, so it can't be edited here"))?;
+            .ok_or_else(|| error(ErrorKind::NotText, said!("said.notTextFileSo")))?;
         let (version, may) = head.split_once(' ').unwrap_or((&head, "no"));
         let (writable, helper) = access(may);
         Ok(TextFile { text: text.to_string(), version: version.to_string(), writable, helper })
@@ -327,7 +327,7 @@ impl Ssh {
     pub fn peek(&self, device: &Device, path: &str, most: u32, whole: bool) -> Result<Vec<u8>, SshError> {
         check_path(path)?;
         self.file_script(device, &format!("{DENY}{PEEK}"), &[path, &most.to_string(), if whole { "whole" } else { "part" }], b"")
-            .map_err(|e| if e.kind == ErrorKind::TooLarge { SshError { message: "This file is too large to show here".into(), ..e } } else { e })
+            .map_err(|e| if e.kind == ErrorKind::TooLarge { SshError { message: said!("said.fileTooLargeShow").into(), ..e } } else { e })
     }
 
     /// Saves and returns the new version. Refuses if the file is no longer at `version`, unless forced.
@@ -345,7 +345,7 @@ impl Ssh {
 fn parse_folder(output: &[u8]) -> Result<Folder, SshError> {
     let mut records = output.split(|b| *b == 0);
     let path = records.next().and_then(|p| String::from_utf8(p.to_vec()).ok());
-    let path = path.ok_or_else(|| SshError::other("This folder's path is not valid text"))?;
+    let path = path.ok_or_else(|| SshError::other(said!("said.foldersPathNotValid")))?;
     let (writable, helper) = access(&String::from_utf8_lossy(records.next().unwrap_or_default()));
     let mut entries: Vec<Entry> = records.filter(|r| !r.is_empty()).filter_map(parse_entry).collect();
     let more = entries.len() > MAX_ENTRIES;

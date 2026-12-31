@@ -2,7 +2,6 @@
 //! will not run on the device.
 
 use crate::ssh::SshError;
-use crate::system::COMPUTER;
 use serde::Serialize;
 use serde_json::Value;
 use std::fs::{self, File};
@@ -116,22 +115,22 @@ fn arm_generation(bytes: &[u8]) -> Option<u8> {
 fn misfit(kind: &Kind, device: &str) -> Option<String> {
     let target = if device == "aarch64" { "64-bit ARM Linux (aarch64)" } else if device == "armv6l" { "ARMv6 Linux (arm-unknown-linux-gnueabihf or -musleabihf)" } else { "32-bit ARM Linux (armv7)" };
     let what = match kind {
-        Kind::Mac => "This is a program for the Mac".to_string(),
-        Kind::Windows => "This is a program for Windows".into(),
+        Kind::Mac => said!("said.programForMac").to_string(),
+        Kind::Windows => said!("said.programForWindows").into(),
         Kind::Linux { machine: ARM64, .. } if device == "aarch64" => return None,
-        Kind::Linux { machine: ARM64, .. } => "This is a program for 64-bit systems".into(),
+        Kind::Linux { machine: ARM64, .. } => said!("said.programFor64Bit").into(),
         Kind::Linux { machine: ARM, arm: Some(built), .. } => {
             let has = if device == "armv6l" { 6 } else { 8 };
             if *built <= has {
                 return None;
             }
-            format!("This is a program for ARMv{built}, and the device has an older processor")
+            said!("said.programForArmvAnd", built = built)
         }
         Kind::Linux { machine: ARM, .. } => return None,
-        Kind::Linux { .. } => "This is a Linux program for another processor".into(),
+        Kind::Linux { .. } => said!("said.linuxProgramForAnother").into(),
         Kind::Script | Kind::Other => return None,
     };
-    Some(format!("{what}. Build it for {target}."))
+    Some(said!("said.buildItFor", what = what, target = target))
 }
 
 fn read_kind(path: &Path) -> Kind {
@@ -156,7 +155,7 @@ struct Walk<'a> {
 impl Walk<'_> {
     /// `name` is the path inside the service's folder.
     fn look(&mut self, path: &Path, name: &str, top: bool) -> Result<(), SshError> {
-        let cannot = |e: std::io::Error| SshError::other(format!("Can't read {} on this {COMPUTER}: {e}", path.display()));
+        let cannot = |e: std::io::Error| SshError::other(said!("said.cantReadOn", path = path.display(), why = e));
         let about = if top { fs::metadata(path) } else { fs::symlink_metadata(path) }.map_err(cannot)?;
         if about.is_dir() {
             for entry in fs::read_dir(path).map_err(cannot)? {
@@ -234,7 +233,7 @@ pub fn look_at(paths: &[PathBuf], device: &str) -> Result<Parcel, SshError> {
     };
     walk.parcel.paths = match folder {
         Some(folder) => {
-            let read = fs::read_dir(folder).map_err(|e| SshError::other(format!("Can't read {} on this {COMPUTER}: {e}", folder.display())))?;
+            let read = fs::read_dir(folder).map_err(|e| SshError::other(said!("said.cantReadOn2", folder = folder.display(), why = e)))?;
             let mut inside: Vec<PathBuf> = read.flatten().map(|e| e.path()).collect();
             // The history of the source is of no use there, and often larger than the rest.
             inside.retain(|p| !matches!(p.file_name().and_then(|n| n.to_str()), Some(".git" | ".DS_Store")));
@@ -244,12 +243,12 @@ pub fn look_at(paths: &[PathBuf], device: &str) -> Result<Parcel, SshError> {
         None => paths.to_vec(),
     };
     for path in walk.parcel.paths.clone() {
-        let name = path.file_name().and_then(|n| n.to_str()).ok_or_else(|| SshError::other(format!("Can't upload {}", path.display())))?;
+        let name = path.file_name().and_then(|n| n.to_str()).ok_or_else(|| SshError::other(said!("said.cantUpload", path = path.display())))?;
         walk.look(&path, name, true)?;
     }
     let Walk { mut parcel, foreign, .. } = walk;
     if parcel.files == 0 {
-        return Err(SshError::other("There are no files in it"));
+        return Err(SshError::other(said!("said.thereAreNoFiles")));
     }
 
     let has = |name: &str| parcel.paths.iter().find(|p| p.file_name().is_some_and(|n| n == name));
@@ -259,18 +258,11 @@ pub fn look_at(paths: &[PathBuf], device: &str) -> Result<Parcel, SshError> {
     if let Some(package) = &package {
         let needs = package["dependencies"].as_object().map_or(0, |d| d.len());
         if needs > 0 && has("node_modules").is_none() {
-            parcel.warnings.push(format!(
-                "package.json asks for {needs} {}, but there is no node_modules folder. Run npm install on this {COMPUTER} first, unless your entry file has them built in.",
-                if needs == 1 { "package" } else { "packages" }
-            ));
+            parcel.warnings.push(said!("said.packageNeedsModules", n = needs));
         }
     }
     if !foreign.is_empty() {
-        parcel.warnings.push(format!(
-            "{} {} parts made for another system, which the device can't load. Install the packages for Linux on ARM.",
-            foreign.join(", "),
-            if foreign.len() == 1 { "has" } else { "have" }
-        ));
+        parcel.warnings.push(said!("said.partsForAnotherSystem", n = foreign.len(), parts = foreign.join(", ")));
     }
     let stem = |path: &Path| path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     parcel.name = package.as_ref().and_then(|p| p["name"].as_str()).map(as_name).filter(|n| !n.is_empty()).unwrap_or_else(|| {
@@ -300,7 +292,7 @@ const BUILT: [&str; 7] = ["dist", "build", "out", "_site", "www", "public", "doc
 
 /// Finds the site in what was chosen. Hidden things stay here, since Flue never shows them and they may hold secrets.
 pub fn look_at_site(paths: &[PathBuf]) -> Result<Pages, SshError> {
-    let cannot = |path: &Path, e: std::io::Error| SshError::other(format!("Can't read {} on this {COMPUTER}: {e}", path.display()));
+    let cannot = |path: &Path, e: std::io::Error| SshError::other(said!("said.cantReadOn", path = path.display(), why = e));
     let last = |path: &Path| path.file_name().and_then(|n| n.to_str()).map(String::from);
     let list = |folder: &Path| -> Result<Vec<PathBuf>, SshError> {
         Ok(fs::read_dir(folder).map_err(|e| cannot(folder, e))?.flatten().map(|e| e.path()).collect())
@@ -317,11 +309,11 @@ pub fn look_at_site(paths: &[PathBuf]) -> Result<Pages, SshError> {
         if let Some(inside) = &found.inside {
             found.paths = list(&folder.join(inside))?;
         } else if source {
-            return Err(SshError::other(format!("This is the source of a site. Build it on this {COMPUTER} first, often with npm run build. Then choose it again.")));
+            return Err(SshError::other(said!("said.sourceSiteBuildOn")));
         }
     }
     if !has(&found.paths, "index.html") {
-        return Err(SshError::other("There is no index.html in it. That is the page visitors see first."));
+        return Err(SshError::other(said!("said.thereNoIndexHtmlIn")));
     }
     found.paths.retain(|p| last(p).is_some_and(|n| (!n.starts_with('.') || n == ".well-known") && n != "node_modules"));
     found.paths.sort();
@@ -388,7 +380,7 @@ pub fn choose_folder(app: &tauri::AppHandle) -> Option<PathBuf> {
 
 /// Shows the Mac's own window to pick one folder, or to make a new one. It opens where the user saved last.
 #[cfg(target_os = "macos")]
-pub fn choose_folder() -> Option<PathBuf> {
+pub fn choose_folder(prompt: &str) -> Option<PathBuf> {
     use objc2::MainThreadMarker;
     use objc2_app_kit::{NSModalResponseOK, NSOpenPanel};
     use objc2_foundation::NSString;
@@ -396,7 +388,7 @@ pub fn choose_folder() -> Option<PathBuf> {
     panel.setCanChooseFiles(false);
     panel.setCanChooseDirectories(true);
     panel.setCanCreateDirectories(true);
-    panel.setPrompt(Some(&NSString::from_str("Save here")));
+    panel.setPrompt(Some(&NSString::from_str(prompt)));
     if panel.runModal() != NSModalResponseOK {
         return None;
     }
@@ -457,14 +449,14 @@ mod tests {
         assert_eq!((found.name.as_str(), found.files, found.paths.len(), found.single, &found.inside), ("my-app", 3, 3, false, &None), "without hidden files");
 
         let source = Folder::new("source").with("package.json", "{}").with("index.html", "source").with("public/index.html", "no").with("src/app.js", "");
-        assert!(site(&source).unwrap_err().message.contains("npm run build"));
+        assert!(site(&source).unwrap_err().message.contains("said.sourceSiteBuildOn"));
         let built = source.with("dist/index.html", "done").with("dist/assets/a.js", "");
         let found = site(&built).unwrap();
         assert_eq!((found.inside.as_deref(), found.files, found.single), (Some("dist"), 2, true));
         let found = look_at_site(&[built.0.join("dist")]).unwrap();
         assert_eq!((found.name.as_str(), found.single, found.inside), ("my-app", true, None), "the folder around it has the name");
 
-        assert!(site(&Folder::new("nothing").with("readme.txt", "")).unwrap_err().message.contains("index.html"));
+        assert!(site(&Folder::new("nothing").with("readme.txt", "")).unwrap_err().message.contains("said.thereNoIndexHtmlIn"));
         assert_eq!(look_at_site(&[plain.0.join("index.html")]).unwrap().name, "website");
     }
 
@@ -473,10 +465,10 @@ mod tests {
         let app = Folder::new("missing").with("package.json", r#"{"main":"lib","dependencies":{"a":"1"}}"#).with("lib/index.js", "").with("app.js", "");
         let found = app.look("aarch64");
         assert_eq!(found.entries[0].path, "lib/index.js");
-        assert!(found.warnings[0].contains("npm install"));
+        assert!(found.warnings[0].contains("said.packageNeedsModules"));
         let app = Folder::new("foreign").with("server.js", "").with("node_modules/@img/sharp/build/sharp.node", MAC).with("node_modules/ok/a.node", linux(2, ARM64));
         let found = app.look("aarch64");
-        assert!(found.warnings.len() == 1 && found.warnings[0].starts_with("@img/sharp has"), "{:?}", found.warnings);
+        assert!(found.warnings.len() == 1 && found.warnings[0].contains("said.partsForAnotherSystem") && found.warnings[0].contains("=@img/sharp\u{f}"), "{:?}", found.warnings);
     }
 
     #[test]
@@ -485,7 +477,7 @@ mod tests {
         let found = app.look("aarch64");
         let problem = |name: &str| found.entries.iter().find(|e| e.path == name).unwrap().problem.clone();
         assert_eq!(found.entries[0].path, "pi");
-        assert!(problem("mac").unwrap().contains("for the Mac") && problem("pc").is_some());
+        assert!(problem("mac").unwrap().contains("said.programForMac") && problem("pc").is_some());
         assert!(problem("pi").is_none() && problem("run.sh").is_none());
         assert_eq!((found.name.as_str(), found.entries.len()), ("my-app", 4));
         assert!(app.look("armv6l").entries.iter().find(|e| e.path == "pi").unwrap().problem.is_some());
@@ -494,7 +486,7 @@ mod tests {
     #[test]
     fn knows_when_a_program_is_too_new_for_the_first_pi() {
         let v7 = Kind::Linux { bits: 32, machine: ARM, arm: Some(7) };
-        assert!(misfit(&v7, "armv6l").unwrap().contains("ARMv7"));
+        assert!(misfit(&v7, "armv6l").unwrap().contains("said.programForArmvAnd"));
         assert!(misfit(&v7, "armv7l").is_none() && misfit(&v7, "aarch64").is_none());
         // A real one, which does nothing: rustc --target arm-unknown-linux-musleabihf
         let program = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/../src-tauri/tests/programs/armv6"));

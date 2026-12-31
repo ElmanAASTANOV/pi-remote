@@ -1,6 +1,6 @@
 /** How both apps speak about VPNs. */
 import { say } from './language'
-import { span } from './format'
+import { since } from './format'
 import { isForeign, KINDS, type Vpn, type VpnKind, type Vpns } from './probe/vpn'
 import type { VpnFile } from './probe/vpnFile'
 import type { IconName } from './ui/icons'
@@ -30,7 +30,7 @@ export const canSwitch = (v: Vpn) => !isForeign(v) && v.kind !== 'zerotier' && v
 /** Its kind, network and server, as far as its name does not say them. */
 export const factsOf = (v: Vpn) => [
   KINDS[v.kind] !== v.name && KINDS[v.kind], v.kind === 'zerotier' && v.network !== v.name ? v.network : v.kind === 'tailscale' ? v.network : null, v.server,
-  v.heard !== null && (v.heard < 5 ? say('vpnWords.heardNow') : say('vpnWords.heard', { span: span(v.heard * 1000) })),
+  v.heard !== null && (v.heard < 5 ? say('vpnWords.heardNow') : say('vpnWords.heard', { span: since(v.heard * 1000) })),
 ].filter(Boolean).join(', ')
 
 /** The VPNs, and apart from them the networks of your own devices. */

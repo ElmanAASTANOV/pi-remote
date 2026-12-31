@@ -15,10 +15,10 @@ UNIT=pi-remote-firewall
 UNITS=/etc/systemd/system
 HOOK=/etc/NetworkManager/dispatcher.d/50-pi-remote-firewall
 T='inet pi_remote'
-[ "$(id -u)" = 0 ] || { echo 'Only root may change the firewall' >&2; exit 43; }
+[ "$(id -u)" = 0 ] || { printf '\016said.onlyRootMayChangeFirewall\017\n' >&2; exit 43; }
 umask 022
 mkdir -p "$R" || exit
-exec 9>"$R/lock" && flock -w 20 9 || { echo 'The firewall is busy' >&2; exit 1; }
+exec 9>"$R/lock" && flock -w 20 9 || { printf '\016said.firewallBusy\017\n' >&2; exit 1; }
 
 # Addresses of routers count as the internet, since some of them pass visitors on under their own name.
 near() {
@@ -137,7 +137,7 @@ case $1 in
   stop)
     rm -f "$R/trial" "$K/on"
     [ ! -e "$R/new/rules.json" ] || { cp "$R/new/rules.json" "$K/rules.json.new" && mv -f "$K/rules.json.new" "$K/rules.json"; }
-    take_away || { echo 'The rules are still there' >&2; exit 41; }
+    take_away || { printf '\016said.rulesAreStillThere\017\n' >&2; exit 41; }
     hooks none
     systemctl disable -q --now "$UNIT-near.timer" 2>/dev/null
     systemctl disable -q "$UNIT" 2>/dev/null

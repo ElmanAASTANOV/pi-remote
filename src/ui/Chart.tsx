@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { say } from '../language'
-import { span } from '../format'
+import { since } from '../format'
 
 export type Tone = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8
 /** Null is a gap. `dash` tells two lines of the same colour apart. */
@@ -149,7 +149,7 @@ export function Chart({ label, series, times, range, height, format, max, atLeas
           </div>
         )}
       </div>
-      <figcaption><span>{say('chart.ago', { value: range < 60 ? `${range} s` : span(range * 1000) })}</span><span>{say('chart.now2')}</span></figcaption>
+      <figcaption><span>{say('chart.ago', { value: range < 60 ? `${range} s` : since(range * 1000) })}</span><span>{say('chart.now2')}</span></figcaption>
     </figure>
   )
 }

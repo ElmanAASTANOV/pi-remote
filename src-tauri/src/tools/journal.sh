@@ -1,4 +1,4 @@
-has journalctl || say 'This device keeps no system journal'
+has journalctl || say said.deviceKeepsNoSystem
 n=$1 u=$2 p=$3 since=$4 until=$5 b=$6 k=$7 words=$8 live=$9
 set -- -q --no-pager -o json --output-fields=MESSAGE,PRIORITY,_SYSTEMD_UNIT,UNIT,SYSLOG_IDENTIFIER,_PID -n "$n"
 [ -z "$u" ] || set -- "$@" -u "$u"

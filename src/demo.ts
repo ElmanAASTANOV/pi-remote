@@ -546,9 +546,10 @@ const answers: Backend = {
       close: () => {},
     }
   },
+  nameMenu: async () => {},
   onMenu: () => {},
   onMacButtons: (handler) => handler(query.has('macbuttons')),
-  appVersion: async () => '0.23.1',
+  appVersion: async () => '0.24.0',
   async lookForUpdate() {
     await wait(700)
     if (update === 'offline') throw 'GitHub did not answer. Check if this Mac is online, then try again.'

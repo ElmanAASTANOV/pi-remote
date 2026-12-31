@@ -68,7 +68,7 @@ pub(crate) const TAKE: &str = r#"
 take() {
   cat -- "/var/tmp/.pi-remote-app-${1:?}" > "$3" || return 1
   rm -f -- "/var/tmp/.pi-remote-app-${1:?}"
-  [ "$(sha256sum < "$3" | cut -c1-64)" = "$2" ] || { echo 'It did not arrive whole. Try again.' >&2; return 1; }
+  [ "$(sha256sum < "$3" | cut -c1-64)" = "$2" ] || { printf '\016said.didNotArriveWhole\017\n' >&2; return 1; }
 }
 "#;
 
@@ -84,16 +84,16 @@ ask() {
 known= user= data= saved=
 # Before anything changes: is there a service with this name that is not ours, or a person with the name of the user?
 look() {
-  [ -x $S ] || { echo 'It needs Stoker, which is not on this device' >&2; return 1; }
+  [ -x $S ] || { printf '\016said.needsStokerWhichNot\017\n' >&2; return 1; }
   a=$(printf '{"do":"get","name":"%s"}\n' "$3" | $S call 2>&1)
   case $a in
     '{"ok"'*'"dir":"/usr/local/lib/pi-remote/apps/'"$3"'"'*) known=yes ;;
-    '{"ok"'*) echo "You have a service called $3 already. Delete it in the Service Manager first." >&2; return 1 ;;
+    '{"ok"'*) printf '\016said.youHaveServiceCalled\037name=%s\017\n' "$3" >&2; return 1 ;;
     *'"missing"'*) ;;
-    *) printf 'Stoker does not answer: %s\n' "$a" >&2; return 1 ;;
+    *) printf '\016said.stokerDoesNotAnswer\037says=%s\017\n' "$a" >&2; return 1 ;;
   esac
   uid=$(id -u "$u" 2>/dev/null)
-  [ "${uid:-0}" -lt 1000 ] || { echo "There is a person called $u on this device, so the app can not use that name" >&2; return 1; }
+  [ "${uid:-0}" -lt 1000 ] || { printf '\016said.therePersonCalledOn\037name=%s\017\n' "$u" >&2; return 1; }
 }
 undo() {
   [ -z "$saved" ] || ask "{\"do\":\"remove\",\"name\":\"$3\",\"files\":false}" 2>/dev/null
@@ -122,7 +122,7 @@ settle() {
 // All of it is unpacked and looked at before it takes the place of the old one, and that comes back if the move fails.
 // $4 is the type of the app.
 const PUT: &str = r#"
-[ "$(id -u)" = 0 ] || { echo 'Only root may add apps' >&2; exit 1; }
+[ "$(id -u)" = 0 ] || { printf '\016said.onlyRootMayAdd\017\n' >&2; exit 1; }
 [ "$4" != service ] || look "$@" || exit 1
 umask 022
 mkdir -p /usr/local/lib/pi-remote/apps && cd /usr/local/lib/pi-remote/apps && t=$(mktemp -d .new-XXXXXX) || exit
@@ -130,11 +130,11 @@ n=${t#.new-}
 trap 'rm -rf -- "/usr/local/lib/pi-remote/apps/.new-${n:?}"' EXIT
 take "$1" "$2" "$t/all" || exit 1
 mkdir "$t/app" && tar -xzf "$t/all" --no-same-owner --no-same-permissions -C "$t/app" || exit
-[ -z "$(find "$t/app" ! -type f ! -type d)" ] && [ -f "$t/app/app.json" ] && [ -f "$t/app/window/index.html" ] || { echo 'This is no app' >&2; exit 1; }
+[ -z "$(find "$t/app" ! -type f ! -type d)" ] && [ -f "$t/app/app.json" ] && [ -f "$t/app/window/index.html" ] || { printf '\016said.noApp\017\n' >&2; exit 1; }
 chown -R root:root "$t/app" && chmod -R u=rwX,go=rX "$t/app" || exit
 if [ "$4" != window ]; then
-  [ -f "$t/app/program" ] || { echo 'This is no app' >&2; exit 1; }
-  chmod 755 "$t/app/program" && "$t/app/program" version >/dev/null 2>&1 || { echo 'Its program does not run on this device' >&2; exit 1; }
+  [ -f "$t/app/program" ] || { printf '\016said.noApp\017\n' >&2; exit 1; }
+  chmod 755 "$t/app/program" && "$t/app/program" version >/dev/null 2>&1 || { printf '\016said.itsProgramDoesNot\017\n' >&2; exit 1; }
 fi
 [ ! -e "$3" ] || mv -T -- "$3" "$t/old" || exit
 if mv -T -- "$t/app" "$3"; then
@@ -150,7 +150,7 @@ exit 1
 // A service leaves Stoker first, and then its user and its data go. One of the user with the same name stays.
 const REMOVE: &str = r#"
 PATH=$PATH:/usr/sbin:/sbin
-[ "$(id -u)" = 0 ] || { echo 'Only root may remove apps' >&2; exit 1; }
+[ "$(id -u)" = 0 ] || { printf '\016said.onlyRootMayRemove\017\n' >&2; exit 1; }
 S=/usr/local/bin/stoker D=/var/lib/pi-remote/${1:?}
 if [ -x $S ] && [ -e "/etc/stoker/services/$1.toml" ]; then
   a=$(printf '{"do":"get","name":"%s"}\n' "$1" | $S call 2>&1)
@@ -159,7 +159,7 @@ if [ -x $S ] && [ -e "/etc/stoker/services/$1.toml" ]; then
       a=$(printf '{"do":"remove","name":"%s","files":false}\n' "$1" | $S call 2>&1)
       case $a in '{"ok"'*) ;; *) echo "$a" >&2; exit 1 ;; esac ;;
     '{"ok"'* | *'"missing"'*) ;;
-    *) echo "Stoker does not answer: $a" >&2; exit 1 ;;
+    *) printf '\016said.stokerDoesNotAnswer\037says=%s\017\n' "$a" >&2; exit 1 ;;
   esac
 fi
 if [ "$(getent passwd "app-$1" | cut -d: -f6)" = "$D" ]; then
@@ -359,20 +359,20 @@ impl Entry {
 
     fn file(&self, machine: &str) -> Result<&AppFile, SshError> {
         let file = self.files.get("all").or_else(|| self.files.get(chip(machine)?));
-        file.ok_or_else(|| SshError::other(format!("{} runs on Raspberry Pis and other ARM devices. This one has another processor ({machine}).", self.name)))
+        file.ok_or_else(|| SshError::other(said!("said.runsOnRaspberryPis", name = self.name, machine = machine)))
     }
 }
 
 /// Reads a list, and only one that is signed with `key`.
 fn open_list(text: &str, key: &str) -> Result<List, String> {
-    let odd = || "GitHub sent something that is no list of apps. Try again later.".to_string();
+    let odd = || said!("said.githubSentSomethingNo").to_string();
     let signed: Signed = serde_json::from_str(text).map_err(|_| odd())?;
     let bytes = |text: &str| base64::Engine::decode(&base64::engine::general_purpose::STANDARD, text.trim()).map_err(|_| odd());
     let key = ring::signature::UnparsedPublicKey::new(&ring::signature::ED25519, bytes(key)?);
-    key.verify(signed.list.as_bytes(), &bytes(&signed.signature)?).map_err(|_| "The list of apps is not signed with the key of the Store, so it was not used.".to_string())?;
+    key.verify(signed.list.as_bytes(), &bytes(&signed.signature)?).map_err(|_| said!("said.listAppsNotSigned").to_string())?;
     let list: List = serde_json::from_str(&signed.list).map_err(|_| odd())?;
     if list.format != 1 {
-        return Err("The Store needs a newer version of Pi Remote.".into());
+        return Err(said!("said.storeNeedsNewerVersion").into());
     }
     Ok(List { apps: list.apps.into_iter().filter(Entry::is_sound).collect(), ..list })
 }
@@ -389,7 +389,7 @@ fn sum_of(files: &BTreeMap<String, Vec<u8>>) -> String {
 
 /// The files of a window out of a tar stream. `below` is the folder they are in.
 fn unpack(from: impl Read, below: &str) -> Result<BTreeMap<String, Vec<u8>>, String> {
-    let broken = |e: std::io::Error| format!("The window of the app can't be read: {e}");
+    let broken = |e: std::io::Error| said!("said.windowAppCantBe", why = e);
     let mut files = BTreeMap::new();
     let mut size = 0;
     for item in tar::Archive::new(from).entries().map_err(broken)? {
@@ -401,7 +401,7 @@ fn unpack(from: impl Read, below: &str) -> Result<BTreeMap<String, Vec<u8>>, Str
         }
         size += item.size();
         if size > MOST_BYTES || files.len() > 200 || name.split('/').any(|p| p.is_empty() || p.starts_with('.')) {
-            return Err("This is not the window of an app from the Store".into());
+            return Err(said!("said.notWindowAppFrom").into());
         }
         let mut bytes = Vec::new();
         item.read_to_end(&mut bytes).map_err(broken)?;
@@ -442,7 +442,7 @@ impl Store {
             let list = open_list(&text, &self.key)?;
             // Somebody could offer an old list, with an app that has a known hole.
             if kept.as_ref().is_some_and(|k| k.number > list.number) {
-                return Err("GitHub sent an older list than the last time, so it was not used.".into());
+                return Err(said!("said.githubSentOlderList").into());
             }
             let _ = private_write(&self.folder.join("catalog.json"), text.as_bytes());
             Ok(list)
@@ -458,13 +458,13 @@ impl Store {
 
     fn entry(&self, id: &str) -> Result<Entry, SshError> {
         let apps = self.list(false).map_err(SshError::other)?.apps;
-        apps.into_iter().find(|a| a.id == id).ok_or_else(|| SshError::missing("The Store has no such app"))
+        apps.into_iter().find(|a| a.id == id).ok_or_else(|| SshError::missing(said!("said.storeHasNoSuch")))
     }
 
     /// How an app looks, ready for the page. `look` is light or dark.
     pub fn picture(&self, id: &str, look: &str) -> Result<String, SshError> {
         let entry = self.entry(id)?;
-        let file = entry.pictures.get(look).or_else(|| entry.pictures.get("light")).ok_or_else(|| SshError::missing("There is no picture"))?;
+        let file = entry.pictures.get(look).or_else(|| entry.pictures.get("light")).ok_or_else(|| SshError::missing(said!("said.thereNoPicture")))?;
         let bytes = self.fetch("pictures", file, &Job::default(), &|_| ())?;
         Ok(format!("data:image/webp;base64,{}", base64::Engine::encode(&base64::engine::general_purpose::STANDARD, bytes)))
     }
@@ -478,7 +478,7 @@ impl Store {
             part(1.0);
             return Ok(bytes);
         }
-        let cannot = |e: std::io::Error| SshError::other(format!("Can't keep the download: {e}"));
+        let cannot = |e: std::io::Error| SshError::other(said!("said.cantKeepDownload", why = e));
         fs::create_dir_all(&folder).map_err(cannot)?;
         let half = at.with_extension("part");
         let got = self.web.file(&format!("{}{}", self.address, file.name), file.size, &half, job, &|n| part(n as f64 / file.size.max(1) as f64));
@@ -488,7 +488,7 @@ impl Store {
         got.map_err(SshError::other)?;
         let bytes = bytes.map_err(cannot)?;
         if !fits(&bytes) {
-            return Err(SshError::other("The download is not the file that the Store names, so it was not used. Try again."));
+            return Err(SshError::other(said!("said.downloadNotFileStore")));
         }
         fs::write(&half, &bytes).and_then(|()| fs::rename(&half, &at)).map_err(cannot)?;
         tidy(&folder, &at, if kind == "files" { 12 } else { 60 });
@@ -502,7 +502,7 @@ impl Store {
     /// Writes the files of a window into a folder that only they are in. `index.html` comes last, as the sign that all are there.
     fn keep_window(&self, sum: &str, files: &BTreeMap<String, Vec<u8>>) -> Result<(), SshError> {
         if !is_sum(sum) || sum_of(files) != sum {
-            return Err(SshError::other("The files of the app are damaged. Get it from the Store again."));
+            return Err(SshError::other(said!("said.filesAppAreDamaged")));
         }
         let folder = self.window_folder(sum);
         let write = |name: &str, bytes: &[u8]| -> std::io::Result<()> {
@@ -512,7 +512,7 @@ impl Store {
         };
         let (last, others): (Vec<_>, Vec<_>) = files.iter().partition(|(name, _)| *name == "index.html");
         for (name, bytes) in others.into_iter().chain(last) {
-            write(name, bytes).map_err(|e| SshError::other(format!("Can't keep the window of the app: {e}")))?;
+            write(name, bytes).map_err(|e| SshError::other(said!("said.cantKeepWindowApp", why = e)))?;
         }
         Ok(())
     }
@@ -526,14 +526,14 @@ impl Store {
     /// Gets the window of an app ready, from the device if this computer has not shown it before.
     pub fn open(&self, ssh: &Ssh, device: &Device, id: &str, sum: &str) -> Result<(), SshError> {
         if !is_id(id) || !is_sum(sum) {
-            return Err(SshError::other("There is no such app"));
+            return Err(SshError::other(said!("said.thereNoSuchApp")));
         }
         if self.window_folder(sum).join("index.html").is_file() {
             return Ok(());
         }
         let output = ssh.script(device, WINDOW, &[id], b"")?;
         if !output.status.success() {
-            return Err(SshError::missing("The app is not on this device any more"));
+            return Err(SshError::missing(said!("said.appNotOnDevice")));
         }
         self.keep_window(sum, &unpack(&output.stdout[..], "").map_err(SshError::other)?)
     }
@@ -544,14 +544,14 @@ impl Store {
     pub fn get(&self, ssh: &Ssh, device: &Device, job: &Job, id: &str, finish: Option<&dyn Fn(&Device, &Staged) -> Result<(), SshError>>, step: &dyn Fn(Step)) -> Result<(), SshError> {
         let entry = self.entry(id)?;
         if !cfg!(debug_assertions) && is_older(env!("CARGO_PKG_VERSION"), &entry.pi_remote) {
-            return Err(SshError::other(format!("{} needs Pi Remote {} or newer. Update Pi Remote first.", entry.name, entry.pi_remote)));
+            return Err(SshError::other(said!("said.needsPiRemoteOr", name = entry.name, version = entry.pi_remote)));
         }
         let me = Device { run_as: None, ..device.clone() };
         let there = ssh.store_there(&me)?;
         // Before anything goes over the net, find out if this can work: the processor, what it needs, and the password.
         let file = entry.file(&there.machine)?;
         if let Some(missing) = entry.needs.iter().find(|n| !there.programs.contains_key(*n)) {
-            return Err(SshError::other(format!("{} needs {missing}, which is not on this device", entry.name)));
+            return Err(SshError::other(said!("said.needsWhichNotOn", name = entry.name, missing = missing)));
         }
         let device = &ssh.settle_access(device)?;
         let bytes = self.fetch("files", file, job, &|part| step(Step::Download(part)))?;
@@ -560,12 +560,12 @@ impl Store {
         let done = job.check().and_then(|()| match (id, finish) {
             (_, Some(finish)) => finish(device, &staged),
             ("stoker", _) => ssh.stoker_take(device, &staged),
-            ("flue", _) => Err(SshError::other("Flue is set up on the page Web of the Service Manager")),
+            ("flue", _) => Err(SshError::other(said!("said.flueSetUpOn"))),
             _ if matches!(entry.kind.as_str(), "window" | "tool" | "service") => {
                 let port = entry.service.as_ref().map_or(0, |s| s.port).to_string();
                 ssh.store_script(device, &format!("{TAKE}{SERVICE}{PUT}"), &[&staged.mark, &staged.sha256, id, &entry.kind, &port, &entry.service_config()]).map(drop)
             }
-            _ => Err(SshError::other(format!("{} needs a newer version of Pi Remote", entry.name))),
+            _ => Err(SshError::other(said!("said.needsNewerVersionPi", name = entry.name))),
         });
         if done.is_err() {
             let _ = ssh.script(&me, UNSTAGE, &[&staged.mark], b""); // not all scripts got as far as taking it
@@ -591,7 +591,7 @@ impl Ssh {
     /// Takes an app off the device, and what it keeps for itself. Files of the user stay.
     pub fn store_remove(&self, device: &Device, id: &str) -> Result<(), SshError> {
         if !is_id(id) {
-            return Err(SshError::other("There is no such app"));
+            return Err(SshError::other(said!("said.thereNoSuchApp")));
         }
         self.store_script(device, REMOVE, &[id]).map(drop)
     }
@@ -627,8 +627,8 @@ impl Ssh {
             match ended.code() {
                 Some(0) => Ok(Staged { mark: mark.clone(), sha256: sha256.into() }),
                 Some(255) | None => Err(SshError::from_stderr(&says)),
-                Some(26) => Err(SshError::other("There is not enough space on the device")),
-                Some(27) => Err(SshError::new(ErrorKind::Unreachable, "The connection broke while the app was on its way")),
+                Some(26) => Err(SshError::other(said!("said.thereNotEnoughSpaceOnDevice"))),
+                Some(27) => Err(SshError::new(ErrorKind::Unreachable, said!("said.connectionBrokeWhileApp"))),
                 Some(_) => Err(SshError::other(says.trim())),
             }
         })
@@ -639,7 +639,7 @@ impl Ssh {
         let says = String::from_utf8_lossy(&output.stderr);
         match output.status.code() {
             Some(0) => Ok(String::from_utf8_lossy(&output.stdout).into_owned()),
-            _ if says.trim().is_empty() => Err(SshError::other("The device did not do it and gave no reason")),
+            _ if says.trim().is_empty() => Err(SshError::other(said!("said.deviceDidNotDo"))),
             _ => Err(SshError::other(says.trim())),
         }
     }
@@ -703,10 +703,10 @@ mod tests {
     fn takes_only_a_signed_list() {
         let (text, key) = signed(&list(1, "tasks"));
         assert_eq!(open_list(&text, &key).unwrap().apps[0].id, "tasks");
-        assert!(open_list(&text.replace("0.1.0", "0.1.1"), &key).unwrap_err().contains("not signed"));
+        assert!(open_list(&text.replace("0.1.0", "0.1.1"), &key).unwrap_err().contains("said.listAppsNotSigned"));
         let other = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, [9; 32]);
-        assert!(open_list(&text, &other).unwrap_err().contains("not signed"));
-        assert!(open_list("<html>", &key).unwrap_err().contains("no list"));
+        assert!(open_list(&text, &other).unwrap_err().contains("said.listAppsNotSigned"));
+        assert!(open_list("<html>", &key).unwrap_err().contains("said.githubSentSomethingNo"));
     }
 
     #[test]
@@ -746,9 +746,9 @@ mod tests {
         *web.0.lock().unwrap() = None;
         let old = store.list(true).unwrap();
         assert_eq!((old.apps.len(), old.problem.as_deref()), (1, Some("offline")));
-        *web.0.lock().unwrap() = Some(signed(&list(4, "older")).0);
+        *web.0.lock().unwrap() = Some(signed(&list(4, "said.githubSentOlderList")).0);
         let still = store.list(true).unwrap();
-        assert!(still.apps[0].id == "tasks" && still.problem.unwrap().contains("older"));
+        assert!(still.apps[0].id == "tasks" && still.problem.unwrap().contains("said.githubSentOlderList"));
         fs::remove_file(folder.join("catalog.json")).unwrap();
         fs::remove_dir(&folder).unwrap();
     }

@@ -6,7 +6,6 @@
 use crate::devices::{Device, RunAs};
 use crate::keys::ONLY_KEYS;
 use crate::ssh::{now_ms, ErrorKind, Ssh, SshError};
-use crate::system::COMPUTER;
 use crate::upload::Job;
 use std::io::Write;
 use std::process::Stdio;
@@ -178,12 +177,12 @@ fn needs_trial(name: &str, args: &[String]) -> bool {
 }
 
 fn find(name: &str, args: &[String]) -> Result<String, SshError> {
-    let (_, script, takes) = TOOLS.iter().find(|t| t.0 == name).ok_or_else(|| SshError::other("There is no such tool"))?;
+    let (_, script, takes) = TOOLS.iter().find(|t| t.0 == name).ok_or_else(|| SshError::other(said!("said.thereNoSuchTool")))?;
     if takes.len() != args.len() {
-        return Err(SshError::other("Something is missing for this"));
+        return Err(SshError::other(said!("said.somethingMissingFor")));
     }
     if let Some((_, value)) = takes.iter().zip(args).find(|(is, value)| !is.fits(value)) {
-        return Err(SshError::other(format!("The device can't take “{}” here", value.chars().take(60).collect::<String>())));
+        return Err(SshError::other(said!("said.deviceCantTakeHere", value = value.chars().take(60).collect::<String>())));
     }
     Ok([COMMON, match name { "hw-facts" | "hw-set" => HARDWARE, "disk" | "disk-facts" => DISKS, "vpn" | "vpn-facts" | "vpn-add" | "vpn-remove" => VPNS, _ => "" }, script].concat())
 }
@@ -192,7 +191,7 @@ impl Ssh {
     pub fn tool(&self, device: &Device, name: &str, args: &[String], input: &str) -> Result<String, SshError> {
         let script = find(name, args)?;
         if input.len() > MOST_INPUT {
-            return Err(SshError::other("This is too long"));
+            return Err(SshError::other(said!("said.tooLong")));
         }
         let trial = needs_trial(name, args).then(|| format!("{:x}", now_ms()));
         // How this Mac has to get in after the change.
@@ -213,7 +212,7 @@ impl Ssh {
             }
             ("ssh-set", [what, value]) if what == "passwords" && value == "no" => {
                 if !self.key_works(device) {
-                    return Err(SshError::other(format!("This {COMPUTER} has no key that opens the device, so it would lock you out. Set up a key first")));
+                    return Err(SshError::other(said!("said.hasNoKeyOpens")));
                 }
                 options = ONLY_KEYS.map(String::from).into();
             }
@@ -233,10 +232,10 @@ impl Ssh {
         let says = String::from_utf8_lossy(&output.stderr).trim().to_string();
         match output.status.code() {
             Some(0) => {}
-            Some(43) if device.run_as.is_none() => return Err(SshError::new(ErrorKind::Denied, "Only an administrator may do this")),
-            Some(43) => return Err(SshError::new(ErrorKind::NoAdmin, "Only an administrator may do this")),
+            Some(43) if device.run_as.is_none() => return Err(SshError::new(ErrorKind::Denied, said!("said.onlyAdministratorMayDo"))),
+            Some(43) => return Err(SshError::new(ErrorKind::NoAdmin, said!("said.onlyAdministratorMayDo"))),
             Some(44) => return Err(SshError::other(says)),
-            _ => return Err(SshError::other(if says.is_empty() { "The device could not do this".into() } else { says })),
+            _ => return Err(SshError::other(if says.is_empty() { said!("said.deviceCouldNotDo2").into() } else { says })),
         }
         if let Some(trial) = &trial {
             self.settle(device, &reach, &options, trial)?;
@@ -269,8 +268,8 @@ impl Ssh {
         let Err(says) = self.keep_if_reached(reach, options, SETTLE, trial) else { return Ok(()) };
         // The old connection may still stand. Then there is no need to wait for the device to do it by itself.
         Err(SshError::new(ErrorKind::Unreachable, match self.script(device, SETTLE, &["undo", trial], b"").map(|o| o.status.code()) {
-            Ok(Some(0 | 45)) => format!("This {COMPUTER} could no longer reach the device, so the device took the change back. {says}").trim().to_string(),
-            _ => format!("This {COMPUTER} could no longer reach the device. The device takes the change back by itself within a minute."),
+            Ok(Some(0 | 45)) => said!("said.couldNoLongerReach", says = says).to_string(),
+            _ => said!("said.couldNoLongerReachDevice").into(),
         }))
     }
 
@@ -281,7 +280,7 @@ impl Ssh {
         loop {
             let mut command = self.own_connection(device, &[options, &["-o", "ConnectTimeout=5", "-o", "ServerAliveInterval=3", "-o", "ServerAliveCountMax=2"]].concat());
             command.arg(Self::script_line(device, settle, &["keep", trial]));
-            let failed = |e: std::io::Error| format!("Can't run ssh: {e}");
+            let failed = |e: std::io::Error| said!("said.cantRunSsh", why = e);
             let mut child = command.stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::piped()).spawn().map_err(failed)?;
             let _ = child.stdin.take().unwrap().write_all(&Self::input_start(device));
             let output = child.wait_with_output().map_err(failed)?;

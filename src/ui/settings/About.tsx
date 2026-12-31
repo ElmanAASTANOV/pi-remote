@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from 'react'
 import { digits, say } from '../../language'
-import { bytes, span } from '../../format'
+import { bytes, since } from '../../format'
 import type { DeviceInfo } from '../../probe/read'
 import { openMonitor, type MonitorPage } from '../../monitor'
 import { loadSpeed } from '../../speed'
@@ -34,7 +34,7 @@ export function About({ info }: { info: DeviceInfo }) {
         {heat !== null && <Stat icon="heat" tint="orange" name={say('about.temperature')} value={`${digits(heat, 1)} °C`} note={heat >= 75 ? say('about.hotMaySlowDown') : heat >= 60 ? say('about.warm') : say('about.normal')} page="cpu"><Meter part={heat / 100} label={say('about.temperature')} /></Stat>}
         {memory && <Stat icon="memory" tint="teal" name={say('about.memoryUse')} value={bytes(used, 1024)} note={say('about.of', { total: bytes(memory.total, 1024) })} page="memory"><Meter part={used / memory.total} label={say('about.memoryUse')} /></Stat>}
         {load.length > 0 && <Stat icon="cpu" tint="blue" name={say('about.load')} value={digits(load[0]!, 2)} note={cores === 1 ? say('about.oneCore') : cores ? say('about.ofCores', { cores }) : say('about.lastMinute')} page="cpu"><Meter part={load[0]! / (cores ?? 1)} label={say('about.load')} /></Stat>}
-        {info.bootedAt && <Stat icon="clock" tint="green" name={say('about.runningFor')} value={span(deviceNow - info.bootedAt)} note={say('about.sinceLastStart')} page="overview" />}
+        {info.bootedAt && <Stat icon="clock" tint="green" name={say('about.runningFor')} value={since(deviceNow - info.bootedAt)} note={say('about.sinceLastStart')} page="overview" />}
       </div>
       {live && <SpeedRow />}
       <AboutCards info={info} />

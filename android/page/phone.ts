@@ -1,9 +1,11 @@
 /** What only the phone can do and the shared files know nothing of. */
 import { backend, newWatch } from '../../src/backend'
+import { say } from '../../src/language'
+import { heard } from '../../src/said'
 
 async function call<T>(what: string, more?: Record<string, unknown>): Promise<T> {
   const { invoke } = await import('@tauri-apps/api/core')
-  return invoke<T>(what, more)
+  return invoke<T>(what, more).then(heard, (e) => { throw heard(e) })
 }
 const DEMO = !!import.meta.env.VITE_DEMO
 
@@ -16,8 +18,8 @@ export const ground = (dark: boolean) => { if (!DEMO) void call('ground', { dark
 /** The screen stays on while something is on its way. */
 export const awake = (on: boolean) => { if (!DEMO) void call('awake', { on }).catch(() => {}) }
 
-/** The device lets us in, but the network loses what it says. src/ssh.rs finds out and says it with these words. */
-export const losesAnswers = (message: string) => message.startsWith('Your network loses the answers') || (DEMO && location.search.includes('lost'))
+/** The device lets us in, but the network loses what it says. src/ssh.rs finds out and says so. */
+export const losesAnswers = (message: string) => message === say('said.networkLosesAnswers') || (DEMO && location.search.includes('lost'))
 /** Tells the device to send its answers without the mark that gets them lost. Needs root. */
 export const stopMarks = (on: { id: string; as: string | null }): Promise<void> => (DEMO ? new Promise((done) => setTimeout(done, 2500)) : call('stop_marks', { id: on.id, runAs: on.as }))
 

@@ -118,7 +118,7 @@ impl Connection {
     /// Fails with a text such as ssh would print, so that `SshError::from_stderr` can read it.
     pub async fn open(way: &Way) -> Result<Self, String> {
         let limit = || format!("ssh: connect to host {} port {}: Operation timed out", way.host, way.port);
-        let trusted = known_host_keys_path(&way.known_as, 22, &way.known).map_err(|e| format!("Can't read the list of trusted devices: {e}"))?;
+        let trusted = known_host_keys_path(&way.known_as, 22, &way.known).map_err(|e| said!("said.cantReadListTrusted", why = e))?;
         let trusted: Vec<PublicKey> = trusted.into_iter().map(|(_, key)| key).collect();
         let mut tries = 1;
         let (mut handle, silent) = loop {
@@ -169,7 +169,7 @@ pub(crate) async fn look(way: &Way) -> Result<PublicKey, String> {
     match looked.map_err(|_| "Operation timed out".to_string())? {
         Err((Some(key), _)) => Ok(key),
         Err((None, text)) => Err(text),
-        Ok(_) => Err("The device did not show a key".into()),
+        Ok(_) => Err(said!("said.deviceDidNotShow").into()),
     }
 }
 
@@ -274,7 +274,7 @@ pub(crate) fn says(e: Error, way: &Way) -> String {
         Error::IO(e) if e.kind() == ErrorKind::ConnectionReset => format!("Connection reset by {place}"),
         Error::HUP | Error::Disconnect | Error::SendError | Error::RecvError | Error::IO(_) => format!("Connection closed by {place}"),
         Error::KeepaliveTimeout | Error::InactivityTimeout | Error::ConnectionTimeout | Error::Elapsed(_) => format!("Connection to {place} timed out"),
-        Error::NoCommonAlgo { kind, .. } => format!("The device and the app have no common way to talk ({kind:?})"),
+        Error::NoCommonAlgo { kind, .. } => said!("said.deviceAndAppHave", kind = format_args!("{:?}", kind)),
         e => e.to_string(),
     }
 }

@@ -61,11 +61,11 @@ fn services_start_stop_and_never_lock_us_out() {
         let all = pi.tool(&pi.me, "units", &[], "").unwrap();
         assert!(all.contains("Id=ssh.service") && all.contains("@files") && all.contains("nap.service"), "{all}");
         assert!(pi.tool(&pi.me, "unit-file", &["nap.service"], "").unwrap().contains("sleep 999"));
-        assert!(pi.tool(&pi.root, "unit", &["stop", "gone.service"], "").unwrap_err().message.contains("no longer has"));
+        assert!(pi.tool(&pi.root, "unit", &["stop", "gone.service"], "").unwrap_err().message.contains("said.deviceNoLongerHas2"));
 
         // Nobody gets in without ssh, so the device starts it again.
         let e = pi.tool(&pi.root, "unit", &["stop", "ssh.service"], "").unwrap_err();
-        assert!(e.message.contains("took the change back"), "{e:?}");
+        assert!(e.message.contains("said.couldNoLongerReach"), "{e:?}");
         pi.until("systemctl is-active -q ssh");
         pi.tool(&pi.root, "unit", &["restart", "ssh.service"], "").unwrap();
         assert_eq!(pi.sh("systemctl list-units --no-legend 'pi-remote-trial-*' | wc -l"), "0");
@@ -77,9 +77,9 @@ fn jobs_and_scripts_come_and_go() {
     both(|pi| {
         let save = |args: &[&str], text: &str| pi.tool(&pi.root, "task-save", args, text);
         save(&["job-hello", "Say 100% hello", "pi", "*-*-* 03:00:00", "no", "yes"], "id -un > /tmp/who\npwd >> /tmp/who\n").unwrap();
-        assert!(save(&["job-hello", "Again", "pi", "*-*-* 03:00:00", "no", "yes"], "true").unwrap_err().message.contains("already"));
-        assert!(save(&["job-odd", "Odd", "pi", "every now and then", "no", "yes"], "true").unwrap_err().message.contains("does not understand"));
-        assert!(save(&["job-odd", "Odd", "nobody-here", "daily", "no", "yes"], "true").unwrap_err().message.contains("no user"));
+        assert!(save(&["job-hello", "Again", "pi", "*-*-* 03:00:00", "no", "yes"], "true").unwrap_err().message.contains("said.thereOneWithName"));
+        assert!(save(&["job-odd", "Odd", "pi", "every now and then", "no", "yes"], "true").unwrap_err().message.contains("said.deviceDoesNotUnderstand"));
+        assert!(save(&["job-odd", "Odd", "nobody-here", "daily", "no", "yes"], "true").unwrap_err().message.contains("said.deviceHasNoUser"));
         pi.until("systemctl is-active -q pi-remote-job-hello.timer");
         pi.tool(&pi.root, "task", &["run", "job-hello"], "").unwrap();
         pi.until("[ \"$(cat /tmp/who 2>/dev/null)\" = \"$(printf 'pi\\n/home/pi')\" ]");
@@ -110,7 +110,7 @@ fn edits_one_line_of_cron() {
         cron(&pi.root, &["", "/etc/cron.d/own", "0 1 * * *  a \\n b", "5 5 * * * new & \\1"]).unwrap();
         cron(&pi.root, &["", "/etc/cron.d/own", "0 1 * * * twice", ""]).unwrap();
         assert_eq!(pi.sh("cat /etc/cron.d/own"), "# mine\n5 5 * * * new & \\1\n0 1 * * * twice");
-        assert!(cron(&pi.root, &["", "/etc/cron.d/own", "not there", "x"]).unwrap_err().message.contains("in the meantime"));
+        assert!(cron(&pi.root, &["", "/etc/cron.d/own", "not there", "x"]).unwrap_err().message.contains("said.somebodyChangedLineOn"));
         assert_eq!(cron(&pi.me, &["", "/etc/cron.d/own", "# mine", ""]).unwrap_err().kind, ErrorKind::Denied);
     }, "cron");
 }
@@ -126,7 +126,7 @@ fn keeps_the_name_of_a_job_with_its_line() {
         // Of two equal lines the one with this name.
         cron("0 1 * * * twice", "#pi-remote-paused# 0 1 * * * twice", r"Night & \1 100%", "Night").unwrap();
         assert_eq!(now(), "# mine\n0 1 * * * twice\n#pi-remote-name# Night\n#pi-remote-paused# 0 1 * * * twice");
-        assert!(cron("0 1 * * * twice", "", "Night", "").unwrap_err().message.contains("in the meantime"));
+        assert!(cron("0 1 * * * twice", "", "Night", "").unwrap_err().message.contains("said.somebodyChangedLineOn"));
         cron("0 1 * * * twice", "0 2 * * * once", "", "Day").unwrap();
         cron("#pi-remote-paused# 0 1 * * * twice", "", "Night", "").unwrap();
         assert_eq!(now(), "# mine\n#pi-remote-name# Day\n0 2 * * * once");
@@ -147,7 +147,7 @@ fn adds_a_line_to_a_crontab_and_checks_its_files() {
         assert_eq!(pi.tool(&pi.me, "cron", &["anna", "", "", "@reboot true", "", ""], "").unwrap_err().kind, ErrorKind::Denied);
         pi.tool(&pi.root, "cron", &["anna", "", "", "@reboot true", "", ""], "").unwrap();
         assert_eq!(pi.sh("crontab -u anna -l"), "@reboot true");
-        assert!(pi.tool(&pi.me, "cron", &["", "", "", "99 * * * * true", "", ""], "").unwrap_err().message.contains("cron did not take it"));
+        assert!(pi.tool(&pi.me, "cron", &["", "", "", "99 * * * * true", "", ""], "").unwrap_err().message.contains("said.cronDidNotTake"));
 
         pi.sh("cd /home/pi; printf 'true\n' > 'my app.sh'; cp 'my app.sh' plain.sh; cp plain.sh secret.py; chmod 755 'my app.sh'; chmod 644 plain.sh; chmod 600 secret.py; mkdir -p box
                chown -R pi:pi /home/pi; chmod 755 /home/pi; printf 'true\n' > /home/anna/hers.sh; chmod 755 /home/anna/hers.sh; mkdir -p /opt/own; cp 'my app.sh' /opt/own/special; chmod 755 /opt/own/special");
@@ -214,9 +214,9 @@ fn changes_ssh_and_never_locks_us_out() {
         pi.sh("printf %s \"$(cat /home/pi/.ssh/authorized_keys)\" > /home/pi/.ssh/authorized_keys"); // no line end
         pi.tool(&pi.me, "ssh-key", &["add"], key).unwrap();
         assert!(facts(&pi.me).contains(print));
-        assert!(pi.tool(&pi.me, "ssh-key", &["add"], key).unwrap_err().message.contains("already"));
-        assert!(pi.tool(&pi.me, "ssh-key", &["add"], "ssh-ed25519 AAAA\n").unwrap_err().message.contains("not complete"));
-        assert!(pi.tool(&pi.me, "ssh-key", &["add"], "command=x\n").unwrap_err().message.contains("not a public key"));
+        assert!(pi.tool(&pi.me, "ssh-key", &["add"], key).unwrap_err().message.contains("said.keyOnListAlready"));
+        assert!(pi.tool(&pi.me, "ssh-key", &["add"], "ssh-ed25519 AAAA\n").unwrap_err().message.contains("said.keyNotCompleteCopy"));
+        assert!(pi.tool(&pi.me, "ssh-key", &["add"], "command=x\n").unwrap_err().message.contains("said.notPublicKeyStarts"));
         pi.tool(&pi.me, "ssh-key-remove", &["remove", print], "").unwrap();
         assert!(!facts(&pi.me).contains(print) && pi.b.ssh.key_works(&pi.me));
         assert_eq!(pi.sh("stat -c %a%U /home/pi/.ssh/authorized_keys"), "600pi");
@@ -233,14 +233,14 @@ fn changes_ssh_and_never_locks_us_out() {
         pi.tool(&pi.root, "ssh-marks", &["marks", "off"], "").unwrap();
         assert!(now("ipqos cs0 cs0") && now("permitrootlogin without-password") && facts(&pi.me).contains("IPQoS cs0 cs0"));
         pi.sh("echo 'IPQoS cs0 cs0' > /etc/ssh/sshd_config.d/10-own.conf");
-        assert!(pi.tool(&pi.root, "ssh-marks", &["marks", "on"], "").unwrap_err().message.contains("Another file"));
+        assert!(pi.tool(&pi.root, "ssh-marks", &["marks", "on"], "").unwrap_err().message.contains("said.anotherFileInEtc"));
         pi.sh("rm /etc/ssh/sshd_config.d/10-own.conf");
         pi.tool(&pi.root, "ssh-marks", &["marks", "on"], "").unwrap();
         assert_eq!(pi.sh("sshd -T | grep ^ipqos"), before);
         // Without a key that works, the app says no before anything changes.
         pi.tool(&pi.root, "ssh-set", &["passwords", "yes"], "").unwrap();
         pi.sh("mv /home/pi/.ssh/authorized_keys /home/pi/.ssh/aside");
-        assert!(pi.tool(&pi.root, "ssh-set", &["passwords", "no"], "").unwrap_err().message.contains("lock you out"));
+        assert!(pi.tool(&pi.root, "ssh-set", &["passwords", "no"], "").unwrap_err().message.contains("said.hasNoKeyOpens"));
         assert!(now("passwordauthentication yes"));
         pi.sh("mv /home/pi/.ssh/aside /home/pi/.ssh/authorized_keys");
 
@@ -261,12 +261,12 @@ fn changes_ssh_and_never_locks_us_out() {
         }
         assert!(!pi.b.ssh.key_works(&anna) && facts(&pi.me).matches("DenyUsers anna").count() == 1 && facts(&pi.root).contains("\ndenyusers anna\n"));
         // Who asks can't be the one who stays out.
-        assert!(pi.tool(&pi.root, "ssh-user", &["deny", "pi"], "").unwrap_err().message.contains("took the change back"));
+        assert!(pi.tool(&pi.root, "ssh-user", &["deny", "pi"], "").unwrap_err().message.contains("said.couldNoLongerReach"));
         assert!(!facts(&pi.me).contains("DenyUsers pi") && facts(&pi.me).contains("DenyUsers anna"));
         pi.tool(&pi.root, "ssh-set", &["root", "key"], "").unwrap();
         assert!(facts(&pi.me).contains("DenyUsers anna"), "another change keeps the names");
         pi.sh("echo 'AllowUsers pi' > /etc/ssh/sshd_config.d/50-few.conf");
-        assert!(pi.tool(&pi.root, "ssh-user", &["allow", "anna"], "").unwrap_err().message.contains("only some users"));
+        assert!(pi.tool(&pi.root, "ssh-user", &["allow", "anna"], "").unwrap_err().message.contains("said.anotherFileInEtcSshLets"));
         pi.sh("rm /etc/ssh/sshd_config.d/50-few.conf");
         pi.tool(&pi.root, "ssh-user", &["allow", "anna"], "").unwrap();
         assert!(pi.b.ssh.key_works(&anna) && !facts(&pi.me).contains("DenyUsers"));
@@ -274,7 +274,7 @@ fn changes_ssh_and_never_locks_us_out() {
 
         // A port that this Mac can't reach goes back by itself, one that it can reach stays.
         let e = pi.tool(&pi.root, "ssh-port", &["port", "2299"], "").unwrap_err();
-        assert!(e.message.contains("took the change back"), "{e:?}");
+        assert!(e.message.contains("said.couldNoLongerReach"), "{e:?}");
         assert!(now("port 22") && now("passwordauthentication yes"));
         pi.tool(&pi.root, "ssh-port", &["port", &port], "").unwrap();
         assert!(now(&format!("port {port}")) && !now("port 22"));
@@ -305,7 +305,7 @@ fn changes_ssh_and_never_locks_us_out() {
 #[test]
 fn switches_pins_and_interfaces() {
     both(|pi| {
-        assert!(pi.tool(&pi.me, "pins", &["no"], "").unwrap_err().message.contains("pinctrl"));
+        assert!(pi.tool(&pi.me, "pins", &["no"], "").unwrap_err().message.contains("said.needsPinctrlWhichDevice"));
         docker(&["cp", "-q", concat!(env!("CARGO_MANIFEST_DIR"), "/../test/fake-pi/pins.sh"), &format!("{}:/usr/local/bin/pins.sh", pi.spare.0)]);
         pi.sh("sh /usr/local/bin/pins.sh");
         let facts = || pi.tool(&pi.me, "hw-facts", &[], "").unwrap();
@@ -325,8 +325,8 @@ fn switches_pins_and_interfaces() {
         assert_eq!(pins("22"), "op pd hi");
         pi.tool(&pi.me, "pin-set", &["22", "in", "up"], "").unwrap();
         assert_eq!(pins("22"), "ip pu hi");
-        assert!(pi.tool(&pi.me, "pin-set", &["14", "out", "low"], "").unwrap_err().message.contains("another job"));
-        assert!(pi.tool(&pi.me, "pin-set", &["4", "out", "low"], "").unwrap_err().message.contains("uses GPIO 4"));
+        assert!(pi.tool(&pi.me, "pin-set", &["14", "out", "low"], "").unwrap_err().message.contains("said.gpioDoesAnotherJob"));
+        assert!(pi.tool(&pi.me, "pin-set", &["4", "out", "low"], "").unwrap_err().message.contains("said.programOnDeviceUses"));
         assert!(pi.tool(&pi.me, "pin-set", &["28", "out", "low"], "").is_err());
 
         // A change shows by itself, and nothing stays behind.
@@ -381,7 +381,7 @@ fn divides_a_usb_drive_and_leaves_the_system_alone() {
         assert!(e.contains("system"), "{what} {name}: {e}");
     }
     assert_eq!(b.ssh.tool(&me, "disk", &["erase", "sda", &place("sda")[4], "ext4", "x", "pi", "", ""].map(String::from), "").unwrap_err().kind, ErrorKind::Denied);
-    assert!(b.ssh.tool(&root, "disk", &["erase", "sda", "12345", "ext4", "x", "pi", "", ""].map(String::from), "").unwrap_err().message.contains("changed in the meantime"));
+    assert!(b.ssh.tool(&root, "disk", &["erase", "sda", "12345", "ext4", "x", "pi", "", ""].map(String::from), "").unwrap_err().message.contains("said.disksChangedInMeantime"));
 
     go("erase", "sda", "ext4", "Photos", "", "").unwrap();
     assert_eq!(sh("findmnt -no TARGET /dev/sda1; stat -c %U /mnt/Photos; blkid -o value -s LABEL /dev/sda1"), "/mnt/Photos\npi\nPhotos");
@@ -395,7 +395,7 @@ fn divides_a_usb_drive_and_leaves_the_system_alone() {
     assert_eq!(sh("e2label /dev/sda1"), "Pictures");
     // In use means no.
     sh("cd /mnt/Photos && (sleep 60 > /dev/null 2>&1 &)");
-    assert!(go("unmount", "sda1", "", "", "", "").unwrap_err().message.contains("in use by: sleep"));
+    assert!(go("unmount", "sda1", "", "", "", "").unwrap_err().message.contains("said.inUseByClose"));
     sh("pkill sleep");
 
     // Two parts instead of one: the second one grows over the place of the third.
@@ -405,7 +405,7 @@ fn divides_a_usb_drive_and_leaves_the_system_alone() {
     go("add", "sda", "vfat", "two", "2099200", "2097152").unwrap();
     assert_eq!(sh("blkid -o value -s LABEL /dev/sda2; stat -c %U /mnt/TWO"), "TWO\npi");
     go("rename", "sda2", "", "sticks", "", "").unwrap();
-    assert!(go("grow", "sda1", "", "", "", "").unwrap_err().message.contains("free space"));
+    assert!(go("grow", "sda1", "", "", "", "").unwrap_err().message.contains("said.thereNoFreeSpace"));
     go("delete", "sda2", "", "", "", "").unwrap();
     sh("echo stays > /mnt/one/note");
     go("grow", "sda1", "", "", "", "").unwrap();
@@ -416,7 +416,7 @@ fn divides_a_usb_drive_and_leaves_the_system_alone() {
 
     // The system itself may only grow.
     let e = go("grow", &format!("{system}1"), "", "", "", "");
-    assert!(e.is_ok() || e.unwrap_err().message.contains("free space"));
+    assert!(e.is_ok() || e.unwrap_err().message.contains("said.thereNoFreeSpace"));
     assert_eq!(sh("findmnt -no SOURCE /; systemctl --failed --no-legend | grep -c mount"), format!("/dev/{system}1\n0"));
     go("eject", "sda", "", "", "", "").unwrap();
     assert!(!facts().contains("\nsda "));
@@ -427,7 +427,7 @@ fn puts_https_before_an_app() {
     both(|pi| {
         let facts = |d: &Device| pi.tool(d, "https-facts", &[], "").unwrap();
         assert!(!facts(&pi.me).contains("@serve") && !facts(&pi.me).contains("BackendState"));
-        assert!(pi.tool(&pi.root, "https", &["on", "443", "3000"], "").unwrap_err().message.contains("no Tailscale"));
+        assert!(pi.tool(&pi.root, "https", &["on", "443", "3000"], "").unwrap_err().message.contains("said.deviceHasNoTailscale"));
         docker(&["cp", "-q", concat!(env!("CARGO_MANIFEST_DIR"), "/../test/fake-pi/tailscale"), &format!("{}:/usr/local/bin/tailscale", pi.spare.0)]);
         pi.sh("command -v openssl > /dev/null || exit 0; mkdir -p -m 700 /etc/letsencrypt/live/pi.example.org; openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 40 -subj /CN=pi.example.org -addext subjectAltName=DNS:pi.example.org -keyout /dev/null -out /etc/letsencrypt/live/pi.example.org/fullchain.pem 2> /dev/null; chmod 700 /etc/letsencrypt/live");
 
@@ -435,8 +435,8 @@ fn puts_https_before_an_app() {
         pi.tool(&pi.root, "https", &["on", "443", "3000"], "").unwrap();
         pi.tool(&pi.root, "https", &["on", "443", "3000"], "").unwrap(); // again does no harm
         assert!(facts(&pi.me).contains("http://127.0.0.1:3000"), "{}", facts(&pi.me));
-        assert!(pi.tool(&pi.root, "https", &["on", "443", "4000"], "").unwrap_err().message.contains("Something else"));
-        assert!(pi.tool(&pi.root, "https", &["off", "443", "4000"], "").unwrap_err().message.contains("no longer leads"));
+        assert!(pi.tool(&pi.root, "https", &["on", "443", "4000"], "").unwrap_err().message.contains("said.somethingElseUsesPort"));
+        assert!(pi.tool(&pi.root, "https", &["off", "443", "4000"], "").unwrap_err().message.contains("said.addressNoLongerLeads"));
         pi.tool(&pi.root, "https", &["on", "8443", "4000"], "").unwrap();
         pi.tool(&pi.root, "https", &["off", "443", "3000"], "").unwrap();
         assert!(!facts(&pi.me).contains(":3000") && facts(&pi.me).contains(":4000"));
@@ -484,8 +484,8 @@ fn gives_out_names_at_home() {
         assert_eq!((ask(&nas), ask(&mine)), ("10.9.8.7".into(), ip.clone()));
         let all = facts();
         assert!(all.contains(&format!("@name 10.9.8.7 {nas}\n")) && all.contains(&format!("@name {ip} {mine}\n")) && all.contains("@down 10.9.8.7") && all.contains(&format!("@up {ip}")), "{all}");
-        assert!(set("", &nas, "10.9.8.8").unwrap_err().message.contains("already"));
-        assert!(set("", &format!("{host}.local"), "10.9.8.8").unwrap_err().message.contains("itself"));
+        assert!(set("", &nas, "10.9.8.8").unwrap_err().message.contains("said.onListAlready"));
+        assert!(set("", &format!("{host}.local"), "10.9.8.8").unwrap_err().message.contains("said.nameDeviceItself"));
         assert_eq!((ask(&nas), ask(&mine)), ("10.9.8.7".into(), ip.clone()), "what was there stays");
 
         // Names somebody wrote into Avahi's list can move and go. The rest of that list stays.
@@ -545,7 +545,7 @@ fn renames_the_device_and_comes_back_if_nobody_finds_it() {
         let now = Device { address: Some(format!("{fresh}.local")), ..me.clone() };
         assert!(pi.tool(&now, "names-facts", &[], "").unwrap().contains(&format!("@own {fresh}\n")));
         let e = pi.tool(&Device { run_as: pi.root.run_as.clone(), ..now.clone() }, "host-name", &[&fresh, &lost], "").unwrap_err();
-        assert!(e.message.contains("took the change back"), "{e:?}");
+        assert!(e.message.contains("said.couldNoLongerReach"), "{e:?}");
         assert_eq!(pi.sh("hostname; cat /etc/hostname"), format!("{fresh}\n{fresh}"));
         assert!(!pi.sh("cat /etc/hosts").contains(&lost));
         assert_eq!(pi.sh("systemctl list-units --no-legend 'pi-remote-trial-*' | wc -l"), "0");

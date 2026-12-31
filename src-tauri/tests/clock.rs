@@ -5,6 +5,7 @@ mod common;
 use common::Bench;
 use pi_remote::devices::{Device, RunAs};
 use pi_remote::ssh::now_ms;
+use pi_remote::said;
 
 /// Puts the clock and the zone back, also when the test fails.
 struct Back;
@@ -57,12 +58,12 @@ fn sets_zone_and_clock() {
     assert_eq!(docker("cat /etc/timezone"), "Asia/Tokyo");
     assert_ne!(docker("systemctl show -p MainPID --value cron"), cron);
     assert!(b.ssh.probe(&pi).unwrap().text.contains("zoneinfo/Asia/Tokyo"));
-    assert_eq!(b.ssh.set_time_zone(&admin, "Asia/Nowhere").unwrap_err().message, "The device does not know this time zone");
+    assert_eq!(b.ssh.set_time_zone(&admin, "Asia/Nowhere").unwrap_err().message, said!("said.deviceDoesNotKnow"));
     assert!(b.ssh.set_time_zone(&pi, "Europe/Berlin").is_err(), "only an administrator may do it");
     assert_eq!(fact("zone"), "Asia/Tokyo");
 
     // By hand only while the internet does not set it. The time counts in the device's own zone.
-    assert!(b.ssh.set_clock(&admin, Some("2030-05-06 07:08:00")).unwrap_err().message.contains("Turn that off first"));
+    assert!(b.ssh.set_clock(&admin, Some("2030-05-06 07:08:00")).unwrap_err().message.contains("said.deviceSetsItsTime"));
     b.ssh.set_auto_time(&admin, false).unwrap();
     assert_eq!(fact("NTP"), "no");
     b.ssh.set_clock(&admin, Some("2030-05-06 07:08:00")).unwrap();

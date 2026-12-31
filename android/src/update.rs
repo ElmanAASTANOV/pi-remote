@@ -32,7 +32,7 @@ fn numbers(version: &str) -> Option<[u64; 3]> {
 
 /// The version of the list, if it is newer than `now`.
 fn newer(list: &str, now: &str) -> Result<Option<List>, String> {
-    let odd = || "GitHub sent something this app can't read. Try again later.".to_string();
+    let odd = || said!("said.githubSentSomethingOdd").to_string();
     let list: List = serde_json::from_str(list).map_err(|_| odd())?;
     let version = numbers(&list.version).ok_or_else(odd)?;
     Ok((Some(version) > numbers(now)).then_some(list))
@@ -40,7 +40,7 @@ fn newer(list: &str, now: &str) -> Result<Option<List>, String> {
 
 /// Only numbers get into the address, whatever the page or the list says.
 fn file_of(version: &str) -> Result<String, String> {
-    let [a, b, c] = numbers(version).ok_or("There is no such version.")?;
+    let [a, b, c] = numbers(version).ok_or(said!("said.noSuchVersion"))?;
     Ok(format!("{RELEASES}/download/v{a}.{b}.{c}/Pi-Remote.apk"))
 }
 

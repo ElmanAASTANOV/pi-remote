@@ -130,7 +130,7 @@ type Items = Arc<Vec<Item>>;
 static OPEN: Mutex<Option<(PathBuf, Items)>> = Mutex::new(None);
 
 fn damaged(what: &str) -> SshError {
-    SshError::other(format!("This backup is damaged: {what}"))
+    SshError::other(said!("said.backupDamaged", what = what))
 }
 
 impl Vault {
@@ -146,7 +146,7 @@ impl Vault {
     fn busy(&self) -> Result<Busy, SshError> {
         let mut all = BUSY.lock().unwrap();
         if all.contains(&self.0) {
-            return Err(SshError::other("A backup of this device is still running"));
+            return Err(SshError::other(said!("said.backupDeviceStillRunning")));
         }
         all.push(self.0.clone());
         Ok(Busy(self.0.clone()))
@@ -249,7 +249,7 @@ impl Vault {
 
     /// Writes a content out again and makes sure that it is still the same.
     fn give(&self, item: &Item, to: &mut dyn Write) -> Result<(), SshError> {
-        let name = item.hash.as_deref().ok_or_else(|| damaged(&format!("{} is not in it", item.path)))?;
+        let name = item.hash.as_deref().ok_or_else(|| damaged(&said!("said.notIn", path = item.path)))?;
         let file = File::open(self.content(name)).map_err(|_| damaged(&format!("the content of {} is gone", item.path)))?;
         let mut from = GzDecoder::new(BufReader::new(file));
         let mut hash = Sha256::new();
@@ -354,7 +354,7 @@ impl Vault {
             if fs::symlink_metadata(&top).is_ok() {
                 found.push(name.to_string());
             } else if left_out.is_empty() {
-                return Err(SshError::missing("This is not in the backup"));
+                return Err(SshError::missing(said!("said.notInBackup")));
             }
         }
         let mut done = Vec::new();
@@ -463,7 +463,7 @@ fn find_args(plan: &Plan) -> Result<Vec<String>, SshError> {
     folders.sort();
     folders.dedup();
     if folders.is_empty() {
-        return Err(SshError::other("Choose at least one folder to back up"));
+        return Err(SshError::other(said!("said.chooseAtLeastOne")));
     }
     let inside = |f: &String| folders.iter().any(|o| o != f && f.starts_with(&format!("{}/", o.trim_end_matches('/'))));
     let mut args: Vec<String> = folders.iter().filter(|f| !inside(f)).cloned().collect();
@@ -532,7 +532,7 @@ impl Ssh {
         job.check()?;
         let (mut items, mut missing) = read_list(&list);
         if items.is_empty() {
-            return Err(SshError::other("There is nothing to back up in these folders, or you may not read it"));
+            return Err(SshError::other(said!("said.thereNothingBackUp")));
         }
         let programs = self.file_script(device, PROGRAMS, &[], b"")?;
         let programs = String::from_utf8_lossy(&programs).lines().map(String::from).collect();
@@ -627,7 +627,7 @@ impl Ssh {
                 (Some(0), Ok(())) => {}
                 (code, _) if device.run_as.is_some() && sudo_error(code, &says).is_some() => return Err(sudo_error(code, &says).unwrap()),
                 (Some(255), _) => return Err(SshError::from_stderr(&says)),
-                (_, Err(e)) => return Err(SshError::new(ErrorKind::Dropped, format!("The backup broke off: {e}"))),
+                (_, Err(e)) => return Err(SshError::new(ErrorKind::Dropped, said!("said.backupBrokeOff", why = e))),
                 (Some(code), _) => return Err(error_for(code, &says).unwrap_or_else(|| SshError::other(says))),
                 (None, _) => return Err(SshError::from_stderr(&says)),
             }
@@ -640,24 +640,24 @@ impl Ssh {
     /// it stays next to the new one, and its new name comes back.
     pub fn put_back_from(&self, device: &Device, job: &Job, vault: &Vault, at: u64, path: &str, progress: impl Fn(u64, u64)) -> Result<Option<String>, SshError> {
         check_path(path)?;
-        let (folder, name) = path.rsplit_once('/').filter(|(_, name)| !name.is_empty()).ok_or_else(|| SshError::other("Choose a file or a folder"))?;
+        let (folder, name) = path.rsplit_once('/').filter(|(_, name)| !name.is_empty()).ok_or_else(|| SshError::other(said!("said.chooseFileOrFolder")))?;
         check_name(name)?;
         let folder = if folder.is_empty() { "/" } else { folder };
         // The device can't do without these, not even for a moment.
         if folder == "/" || folder == "/home" {
-            return Err(SshError::other(format!("{} can only come back in parts. Open it and choose what you need.", full_path(folder, name))));
+            return Err(SshError::other(said!("said.canOnlyComeBack", path = full_path(folder, name))));
         }
         let all = vault.items(at)?;
         let items: Vec<&Item> = Vault::within(&all, path);
         if items.is_empty() {
-            return Err(SshError::missing("This is not in the backup"));
+            return Err(SshError::missing(said!("said.notInBackup")));
         }
         let total = items.iter().map(|i| 1024 + if i.kind == 'f' { i.size } else { 0 }).sum();
         progress(0, 0);
         let device = &self.settle_access(device)?;
         let goal = Goal { folder, create: true, replace: false, swap: true, owners: device.run_as.as_ref().is_some_and(|r| r.user == "root") };
         let names = self.place(device, job, &[name.to_string()], &goal, total, &progress, |to| {
-            let gone = |_| SshError::new(ErrorKind::Dropped, "The device stopped taking files");
+            let gone = |_| SshError::new(ErrorKind::Dropped, said!("said.deviceStoppedTakingFiles"));
             let mut pack = tar::Builder::new(to);
             for item in &items {
                 let inner = format!("./{name}{}", &item.path[path.len()..]);

@@ -57,10 +57,10 @@ impl Ssh {
         let files = self.key_files(device)?;
         let file = files.iter().find(|f| f.ends_with("id_ed25519")).or(files.first()).ok_or_else(|| SshError::other("ssh does not say where its keys are"))?;
         if file.exists() {
-            return Err(SshError::other(format!("{} is there already", file.display())));
+            return Err(SshError::other(said!("said.thereAlready", file = file.display())));
         }
         if let Some(folder) = file.parent().filter(|f| !f.exists()) {
-            private_folder(folder).map_err(|e| SshError::other(format!("Could not make {}: {e}", folder.display())))?;
+            private_folder(folder).map_err(|e| SshError::other(said!("said.couldNotMake", folder = folder.display(), why = e)))?;
         }
         let name = computer_name();
         let mut make = program("ssh-keygen");
@@ -86,7 +86,7 @@ impl Ssh {
             return Ok(());
         }
         let lines: String = known(&old)?.lines().filter(|l| !l.starts_with('#')).filter_map(|l| l.split_once(' ')).map(|(_, key)| format!("{new} {key}\n")).collect();
-        crate::ssh::HostKey { host: new, fingerprints: vec![], lines, file }.trust().map_err(|e| SshError::other(format!("Could not save the key of the device: {e}")))
+        crate::ssh::HostKey { host: new, fingerprints: vec![], lines, file }.trust().map_err(|e| SshError::other(said!("said.couldNotSaveKey", why = e)))
     }
 }
 

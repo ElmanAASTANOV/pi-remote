@@ -137,7 +137,7 @@ fn whole_way(b: &Bench, pi: &Device, root: &Device) {
     let good = sum();
     let broken = b"#!/bin/sh\n[ \"$1\" = install ] || exit 1\ncp \"$0\" /usr/local/bin/stoker.new && mv /usr/local/bin/stoker.new /usr/local/bin/stoker; systemctl restart stoker\n";
     let refused = b.ssh.stoker_put(root, broken).unwrap_err();
-    assert!(refused.message.contains("the old one is back"), "{}", refused.message);
+    assert!(refused.message.contains("said.newStokerDoesNot"), "{}", refused.message);
     assert_eq!(sum(), good);
     let list = b.ssh.stoker_call(pi, &json!({"do": "list"})).unwrap();
     assert_eq!(list["services"].as_array().unwrap().len(), 2);

@@ -4,7 +4,6 @@
 //! options, so there the app packs by itself.
 
 use crate::ssh::SshError;
-use crate::system::COMPUTER;
 use crate::upload::Job;
 use std::io::Read;
 use std::path::PathBuf;
@@ -16,7 +15,7 @@ pub struct Packing {
 }
 
 fn incomplete(why: impl std::fmt::Display) -> SshError {
-    SshError::other(format!("Not everything could be read on this {COMPUTER}. {why}"))
+    SshError::other(said!("said.notEverythingCouldBe", why = why))
 }
 
 #[cfg(target_os = "macos")]

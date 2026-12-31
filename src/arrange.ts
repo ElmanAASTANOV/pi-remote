@@ -1,5 +1,5 @@
 /** Puts a list of files in order and into groups, as the Mac's Finder does. All of it happens on this Mac. */
-import { LOCALE, say } from './language'
+import { dates, say } from './language'
 import type { Entry } from './backend'
 import { opensAs, sortEntries, type SortKey } from './files'
 import { kindOf } from './kinds'
@@ -30,7 +30,7 @@ function groupName(e: Entry, by: GroupKey, now: number, offset: number): [order:
   if (days < 31) return [3, say('arrange.last30Days')]
   const at = new Date(e.modified + offset * 60_000)
   const year = at.getUTCFullYear()
-  if (year === new Date(now + offset * 60_000).getUTCFullYear()) return [100 - at.getUTCMonth(), new Intl.DateTimeFormat(LOCALE, { month: 'long', timeZone: 'UTC' }).format(at)]
+  if (year === new Date(now + offset * 60_000).getUTCFullYear()) return [100 - at.getUTCMonth(), dates({ month: 'long', timeZone: 'UTC' }).format(at)]
   return [10_000 - year, String(year)]
 }
 

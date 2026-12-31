@@ -30,11 +30,11 @@ struct Root {
 
 impl Root {
     fn read(pem: &str) -> Result<Root, SshError> {
-        let no = || SshError::other("The device sent something that is no certificate");
+        let no = || SshError::other(said!("said.deviceSentSomethingNo"));
         let inside = pem.trim().strip_prefix("-----BEGIN CERTIFICATE-----").and_then(|p| p.strip_suffix("-----END CERTIFICATE-----")).ok_or_else(no)?;
         let der = STANDARD.decode(inside.split_whitespace().collect::<String>()).map_err(|_| no())?;
         if only_at_home(&der) != Some(true) {
-            return Err(SshError::other(format!("This certificate could count for any website, not only for addresses at home. This {} should not trust it", system::COMPUTER)));
+            return Err(SshError::other(said!("said.certificateCouldCountFor")));
         }
         let print = sha1(&der).iter().map(|b| format!("{b:02X}")).collect();
         Ok(Root { der, print })
@@ -145,7 +145,7 @@ fn sha1(data: &[u8]) -> [u8; 20] {
 }
 
 fn run(command: &mut Command) -> Result<Output, SshError> {
-    command.output().map_err(|e| SshError::other(format!("The settings of this {} do not answer: {e}", system::COMPUTER)))
+    command.output().map_err(|e| SshError::other(said!("said.settingsDoNotAnswer", why = e)))
 }
 
 pub fn look(pem: &str) -> Result<Trust, SshError> {
@@ -167,7 +167,7 @@ pub fn set(pem: &str, on: bool) -> Result<Trust, SshError> {
     if said.status.success() || now == if on { Trust::Yes } else { Trust::No } || cfg!(windows) || stopped(&text) {
         return Ok(now);
     }
-    Err(SshError::other(format!("This {} did not take it: {}", system::COMPUTER, text.trim().lines().last().unwrap_or("it gave no reason"))))
+    Err(SshError::other(said!("said.didNotTake", says = text.trim().lines().last().unwrap_or("it gave no reason"))))
 }
 
 #[cfg(target_os = "macos")]
@@ -205,7 +205,7 @@ fn change(root: &Root, on: bool) -> Result<Output, SshError> {
     }
     // For websites and nothing else.
     let said = root.as_file(|file| system::program("security").args(["add-trusted-cert", "-r", "trustRoot", "-p", "ssl", "-k", &keychain]).arg(file).output());
-    let said = said.map_err(|e| SshError::other(format!("Could not hand the certificate over: {e}")))?;
+    let said = said.map_err(|e| SshError::other(said!("said.couldNotHandCertificate", why = e)))?;
     if !said.status.success() {
         let _ = forget();
     }
@@ -223,7 +223,7 @@ fn change(root: &Root, on: bool) -> Result<Output, SshError> {
     if !on {
         return run(system::program("certutil").args(["-user", "-delstore", "Root", &root.print]));
     }
-    root.as_file(|file| system::program("certutil").args(["-user", "-addstore", "Root"]).arg(file).output()).map_err(|e| SshError::other(format!("Could not hand the certificate over: {e}")))
+    root.as_file(|file| system::program("certutil").args(["-user", "-addstore", "Root"]).arg(file).output()).map_err(|e| SshError::other(said!("said.couldNotHandCertificate", why = e)))
 }
 
 #[cfg(not(any(windows, target_os = "macos")))]
@@ -233,7 +233,7 @@ fn look_for(_: &Root) -> Result<Trust, SshError> {
 
 #[cfg(not(any(windows, target_os = "macos")))]
 fn change(_: &Root, _: bool) -> Result<Output, SshError> {
-    Err(SshError::other("On Linux, each browser has a list of its own"))
+    Err(SshError::other(said!("said.onLinuxEachBrowser")))
 }
 
 #[cfg(test)]
@@ -256,7 +256,7 @@ mod tests {
         let good = include_str!("../tests/trust/home.pem");
         assert_eq!(Root::read(good).unwrap().print.len(), 40);
         for (name, bad) in [("no limits", include_str!("../tests/trust/anything.pem")), ("a limit nobody has to follow", include_str!("../tests/trust/soft.pem")), ("one name too many", include_str!("../tests/trust/more.pem")), ("bare addresses", include_str!("../tests/trust/numbers.pem")), ("a limit that is only text", include_str!("../tests/trust/fake.pem"))] {
-            assert!(Root::read(bad).err().is_some_and(|e| e.message.contains("any website")), "{name}");
+            assert!(Root::read(bad).err().is_some_and(|e| e.message.contains("said.certificateCouldCountFor")), "{name}");
         }
         assert!(Root::read("hello").is_err() && Root::read(&good.replace("MII", "AAA")).is_err());
         assert!(Root::read(&format!("{good}{good}")).is_err(), "one at a time");

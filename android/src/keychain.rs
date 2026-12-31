@@ -23,9 +23,9 @@ impl Keychain {
 
     fn read(&self) -> Result<BTreeMap<String, String>, String> {
         match fs::read(&self.file) {
-            Ok(text) => serde_json::from_slice(&text).map_err(|e| format!("Can't read the saved passwords: {e}")),
+            Ok(text) => serde_json::from_slice(&text).map_err(|e| said!("said.cantReadSavedPasswords", why = e)),
             Err(e) if e.kind() == ErrorKind::NotFound => Ok(BTreeMap::new()),
-            Err(e) => Err(format!("Can't read the saved passwords: {e}")),
+            Err(e) => Err(said!("said.cantReadSavedPasswords", why = e)),
         }
     }
 
@@ -34,7 +34,7 @@ impl Keychain {
         let mut all = self.read()?;
         how(&mut all);
         let text = serde_json::to_vec(&all).map_err(|e| e.to_string())?;
-        private_write(&self.file, &text).map_err(|e| format!("Can't save the password: {e}"))
+        private_write(&self.file, &text).map_err(|e| said!("said.cantSavePassword", why = e))
     }
 
     pub fn has(&self, id: &str) -> Result<bool, String> {

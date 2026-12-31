@@ -1,4 +1,4 @@
-has journalctl || say 'This device keeps no system journal'
+has journalctl || say said.deviceKeepsNoSystem
 echo @all; if [ "$(id -u)" = 0 ] || id -nG | grep -Eqw 'adm|systemd-journal|root'; then echo yes; fi
 echo @boots; journalctl -q --list-boots --no-pager 2>/dev/null | tail -n 30
 echo @usage; journalctl --disk-usage 2>/dev/null

@@ -2,10 +2,10 @@ root; systemd
 what=$1 id=$2
 case $id in job-?* | startup-?*) ;; *) exit 2 ;; esac
 u=pi-remote-$id
-[ -e "/etc/systemd/system/$u.service" ] || say 'It is no longer on the device'
+[ -e "/etc/systemd/system/$u.service" ] || say said.noLongerOnDevice
 main=$u.service; [ ! -e "/etc/systemd/system/$u.timer" ] || main=$u.timer
 case $what in
-  run) systemctl reset-failed "$u.service" 2>/dev/null; systemctl start "$u.service" || say 'It could not start. Its log may say why' ;;
+  run) systemctl reset-failed "$u.service" 2>/dev/null; systemctl start "$u.service" || say said.couldNotStartIts ;;
   stop) systemctl stop "$u.service" ;;
   on) systemctl enable -q "$main" && { [ "$main" = "$u.service" ] || systemctl start "$main"; } ;;
   off) systemctl disable -q "$main"; [ "$main" = "$u.service" ] || systemctl stop "$main" ;;

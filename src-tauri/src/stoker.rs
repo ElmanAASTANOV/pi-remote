@@ -36,9 +36,9 @@ answers() {
 chmod 755 "$t" && "$t" install && answers && exit
 why=$(journalctl -u stoker -n 5 -o cat --no-pager 2>/dev/null)
 if [ -e "$t.old" ]; then
-  mv -f "$t.old" $p && systemctl reset-failed stoker; systemctl restart stoker && answers && echo 'The new Stoker does not start here, so the old one is back.' >&2
+  mv -f "$t.old" $p && systemctl reset-failed stoker; systemctl restart stoker && answers && printf '\016said.newStokerDoesNot\017\n' >&2
 else
-  echo 'Stoker is installed but does not start.' >&2
+  printf '\016said.stokerInstalledButDoes\017\n' >&2
 fi
 printf '%s\n' "$why" >&2
 exit 1
@@ -86,9 +86,9 @@ fn read_state(text: &str) -> State {
     let machine = value("machine ").unwrap_or_default();
     let version = value("version ");
     let problem = if chip(&machine).is_none() {
-        Some(format!("Stoker runs on Raspberry Pis and other ARM devices. This one has another processor ({machine})."))
+        Some(said!("said.stokerRunsOnRaspberry", machine = machine))
     } else if !has("systemd") {
-        Some("Stoker needs systemd, which this system does not use.".into())
+        Some(said!("said.stokerNeedsSystemdWhich").into())
     } else {
         None
     };
@@ -97,7 +97,7 @@ fn read_state(text: &str) -> State {
 
 /// Stoker's answer, or its refusal as one of our errors.
 fn read_answer(text: &str) -> Result<Value, SshError> {
-    let mut answer: Value = serde_json::from_str(text.trim()).map_err(|_| SshError::other("Stoker gave no answer the app understands"))?;
+    let mut answer: Value = serde_json::from_str(text.trim()).map_err(|_| SshError::other(said!("said.stokerGaveNoAnswer")))?;
     if let Some(value) = answer.get_mut("ok") {
         return Ok(value.take());
     }
@@ -135,7 +135,7 @@ impl Ssh {
     /// How many bytes a folder takes on the disk. Run it as somebody who may read all of it.
     pub fn folder_size(&self, device: &Device, folder: &str) -> Result<u64, SshError> {
         let text = self.stoker_script(device, SIZE, &[folder], b"")?;
-        text.trim().parse::<u64>().map(|kb| kb * 1024).map_err(|_| SshError::missing("The folder is not there"))
+        text.trim().parse::<u64>().map(|kb| kb * 1024).map_err(|_| SshError::missing(said!("said.folderNotThere")))
     }
 
     /// Sends the list of services every few seconds until `job` is stopped or the connection breaks.
@@ -164,7 +164,7 @@ impl Ssh {
         let says = String::from_utf8_lossy(&output.stderr);
         match output.status.code() {
             Some(0) => Ok(String::from_utf8_lossy(&output.stdout).into_owned()),
-            Some(126 | 127) => Err(SshError::missing("Stoker is not on this device")),
+            Some(126 | 127) => Err(SshError::missing(said!("said.stokerNotOnDevice"))),
             _ => Err(SshError::other(says.trim())),
         }
     }
@@ -196,7 +196,7 @@ mod tests {
         let fresh = read_state("machine aarch64\nsystemd\n");
         assert!(!fresh.running && fresh.version.is_none() && fresh.problem.is_none());
         assert!(read_state("machine x86_64\nsystemd\n").problem.unwrap().contains("x86_64"));
-        assert!(read_state("machine aarch64\n").problem.unwrap().contains("systemd"));
+        assert!(read_state("machine aarch64\n").problem.unwrap().contains("said.stokerNeedsSystemdWhich"));
     }
 
     #[test]

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { LOCALE, say } from '../language'
+import { dates, say } from '../language'
 import { loadTime, macZone } from '../clock'
 import { deviceTime, span } from '../format'
 import { distance, monthDays, onTheWall, placeOf, sameDay, utc, weekOf, zoneGap, type Clock, type Day } from '../probe/time'
@@ -29,7 +29,7 @@ function firstDay(): number {
   return (locale.getWeekInfo?.() ?? locale.weekInfo)?.firstDay ?? 1
 }
 
-const named = (d: Day, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(LOCALE, { ...options, timeZone: 'UTC' }).format(Date.UTC(d.year, d.month, d.day))
+const named = (d: Day, options: Intl.DateTimeFormatOptions) => dates({ ...options, timeZone: 'UTC' }).format(Date.UTC(d.year, d.month, d.day))
 
 const MONTHS = Array.from({ length: 12 }, (_, month) => month)
 
@@ -61,7 +61,7 @@ export function Calendar({ today, picked = null, onPick }: { today: Day; picked?
       {view === 'days' && <Days year={year} month={month} today={today} picked={picked} pick={(d) => { onPick(d); show(d.year, d.month) }} />}
       {view === 'months' && (
         <div className="large">
-          {MONTHS.map((m) => <button key={m} type="button" aria-label={named({ year, month: m, day: 1 }, { month: 'long', year: 'numeric' })} className={year === today.year && m === today.month ? 'today' : m === month ? 'picked' : ''} onClick={() => { show(year, m); setView('days') }}>{named({ year, month: m, day: 1 }, { month: 'long' }).slice(0, 3)}</button>)}
+          {MONTHS.map((m) => <button key={m} type="button" aria-label={named({ year, month: m, day: 1 }, { month: 'long', year: 'numeric' })} className={year === today.year && m === today.month ? 'today' : m === month ? 'picked' : ''} onClick={() => { show(year, m); setView('days') }}>{named({ year, month: m, day: 1 }, { month: 'short' }).slice(0, 3)}</button>)}
         </div>
       )}
       {view === 'years' && (
@@ -77,7 +77,7 @@ function Days({ year, month, today, picked, pick }: { year: number; month: numbe
   const days = monthDays(year, month, firstDay())
   return (
     <div className="days">
-      {days.slice(0, 7).map((d) => <small key={d.day}>{named(d, { weekday: 'short' }).slice(0, 2)}</small>)}
+      {days.slice(0, 7).map((d) => <small key={d.day}>{named(d, { weekday: 'short' }).replace(/^(\p{L}{2}).*/u, '$1')}</small>)}
       {days.map((d) => {
         const weekend = [0, 6].includes(new Date(Date.UTC(d.year, d.month, d.day)).getUTCDay())
         return (

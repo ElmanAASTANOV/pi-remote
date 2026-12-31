@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { LOCALE, say } from '../language'
+import { dates, say } from '../language'
 import { askToEmpty, putBack } from '../actions'
 import { toSshError } from '../backend'
 import { howFrom, NOTHING, parentOf, pick, type Picked } from '../files'
@@ -11,7 +11,7 @@ import { plainKey } from '../system'
 /** Says the device's own time as it is, without turning it into this Mac's. */
 const when = (text: string) => {
   const at = Date.parse(`${text}Z`)
-  return Number.isNaN(at) ? '' : new Intl.DateTimeFormat(LOCALE, { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(at)
+  return Number.isNaN(at) ? '' : dates({ timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(at)
 }
 
 export function Trash({ as, active }: { as: string | null; active: boolean }) {

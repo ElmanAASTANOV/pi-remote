@@ -174,17 +174,17 @@ fn judge(text: &str) -> Option<Speed> {
     let hand: Vec<&str> = values(text, "hand").collect();
     let heat = heats(text).next();
     let obstacle = if !hand.is_empty() {
-        Some(format!("Somebody set the speed by hand in config.txt ({}). The app leaves that alone.", hand.join(", ")))
+        Some(said!("said.somebodySetSpeedBy", lines = hand.join(", ")))
     } else if normal.is_none() {
-        Some(format!("The device runs at {now} MHz, which is not the normal speed of this model. The app leaves that alone."))
+        Some(said!("said.deviceRunsAtMhz", now = now))
     } else if first("config").is_none() || first("switched").is_some() {
-        Some("This system starts in a special way, so the app can't try a speed safely.".into())
+        Some(said!("said.systemStartsInSpecial").into())
     } else if first("taken").is_some() {
-        Some("Another program is about to try a new start (tryboot.txt). Wait until it is done.".into())
+        Some(said!("said.anotherProgramAboutTry").into())
     } else if first("power").is_some_and(weak) {
-        Some("The power supply was too weak since the last start. Use a better one and restart, since a faster chip needs more.".into())
+        Some(said!("said.powerSupplyTooWeak").into())
     } else if heat.is_some_and(|h| h >= TOO_WARM) {
-        Some(format!("The chip is at {:.0} °C, too warm for more speed. Let it cool down, or give it a heatsink.", heat.unwrap_or_default()))
+        Some(said!("said.chipAtCToo", heat = format_args!("{:.0}", heat.unwrap_or_default())))
     } else {
         None
     };
@@ -194,13 +194,13 @@ fn judge(text: &str) -> Option<Speed> {
 fn verdict(text: &str) -> Tested {
     let heat = heats(text).reduce(f32::max);
     let problem = if text.lines().any(|l| l == "wrong") {
-        Some("The chip made a mistake in its sums at this speed.")
+        Some(said!("said.chipMadeMistakeIn"))
     } else if !text.lines().any(|l| l == "done") {
-        Some("The test did not get to its end.")
+        Some(said!("said.testDidNotGet"))
     } else if values(text, "power").any(weak) {
-        Some("The power supply is too weak for this speed.")
+        Some(said!("said.powerSupplyTooWeakFor"))
     } else if heat.is_some_and(|h| h >= 80.0) {
-        Some("The chip got so hot that it has to slow down. More speed is of no use without better cooling.")
+        Some(said!("said.chipGotSoHot"))
     } else {
         None
     };
@@ -209,7 +209,7 @@ fn verdict(text: &str) -> Tested {
 
 impl Ssh {
     fn not_root() -> SshError {
-        SshError::other("Only root may change the speed of the processor")
+        SshError::other(said!("said.onlyRootMayChange"))
     }
 
     /// Runs as root or not at all.
@@ -222,10 +222,10 @@ impl Ssh {
         match output.status.code() {
             Some(0) => Ok(String::from_utf8_lossy(&output.stdout).into_owned()),
             Some(43) => Err(Self::not_root()),
-            Some(42) => Err(SshError::other("No speed is on trial")),
+            Some(42) => Err(SshError::other(said!("said.noSpeedOnTrial"))),
             _ => {
                 let says = String::from_utf8_lossy(&output.stderr);
-                Err(SshError::other(format!("The device can't change its config.txt, and nothing has changed. {}", says.lines().last().unwrap_or_default().trim()).trim_end()))
+                Err(SshError::other(said!("said.deviceCantChangeIts", says = says.lines().last().unwrap_or_default().trim()).trim_end()))
             }
         }
     }
@@ -238,9 +238,9 @@ impl Ssh {
     /// Restarts the device with a new speed, for this one start. Returns the number of the present start.
     pub fn try_speed(&self, device: &Device, percent: u32) -> Result<String, SshError> {
         if !(1..=MOST_PERCENT).contains(&percent) {
-            return Err(SshError::other(format!("The app speeds a chip up by 1 to {MOST_PERCENT} percent only")));
+            return Err(SshError::other(said!("said.appSpeedsChipUp", percent = MOST_PERCENT)));
         }
-        let speed = self.speed(device)?.ok_or_else(|| SshError::other("The app does not know the normal speed of this device"))?;
+        let speed = self.speed(device)?.ok_or_else(|| SshError::other(said!("said.appDoesNotKnowNormal")))?;
         if let Some(why) = speed.obstacle {
             return Err(SshError::other(why));
         }
@@ -261,7 +261,7 @@ impl Ssh {
     pub fn keep_speed(&self, device: &Device) -> Result<(), SshError> {
         let speed = self.speed(device)?;
         if !speed.is_some_and(|s| s.trial.is_some_and(|p| (1..=MOST_PERCENT).contains(&p) && close(s.now, faster(s.normal, p)))) {
-            return Err(SshError::other("The device does not run at the speed on trial"));
+            return Err(SshError::other(said!("said.deviceDoesNotRun")));
         }
         self.change_speed(device, KEEP, &[]).map(drop)
     }
@@ -296,16 +296,16 @@ mod tests {
     #[test]
     fn knows_when_it_may_not() {
         let why = |more: &str| judge(&format!("{ZERO}{more}")).unwrap().obstacle.unwrap_or_default();
-        assert!(why("hand:arm_freq=1200\n").contains("by hand"));
-        assert!(why("switched:yes\n").contains("special way"));
-        assert!(why("taken:yes\n").contains("tryboot.txt"));
+        assert!(why("hand:arm_freq=1200\n").contains("said.somebodySetSpeedBy"));
+        assert!(why("switched:yes\n").contains("said.systemStartsInSpecial"));
+        assert!(why("taken:yes\n").contains("said.anotherProgramAboutTry"));
         let with = |from: &str, to: &str| judge(&ZERO.replace(from, to)).unwrap().obstacle.unwrap_or_default();
-        assert!(with("milli:45100", "milli:71000").contains("too warm"));
-        assert!(with("power:0", "power:50000").contains("too weak"));
-        assert!(with("power:0", "power:1").contains("too weak"));
+        assert!(with("milli:45100", "milli:71000").contains("said.chipAtCToo"));
+        assert!(with("power:0", "power:50000").contains("said.powerSupplyTooWeak"));
+        assert!(with("power:0", "power:1").contains("said.powerSupplyTooWeak"));
         assert_eq!(with("power:0", "power:80000"), "", "it was only warm at some time");
-        assert!(with("most:1000000", "most:1200000").contains("not the normal speed"));
-        assert!(with("config:yes", "").contains("special way"));
+        assert!(with("most:1000000", "most:1200000").contains("said.deviceRunsAtMhz"));
+        assert!(with("config:yes", "").contains("said.systemStartsInSpecial"));
     }
 
     #[test]
@@ -324,9 +324,9 @@ mod tests {
     #[test]
     fn judges_the_test() {
         assert_eq!(verdict("milli:50000\nmilli:61500\npower:0\ndone\n"), Tested { heat: Some(61.5), problem: None });
-        assert!(verdict("milli:50000\nwrong\npower:0\ndone\n").problem.unwrap().contains("mistake"));
-        assert!(verdict("milli:81000\ndone\n").problem.unwrap().contains("hot"));
-        assert!(verdict("power:50005\ndone\n").problem.unwrap().contains("weak"));
-        assert!(verdict("milli:50000\n").problem.unwrap().contains("end"));
+        assert!(verdict("milli:50000\nwrong\npower:0\ndone\n").problem.unwrap().contains("said.chipMadeMistakeIn"));
+        assert!(verdict("milli:81000\ndone\n").problem.unwrap().contains("said.chipGotSoHot"));
+        assert!(verdict("power:50005\ndone\n").problem.unwrap().contains("said.powerSupplyTooWeakFor"));
+        assert!(verdict("milli:50000\n").problem.unwrap().contains("said.testDidNotGet"));
     }
 }

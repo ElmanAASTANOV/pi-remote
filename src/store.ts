@@ -1,4 +1,4 @@
-import { say } from './language'
+import { keepLanguage, LANGUAGE, type LanguageChoice, languageFor, say } from './language'
 import { pinsRenamed } from './pins'
 import type { IconName } from './ui/icons'
 import { create } from 'zustand'
@@ -411,6 +411,7 @@ const LEAVES = {
   quit: { files: 'store.quitFiles', copies: 'store.quitCopies', both: 'store.quitBoth', discard: 'store.discardQuit', stop: 'store.stopQuit' },
   restart: { files: 'store.restartFiles', copies: 'store.restartCopies', both: 'store.restartBoth', discard: 'store.discardRestart', stop: 'store.stopRestart' },
   update: { files: 'store.updateFiles', copies: 'store.updateCopies', both: 'store.updateBoth', discard: 'store.discardUpdate', stop: 'store.stopUpdate' },
+  language: { files: 'store.languageFiles', copies: 'store.languageCopies', both: 'store.languageBoth', discard: 'store.discardLanguage', stop: 'store.stopLanguage' },
 } as const
 
 /** Runs `go` at once, or asks first if that would lose text or stop an upload. */
@@ -424,6 +425,17 @@ export function whenSafe(what: keyof typeof LEAVES, go: () => void) {
     text: files ? say(copies ? words.both : words.files, { files }) : say(words.copies),
     answers: [{ label: say(files ? words.discard : words.stop), is: 'harm', run: go }, { label: say('store.goBack') }],
   })
+}
+
+/** Shows the app in this language. For that the page loads again, and the open windows come back. */
+export function chooseLanguage(to: LanguageChoice, changed: () => void) {
+  const go = () => {
+    if (keepLanguage(to)) location.reload()
+    changed()
+  }
+  if (languageFor(to) === LANGUAGE) return go()
+  if (isBusy(get()) || !get().windows.some((w) => w.app === 'terminal')) return whenSafe('language', go)
+  ask({ title: say('store.changeLanguage'), text: say('store.languageTerminal'), answers: [{ label: say('store.cancel') }, { label: say('store.change'), run: go }] })
 }
 
 export const fileName = (path: string) => path.slice(path.lastIndexOf('/') + 1)
