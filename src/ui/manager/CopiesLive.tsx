@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { LOCALE, say } from '../../language'
+import { dates, say } from '../../language'
 import { useFlue } from '../../flue'
 import { useMonitor } from '../../monitor'
 import { loadsOf, paceText, portIn, type FlueVisit } from '../../probe/flue'
@@ -191,7 +191,7 @@ export function Requests({ rows, ats, names, tone, onRead }: { rows: FlueVisit[]
       {!knows ? <p>{say('copiesLive.flueDoesNotTell')}</p> : rows.length === 0 ? <p>{say('copiesLive.noRequestsYetOpen')}</p> : (
         <div className="cl-scroll" ref={box} tabIndex={0} onScroll={scrolled} onWheel={(e) => { if (e.deltaY < 0) up() }} onTouchStart={(e) => { finger.current = e.touches[0]!.clientY }} onTouchMove={(e) => { if (e.touches[0]!.clientY > finger.current + 4) up() }}><ol ref={list}>{rows.map((v) => (
           <li key={`${v.time}-${v.n}`} className={tone(v.to)}>
-            <time>{new Date(v.time).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })}</time>
+            <time>{dates({ hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(new Date(v.time))}</time>
             {ats.length > 1 && <span className="cl-host">{names[ats.indexOf(v.at)]}</span>}
             <b>{v.method && <small>{v.method}</small>}<span title={v.path}>{v.path || say('copiesLive.aConnection')}</span></b>
             {v.status > 0 && <em className={v.status >= 400 ? 'bad' : ''} title={ANSWERS[v.status]}>{v.status}</em>}

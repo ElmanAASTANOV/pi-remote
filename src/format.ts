@@ -1,4 +1,4 @@
-import { digits, LOCALE, say } from './language'
+import { dates, digits, say } from './language'
 import type { DeviceInfo } from './probe/read'
 
 /** 1000-based like macOS for disks, 1024-based for memory. */
@@ -36,12 +36,12 @@ export function age(ms: number): string {
 export function deviceTime(at: number, clock: DeviceInfo['clock'], options: Intl.DateTimeFormatOptions): string {
   if (clock.zone) {
     try {
-      return new Intl.DateTimeFormat(LOCALE, { ...options, timeZone: clock.zone }).format(at)
+      return dates({ ...options, timeZone: clock.zone }).format(at)
     } catch {
       // a zone name this Mac does not know: use the offset below
     }
   }
-  return new Intl.DateTimeFormat(LOCALE, { ...options, timeZone: 'UTC' }).format(at + clock.offsetMinutes * 60_000)
+  return dates({ ...options, timeZone: 'UTC' }).format(at + clock.offsetMinutes * 60_000)
 }
 
 export const rate = (n: number) => `${bytes(n)}/s`

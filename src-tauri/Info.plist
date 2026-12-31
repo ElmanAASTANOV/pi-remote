@@ -8,6 +8,7 @@
   <array>
     <string>en</string>
     <string>de</string>
+    <string>az</string>
   </array>
   <key>NSLocalNetworkUsageDescription</key>
   <string>To connect to your Raspberry Pi and other devices in your network.</string>

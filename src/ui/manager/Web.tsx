@@ -1,5 +1,5 @@
 import { useEffect, useState, type PointerEvent, type ReactNode } from 'react'
-import { count as asNumber, list, LOCALE, rich, say, sentences } from '../../language'
+import { count as asNumber, dates, list, rich, say, sentences } from '../../language'
 import { bytes, percent } from '../../format'
 import { setPorts } from '../../firewall'
 import { newApp, addKey, askToDisconnect, askToDropPort, askToDropSite, askToRemoveKey, askToTrashWebsite, chooseWebsite, gapsIn, leaveFlue, openFlue, openSite, unlock, useFlue } from '../../flue'
@@ -351,7 +351,7 @@ function Keys({ keys, used }: { keys: { name: string; created: number }[]; used:
           <button className="sm-go" disabled={!name.trim() || busy}>{busy ? say('web.makingIt') : say('web.makeKey')}</button>
         </form>
       )}
-      {keys.length > 0 && <ul className="fl-keys">{keys.map((k) => <li key={k.name}><Icon name="key" size={16} /><b>{k.name}</b><small>{say('web.since', { day: new Date(k.created * 1000).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' }) })}</small><button className="fl-more" title={say('web.takeAway2')} aria-label={say('web.takeKeyAway', { name: k.name })} onClick={() => askToRemoveKey(k.name)}><Icon name="trash" size={14} /></button></li>)}</ul>}
+      {keys.length > 0 && <ul className="fl-keys">{keys.map((k) => <li key={k.name}><Icon name="key" size={16} /><b>{k.name}</b><small>{say('web.since', { day: dates({ day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(k.created * 1000)) })}</small><button className="fl-more" title={say('web.takeAway2')} aria-label={say('web.takeKeyAway', { name: k.name })} onClick={() => askToRemoveKey(k.name)}><Icon name="trash" size={14} /></button></li>)}</ul>}
     </>
   )
 }

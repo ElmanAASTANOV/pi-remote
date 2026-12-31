@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { LOCALE, say, sentences } from '../../language'
+import { dates, say, sentences } from '../../language'
 import { loadTime, macZone, setAuto, setClock, setZone, useClock } from '../../clock'
 import { deviceTime } from '../../format'
 import { asText, findZones, onTheWall, placeOf, utc, type Clock, type Day } from '../../probe/time'
@@ -80,7 +80,7 @@ function ByHand({ at, clock, ownClock }: { at: number; clock: Clock; ownClock: b
         <Calendar today={now} picked={to} onPick={setDay} />
         <div>
           <div className="time-fields">{field(say('time.hour'), h, setHour, 23)}<span>:</span>{field(say('time.minute'), m, setMinute, 59)}</div>
-          <p>{new Intl.DateTimeFormat(LOCALE, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(Date.UTC(to.year, to.month, to.day))}</p>
+          <p>{dates({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(Date.UTC(to.year, to.month, to.day))}</p>
           {problem && <p className="problem" role="alert">{problem}</p>}
           <button className="primary" disabled={!touched || problem !== null || waiting !== null}>{waiting?.what === 'clock' ? <><span className="spinner" /> {say('time.setting')}</> : say('time.setDateTime')}</button>
           {touched && !waiting && <button type="button" className="link" onClick={forget}>{say('time.backClocksOwnTime')}</button>}
@@ -132,7 +132,7 @@ const known = new Map<string, boolean>()
 function isKnown(zone: string): boolean {
   if (!known.has(zone)) {
     try {
-      new Intl.DateTimeFormat(LOCALE, { timeZone: zone })
+      dates({ timeZone: zone })
       known.set(zone, true)
     } catch {
       known.set(zone, false)

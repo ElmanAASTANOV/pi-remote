@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { whole } from '../../format'
-import { list, LOCALE, say } from '../../language'
+import { dates, list, LOCALE, say } from '../../language'
 import { toSshError } from '../../backend'
 import type { Lock, Network, WifiDetails } from '../../probe/wifi'
 import { maskOf } from '../../probe/address'
@@ -14,8 +14,8 @@ const SHORT: Record<Lock, string> = { open: say('wifiFacts.lockNone'), password:
 export const ORDERS = [{ value: 10, name: say('wifiFacts.beforeOthers') }, { value: 0, name: say('wifiFacts.normal') }, { value: -10, name: say('wifiFacts.afterOthers') }]
 export const orderName = (n: number) => ORDERS.find((o) => o.value === n)?.name ?? say('wifiFacts.number', { n })
 
-const time = (at: number) => new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short', year: new Date(at).getFullYear() === new Date().getFullYear() ? undefined : 'numeric', hour: '2-digit', minute: '2-digit' }).format(at)
-const country = (code: string) => new Intl.DisplayNames(LOCALE, { type: 'region' }).of(code) ?? code
+const time = (at: number) => dates({ day: 'numeric', month: 'short', year: new Date(at).getFullYear() === new Date().getFullYear() ? undefined : 'numeric', hour: '2-digit', minute: '2-digit' }).format(at)
+const country = (code: string) => new Intl.DisplayNames([LOCALE, 'en'], { type: 'region' }).of(code) ?? code
 
 /** All that the device knows about a saved network. `network` is what its radio says, if it is on that network. */
 export function WifiFacts({ id, details: d, network }: { id: string; details: WifiDetails; network: Network | null }) {

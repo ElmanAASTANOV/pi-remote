@@ -1,4 +1,4 @@
-import { digits, LOCALE, say } from '../language'
+import { dates, digits, say } from '../language'
 import { percent, bytes } from '../format'
 import { gpuOf, type Gpu, type GpuModel } from '../probe/graphics'
 import type { Observed } from '../probe/monitor'
@@ -13,7 +13,7 @@ const speed = (n: number | undefined) => (n === undefined ? null : n > 0 ? mhz(n
 /** The firmware writes its day as "Nov 18 2025". */
 function dayOf(text: string): string {
   const at = Date.parse(text)
-  return isNaN(at) ? text : new Intl.DateTimeFormat(LOCALE, { dateStyle: 'medium' }).format(at)
+  return isNaN(at) ? text : dates({ dateStyle: 'medium' }).format(at)
 }
 
 export function GpuPage({ now }: { now: Observed }) {
