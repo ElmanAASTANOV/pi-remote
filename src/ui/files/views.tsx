@@ -53,7 +53,7 @@ export function ListHead({ sort, setSort }: { sort: Sort; setSort: (sort: Sort) 
   return (
     <div className="fs-head">
       {COLUMNS.map(({ key, name }) => (
-        <button key={key} aria-label={`Sort by ${name}`} className={sort.key === key ? 'on' : undefined} onClick={() => setSort({ key, down: sort.key === key ? !sort.down : key === 'modified' || key === 'size' })}>
+        <button key={key} type="button" aria-label={`Sort by ${name}`} className={sort.key === key ? 'on' : undefined} onClick={() => setSort({ key, down: sort.key === key ? !sort.down : key === 'modified' || key === 'size' })}>
           {name}{sort.key === key && <i className={sort.down ? 'down' : undefined}><Icon name="chevron" size={11} /></i>}
         </button>
       ))}

@@ -10,7 +10,7 @@ import { usePins, usualPins } from '../../pins'
 import { Icon, type IconName } from '../icons'
 import { Favourites } from './Favourites'
 
-export function Sidebar({ here, home, as, go }: { here: string; home: string | null; as: string | null; go: (path: string) => void }) {
+export function Sidebar({ here, home, as, go, trash = true }: { here: string; home: string | null; as: string | null; go: (path: string) => void; trash?: boolean }) {
   const info = useApp((s) => s.info!)
   const device = useApp((s) => s.device?.id ?? '')
   const busy = useDisks((s) => s.busy)
@@ -22,7 +22,7 @@ export function Sidebar({ here, home, as, go }: { here: string; home: string | n
   const lit = here === TRASH ? TRASH : mountOf(here, places)
 
   const place = (name: string, icon: IconName, path: string | null, extra?: ReactNode, menu: MenuItem[] = []) => (
-    <button key={path ?? name} aria-current={lit === path ? 'page' : undefined} title={path ?? undefined} disabled={path === null}
+    <button key={path ?? name} type="button" aria-current={lit === path ? 'page' : undefined} title={path ?? undefined} disabled={path === null}
       data-drop={path ?? undefined} data-as={as ?? undefined} data-opens="" onClick={() => path && go(path)}
       onContextMenu={(e) => path && showMenu(e, [{ label: 'Open', run: () => go(path) }, ...menu])}>
       <Icon name={icon} /><span>{name}</span>{extra}
@@ -39,18 +39,18 @@ export function Sidebar({ here, home, as, go }: { here: string; home: string | n
       {disks.map(({ volume: v, name, icon, eject }) => (
         <div key={v.mount} className="fs-disk">
           {place(name, icon, v.mount, room(v), eject ? [{ label: 'Eject', run: () => void ejectByName(eject) }] : [])}
-          {eject && (busy?.name === eject ? <span className="spinner" /> : <button className="fs-eject" aria-label={`Eject ${name}`} title={`Eject ${name}`} onClick={() => void ejectByName(eject)}><Icon name="eject" size={14} /></button>)}
+          {eject && (busy?.name === eject ? <span className="spinner" /> : <button type="button" className="fs-eject" aria-label={`Eject ${name}`} title={`Eject ${name}`} onClick={() => void ejectByName(eject)}><Icon name="eject" size={14} /></button>)}
         </div>
       ))}
       {closedParts(info).map((p) => (
-        <button key={p.name} className="fs-closed" title="The device sees this disk but has not opened it. Click to open it." disabled={!!busy} onClick={() => void openPart(p.name).then((path) => path && go(path))}>
+        <button key={p.name} type="button" className="fs-closed" title="The device sees this disk but has not opened it. Click to open it." disabled={!!busy} onClick={() => void openPart(p.name).then((path) => path && go(path))}>
           <Icon name="usb" /><span>{p.label || p.name}</span>{busy?.name === p.name ? <span className="spinner" /> : <small>Open</small>}
         </button>
       ))}
-      <button className="fs-trash" aria-current={lit === TRASH ? 'page' : undefined} data-trash="" onClick={() => go(TRASH)}
+      {trash && <button type="button" className="fs-trash" aria-current={lit === TRASH ? 'page' : undefined} data-trash="" onClick={() => go(TRASH)}
         onContextMenu={(e) => showMenu(e, [{ label: 'Open', run: () => go(TRASH) }, null, { label: 'Empty Trash…', disabled: !inTrash, run: () => askToEmpty(null, inTrash, as) }])}>
         <Icon name="trash" /><span>Trash</span>{inTrash > 0 && <small>{inTrash}</small>}
-      </button>
+      </button>}
     </nav>
   )
 }

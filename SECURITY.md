@@ -55,7 +55,7 @@ Take care when you act as root in a folder that belongs to somebody you don't tr
 
 - The list of apps is signed, and names each file by its checksum. The key to check it is a part of Pi Remote. A list that is not signed with it, or that is older than the last one, does not count, and a file that differs from its checksum never gets onto the device. Root checks it there once more before it takes it.
 - Only root can add or change an app on the device. If somebody changes the files of a window there, it no longer opens.
-- A window runs in a closed box on your computer or phone. It has no network at all, no access to your computer, and no way into Pi Remote. A test tries to break out of it for each change, on Mac, Linux and Windows.
+- A window runs in a closed box on your computer or phone. It has no network at all, no access to your computer, and no way into Pi Remote. It may put text on the clipboard when you click, but not read it. A test tries to break out of it for each change, on Mac, Linux and Windows.
 - A window can only ask Pi Remote for something. It gets the files that its page in the Store names, those you choose for it, and nothing else.
 - **Some apps bring a program for the device, which is not in such a box.** Its page in the Store says so before you get it.
   - A tool, such as Database Viewer, runs only while it answers its window. It runs as you, so it could do what you can do there. Its window can ask it only about files that you chose, dropped or opened with it.

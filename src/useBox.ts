@@ -47,7 +47,7 @@ export function useBox({ id, as, sum, phone, opened, seen, active, leaves, vars,
       ])
       if (over) return
       const frame = document.createElement('iframe')
-      frame.title = app.name
+      frame.ariaLabel = app.name // a title would show as a label over the window
       box.current = new Box(frame, { app, device: device.id, as, user: as ?? info.user, home: at, phone, vars, room: room(frame), opened: opened ?? null })
       frame.onload = () => frame.classList.add('ready')
       frame.src = address

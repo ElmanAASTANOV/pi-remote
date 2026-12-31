@@ -5,8 +5,8 @@ import { backend, toSshError, type Entry, type SshError } from '../backend'
 import { press, useCarried } from '../carry'
 import { chooseHere } from '../choose'
 import { dropCut, keepForPaste, paste, pasteLabel, useClip } from '../clipboard'
-import { crumbs, howFrom, joinPath, mountOf, NOTHING, opensAs, parentOf, pick, TRASH, type Picked } from '../files'
-import { flipHidden, showHidden, useFilesView, useOwnView, type View } from '../filesView'
+import { howFrom, joinPath, mountOf, NOTHING, opensAs, parentOf, pick, TRASH, type Picked } from '../files'
+import { flipHidden, showHidden, useFilesView, useOwnView } from '../filesView'
 import { readFolder, useFolder } from '../folders'
 import { bytes } from '../format'
 import { keyName } from '../keys'
@@ -14,58 +14,24 @@ import { lasso } from '../lasso'
 import { canPeek } from '../preview'
 import { openAsText, openerOf } from '../programs'
 import { changeWindow, fileName, showMenu, tell, useApp, type MenuItem, type Win } from '../store'
+import { beside, More, PathBar, SearchBox, ViewSwitch } from './files/bar'
 import { Details } from './files/Details'
 import { mounted } from '../disks'
 import { addPins } from '../pins'
 import { QuickLook } from './files/Preview'
 import { Sidebar } from './files/Sidebar'
 import { Columns, COLUMNS, Gallery, Icons, List, ListHead, type Shelf } from './files/views'
-import { Icon, ItemIcon, type IconName } from './icons'
+import { Icon, ItemIcon } from './icons'
 import { NameBox } from './NameBox'
 import { Trash } from './Trash'
 import { COMPUTER, isCommand, keysHere } from '../system'
 
-const VIEWS: { id: View; name: string; icon: IconName }[] = [
-  { id: 'icons', name: 'Icons', icon: 'icons' },
-  { id: 'list', name: 'List', icon: 'list' },
-  { id: 'columns', name: 'Columns', icon: 'columns' },
-  { id: 'gallery', name: 'Gallery', icon: 'gallery' },
-]
 const GROUPS: { id: GroupKey; name: string }[] = [{ id: 'none', name: 'No groups' }, { id: 'kind', name: 'Kind' }, { id: 'modified', name: 'Date changed' }, { id: 'size', name: 'Size' }]
 /** How many items are drawn at first. More come as you scroll, so that a folder with thousands opens at once. */
 const FIRST = 300
 
 /** A name being typed: for a new item, or for an existing one. */
 type Naming = { type: 'file' | 'folder' } | { type: 'rename'; from: string }
-
-/** The item next to `at` in the direction of an arrow key, by where the items stand on the screen. */
-function beside(box: HTMLElement, at: string, key: string): string | null {
-  const all = [...box.querySelectorAll<HTMLElement>('[data-name]')].map((el) => ({ name: el.dataset.name!, box: el.getBoundingClientRect() }))
-  const from = all.find((i) => i.name === at)?.box
-  if (!from) return null
-  const down = key === 'ArrowDown'
-  let best: { name: string; far: number } | null = null
-  for (const { name, box: r } of all) {
-    const y = down ? r.top - from.top : from.top - r.top
-    if (y < 4) continue
-    const far = y * 10_000 + Math.abs(r.left - from.left)
-    if (!best || far < best.far) best = { name, far }
-  }
-  return best?.name ?? null
-}
-
-/** Draws more of a long list once its end comes near. */
-function More({ show }: { show: () => void }) {
-  const mark = useRef<HTMLDivElement>(null)
-  const run = useRef(show)
-  run.current = show
-  useEffect(() => {
-    const watch = new IntersectionObserver((all) => all.some((e) => e.isIntersecting) && run.current(), { rootMargin: '600px' })
-    watch.observe(mark.current!)
-    return () => watch.disconnect()
-  })
-  return <div ref={mark} className="fs-more"><span className="spinner" /></div>
-}
 
 export function Files({ win, active }: { win: Win; active: boolean }) {
   const info = useApp((s) => s.info!)
@@ -417,7 +383,6 @@ export function Files({ win, active }: { win: Win; active: boolean }) {
   const disks = mounted(info)
   const volume = info.volumes.find((v) => v.mount === mountOf(here, info.volumes.map((x) => x.mount)))
   const root = [home, ...disks.map((d) => d.volume.mount)].find((p) => p && (here === p || here.startsWith(`${p}/`))) ?? '/'
-  const nameFor = (path: string) => (path === '/' ? info.host : (disks.find((d) => d.volume.mount === path)?.name ?? fileName(path)))
   const inGallery = view === 'gallery' ? (chosen.at(-1) ?? shown[0] ?? null) : null
 
   return (
@@ -432,20 +397,13 @@ export function Files({ win, active }: { win: Win; active: boolean }) {
             <>
               <button aria-label="Folder above" title={`Folder above (${keysHere('⌘↑')})`} disabled={here === '/'} onClick={() => go(parentOf(here), fileName(here))}><Icon name="up" /></button>
               <span className="fs-busy">{loading && <span className="spinner" />}</span>
-              <div className="fs-views" role="radiogroup" aria-label="View" style={{ '--at': VIEWS.findIndex((v) => v.id === view) } as React.CSSProperties}>
-                {VIEWS.map((v, i) => <button key={v.id} role="radio" aria-checked={view === v.id} aria-label={v.name} title={`${v.name} (${keysHere(`⌘${i + 1}`)})`} onClick={() => setView({ view: v.id })}><Icon name={v.icon} /></button>)}
-              </div>
+              <ViewSwitch view={view} setView={(next) => setView({ view: next })} />
               <button className="fs-drop" aria-label="Group and sort" title="Group and sort" onClick={orderMenu}><Icon name="group" /><Icon name="chevron" size={9} /></button>
               <button aria-label="New folder" title={`New folder (${keysHere('⇧⌘N')})`} disabled={!canWrite} onClick={() => startNew('folder')}><Icon name="newFolder" /></button>
               <button aria-label="Move to Trash" title={`Move to Trash (${keysHere('⌘⌫')})`} disabled={!canWrite || !chosen.length} onClick={() => toTrash(chosen)}><Icon name="trash" /></button>
               <button aria-label="Details" title={`Details (${keysHere('⌘I')})`} aria-pressed={details} onClick={() => useFilesView.setState({ details: !details })}><Icon name="panel" /></button>
               <button aria-label="More" title="More" onClick={moreMenu}><Icon name="dots" /></button>
-              <label className={needle ? 'fs-search on' : 'fs-search'}>
-                <Icon name="search" size={15} />
-                <input ref={search} placeholder="Search" aria-label="Search in this folder" value={needle} spellCheck={false} autoCorrect="off" autoCapitalize="off" onChange={(e) => { setNeedle(e.target.value); setPicked(NOTHING) }}
-                  onKeyDown={(e) => { if (e.key === 'Escape') setNeedle(''); if (e.key === 'Escape' || e.key === 'Enter' || e.key === 'ArrowDown') { e.preventDefault(); list.current?.focus() } }} />
-                {needle && <button aria-label="Clear the search" onClick={() => setNeedle('')}><Icon name="close" size={11} /></button>}
-              </label>
+              <SearchBox box={search} needle={needle} setNeedle={(next) => { setNeedle(next); setPicked(NOTHING) }} leave={() => list.current?.focus()} />
             </>
           )}
         </div>
@@ -499,17 +457,7 @@ export function Files({ win, active }: { win: Win; active: boolean }) {
               {shown.length > most && view !== 'columns' && <More show={() => setMost((n) => n + 500)} />}
               {folder?.more && <p className="empty">Only the first {folder.entries.length} items are shown.</p>}
             </div>
-            <nav className="fs-path" aria-label="Path">
-              {crumbs(here).filter((c) => c.path === '/' || c.path !== '/mnt').map((c, i) => (
-                <span key={c.path}>
-                  {i > 0 && <Icon name="chevron" size={9} />}
-                  <button title={c.path} data-drop={c.path} data-as={as ?? undefined} data-opens="" onClick={() => c.path !== here && go(c.path)}>
-                    {c.path === '/' ? <Icon name="board" size={14} /> : disks.some((d) => d.volume.mount === c.path) ? <Icon name="usb" size={14} /> : <ItemIcon name={c.path === home ? '~' : c.name} drawing="folder" />}
-                    {nameFor(c.path)}
-                  </button>
-                </span>
-              ))}
-            </nav>
+            <PathBar here={here} home={home} as={as} go={go} />
             <footer className="status fs-status">
               <span>{!folder ? '' : `${chosen.length > 1 ? `${chosen.length} of ` : ''}${shown.length} ${shown.length === 1 ? 'item' : 'items'}${volume ? `, ${bytes(volume.free)} free` : ''}`}{cut && ` · ${cut.length} cut, paste to move`}</span>
               {folder && !canWrite && helper && <span>{actingUser} can only read here <button onClick={() => actAs(helper)}>Act as {helper}</button></span>}
