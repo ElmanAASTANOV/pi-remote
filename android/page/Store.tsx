@@ -2,7 +2,7 @@
 import { useRef, useState } from 'react'
 import { useThere, type StoreApp } from '../../src/apps'
 import { bytes } from '../../src/format'
-import { askToRemove, boxOf, colorOf, heedOf, lookAtStore, percent, rightsOf, sizeOf, starOf, stopApp, updateAll, usePicture, useShop, useStoreList, useSteps, useUpdateOf, useUpdates, tiesOf, versionThere, wantApp, whyNot } from '../../src/shop'
+import { askToRemove, boxOf, checkForUpdates, colorOf, heedOf, lookAtStore, percent, rightsOf, sizeOf, starOf, stopApp, updateAll, usePicture, useShop, useStoreList, useSteps, useUpdateOf, useUpdates, tiesOf, versionThere, wantApp, whyNot } from '../../src/shop'
 import { Icon, StoreIcon } from '../../src/ui/icons'
 import { buzz } from './buzz'
 import { open, openApp } from './nav'
@@ -22,12 +22,12 @@ export function StoreHome() {
   return (
     <>
       <Bar title="Store" note="Apps for your device" />
-      <Scroll className="stack" onRefresh={() => lookAtStore(true)}>
+      <Scroll className="stack" onRefresh={checkForUpdates}>
         {problem && list && <p className="problem" role="alert">{problem} You see the list from the last time.</p>}
         {updates.length > 0 && <div className="strip"><p><b>{updates.length === 1 ? '1 app has' : `${updates.length} apps have`} a newer version</b></p><button className="soft" onClick={() => { buzz(); void updateAll(updates) }}>{updates.length === 1 ? 'Update' : 'Update all'}</button></div>}
         {!list ? (looking || !problem ? <Spinner text="Looking at the Store…" /> : <Empty icon="network" title="The Store does not answer" text={problem}><button className="strong" onClick={() => void lookAtStore(true)}>Try again</button></Empty>) : <>
           {first && <Star app={first} />}
-          <h2 className="shop-title">All apps</h2>
+          <div className="shop-head"><h2 className="shop-title">All apps</h2><button className="soft" disabled={looking} onClick={() => { buzz(); void checkForUpdates() }}>{looking ? 'Checking…' : 'Check for updates'}</button></div>
           {list.map((a, i) => <Row key={a.id} app={a} at={i} />)}
         </>}
         <p className="footnote">Apps come from GitHub, signed. This phone gets them and brings them over, so the device needs no internet.</p>
