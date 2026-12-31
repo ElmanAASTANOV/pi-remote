@@ -2478,7 +2478,7 @@ export const az: Texts = {
   'logs.logOf': '{unit} jurnalı',
   'logs.tapGoThere': 'Ora keçmək üçün toxunun',
   'logs.showEveryService': 'Bütün xidmətləri göstər',
-  'logs.allLines': 'Bütün sətirlər',
+  'logs.allLines': 'Hamısı',
   'logs.tryAnotherTime': 'Başqa vaxt seçin.',
   'logs.newLinesShowUp': 'Yeni sətirlər burada görünür.',
   'logs.today2': 'Bu gün, {day}',
