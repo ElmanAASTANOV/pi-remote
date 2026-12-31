@@ -25,7 +25,11 @@ export type Page =
   | { is: 'trash' }
   | { is: 'network' } | { is: 'bluetooth' } | { is: 'vpn' } | { is: 'firewall' } | { is: 'ssh' } | { is: 'users' } | { is: 'time' } | { is: 'zones' } | { is: 'hardware' } | { is: 'https' } | { is: 'storage' }
   | { is: 'person'; name: string }
-  | { is: 'disk'; name: string }
+  | { is: 'disk'; name: string } | { is: 'set-up-disk' }
+  /** The folders that others at home can open. With `folder`, that one is about to be shared. */
+  | { is: 'shares'; folder?: string }
+  /** The form for one of them. Without a name, a new one. */
+  | { is: 'share'; name: string | null; folder: string }
   /** Without a time, all backups. With one, a folder in it. */
   | { is: 'backup'; at?: number; path?: string }
   /** The addresses Flue leads visitors by, the form for one of them, and keys for programs. */
@@ -44,6 +48,7 @@ const FIRST: Partial<Record<Page['is'], AppId>> = { monitor: 'monitor', trash: '
 /** Where all others belong when you come to them from outside of any app. */
 const OWNER: Partial<Record<Page['is'], AppId>> = {
   service: 'services', 'new-service': 'services', 'service-settings': 'services', 'new-version': 'services', requests: 'services', 'store-app': 'store', part: 'monitor', process: 'monitor', units: 'services', unit: 'services', logs: 'services',
+  disk: 'disks', 'set-up-disk': 'disks', shares: 'disks', share: 'disks',
   folder: 'files', file: 'files', details: 'files', editor: 'files', site: 'web', keys: 'web', https: 'web', job: 'schedule', cron: 'schedule',
 }
 const firstOf = (p: Page) => (p.is === 'backup' && p.at !== undefined ? undefined : p.is === 'logs' && !p.unit ? 'logs' : FIRST[p.is])
@@ -280,7 +285,7 @@ openWindows((app, path, as) => {
   if (app === 'settings') open(SETTINGS[useApp.getState().settingsPage] ?? { is: 'look' }, 'settings')
   if (app === 'editor' && path) open({ is: 'editor', path, as })
   if (app === 'monitor') openMonitor(useMonitor.getState().page)
-  if (app === 'terminal' || app === 'store' || !isBuiltIn(app)) {
+  if (app === 'terminal' || app === 'store' || app === 'disks' || !isBuiltIn(app)) {
     if (path && !isBuiltIn(app)) handTo(app, path)
     openApp(app)
   }

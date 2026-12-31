@@ -40,7 +40,8 @@ import { SettingsHome } from './Settings'
 import { Notes, Sheets } from './Sheets'
 import { SitePage } from './Site'
 import { PersonPage, SshPage, UsersPage } from './Ssh'
-import { DiskPage, StoragePage } from './Storage'
+import { DiskPage, DisksHome, SetUpPage, SharePage, SharesPage } from './Disks'
+import { StoragePage } from './Storage'
 import { PickLayer } from './Pick'
 import { StoreAppPage, StoreHome } from './Store'
 import { TerminalPage } from './Terminal'
@@ -80,6 +81,9 @@ function show(page: Page): ReactNode {
     case 'keys': return <KeysPage />
     case 'storage': return <StoragePage />
     case 'disk': return <DiskPage name={page.name} />
+    case 'set-up-disk': return <SetUpPage />
+    case 'shares': return <SharesPage folder={page.folder} />
+    case 'share': return <SharePage name={page.name} folder={page.folder} />
     case 'backup': return page.at === undefined ? <BackupPage /> : <BackupFolder at={page.at} path={page.path ?? '/'} />
     case 'names': return <NamesPage />
     case 'units': return <UnitsPage />
@@ -99,7 +103,7 @@ function show(page: Page): ReactNode {
   }
 }
 const FIRST: Record<string, () => ReactNode> = {
-  files: FilesHome, monitor: MonitorHome, services: ServicesHome, settings: SettingsHome, web: WebPage, schedule: JobsPage, backup: BackupPage, trash: TrashPage, store: StoreHome, names: NamesPage, logs: LogsHome,
+  files: FilesHome, monitor: MonitorHome, services: ServicesHome, settings: SettingsHome, web: WebPage, schedule: JobsPage, backup: BackupPage, trash: TrashPage, store: StoreHome, disks: DisksHome, names: NamesPage, logs: LogsHome,
 }
 const keyOf = (p: Page) => (p.is === 'file' ? `${p.folder}/${p.entry.name}` : Object.values(p).join(':'))
 const keyAt = (app: AppId, at: number, page?: Page) => (page ? `${app}/${at}${page.is}${keyOf(page)}` : `${app}/`)

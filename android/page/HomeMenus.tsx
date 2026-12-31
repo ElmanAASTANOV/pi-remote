@@ -31,6 +31,7 @@ function quickOf(app: AppId): Entry[] {
     case 'terminal': return [{ icon: 'plus', label: say('homeMenus.newShell'), run: () => { addShell(); openApp('terminal') } }, ...(useApp.getState().info?.user === 'root' ? [] : [{ icon: 'key' as const, label: say('homeMenus.newShellAsRoot'), run: () => { addShell('root'); openApp('terminal') } }])]
     case 'settings': return [{ icon: 'wifi', label: say('names.wiFi'), run: () => open({ is: 'network' }) }, { icon: 'bluetooth', label: say('bluetooth.bluetooth'), run: () => open({ is: 'bluetooth' }) }, { icon: 'picture', label: say('looks.wallpaper'), run: () => open({ is: 'wallpaper' }) }]
     case 'store': return []
+    case 'disks': return [{ icon: 'plus', label: say('setUp.setUpNewDisk'), run: () => open({ is: 'set-up-disk' }) }, { icon: 'network', label: say('shares.sharedFolders'), run: () => open({ is: 'shares' }) }]
     case 'web': return [{ icon: 'lock', label: say('find.secureAddresses'), run: () => open({ is: 'https' }) }]
     case 'names': return [{ icon: 'network', label: say('homeMenus.webAddresses'), run: () => open({ is: 'web' }) }]
     case 'logs': return []
