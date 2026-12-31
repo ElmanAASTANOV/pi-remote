@@ -598,7 +598,7 @@ export const de: Texts = {
   'careful.loseChanges': 'Du verlierst die Änderungen in {files}',
   'careful.whatBeingCopiedStops': 'Was gerade kopiert wird, stoppt, und davon bleibt nichts erhalten',
   'careful.leaveItOn': 'Anlassen',
-  'careful.onlyHandStartsAgain': 'Nur von Hand startet es wieder',
+  'careful.onlyHandStartsAgain': 'Nur jemand vor Ort kann es wieder starten',
   'careful.somebodyHasUnplugPlug': 'Jemand muss den Stecker ziehen und wieder einstecken',
   'careful.turnOffWiFi': 'WLAN ausschalten?',
   'careful.keepWiFi': 'WLAN anlassen',

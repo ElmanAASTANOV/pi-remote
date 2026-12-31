@@ -598,7 +598,7 @@ export const az: Texts = {
   'careful.loseChanges': '{files} içindəki dəyişikliklər itir',
   'careful.whatBeingCopiedStops': 'Kopyalanan dayanır və ondan heç nə saxlanılmır',
   'careful.leaveItOn': 'Açıq qalsın',
-  'careful.onlyHandStartsAgain': 'Onu yalnız əl ilə yenidən başlatmaq olar',
+  'careful.onlyHandStartsAgain': 'Onu yalnız yanında olan biri yenidən başlada bilər',
   'careful.somebodyHasUnplugPlug': 'Kimsə onu elektrikdən ayırıb yenidən qoşmalıdır',
   'careful.turnOffWiFi': 'Wi-Fi söndürülsün?',
   'careful.keepWiFi': 'Wi-Fi açıq qalsın',
