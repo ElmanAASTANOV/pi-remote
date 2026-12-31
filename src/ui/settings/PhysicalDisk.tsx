@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { say } from '../../language'
 import { bytes, percent } from '../../format'
 import type { Disk, DiskKind, Part, Volume } from '../../probe/read'
 import { openApp } from '../../store'
@@ -6,7 +7,7 @@ import { partOf } from '../Medium'
 import { Icon } from '../icons'
 
 /** What people call the place a disk is mounted at. */
-export const placeName = (mount: string) => (mount === '/' ? 'System' : mount === '[SWAP]' ? 'Swap' : /^\/boot/.test(mount) ? 'Start files' : (mount.split('/').at(-1) ?? mount))
+export const placeName = (mount: string) => (mount === '/' ? say('physicalDisk.system') : mount === '[SWAP]' ? say('physicalDisk.swap') : /^\/boot/.test(mount) ? say('physicalDisk.startFiles') : (mount.split('/').at(-1) ?? mount))
 
 const [CENTER, INNER, OUTER] = [120, 66, 108]
 /** Degrees between two parts, and the least a part gets, so that a small one can still be seen and hit. */
@@ -67,21 +68,21 @@ export function PhysicalDisk({ disk, volumes, onManage }: { disk: Disk; volumes:
         )}
       </svg>
       <div className="physical-text">
-        <header><h3>{disk.label}</h3><button className="pill" onClick={onManage}>Manage…</button></header>
-        <p className="chips">{disk.model && <span>{disk.model}</span>}{disk.made && <span>made {disk.made}</span>}{disk.readOnly && <span>read only</span>}<span>/dev/{disk.name}</span></p>
+        <header><h3>{disk.label}</h3><button className="pill" onClick={onManage}>{say('physicalDisk.manage')}</button></header>
+        <p className="chips">{disk.model && <span>{disk.model}</span>}{disk.made && <span>{say('physicalDisk.made', { made: disk.made })}</span>}{disk.readOnly && <span>{say('physicalDisk.readOnly')}</span>}<span>{say('physicalDisk.dev', { name: disk.name })}</span></p>
         <ul className="parts-list">
           {all.map((s, i) => {
             const mounted = s.volume?.mount ?? (s.part?.mount?.startsWith('/') ? s.part.mount : null)
             const text = (
               <>
                 <i className={colour(s, i)} />
-                <span><b>{nameOf(s)}</b><small>{!s.part ? 'space that no part uses' : [s.part.name, s.part.type, mounted ?? (s.part.mount ? null : 'not mounted')].filter(Boolean).join(', ')}</small></span>
-                <span className="part-size"><b>{bytes(s.size)}</b><small>{s.volume ? `${percent(partOf(s.volume) * 100)} in use` : ''}</small></span>
+                <span><b>{nameOf(s)}</b><small>{!s.part ? say('physicalDisk.spaceNoPartUses') : [s.part.name, s.part.type, mounted ?? (s.part.mount ? null : say('physicalDisk.notMounted'))].filter(Boolean).join(', ')}</small></span>
+                <span className="part-size"><b>{bytes(s.size)}</b><small>{s.volume ? say('physicalDisk.inUse', { percent: percent(partOf(s.volume) * 100) }) : ''}</small></span>
               </>
             )
             const name = s.part?.name ?? ''
             const hover = { onPointerEnter: () => setOver(name), onPointerLeave: () => setOver(null), className: over === name ? 'over' : undefined }
-            return <li key={name} {...hover}>{mounted ? <button title={`Open ${mounted} in Files`} onClick={() => openApp('files', true, mounted)}>{text}<Icon name="chevron" size={11} /></button> : <div>{text}</div>}</li>
+            return <li key={name} {...hover}>{mounted ? <button title={say('physicalDisk.openFiles', { mounted })} onClick={() => openApp('files', true, mounted)}>{text}<Icon name="chevron" size={11} /></button> : <div>{text}</div>}</li>
           })}
         </ul>
       </div>
@@ -89,7 +90,7 @@ export function PhysicalDisk({ disk, volumes, onManage }: { disk: Disk; volumes:
   )
 }
 
-const nameOf = ({ part }: Slice) => (!part ? 'Not divided' : part.mount ? placeName(part.mount) : (part.label ?? 'Unnamed part'))
+const nameOf = ({ part }: Slice) => (!part ? say('physicalDisk.notDivided') : part.mount ? placeName(part.mount) : (part.label ?? say('physicalDisk.unnamedPart')))
 
 /** A small drawing of the kind of disk, for the middle of the ring. */
 export function DiskSign({ kind }: { kind: DiskKind }) {

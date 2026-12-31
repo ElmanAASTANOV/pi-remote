@@ -1,11 +1,11 @@
 /** The names the device gives out at home (mDNS): its own, those of apps and websites, and those for other devices. */
 import { create } from 'zustand'
+import { say } from './language'
 import { backend, toSshError, type FoundName } from './backend'
 import { guard, refused } from './guard'
 import { admin, goToPage } from './manager'
 import { bareName, LOCAL, readDomain, readNames, readNear, type DomainFacts, type HandName, type NameFacts, type Near } from './probe/names'
 import { loadDevices, onDevice, refresh, tell, useApp } from './store'
-import { COMPUTER } from './system'
 
 export type Found = FoundName | 'asking'
 /** What the open sheet is about: the device's own name, a new name, or one that is there. */
@@ -94,7 +94,7 @@ export async function setHandName(was: string | null, name: string, address: str
 export async function dropHandName({ name, address }: HandName) {
   const no = await setHandName(name, '', '')
   if (no) refused({ kind: 'other', message: no })
-  else if (no === null) tell({ text: `${name} no longer leads to ${address}.`, action: { label: 'Undo', run: () => void setHandName(null, name, address).then((e) => { if (e) refused({ kind: 'other', message: e }) }) } })
+  else if (no === null) tell({ text: say('names.noLongerLeads', { name, address }), action: { label: say('names.undo'), run: () => void setHandName(null, name, address).then((e) => { if (e) refused({ kind: 'other', message: e }) }) } })
 }
 
 export async function startAvahi() {
@@ -121,19 +121,19 @@ export async function renameDevice(name: string): Promise<boolean> {
   const byName = comesByName(own)
   const fresh = bareName(name)
   if (!(await guard({
-    title: `Call this device ${name}?`,
-    button: 'Change the name',
+    title: say('names.callDevice', { name }),
+    button: say('names.changeName'),
     points: [
-      `${own}${LOCAL} stops working. Bookmarks, shared folders and other computers need ${name} from then on.`,
-      ...(byName ? [`This ${COMPUTER} changes its own entry for the device. Open Terminals close.`] : []),
-      `If this ${COMPUTER} can’t find the device under its new name, the device takes the old one back after 30 seconds.`,
+      say('names.stopsWorkingBookmarksShared', { own, LOCAL, name }),
+      ...(byName ? [say('names.changesOwnEntryDevice')] : []),
+      say('names.ifCantFindDevice'),
     ],
   }))) return false
   set({ busy: true })
   try {
     await onDevice(admin(), (on) => backend.tool(on, 'host-name', [own, fresh]))
     if (byName) await follow(name)
-    tell({ text: `The device is called ${name} now.` })
+    tell({ text: say('names.deviceCalledNow', { name }) })
     return true
   } catch (e) {
     refused(e)

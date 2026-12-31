@@ -1,10 +1,10 @@
 import { useMemo } from 'react'
 import { build, kindOf, shortModel } from '../board/boards'
 import { takePicture } from '../board/render'
-import { COMPUTER } from '../system'
+import { HERE } from '../system'
 
 /** About twice as many dots as the place shows, so it stays sharp there. A phone shows it far smaller, and draws slower. */
-const HIGH = (COMPUTER as string) === 'phone' ? 300 : 640
+const HIGH = HERE === 'phone' ? 300 : 640
 const pictures = new Map<string, string | null>()
 
 /** Pictures from earlier starts, since drawing one takes much memory for a moment. This file's address changes with each version. */

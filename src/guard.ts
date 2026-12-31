@@ -1,5 +1,6 @@
 /** Asks before a change that can do harm. The button only works after ten seconds, and then comes the password of root. */
 import { create } from 'zustand'
+import { list, say, sentences } from './language'
 import { toSshError } from './backend'
 import { ask, askForAdmin, tell, useApp } from './store'
 
@@ -42,14 +43,14 @@ export async function guard(danger: Danger): Promise<boolean> {
  * twice, since nobody can bring it back. `along` is an app that can't stay without this one, so both go.
  */
 export function askToRemoveApp(app: string, text: string, go: (everything: boolean) => Promise<void>, lost?: string[], along?: string) {
-  const name = along ? `${app} and ${along}` : app
+  const name = along ? list([app, along]) : app
   ask({
-    title: `Remove ${name} from the device?`,
-    text: `${along ? `${along} needs ${app}, so both go. ` : ''}${text} You can get ${along ? 'them' : 'it'} again from the Store.`,
+    title: say('guard.removeFromDevice', { name }),
+    text: sentences(along && say('guard.needsSoBoth', { along, app }), text, say(along ? 'guard.getThemAgain' : 'guard.getItAgain')),
     answers: [
-      { label: along ? 'Remove both' : 'Remove', run: () => void askForAdmin().then((yes) => { if (yes) void go(false) }) },
-      ...(lost ? [{ label: `Remove and delete ${along ? 'their' : 'its'} data…`, run: () => void guard({ title: `Remove ${name} and all ${along ? 'their' : 'its'} data?`, button: 'Delete all of it', type: 'delete', points: lost }).then((yes) => { if (yes) void go(true) }) }] : []),
-      { label: 'Cancel' },
+      { label: along ? say('guard.removeBoth') : say('guard.remove'), is: 'harm', run: () => void askForAdmin().then((yes) => { if (yes) void go(false) }) },
+      ...(lost ? [{ label: say(along ? 'guard.removeDeleteTheir' : 'guard.removeDeleteIts'), is: 'harm' as const, run: () => void guard({ title: say(along ? 'guard.removeAllTheir' : 'guard.removeAllIts', { name }), button: say('guard.deleteAll'), type: 'delete', points: lost }).then((yes) => { if (yes) void go(true) }) }] : []),
+      { label: say('guard.cancel') },
     ],
   })
 }
@@ -57,5 +58,5 @@ export function askToRemoveApp(app: string, text: string, go: (everything: boole
 /** Says why something did not work. Stays quiet if the user stopped it. */
 export function refused(e: unknown, before = '') {
   const error = toSshError(e)
-  if (error.kind !== 'stopped') tell({ bad: true, text: before + error.message })
+  if (error.kind !== 'stopped') tell({ bad: true, text: sentences(before, error.message) })
 }

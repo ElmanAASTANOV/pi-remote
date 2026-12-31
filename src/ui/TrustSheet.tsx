@@ -1,3 +1,4 @@
+import { rich, say } from '../language'
 import { leaveDevice, trustDevice, useApp } from '../store'
 
 export function TrustSheet() {
@@ -6,13 +7,13 @@ export function TrustSheet() {
   return (
     <div className="veil">
       <div className="sheet" role="alertdialog" aria-labelledby="trust-title">
-        <h2 id="trust-title">First time connecting to {device.name}</h2>
-        <p>Check that this key belongs to your device. If you're on your own network and just set it up, it's most likely right.</p>
+        <h2 id="trust-title">{say('trust.firstTimeConnecting', { name: device.name })}</h2>
+        <p>{say('trust.checkKeyBelongsDevice')}</p>
         <ul className="keys">{hostKey.fingerprints.map((f) => <li key={f}>{f}</li>)}</ul>
-        <p className="hint">To compare, run this on the device: <code>ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code></p>
+        <p className="hint">{rich('trust.compareRunDeviceSsh')}</p>
         <div className="buttons">
-          <button onClick={leaveDevice} autoFocus>Cancel</button>
-          <button className="primary" onClick={() => void trustDevice()}>Trust and connect</button>
+          <button onClick={leaveDevice} autoFocus>{say('trust.cancel')}</button>
+          <button className="primary" onClick={() => void trustDevice()}>{say('trust.trustConnect')}</button>
         </div>
       </div>
     </div>

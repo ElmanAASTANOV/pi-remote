@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from 'react'
+import { say } from '../language'
 import { backend } from '../backend'
 import { Icon } from './icons'
 
@@ -18,10 +19,10 @@ export class Safe extends Component<Props, { fault: string | null }> {
     return (
       <div className={name ? 'fault' : 'fault whole'} role="alert">
         <Icon name="warning" size={34} />
-        <h3>{name ? `${name} ran into a problem` : 'Pi Remote ran into a problem'}</h3>
-        <p>Your device is fine. This is a fault in the app.</p>
+        <h3>{name ? say('safe.ranIntoProblem', { name }) : say('safe.piRemoteRanInto')}</h3>
+        <p>{say('safe.deviceFineFaultApp')}</p>
         <code>{fault}</code>
-        <button className="pill" onClick={() => (name ? this.setState({ fault: null }) : location.reload())}>{name ? 'Open it again' : 'Load again'}</button>
+        <button className="pill" onClick={() => (name ? this.setState({ fault: null }) : location.reload())}>{name ? say('safe.openAgain') : say('safe.loadAgain')}</button>
       </div>
     )
   }

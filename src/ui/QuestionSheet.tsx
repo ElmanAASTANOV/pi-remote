@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { useApp, type Question } from '../store'
-
-type Answer = Question['answers'][number]
+import { say } from '../language'
+import { isHarmless, useApp, type Answer } from '../store'
 
 export function QuestionSheet() {
   const question = useApp((s) => s.question)
@@ -20,7 +19,7 @@ export function QuestionSheet() {
   }
   const last = question.answers.length - 1
   // Escape takes the answer that does nothing.
-  const harmless = question.answers.find((a) => ['Cancel', 'Go back', 'Keep', 'Not now'].includes(a.label))
+  const harmless = question.answers.find(isHarmless)
   return (
     <div className="veil">
       <div className="sheet small" role="alertdialog" aria-labelledby="question-title" onKeyDown={(e) => e.key === 'Escape' && harmless && answer(harmless)}>
@@ -49,7 +48,7 @@ function LateButton({ label, wait, onClick }: { label: string; wait: number; onC
     return () => clearInterval(timer)
   }, [wait])
   return (
-    <button className={left ? 'late' : 'late ready'} disabled={left > 0} aria-label={left ? `${label}, in ${left} seconds` : label} onClick={onClick}>
+    <button className={left ? 'late' : 'late ready'} disabled={left > 0} aria-label={left ? say('question.inSeconds', { label, left }) : label} onClick={onClick}>
       <i style={{ animationDuration: `${wait}s` }} /><span>{label}</span>{left > 0 && <b>{left}</b>}
     </button>
   )

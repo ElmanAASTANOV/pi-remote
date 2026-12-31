@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { LOCALE, say } from '../../language'
 import { useFlue } from '../../flue'
 import { useMonitor } from '../../monitor'
 import { loadsOf, paceText, portIn, type FlueVisit } from '../../probe/flue'
@@ -67,8 +68,8 @@ export function CopiesLive(p: Live) {
     <section className="cl-open" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); p.close() } }}>
       <header onClick={(e) => (e.target as Element).closest('button') || p.close()}>
         {p.children}
-        <button className="pill cl-turn" title={list ? 'Show the arrows' : 'Show each request'} onClick={() => { onRead(false); setList(!list) }}><Icon name={list ? 'fork' : 'list'} size={15} /><span>{list ? 'Show the arrows' : 'Show each request'}</span></button>
-        <button className="cl-close" title="Close" aria-label="Close" onClick={p.close}><Icon name="chevron" size={18} /></button>
+        <button className="pill cl-turn" title={list ? say('copiesLive.showArrows') : say('copiesLive.showEachRequest')} onClick={() => { onRead(false); setList(!list) }}><Icon name={list ? 'fork' : 'list'} size={15} /><span>{list ? say('copiesLive.showArrows') : say('copiesLive.showEachRequest')}</span></button>
+        <button className="cl-close" title={say('copiesLive.close')} aria-label={say('copiesLive.close')} onClick={p.close}><Icon name="chevron" size={18} /></button>
       </header>
       {list
         ? <Requests rows={rows} ats={p.ats} names={p.names} tone={toneFor} onRead={onRead} />
@@ -134,13 +135,13 @@ export function Ways({ to, ats, plates, rows, tone }: Pick<Live, 'to' | 'ats' | 
         {to.map((address, i) => {
           const l = loads[i]!
           const v = newest[address]
-          const pace = l.down ? 'no answer' : l.pace ? paceText(l.pace) : 'quiet'
+          const pace = l.down ? say('copiesLive.noAnswer') : l.pace ? paceText(l.pace) : say('copiesLive.quiet')
           return (
-            <li key={address} className={`${tone(i)}${l.down ? ' down' : ''}`} title={`Port ${portIn(address)}: ${pace}${v ? `. Last: ${v.method} ${v.path}` : ''}`}>
+            <li key={address} className={`${tone(i)}${l.down ? ' down' : ''}`} title={`${say('copiesLive.portPace', { port: portIn(address), pace })}${v ? `. ${say('copiesLive.last', { request: `${v.method} ${v.path}` })}` : ''}`}>
               <i />
               {!small && <em><Icon name="chevron" size={11} /></em>}
               <b>{portIn(address)}</b>
-              {!small && <><span>{pace}</span><small key={v?.n}>{l.down ? 'Visitors go to the others' : v ? v.path : 'waits for a request'}</small></>}
+              {!small && <><span>{pace}</span><small key={v?.n}>{l.down ? say('copiesLive.visitorsGoOthers') : v ? v.path : say('copiesLive.waitsRequest')}</small></>}
             </li>
           )
         })}
@@ -186,19 +187,19 @@ export function Requests({ rows, ats, names, tone, onRead }: { rows: FlueVisit[]
   const up = () => { if (!held && box.current!.scrollTop > 0) hold(true) }
   const more = held ? rows.length - 1 - rows.lastIndexOf(held) : 0
   return (
-    <section className="cl-list" aria-label="Requests">
-      {!knows ? <p>This Flue does not tell each request yet. Update it on this page.</p> : rows.length === 0 ? <p>No requests yet. Open the address, and they show up here.</p> : (
+    <section className="cl-list" aria-label={say('copiesLive.requests')}>
+      {!knows ? <p>{say('copiesLive.flueDoesNotTell')}</p> : rows.length === 0 ? <p>{say('copiesLive.noRequestsYetOpen')}</p> : (
         <div className="cl-scroll" ref={box} tabIndex={0} onScroll={scrolled} onWheel={(e) => { if (e.deltaY < 0) up() }} onTouchStart={(e) => { finger.current = e.touches[0]!.clientY }} onTouchMove={(e) => { if (e.touches[0]!.clientY > finger.current + 4) up() }}><ol ref={list}>{rows.map((v) => (
           <li key={`${v.time}-${v.n}`} className={tone(v.to)}>
-            <time>{new Date(v.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })}</time>
+            <time>{new Date(v.time).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })}</time>
             {ats.length > 1 && <span className="cl-host">{names[ats.indexOf(v.at)]}</span>}
-            <b>{v.method && <small>{v.method}</small>}<span title={v.path}>{v.path || 'a connection'}</span></b>
+            <b>{v.method && <small>{v.method}</small>}<span title={v.path}>{v.path || say('copiesLive.aConnection')}</span></b>
             {v.status > 0 && <em className={v.status >= 400 ? 'bad' : ''} title={ANSWERS[v.status]}>{v.status}</em>}
-            <span className="cl-took">{v.millis} ms</span>
-            <u title={v.to ? `Port ${portIn(v.to)} answered` : 'Flue answered by itself, from its memory or because it let nobody through'}>{v.to ? portIn(v.to) : 'Flue'}</u>
+            <span className="cl-took">{`${v.millis} ms`}</span>
+            <u title={v.to ? say('copiesLive.portAnswered', { to: portIn(v.to) }) : say('copiesLive.flueAnsweredByItself')}>{v.to ? portIn(v.to) : 'Flue'}</u>
           </li>
         ))}</ol>
-          {held && <div className="cl-more"><button onClick={() => hold(false)}><Icon name="chevron" size={12} /> {more ? `${more} new, follow` : 'Follow'}</button></div>}
+          {held && <div className="cl-more"><button onClick={() => hold(false)}><Icon name="chevron" size={12} /> {more ? say('copiesLive.newFollow', { more }) : say('copiesLive.follow')}</button></div>}
         </div>
       )}
     </section>
@@ -207,6 +208,6 @@ export function Requests({ rows, ats, names, tone, onRead }: { rows: FlueVisit[]
 
 /** What the numbers mean that people meet most. */
 const ANSWERS: Record<number, string> = {
-  200: 'Fine', 204: 'Fine, with nothing to send', 206: 'A part of a file', 301: 'Moved', 302: 'Sent on', 304: 'Nothing new since the last time', 308: 'Sent on to https',
-  400: 'The app did not understand it', 401: 'Not signed in, or no key', 403: 'Not allowed', 404: 'Nothing there', 413: 'Too large', 422: 'The app could not use what came', 429: 'Too many requests', 500: 'The app made a mistake', 502: 'The app did not answer', 503: 'The app is busy', 504: 'The app took too long',
+  200: say('copiesLive.fine'), 204: say('copiesLive.fineWithNothingSend'), 206: say('copiesLive.partFile'), 301: say('copiesLive.moved'), 302: say('copiesLive.sentOn'), 304: say('copiesLive.nothingNewSinceLast'), 308: say('copiesLive.sentHttps'),
+  400: say('copiesLive.appDidNotUnderstand'), 401: say('copiesLive.notSignedOrNo'), 403: say('copiesLive.notAllowed'), 404: say('copiesLive.nothingThere'), 413: say('copiesLive.tooLarge'), 422: say('copiesLive.appCouldNotUse'), 429: say('copiesLive.tooManyRequests'), 500: say('copiesLive.appMadeMistake'), 502: say('copiesLive.appDidNotAnswer'), 503: say('copiesLive.appBusy'), 504: say('copiesLive.appTookTooLong'),
 }

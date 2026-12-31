@@ -1,5 +1,6 @@
 /** The Certificates page: addresses with https for apps, and the certificates on the device. */
 import { create } from 'zustand'
+import { say } from './language'
 import { backend, toSshError } from './backend'
 import { refused } from './guard'
 import { admin } from './manager'
@@ -63,7 +64,7 @@ export async function setHttps(title: string, port: number, on: boolean) {
   const from = on ? freePort(facts) : facts.addresses.find((a) => a.to === port)?.port
   if (!from) return
   if (on) set({ ask: null })
-  const problem = await change(port, () => onDevice(admin(), (at) => backend.tool(at, 'https', [on ? 'on' : 'off', String(from), String(port)])), on ? `${title} is at ${safeUrl(facts.name, from)} now.` : `${title} has no https address any more.`)
+  const problem = await change(port, () => onDevice(admin(), (at) => backend.tool(at, 'https', [on ? 'on' : 'off', String(from), String(port)])), on ? say('https.isAtNow', { title, name: safeUrl(facts.name, from) }) : say('https.hasNoHttpsAddress', { title }))
   if (!problem) return
   const link = /https:\/\/login\.tailscale\.com\/\S+/.exec(toSshError(problem).message)?.[0]
   if (link) set({ ask: { link, title, port } })
@@ -71,7 +72,7 @@ export async function setHttps(title: string, port: number, on: boolean) {
 }
 
 export async function renew(name: string) {
-  const problem = await change(name, () => onDevice(admin(), (on) => backend.tool(on, 'cert-renew', [name])), `${name} is renewed.`)
+  const problem = await change(name, () => onDevice(admin(), (on) => backend.tool(on, 'cert-renew', [name])), say('https.isRenewed', { name }))
   if (problem) refused(problem)
 }
 

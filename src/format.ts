@@ -1,3 +1,4 @@
+import { digits, LOCALE, say } from './language'
 import type { DeviceInfo } from './probe/read'
 
 /** 1000-based like macOS for disks, 1024-based for memory. */
@@ -8,38 +9,41 @@ export function bytes(n: number, base: 1000 | 1024 = 1000): string {
     n /= base
     i++
   }
-  return `${n < 10 && i > 0 ? n.toFixed(1) : Math.round(n)} ${units[i]}`
+  return `${digits(n, n < 10 && i > 0 ? 1 : 0)} ${units[i]}`
 }
 
 export function span(ms: number): string {
   const minutes = Math.floor(ms / 60_000)
-  if (minutes < 1) return 'less than a minute'
-  if (minutes < 60) return `${minutes} min`
+  if (minutes < 1) return say('format.lessThanMinute')
+  if (minutes < 60) return say('format.min', { minutes })
   const hours = Math.floor(minutes / 60)
-  if (hours < 24) return minutes % 60 ? `${hours} h ${minutes % 60} min` : `${hours} h`
+  if (hours < 24) return minutes % 60 ? say('format.hMin', { hours, minutes: minutes % 60 }) : say('format.hours', { hours })
   const days = Math.floor(hours / 24)
-  return `${days} ${days === 1 ? 'day' : 'days'}${days < 7 && hours % 24 ? ` ${hours % 24} h` : ''}`
+  return days < 7 && hours % 24 ? say('format.daysHours', { n: days, hours: hours % 24 }) : say('format.days', { n: days })
 }
 
 export function age(ms: number): string {
-  if (ms < 10_000) return 'just now'
-  if (ms < 60_000) return `${Math.floor(ms / 10_000) * 10} s ago`
-  return `${span(ms)} ago`
+  if (ms < 10_000) return say('format.justNow')
+  if (ms < 60_000) return say('format.sAgo', { seconds: Math.floor(ms / 10_000) * 10 })
+  return say('format.ago', { span: span(ms) })
 }
 
 /** A time as the device's own clock shows it. */
 export function deviceTime(at: number, clock: DeviceInfo['clock'], options: Intl.DateTimeFormatOptions): string {
   if (clock.zone) {
     try {
-      return new Intl.DateTimeFormat('en-GB', { ...options, timeZone: clock.zone }).format(at)
+      return new Intl.DateTimeFormat(LOCALE, { ...options, timeZone: clock.zone }).format(at)
     } catch {
       // a zone name this Mac does not know: use the offset below
     }
   }
-  return new Intl.DateTimeFormat('en-GB', { ...options, timeZone: 'UTC' }).format(at + clock.offsetMinutes * 60_000)
+  return new Intl.DateTimeFormat(LOCALE, { ...options, timeZone: 'UTC' }).format(at + clock.offsetMinutes * 60_000)
 }
 
 export const rate = (n: number) => `${bytes(n)}/s`
 
+/** 40% or 40 % */
+export const whole = (n: number) => say('format.percent', { value: Math.round(n) })
+
 /** Small values keep one place, so a quiet process does not look dead. */
-export const percent = (n: number) => `${n > 0 && n < 9.95 ? n.toFixed(1) : Math.round(n)}%`
+export const percent = (n: number) => say('format.percent', { value: digits(n, n > 0 && n < 9.95 ? 1 : 0) })

@@ -1,3 +1,4 @@
+import { say } from '../language'
 /** Reads what src-tauri/src/tools/ssh-facts.sh prints: how the device lets people in over SSH. */
 
 export type RootWay = 'yes' | 'key' | 'no'
@@ -173,10 +174,10 @@ export const strengthOf = (f: SshFacts, keyWorks: boolean) => Number(keyWorks) +
 
 export function portProblem(text: string, now: number): string | null {
   const port = Number(text)
-  if (!/^\d+$/.test(text) || port < 1 || port > 65535) return 'A port is a number from 1 to 65535'
-  if (port === now) return 'SSH uses this port already'
-  if ([80, 443, 53, 5900].includes(port)) return 'Websites and other programs use this port'
-  return port < 1024 && port !== 22 ? 'Ports below 1024 belong to known programs. Take a higher one' : null
+  if (!/^\d+$/.test(text) || port < 1 || port > 65535) return say('ssh.portNumberFrom1')
+  if (port === now) return say('ssh.sshUsesPortAlready')
+  if ([80, 443, 53, 5900].includes(port)) return say('ssh.websitesOtherProgramsUse')
+  return port < 1024 && port !== 22 ? say('ssh.portsBelow1024Belong') : null
 }
 
 /** A small picture of a key: 5 by 5 squares, left like right. The same key always looks the same. */

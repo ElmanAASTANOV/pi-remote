@@ -1,4 +1,5 @@
 /** Apps from the Store that bring a program: asking it, running it as a service, and opening files with it. */
+import { list, say } from './language'
 import { addWork } from './actions'
 import { give } from './appFiles'
 import { hasProgram, opensFile, useThere, type StoreApp } from './apps'
@@ -12,7 +13,7 @@ import { copyPorts, type Service, type ServiceList } from './probe/services'
 import { callStoker, useServices, webAddress } from './services'
 import { showInStore, useShop, versionThere, whyNot } from './shop'
 import { ask, focusWindow, onDevice, openApp, useApp } from './store'
-import { COMPUTER, localName } from './system'
+import { localName } from './system'
 
 type As = string | null
 
@@ -38,9 +39,9 @@ export function openInApp(path: string, e: Pick<Entry, 'name' | 'kind' | 'target
   const { app, there } = opener
   if (there) openWith(app.id, path, as)
   else ask({
-    title: `Get ${app.name} to open ${e.name}?`,
-    text: `The Text Editor can't show this kind of file. ${app.name} from the Store can.`,
-    answers: [{ label: 'Open as text', run: () => openAsText(path, as) }, { label: 'Cancel' }, { label: 'Show it in the Store', run: () => showInStore(app.id) }],
+    title: say('programs.getOpen', { name: app.name, name2: e.name }),
+    text: say('programs.textEditorCantShow', { name: app.name }),
+    answers: [{ label: say('programs.openAsText'), run: () => openAsText(path, as) }, { label: say('programs.cancel') }, { label: say('programs.showStore'), run: () => showInStore(app.id) }],
   })
   return true
 }
@@ -68,13 +69,13 @@ export function handOverFromHere(app: string, name: string, window: number, from
       if (got && useApp.getState().device === device) handOver(app, window, `${home}/${got}`, as)
     } catch (e) {
       const { kind, message } = toSshError(e)
-      if (kind !== 'stopped') ask({ title: `${file} did not get to ${device.name}`, text: message, answers: [{ label: 'OK' }] })
+      if (kind !== 'stopped') ask({ title: say('programs.didNotGet', { file, name: device.name }), text: message, answers: [{ label: say('word.ok') }] })
     }
   }
   ask({
-    title: `Copy ${file} to ${device.name}?`,
-    text: `${name} opens files that are on the device. The copy goes to ${home}, and the file on this ${COMPUTER} stays as it is.`,
-    answers: [{ label: 'Cancel' }, { label: 'Copy and open', run: () => void go() }],
+    title: say('programs.copyTo', { file, name: device.name }),
+    text: say('programs.opensFilesAreDevice', { name, home }),
+    answers: [{ label: say('programs.cancel') }, { label: say('programs.copyOpen'), run: () => void go() }],
   })
 }
 
@@ -102,7 +103,7 @@ export interface ServiceState { running: boolean; problem: string | null; addres
 async function serviceOf(app: StoreApp): Promise<Service> {
   const { services } = await callStoker<ServiceList>({ do: 'list' })
   const mine = services.find((s) => s.name === app.id)
-  if (!mine) throw { kind: 'missing', message: `Stoker does not know ${app.name} any more. Remove the app and get it from the Store again.` }
+  if (!mine) throw { kind: 'missing', message: say('programs.stokerDoesNotKnow', { name: app.name }) }
   return mine
 }
 /** What Flue says of its addresses. Everybody may know that, so it takes no password. */
@@ -117,7 +118,7 @@ async function known() {
 }
 async function stateOf(s: Service): Promise<ServiceState> {
   const running = s.phase === 'running'
-  return { running, problem: running || s.phase === 'stopped' ? null : (s.message ?? 'It ended and will be tried again'), addresses: addressesOf(s, await known(), webAddress).map((a) => a.url) }
+  return { running, problem: running || s.phase === 'stopped' ? null : (s.message ?? say('programs.endedWillBeTried')), addresses: addressesOf(s, await known(), webAddress).map((a) => a.url) }
 }
 
 /** Long enough for a program that can't start to say so. */
@@ -155,14 +156,14 @@ async function offerDoor(app: StoreApp, s: Service) {
   const shut = !wall?.on ? [] : copyPorts(s).filter((port) => doorsIn(wall).some((d) => d.port === port && !d.open.length) && !(f && waysTo(f, [port]).length))
   if (!wall || !shut.length || useApp.getState().device !== device || useApp.getState().question) return
   ask({
-    title: `Open port ${shut.join(' and ')} in the firewall?`,
-    text: `${app.name} waits for visitors there, and the firewall keeps them away. This lets in ${wall.tailscale ? 'your home network and Tailscale' : 'your home network'}, and not the internet.`,
-    answers: [{ label: 'Not now' }, { label: 'Open for home', run: () => void setPorts(shut.map((port) => ({ port, open: placesOf(wall).filter((p) => p !== 'internet') }))) }],
+    title: say('programs.openPortFirewall', { ports: list(shut) }),
+    text: say(wall.tailscale ? 'programs.keptAwayTailscale' : 'programs.keptAwayHome', { name: app.name }),
+    answers: [{ label: say('programs.notNow') }, { label: say('programs.openHome'), run: () => void setPorts(shut.map((port) => ({ port, open: placesOf(wall).filter((p) => p !== 'internet') }))) }],
   })
 }
 
 /** What to run for a question of the window. */
 export const askedOf = (app: StoreApp, name: string, data: unknown, file: string | null): Asked => {
-  if (!hasProgram(app)) throw { kind: 'invalid', message: `${app.name} has no program` }
+  if (!hasProgram(app)) throw { kind: 'invalid', message: say('programs.hasNoProgram', { name: app.name }) }
   return { app: app.id, kind: app.type, file, question: JSON.stringify({ ...(data && typeof data === 'object' ? data : {}), do: name }) }
 }

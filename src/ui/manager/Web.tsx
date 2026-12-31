@@ -1,11 +1,12 @@
 import { useEffect, useState, type PointerEvent, type ReactNode } from 'react'
+import { count as asNumber, list, LOCALE, rich, say, sentences } from '../../language'
 import { bytes, percent } from '../../format'
 import { setPorts } from '../../firewall'
 import { newApp, addKey, askToDisconnect, askToDropPort, askToDropSite, askToRemoveKey, askToTrashWebsite, chooseWebsite, gapsIn, leaveFlue, openFlue, openSite, unlock, useFlue } from '../../flue'
 import { showInStore } from '../../shop'
 import { takers } from '../../drag'
 import { placesOf } from '../../probe/firewall'
-import { opensNothing, addressOf, BALANCES, keyOfPort, listed, paceText, shownBy, urlOf, waysTo, type FlueSettings, type FlueTarget, type Shown } from '../../probe/flue'
+import { opensNothing, addressOf, keyOfPort, type Balance, paceText, shownBy, urlOf, waysTo, type FlueSettings, type FlueTarget, type Shown } from '../../probe/flue'
 import { copyPorts, shortSpan, titleOf, type Service } from '../../probe/services'
 import { goTo, leaveServices, openServices, openUrl, useServices, webAddress, webHost } from '../../services'
 import { goToPage } from '../../manager'
@@ -43,16 +44,16 @@ export function Web() {
       leaveServices()
     }
   }, [seen, device, every])
-  if (doing?.what === 'remove') return <div className="sm-page"><Loading text="Removing Flue…" /></div>
-  if (!flue) return <div className="sm-page">{problem ? <p className="sm-strip bad" role="alert"><Icon name="warning" size={16} /><span>{problem}</span></p> : <Loading text="Looking for Flue on the device…" />}</div>
+  if (doing?.what === 'remove') return <div className="sm-page"><Loading text={say('web.removingFlue')} /></div>
+  if (!flue) return <div className="sm-page">{problem ? <p className="sm-strip bad" role="alert"><Icon name="warning" size={16} /><span>{problem}</span></p> : <Loading text={say('web.lookingFlueDevice')} />}</div>
   if (!flue.version) return <Setup kept={flue.kept} busy={doing?.step ?? null} problem={problem} />
   if (!settings) {
     return (
       <div className="fl-stage">
         <Scene lanes={3} busy={!locked && !problem} />
-        <h2>Flue is on this device</h2>
-        <p role="status">{locked ? 'Its addresses and keys are for administrators. Type your password once to see them.' : problem ?? <><span className="spinner" /> Reading its addresses. A small device may take a few seconds.</>}</p>
-        {locked && <button className="sm-go fl-go" onClick={unlock}><Icon name="key" size={15} /> Show them</button>}
+        <h2>{say('web.flueDevice')}</h2>
+        <p role="status">{locked ? say('web.addressesKeysAreAdministrators') : problem ?? <><span className="spinner" /> {say('web.readingAddressesSmallDevice')}</>}</p>
+        {locked && <button className="sm-go fl-go" onClick={unlock}><Icon name="key" size={15} /> {say('web.showThem')}</button>}
       </div>
     )
   }
@@ -67,12 +68,12 @@ function Setup({ kept, busy, problem }: { kept: boolean; busy: string | null; pr
   return (
     <div className="fl-stage">
       <Scene lanes={3} busy={!!busy} />
-      <h2>Give your apps a web address</h2>
-      <p>Flue is a small web server for {host}. It stands in front of your apps and leads each visitor to the right one.</p>
+      <h2>{say('web.giveAppsWebAddress')}</h2>
+      <p>{say('web.flueSmallWebServer', { host })}</p>
       <ul>{GOOD_FOR.map(([icon, title, text]) => <li key={title}><Icon name={icon} size={20} /><b>{title}</b><small>{text}</small></li>)}</ul>
       {problem && <p className="problem" role="alert">{problem}</p>}
-      <button className="sm-go fl-go" autoFocus disabled={!!busy} onClick={() => showInStore('flue')}>{busy ? <><span className="spinner" /> {busy}…</> : 'Get Flue from the Store'}</button>
-      <small>{kept ? 'Your settings from last time are still there. ' : ''}About 3 MB of disk and 3 MB of memory.{stoker && !stoker.version ? ' It comes with Stoker, which keeps it running.' : ''} You can remove it here at any time.</small>
+      <button className="sm-go fl-go" autoFocus disabled={!!busy} onClick={() => showInStore('flue')}>{busy ? <><span className="spinner" /> {busy}…</> : say('web.getFlueFromStore')}</button>
+      <small>{sentences(kept && say('web.keptSettings'), say('web.aboutSize'), stoker && !stoker.version && say('web.comesWithStoker'), say('web.canRemove'))}</small>
     </div>
   )
 }
@@ -95,10 +96,10 @@ function Open({ settings: f }: { settings: FlueSettings }) {
   const served = apps.map((s, i) => ({ s, i })).filter(({ s }) => s.ports.length > 0)
   const put = () => void openSite({ host: null, website: true })
   const more = [
-    { label: 'Show what it uses and its log', run: () => { goToPage('apps'); goTo({ at: 'service', name: 'flue' }) } },
-    { label: 'Show its settings file', run: () => openApp('files', true, '/etc/flue', 'root') },
+    { label: say('web.showWhatUsesLog'), run: () => { goToPage('apps'); goTo({ at: 'service', name: 'flue' }) } },
+    { label: say('web.showSettingsFile'), run: () => openApp('files', true, '/etc/flue', 'root') },
     null,
-    { label: 'Show Flue in the Store', run: () => showInStore('flue') },
+    { label: say('web.showFlueStore'), run: () => showInStore('flue') },
   ]
   const count = sites.length - shown.free.length + forwards.length
   return (
@@ -108,16 +109,16 @@ function Open({ settings: f }: { settings: FlueSettings }) {
         <div className="mg-hero-top">
           <span className="mg-sign"><FlueSign size={26} /></span>
           <div>
-            <h2>{count === 0 ? 'Ready for the first address' : <><b className="mg-count">{count}</b> {count === 1 ? 'address is' : 'addresses are'} online</>}</h2>
-            <p>Flue {status?.version ?? flue?.version}{status && `, up for ${shortSpan(status.uptime_s)}. Uses ${cpu === undefined ? '' : `${percent(cpu)} of the processor and `}${bytes(status.memory, 1024)} of memory`}</p>
+            <h2>{count === 0 ? say('web.readyFirstAddress') : rich('web.online', { n: count, big: (words) => <b className="mg-count">{words}</b> })}</h2>
+            <p>{!status ? say('web.flue', { version: flue?.version }) : cpu === undefined ? say('web.flueUp', { version: status.version, time: shortSpan(status.uptime_s), memory: bytes(status.memory, 1024) }) : say('web.flueUpCpu', { version: status.version, time: shortSpan(status.uptime_s), cpu: percent(cpu), memory: bytes(status.memory, 1024) })}</p>
           </div>
-          <button className="sm-dots" title="More" aria-label="More" onClick={(e) => showMenu(e, more)}><Icon name="dots" size={17} /></button>
+          <button className="sm-dots" title={say('web.more')} aria-label={say('web.more')} onClick={(e) => showMenu(e, more)}><Icon name="dots" size={17} /></button>
         </div>
         <dl className="fl-totals">
-          <div><Past values={past.map((p) => p.requests)} /><dt>Requests</dt><dd>{all ? paceText(all.requests) : '…'}</dd><small>{requests.toLocaleString()} since it started</small></div>
-          <div><Past values={past.map((p) => p.open ?? 0)} atLeast={4} /><dt>Open connections</dt><dd>{status?.connections ?? '…'}</dd><small>{status?.turned_away ? `${status.turned_away} turned away` : `room for ${f.max_connections}`}</small></div>
-          <div><Past values={past.map((p) => (p.requests ? p.cached / p.requests : 0))} atLeast={0.5} /><dt>From its memory</dt><dd>{requests ? percent((cached / requests) * 100) : '–'}</dd><small>answers the app did not have to make</small></div>
-          <div className={errors ? 'bad' : ''}><Past values={past.map((p) => p.errors)} atLeast={0.5} /><dt>Errors</dt><dd>{status ? errors.toLocaleString() : '…'}</dd><small>{down.length ? `${down.length} ${down.length === 1 ? 'copy does' : 'copies do'} not answer` : 'all apps answer'}</small></div>
+          <div><Past values={past.map((p) => p.requests)} /><dt>{say('web.requests')}</dt><dd>{all ? paceText(all.requests) : '…'}</dd><small>{say('web.sinceStarted', { number: asNumber(requests) })}</small></div>
+          <div><Past values={past.map((p) => p.open ?? 0)} atLeast={4} /><dt>{say('web.openConnections')}</dt><dd>{status?.connections ?? '…'}</dd><small>{status?.turned_away ? say('web.turnedAway', { turned_away: status.turned_away }) : say('web.roomFor', { max_connections: f.max_connections })}</small></div>
+          <div><Past values={past.map((p) => (p.requests ? p.cached / p.requests : 0))} atLeast={0.5} /><dt>{say('web.fromMemory')}</dt><dd>{requests ? percent((cached / requests) * 100) : '–'}</dd><small>{say('web.answersAppDidNot')}</small></div>
+          <div className={errors ? 'bad' : ''}><Past values={past.map((p) => p.errors)} atLeast={0.5} /><dt>{say('web.errors')}</dt><dd>{status ? asNumber(errors) : '…'}</dd><small>{down.length ? say('web.copiesSilent', { n: down.length }) : say('web.allAppsAnswer')}</small></div>
         </dl>
       </header>
       <FlueUpdate />
@@ -126,26 +127,26 @@ function Open({ settings: f }: { settings: FlueSettings }) {
       <WallHints f={f} apps={apps} />
 
       <section className="fl-things">
-        <header><h3>Addresses</h3><small>{shown.free.length ? 'Pull the arrow to a website or app below' : 'Pull an arrow to change what an address opens'}</small><button className="pill" onClick={() => void openSite({ host: null })}><Icon name="plus" size={13} /> New address</button></header>
+        <header><h3>{say('web.addresses')}</h3><small>{shown.free.length ? say('web.pullArrowWebsiteOr') : say('web.pullArrowChangeWhat')}</small><button className="pill" onClick={() => void openSite({ host: null })}><Icon name="plus" size={13} /> {say('web.newAddress')}</button></header>
         {shown.free.map((s) => <Thing key={s.host} id="free:" ways={waysIn(f, { sites: [s], forwards: [] })} loose={() => void openSite({ host: s.host })} />)}
-        {shown.free.length === 0 && count > 0 && <p className="fl-below"><Icon name="check" size={14} />{count === 1 ? 'Your address is below, next to what it opens.' : `All ${count} addresses are below, each next to what it opens.`}</p>}
+        {shown.free.length === 0 && count > 0 && <p className="fl-below"><Icon name="check" size={14} />{count === 1 ? say('web.addressBelowNextWhat') : say('web.allAddressesAreBelow', { n: count })}</p>}
       </section>
       <section className="fl-things">
-        <header><h3>Websites</h3><small>Flue shows the files itself</small><button className="pill" onClick={put}><Icon name="plus" size={13} /> New website</button></header>
+        <header><h3>{say('web.websites')}</h3><small>{say('web.flueShowsFilesItself')}</small><button className="pill" onClick={put}><Icon name="plus" size={13} /> {say('web.newWebsite')}</button></header>
         {shown.websites.map((w) => <Website key={w.folder} f={f} {...w} />)}
-        {shown.websites.length === 0 && <button className="fl-drop" onClick={put}><SiteTile size={34} /><span><b>New website</b><small>Drop a folder with an index.html here, or <u>choose it</u>. It needs no app.</small></span></button>}
+        {shown.websites.length === 0 && <button className="fl-drop" onClick={put}><SiteTile size={34} /><span><b>{say('web.newWebsite')}</b><small>{rich('web.dropFolderWithIndex')}</small></span></button>}
       </section>
       <section className="fl-things">
-        <header><h3>Apps</h3><small>Flue leads visitors to them</small><button className="pill" onClick={() => newApp()}><Icon name="plus" size={13} /> New app</button></header>
+        <header><h3>{say('web.apps')}</h3><small>{say('web.flueLeadsVisitorsThem')}</small><button className="pill" onClick={() => newApp()}><Icon name="plus" size={13} /> {say('web.newApp')}</button></header>
         {served.map(({ s, i }) => <AppCard key={s.name} f={f} app={s} {...shown.apps[i]!} />)}
-        {served.length === 0 && <button className="fl-drop" onClick={() => newApp()}><Icon name="program" size={26} /><span><b>New app</b><small>A program or a Node app that Stoker keeps running.</small></span></button>}
+        {served.length === 0 && <button className="fl-drop" onClick={() => newApp()}><Icon name="program" size={26} /><span><b>{say('web.newApp')}</b><small>{say('web.programOrNodeApp')}</small></span></button>}
       </section>
       {shown.others.sites.length + shown.others.forwards.length > 0 && (
         <section className="fl-things">
-          <header><h3>Something else</h3><small>None of your apps</small></header>
+          <header><h3>{say('web.somethingElse')}</h3><small>{say('web.noneApps')}</small></header>
           {[...shown.others.sites.map((x) => ({ sites: [x], forwards: [] })), ...shown.others.forwards.map((x) => ({ sites: [], forwards: [x] }))].map((by) => {
             const ways = waysIn(f, by)
-            return <Thing key={ways[0]!.at} id="other:" ways={ways}><SiteTile size={42} /><div><b>{ways[0]!.to[0] ?? 'Nothing yet'}</b><p>Not one of your apps</p></div></Thing>
+            return <Thing key={ways[0]!.at} id="other:" ways={ways}><SiteTile size={42} /><div><b>{ways[0]!.to[0] ?? say('web.nothingYet')}</b><p>{say('web.notOneApps')}</p></div></Thing>
           })}
         </section>
       )}
@@ -160,11 +161,10 @@ export function WallHints({ f, apps, only }: { f: FlueSettings; apps: Service[];
   const wall = useWall(JSON.stringify([f.site, f.forward]))
   if (!wall?.on) return null
   const { shut, past } = gapsIn(wall, f, apps, only)
-  const ports = (list: number[]) => `${list.length === 1 ? 'port' : 'ports'} ${listed(list.map(String))}`
   return (
     <>
-      {shut.length > 0 && <p className="sm-strip bad"><Icon name="shield" size={16} /><span>The firewall keeps visitors away from {ports(shut)}.</span><button onClick={() => void setPorts(shut.map((port) => ({ port, open: placesOf(wall).filter((p) => p !== 'internet') })))}>Open for home</button></p>}
-      {past.length > 0 && <p className="sm-strip"><Icon name="shield" size={16} /><span>Visitors can still get past Flue at {ports(past)}.</span><button onClick={() => void setPorts(past.map((port) => ({ port, open: [] })))}>{past.length === 1 ? 'Close it' : 'Close them'}</button></p>}
+      {shut.length > 0 && <p className="sm-strip bad"><Icon name="shield" size={16} /><span>{say('web.firewallKeepsVisitorsAway', { n: shut.length, ports: list(shut) })}</span><button onClick={() => void setPorts(shut.map((port) => ({ port, open: placesOf(wall).filter((p) => p !== 'internet') })))}>{say('web.openHome')}</button></p>}
+      {past.length > 0 && <p className="sm-strip"><Icon name="shield" size={16} /><span>{say('web.visitorsCanStillGet', { n: past.length, ports: list(past) })}</span><button onClick={() => void setPorts(past.map((port) => ({ port, open: [] })))}>{past.length === 1 ? say('web.closeIt') : say('web.closeThem')}</button></p>}
     </>
   )
 }
@@ -175,8 +175,9 @@ const Lights = ({ to, targets, apps }: { to: string[]; targets: FlueTarget[]; ap
     {to.map((address) => {
       const t = targets.find((x) => x.address === address)
       const port = Number(address.slice(address.lastIndexOf(':') + 1))
-      const who = apps.find((s) => copyPorts(s).includes(port))
-      return <i key={address} className={!t ? '' : t.down ? 'down' : 'up'} title={`${who ? titleOf(who) : address}, port ${port}: ${!t ? 'not known yet' : t.down ? 'does not answer' : `answers, ${t.requests.toLocaleString()} requests`}`} />
+      const app = apps.find((s) => copyPorts(s).includes(port))
+      const name = app ? titleOf(app) : address
+      return <i key={address} className={!t ? '' : t.down ? 'down' : 'up'} title={!t ? say('web.lightUnknown', { who: name, port }) : t.down ? say('web.lightSilent', { who: name, port }) : say('web.lightAnswers', { who: name, port, n: t.requests })} />
     })}
   </span>
 )
@@ -193,15 +194,15 @@ function waysIn(f: FlueSettings, { sites, forwards }: Shown): Way[] {
       const change = () => void openSite({ host: s.host })
       // The sign in front tells already if it is encrypted, so that gives way to what is special.
       const special = [
-        ...(s.host === '*' ? ['and all other names'] : []), ...(s.route?.some((r) => r.api_key) ? ['needs a key'] : []), ...(root?.requests_per_minute ? [`up to ${root.requests_per_minute} a minute`] : []),
-        ...(s.route ?? []).filter((r) => r.path !== '/').map((r) => `${r.path} goes to ${r.to[0]}`),
+        ...(s.host === '*' ? [say('web.allOtherNames')] : []), ...(s.route?.some((r) => r.api_key) ? [say('web.needsKey')] : []), ...(root?.requests_per_minute ? [say('web.upMinute', { requests_per_minute: root.requests_per_minute })] : []),
+        ...(s.route ?? []).filter((r) => r.path !== '/').map((r) => say('web.goesTo', { path: r.path, to: r.to[0] })),
       ]
-      const rules = special.length ? special : [safe ? 'encrypted' : 'not encrypted']
-      return { at: s.host, url, icon: safe ? 'lock' : 'network', safe, rules, to: root?.to ?? [], change, more: [{ label: 'Open in the browser', run: () => openUrl(url) }, { label: 'Change…', run: change }, null, ...(opensNothing(s) ? [] : [{ label: 'Disconnect…', run: () => askToDisconnect(s) }]), { label: 'Take it away…', run: () => askToDropSite(s) }] }
+      const rules = special.length ? special : [safe ? say('site.encrypted') : say('site.notEncrypted')]
+      return { at: s.host, url, icon: safe ? 'lock' : 'network', safe, rules, to: root?.to ?? [], change, more: [{ label: say('web.openBrowser'), run: () => openUrl(url) }, { label: say('web.change'), run: change }, null, ...(opensNothing(s) ? [] : [{ label: say('web.disconnect'), run: () => askToDisconnect(s) }]), { label: say('web.takeAway'), run: () => askToDropSite(s) }] }
     }),
     ...forwards.map((x): Way => {
       const url = webAddress(x.port)
-      return { at: keyOfPort(x.port), url, icon: 'cable', safe: false, rules: ['the whole port'], to: x.to, more: [{ label: 'Open in the browser', run: () => openUrl(url) }, null, { label: 'Take it away…', run: () => askToDropPort(x.port) }] }
+      return { at: keyOfPort(x.port), url, icon: 'cable', safe: false, rules: [say('web.wholePort')], to: x.to, more: [{ label: say('web.openBrowser'), run: () => openUrl(url) }, null, { label: say('web.takeAway'), run: () => askToDropPort(x.port) }] }
     }),
   ]
 }
@@ -218,9 +219,9 @@ function Plate({ way: w, live, aim = '', over }: { way: Way; live?: Live; aim?: 
   const inner = <><span className={w.safe ? 'fl-sign safe' : 'fl-sign'}><Icon name={w.icon} size={16} /></span><span><b>{name}</b><small>{w.rules.join(', ')}</small></span></>
   return (
     <li className={`fl-plate${aim}`} data-way={w.at} title={w.rules.join(', ')} onPointerEnter={() => over?.(true)} onPointerLeave={() => over?.(false)} onContextMenu={(e) => showMenu(e, w.more)}>
-      {live ? <button title={live.open ? 'Close' : 'Show its requests'} aria-label={`Requests to ${name}`} aria-expanded={live.open} onClick={live.toggle}>{inner}</button> : w.change ? <button title="Change this address" aria-label={`Change ${name}`} onClick={w.change}>{inner}</button> : <div>{inner}</div>}
-      <span className="fl-tools"><button title="Open in the browser" aria-label={`Open ${w.url}`} onClick={() => openUrl(w.url)}><Icon name="open" size={15} /></button><Copy text={w.url} /></span>
-      <button className="fl-more" title="More" aria-label={`More for ${name}`} onClick={(e) => showMenu(e, w.more)}><Icon name="dots" size={16} /></button>
+      {live ? <button title={live.open ? say('web.close') : say('web.showRequests')} aria-label={say('web.requestsTo', { name })} aria-expanded={live.open} onClick={live.toggle}>{inner}</button> : w.change ? <button title={say('web.changeAddress')} aria-label={say('web.change2', { name })} onClick={w.change}>{inner}</button> : <div>{inner}</div>}
+      <span className="fl-tools"><button title={say('web.openBrowser')} aria-label={say('web.open', { url: w.url })} onClick={() => openUrl(w.url)}><Icon name="open" size={15} /></button><Copy text={w.url} /></span>
+      <button className="fl-more" title={say('web.more')} aria-label={say('web.moreFor', { name })} onClick={(e) => showMenu(e, w.more)}><Icon name="dots" size={16} /></button>
     </li>
   )
 }
@@ -240,7 +241,7 @@ function Thing({ id, ways, add, off = false, loose, name = '', live, children }:
     const pace = paces[w.at]?.at(-1)?.requests
     const dead = w.to.length > 0 && w.to.every((t) => status?.targets.find((x) => x.address === t)?.down)
     const count = (w.at.startsWith(':') ? status?.forwards.find((x) => keyOfPort(x.port) === w.at) : status?.sites.find((x) => x.host === w.at))?.count
-    return { pace, dead, about: count && `${count.requests.toLocaleString()} requests, ${bytes(count.bytes)}, ${count.errors.toLocaleString()} errors` }
+    return { pace, dead, about: count && say('web.requestsErrors', { requests: asNumber(count.requests), bytes: bytes(count.bytes), errors: asNumber(count.errors) }) }
   })
   return (
     <article className={`fl-thing${live ? ' many' : ''}${live?.open ? ' open' : ''}${off ? ' off' : ''}${loose ? ' loose' : ''}${hand}`} data-lead={id}>
@@ -256,11 +257,11 @@ function Thing({ id, ways, add, off = false, loose, name = '', live, children }:
             return <g key={ways[i]!.at} className={`${dead ? 'dead' : ''}${over === ways[i]!.at ? ' lit' : ''}${pull?.at === ways[i]!.at ? ' gone' : ''}`}><path d={d} />{pace > 0 && !dead && <path className="run" d={d} pathLength={100} style={{ animationDuration: `${Math.max(0.9, 3.6 - Math.log2(1 + pace))}s`, animationDelay: `${i * -0.7}s` }} />}<path className="grab" d={d} onPointerDown={grab(ways[i]!)} onPointerEnter={() => setOver(ways[i]!.at)} onPointerLeave={() => setOver(null)} /></g>
           })}
         </svg>
-        {ways.length === 0 && <i className={`fl-plug back${pull?.at === null && pull.home === id ? ' gone' : ''}`} style={{ top: '50%' }} title="Pull it to an address" onPointerDown={(e) => startPull(e, null, name, id)}><Icon name="chevron" size={12} /></i>}
-        {ways.map((w, i) => <i key={w.at} className={`fl-plug${over === w.at ? ' lit' : ''}${pull?.at === w.at ? ' gone' : ''}${look[i]!.dead ? ' dead' : ''}`} style={{ top: `${end(i)}%` }} title="Pull it to another website or app" onPointerDown={grab(w)} onPointerEnter={() => setOver(w.at)} onPointerLeave={() => setOver(null)}><Icon name="chevron" size={12} /></i>)}
-        {!loose && look.map(({ pace, dead, about }, i) => <b key={ways[i]!.at} className={`${dead ? 'dead' : ''}${y(i) > 50 ? ' under' : ''}`} style={{ top: `${y(i)}%` }} title={about}>{dead ? 'no answer' : pace === undefined ? '…' : pace ? paceText(pace) : 'quiet'}</b>)}
+        {ways.length === 0 && <i className={`fl-plug back${pull?.at === null && pull.home === id ? ' gone' : ''}`} style={{ top: '50%' }} title={say('web.pullAddress')} onPointerDown={(e) => startPull(e, null, name, id)}><Icon name="chevron" size={12} /></i>}
+        {ways.map((w, i) => <i key={w.at} className={`fl-plug${over === w.at ? ' lit' : ''}${pull?.at === w.at ? ' gone' : ''}${look[i]!.dead ? ' dead' : ''}`} style={{ top: `${end(i)}%` }} title={say('web.pullAnotherWebsiteOr')} onPointerDown={grab(w)} onPointerEnter={() => setOver(w.at)} onPointerLeave={() => setOver(null)}><Icon name="chevron" size={12} /></i>)}
+        {!loose && look.map(({ pace, dead, about }, i) => <b key={ways[i]!.at} className={`${dead ? 'dead' : ''}${y(i) > 50 ? ' under' : ''}`} style={{ top: `${y(i)}%` }} title={about}>{dead ? say('copiesLive.noAnswer') : pace === undefined ? '…' : pace ? paceText(pace) : say('copiesLive.quiet')}</b>)}
       </div>
-      {loose ? <button className="fl-slot" onClick={loose}><b>Nothing yet</b><small>Pull the arrow, or <u>choose here</u></small></button> : <div className="fl-target" onClick={live && ((e) => (e.target as Element).closest('button') || live.toggle())}>{ways.length > 0 && <Together ats={ways.map((w) => w.at)} />}{children}</div>}
+      {loose ? <button className="fl-slot" onClick={loose}><b>{say('web.nothingYet')}</b><small>{rich('web.pullArrowOrChoose')}</small></button> : <div className="fl-target" onClick={live && ((e) => (e.target as Element).closest('button') || live.toggle())}>{ways.length > 0 && <Together ats={ways.map((w) => w.at)} />}{children}</div>}
     </article>
   )
 }
@@ -284,18 +285,21 @@ function Website({ f, folder, ...by }: { f: FlueSettings; folder: string } & Sho
   const give = () => void openSite({ host: null, website: true, folder })
   const newer = () => chooseWebsite((paths) => void openSite({ host: first!.host, website: true, paths }))
   const more: MenuItem[] = [
-    ...(first && !from ? [{ label: 'Upload a new version…', run: newer }] : []), { label: first ? 'Add another address…' : 'Give it an address…', run: give }, { label: 'Show the files', run: () => openApp('files', true, from ?? folder) },
-    ...(first ? [] : [null, { label: from ? 'Take it off this page…' : 'Move to Trash…', run: () => askToTrashWebsite(folder) }]),
+    ...(first && !from ? [{ label: say('web.uploadNewVersion'), run: newer }] : []), { label: first ? say('web.addAnotherAddress') : say('web.giveAddress'), run: give }, { label: say('web.showFiles'), run: () => openApp('files', true, from ?? folder) },
+    ...(first ? [] : [null, { label: from ? say('web.takeOffPage') : say('web.moveTrash'), run: () => askToTrashWebsite(folder) }]),
   ]
   return (
-    <Thing id={`web:${folder}`} name={name} ways={waysIn(f, by)} off={!first} add={{ text: 'Give it an address', note: 'so people can open it', run: give }}>
+    <Thing id={`web:${folder}`} name={name} ways={waysIn(f, by)} off={!first} add={{ text: say('web.giveAddress2'), note: say('web.soPeopleCanOpen'), run: give }}>
       <SiteTile size={42} />
-      <div><b>{name}</b><p><i className={first ? 'up' : ''} /><span title={`The files are in ${from ?? folder}`}>{first ? '' : 'Offline, '}{from ?? folder}</span></p></div>
-      {first && !from && <button className="fl-more" title="Upload a new version" aria-label={`Upload a new version of ${name}`} onClick={newer}><Icon name="upload" size={16} /></button>}
-      <button className="fl-more" title="More" aria-label={`More for ${name}`} onClick={(e) => showMenu(e, more)}><Icon name="dots" size={16} /></button>
+      <div><b>{name}</b><p><i className={first ? 'up' : ''} /><span title={say('web.filesAre', { from: from ?? folder })}>{first ? (from ?? folder) : say('web.offline', { folder: from ?? folder })}</span></p></div>
+      {first && !from && <button className="fl-more" title={say('web.uploadNewVersion2')} aria-label={say('web.uploadNewVersion3', { name })} onClick={newer}><Icon name="upload" size={16} /></button>}
+      <button className="fl-more" title={say('web.more')} aria-label={say('web.moreFor', { name })} onClick={(e) => showMenu(e, more)}><Icon name="dots" size={16} /></button>
     </Thing>
   )
 }
+
+const ALL = { turns: 'web.copiesTurns', fewest: 'web.copiesFewest', visitor: 'web.copiesVisitor' } as const satisfies Record<Balance, string>
+const SOME = { turns: 'web.someTurns', fewest: 'web.someFewest', visitor: 'web.someVisitor' } as const satisfies Record<Balance, string>
 
 function AppCard({ f, app, ...by }: { f: FlueSettings; app: Service } & Shown) {
   const targets = useFlue((s) => s.status)?.targets ?? []
@@ -311,12 +315,12 @@ function AppCard({ f, app, ...by }: { f: FlueSettings; app: Service } & Shown) {
   const dead = targets.filter((t) => t.down && to.includes(t.address)).length
   const face = <>
     <RunnerTile runner={app.runner} size={open ? 30 : 42} />
-    <div><b>{titleOf(app)}</b><p>{way && !open && <Lights to={to} targets={targets} apps={apps} />}<span>{to.length > 1 ? `${dead ? `${to.length - dead} of ${to.length}` : to.length} copies, ${BALANCES[balance].name.toLowerCase()}` : `App, port ${app.ports.join(' and ')}`}</span></p></div>
-    <button className="fl-more" title="More" aria-label={`More for ${titleOf(app)}`} onClick={(e) => showMenu(e, [{ label: 'Show the app', run: show }, { label: 'Add another address…', run: give }])}><Icon name="dots" size={16} /></button>
-    {live && !open && <button className="fl-more fl-fold" title="Show its requests" aria-label={`Requests of ${titleOf(app)}`} onClick={live.toggle}><Icon name="chevron" size={14} /></button>}
+    <div><b>{titleOf(app)}</b><p>{way && !open && <Lights to={to} targets={targets} apps={apps} />}<span>{to.length > 1 ? dead ? say(SOME[balance], { works: to.length - dead, n: to.length }) : say(ALL[balance], { n: to.length }) : say('web.appPort', { ports: list(app.ports) })}</span></p></div>
+    <button className="fl-more" title={say('web.more')} aria-label={say('web.moreFor2', { app: titleOf(app) })} onClick={(e) => showMenu(e, [{ label: say('web.showApp'), run: show }, { label: say('web.addAnotherAddress'), run: give }])}><Icon name="dots" size={16} /></button>
+    {live && !open && <button className="fl-more fl-fold" title={say('web.showRequests')} aria-label={say('web.requestsOf', { app: titleOf(app) })} onClick={live.toggle}><Icon name="chevron" size={14} /></button>}
   </>
   if (live?.open) return <CopiesLive close={live.toggle} to={to} ats={ways.map((w) => w.at)} names={ways.map((w) => w.url.replace(/^https?:\/\//, ''))} plates={ways.map((w) => <Plate key={w.at} way={w} live={live} />)}>{face}</CopiesLive>
-  return <Thing live={live} id={`app:${app.name}`} name={titleOf(app)} ways={ways} add={{ text: 'Give it an address', note: `so far ${webAddress(app.ports[0]!).replace('http://', '')}`, run: give }}>{face}</Thing>
+  return <Thing live={live} id={`app:${app.name}`} name={titleOf(app)} ways={ways} add={{ text: say('web.giveAddress2'), note: say('web.soFar', { value: webAddress(app.ports[0]!).replace('http://', '') }), run: give }}>{face}</Thing>
 }
 
 /** Keys for programs that may use an app. Each one shows once. */
@@ -335,19 +339,19 @@ function Keys({ keys, used }: { keys: { name: string; created: number }[]; used:
   }
   return (
     <>
-      <div className="sm-bar"><h3>API keys</h3><small>{used ? 'For addresses that need one' : 'No address asks for one yet'}</small><button className="pill" onClick={() => { setName(''); setMade(null); setWrong(null) }}><Icon name="plus" size={13} /> New key</button></div>
+      <div className="sm-bar"><h3>{say('web.apiKeys')}</h3><small>{used ? say('web.addressesNeedOne') : say('web.noAddressAsksOne')}</small><button className="pill" onClick={() => { setName(''); setMade(null); setWrong(null) }}><Icon name="plus" size={13} /> {say('web.newKey')}</button></div>
       {made && (
-        <div className="fl-made" role="status"><Icon name="key" size={20} /><div><b>The key of {made.name}</b><p className="ht-url"><code>{made.key}</code><Copy text={made.key} /></p><small>Copy it now. Nobody can show it a second time. Programs send it as the header X-API-Key.</small></div><button className="pill" onClick={() => setMade(null)}>I have it</button></div>
+        <div className="fl-made" role="status"><Icon name="key" size={20} /><div><b>{say('web.theKeyOf', { name: made.name })}</b><p className="ht-url"><code>{made.key}</code><Copy text={made.key} /></p><small>{say('web.copyNowNobodyCan')}</small></div><button className="pill" onClick={() => setMade(null)}>{say('web.iHave')}</button></div>
       )}
       {name !== null && (
         <form className="ht-app ht-new" onSubmit={(e) => { e.preventDefault(); void add() }}>
-          <input className="sm-field fl-name" autoFocus aria-label="Who gets the key" placeholder="Kitchen tablet" maxLength={60} value={name} onChange={(e) => { setName(e.target.value); setWrong(null) }} onKeyDown={(e) => e.key === 'Escape' && setName(null)} />
-          <p role="status" className={wrong ? 'bad' : ''}>{wrong ?? 'Who or what gets it, so you know which one to take away later'}</p>
-          <button type="button" className="pill" onClick={() => setName(null)}>Cancel</button>
-          <button className="sm-go" disabled={!name.trim() || busy}>{busy ? 'Making it…' : 'Make a key'}</button>
+          <input className="sm-field fl-name" autoFocus aria-label={say('web.whoGetsKey')} placeholder={say('web.kitchenTablet')} maxLength={60} value={name} onChange={(e) => { setName(e.target.value); setWrong(null) }} onKeyDown={(e) => e.key === 'Escape' && setName(null)} />
+          <p role="status" className={wrong ? 'bad' : ''}>{wrong ?? say('web.whoOrWhatGets')}</p>
+          <button type="button" className="pill" onClick={() => setName(null)}>{say('web.cancel')}</button>
+          <button className="sm-go" disabled={!name.trim() || busy}>{busy ? say('web.makingIt') : say('web.makeKey')}</button>
         </form>
       )}
-      {keys.length > 0 && <ul className="fl-keys">{keys.map((k) => <li key={k.name}><Icon name="key" size={16} /><b>{k.name}</b><small>since {new Date(k.created * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}</small><button className="fl-more" title="Take it away" aria-label={`Take the key of ${k.name} away`} onClick={() => askToRemoveKey(k.name)}><Icon name="trash" size={14} /></button></li>)}</ul>}
+      {keys.length > 0 && <ul className="fl-keys">{keys.map((k) => <li key={k.name}><Icon name="key" size={16} /><b>{k.name}</b><small>{say('web.since', { day: new Date(k.created * 1000).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' }) })}</small><button className="fl-more" title={say('web.takeAway2')} aria-label={say('web.takeKeyAway', { name: k.name })} onClick={() => askToRemoveKey(k.name)}><Icon name="trash" size={14} /></button></li>)}</ul>}
     </>
   )
 }

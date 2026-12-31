@@ -1,5 +1,6 @@
 /** The window of an app from the Store: a frame in the closed box, and box.ts on this side of it. */
 import { useEffect, useRef, useState } from 'react'
+import { say } from '../language'
 import { useThere } from '../apps'
 import { pickFile } from '../pick'
 import { takesFile } from '../programs'
@@ -31,12 +32,12 @@ export function AppWindow({ win, active }: { win: Win; active: boolean }) {
   useEffect(() => {
     if (!leaves) return
     if (!win.unsaved) return closeWindow(win.id)
-    const late = setTimeout(() => tell({ bad: true, text: `Your last change in ${app?.name ?? win.app} is not saved yet.`, action: { label: 'Show it', run: () => useApp.setState((s) => ({ leaving: s.leaving.filter((w) => w.id !== win.id), windows: [...s.windows, ...s.leaving.filter((w) => w.id === win.id)] })) } }), SOON)
+    const late = setTimeout(() => tell({ bad: true, text: say('appWindow.lastChangeNotSaved', { name: app?.name ?? win.app }), action: { label: say('appWindow.showIt'), run: () => useApp.setState((s) => ({ leaving: s.leaving.filter((w) => w.id !== win.id), windows: [...s.windows, ...s.leaving.filter((w) => w.id === win.id)] })) } }), SOON)
     return () => clearTimeout(late)
   }, [leaves, win.unsaved])
 
   if (!app || !sum) return known
-    ? <div className="st-gone"><p>This device does not have the app any more.</p><button className="pill" onClick={() => openApp('store')}>Open the Store</button></div>
+    ? <div className="st-gone"><p>{say('appWindow.deviceDoesNotHave')}</p><button className="pill" onClick={() => openApp('store')}>{say('appWindow.openStore')}</button></div>
     : <div className="st-gone"><span className="spinner" /></div>
   return <Frame key={sum} win={win} sum={sum} active={active} leaves={leaves} />
 }
@@ -87,7 +88,7 @@ function Frame({ win, sum, active, leaves }: { win: Win; sum: string; active: bo
   return (
     <>
       <div className="st-frame" ref={place} {...(opens && { 'data-takes': opens, 'data-app': win.app, 'data-win': win.id, 'data-as': win.as ?? '' })}>{!problem && <span className="spinner" />}</div>
-      {problem && <div className="st-gone" role="alert"><p>{problem}</p><button className="pill" onClick={again}>Try again</button></div>}
+      {problem && <div className="st-gone" role="alert"><p>{problem}</p><button className="pill" onClick={again}>{say('appWindow.tryAgain')}</button></div>}
     </>
   )
 }

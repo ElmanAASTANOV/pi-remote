@@ -1,12 +1,12 @@
 /** What the app knows about the VPNs of the device, and connecting, adding and removing them. */
 import { create } from 'zustand'
+import { say } from './language'
 import { backend, toSshError } from './backend'
 import { refused } from './guard'
 import { admin } from './manager'
 import { isForeign, readVpns, type Vpn, type Vpns } from './probe/vpn'
 import type { VpnFile } from './probe/vpnFile'
 import { ask, onDevice, refresh, tell, useApp } from './store'
-import { COMPUTER } from './system'
 
 export type VpnChange = 'up' | 'down' | 'auto' | 'manual' | 'remove' | 'signIn'
 interface State {
@@ -85,25 +85,25 @@ async function change(id: string, what: VpnChange, run: () => Promise<unknown>):
 const run = (what: 'up' | 'down' | 'auto' | 'manual', id: string) => () => onDevice(admin(), (on) => backend.tool(on, 'vpn', [what, id]))
 
 /** Turning off the VPN this computer comes in through would cut it off. */
-function needed(v: Vpn, then: string): boolean {
+function needed(v: Vpn, removes = false): boolean {
   if (!v.via) return false
   ask({
-    title: `You are connected through ${v.name}`,
-    text: `This ${COMPUTER} reaches the device through this VPN, so it would lose the device at once. Connect to the device under its address at home first. Then you can ${then}.`,
-    answers: [{ label: 'OK' }],
+    title: say('vpn.areConnectedThrough', { name: v.name }),
+    text: say(removes ? 'vpn.reachesDeviceThenRemove' : 'vpn.reachesDeviceThroughVpn'),
+    answers: [{ label: say('word.ok') }],
   })
   return true
 }
 
 export async function connect(v: Vpn) {
   if (await change(v.id, 'up', run('up', v.id))) {
-    tell({ text: `${v.name} is connected.` })
+    tell({ text: say('vpn.isConnected', { name: v.name }) })
     void refresh() // the device has more addresses now
   }
 }
 
 export async function disconnect(v: Vpn): Promise<boolean> {
-  if (needed(v, 'turn it off')) return false
+  if (needed(v)) return false
   const done = await change(v.id, 'down', run('down', v.id))
   if (done) void refresh()
   return done
@@ -113,29 +113,29 @@ export const setAuto = (v: Vpn, on: boolean) => change(v.id, on ? 'auto' : 'manu
 
 /** Tailscale and ZeroTier forget the network. All others lose their settings. */
 export function askToRemove(v: Vpn) {
-  if (needed(v, 'remove it')) return
+  if (needed(v, true)) return
   const [title, text, label] = v.kind === 'tailscale'
-    ? ['Sign out of Tailscale?', 'The device leaves your network, and its other devices can no longer reach it. Addresses with https over Tailscale stop working. To come back, you have to sign in again.', 'Sign out']
+    ? [say('vpn.signOutTailscale'), say('vpn.deviceLeavesNetworkOther'), say('vpn.signOut2')]
     : v.kind === 'zerotier'
-      ? [`Leave ${v.name}?`, `The device disconnects from this network. To come back, you need its number ${v.network}, and its owner may have to let the device in again.`, 'Leave']
-      : [`Remove ${v.name}?`, `The device ${v.state === 'on' ? 'disconnects and ' : ''}deletes the settings and the key. To use this VPN again, you need its file.`, 'Remove']
-  ask({ title, text, answers: [{ label: 'Cancel' }, { label, run: () => void remove(v) }] })
+      ? [say('vpn.leave2', { name: v.name }), say('vpn.deviceDisconnectsFromNetwork', { network: v.network }), say('vpn.leave3')]
+      : [say('vpn.remove2', { name: v.name }), say(v.state === 'on' ? 'vpn.disconnectsDeletes' : 'vpn.deletesSettings'), say('vpn.remove3')]
+  ask({ title, text, answers: [{ label: say('vpn.cancel') }, { label, ...(v.kind !== 'tailscale' && v.kind !== 'zerotier' && { is: 'harm' }), run: () => void remove(v) }] })
 }
 
 async function remove(v: Vpn) {
   if (v.kind === 'zerotier') {
-    if (await disconnect(v)) tell({ text: `The device left ${v.name}.` })
+    if (await disconnect(v)) tell({ text: say('vpn.deviceLeft', { name: v.name }) })
     return
   }
   if ((v.state === 'on' || v.state === 'starting') && !(await disconnect(v))) return
-  if (await change(v.id, 'remove', () => onDevice(admin(), (on) => backend.tool(on, 'vpn-remove', [v.id])))) tell({ text: v.kind === 'tailscale' ? 'The device is signed out of Tailscale.' : `${v.name} is removed.` })
+  if (await change(v.id, 'remove', () => onDevice(admin(), (on) => backend.tool(on, 'vpn-remove', [v.id])))) tell({ text: v.kind === 'tailscale' ? say('vpn.deviceSignedOutTailscale') : say('vpn.isRemoved', { name: v.name }) })
 }
 
 /** Tailscale gives a link. Whoever opens it says which network the device belongs to. */
 export async function signIn() {
   let link = ''
   if (!(await change('tailscale', 'signIn', async () => { link = (await onDevice(admin(), (on) => backend.tool(on, 'vpn-signin', []))).trim() }))) return
-  if (!link) return tell({ text: 'Tailscale is connected.' })
+  if (!link) return tell({ text: say('vpn.tailscaleConnected') })
   set({ link })
   openLink(link)
 }
@@ -151,7 +151,7 @@ export async function addVpn(name: string, file: VpnFile, login: { user: string;
     await onDevice(admin(), (on) => backend.tool(on, 'vpn-add', [how, name], text))
   } catch (e) {
     const { kind, message } = toSshError(e)
-    return kind === 'stopped' ? 'Not saved.' : message
+    return kind === 'stopped' ? say('vpn.notSaved') : message
   }
   if (here()?.id !== device?.id) return null
   set({ adding: false })
@@ -159,7 +159,7 @@ export async function addVpn(name: string, file: VpnFile, login: { user: string;
   await readAgain()
   const added = get().vpns?.all.find((v) => v.name === name && !isForeign(v))
   if (then && added) await connect(added)
-  else tell({ text: `Saved ${name}.` })
+  else tell({ text: say('vpn.saved', { name }) })
   return null
 }
 
@@ -170,12 +170,12 @@ export async function joinZeroTier(network: string): Promise<string | null> {
     await run('up', id)()
   } catch (e) {
     const { kind, message } = toSshError(e)
-    return kind === 'stopped' ? 'Not joined.' : message
+    return kind === 'stopped' ? say('vpn.notJoined') : message
   }
   set({ adding: false })
   await readAgain()
   const joined = get().vpns?.all.find((v) => v.id === id)
-  tell({ text: joined?.state === 'on' ? `${joined.name} is connected.` : 'The device asked to join. The owner of the network may have to let it in, on the page of ZeroTier.' })
+  tell({ text: joined?.state === 'on' ? say('vpn.isConnected', { name: joined.name }) : say('vpn.deviceAskedJoinOwner') })
   return null
 }
 

@@ -1,3 +1,4 @@
+import { say } from '../language'
 /** Finds the files that a line of cron starts, so the device can say if they are there and may run. */
 
 export interface Needed {
@@ -79,11 +80,11 @@ export const readChecked = (needed: Needed[], text: string): Checked[] => {
 
 export function sayFound(c: Checked, user: string): string {
   switch (c.found) {
-    case 'ok': return c.how === 'read' ? `${c.file} is there, and ${user} may read it. ${c.by} runs it, so it need not be executable.` : c.file.includes('/') ? `${c.file} is there, and ${user} may run it.` : `${c.file} is there, as ${c.at}.`
-    case 'missing': return c.file.includes('/') || c.how === 'read' ? `${c.file} is not there. Look at the path again.` : `cron does not find ${c.file}. Write its full path.`
-    case 'folder': return `${c.file} is a folder, not a file.`
-    case 'closed': return `${user} may not look into ${c.at}, so ${c.file} can’t run.`
-    case 'noexec': return `${c.file} is there, but ${user} may not run it. It is not executable for ${user}.`
-    case 'noread': return `${c.file} is there, but ${user} may not read it.`
+    case 'ok': return c.how === 'read' ? say('command.thereMayReadRuns', { file: c.file, user, by: c.by }) : c.file.includes('/') ? say('command.thereMayRun', { file: c.file, user }) : say('command.thereAs', { file: c.file, at: c.at })
+    case 'missing': return c.file.includes('/') || c.how === 'read' ? say('command.notThereLookPath', { file: c.file }) : say('command.cronDoesNotFind', { file: c.file })
+    case 'folder': return say('command.folderNotFile', { file: c.file })
+    case 'closed': return say('command.mayNotLookInto', { user, at: c.at, file: c.file })
+    case 'noexec': return say('command.thereButMayNot', { file: c.file, user })
+    case 'noread': return say('command.thereButMayNotRead', { file: c.file, user })
   }
 }

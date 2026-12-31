@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { KEYCHAIN } from '../system'
+import { say } from '../language'
 
 const plain = { autoComplete: 'off', autoCapitalize: 'off', autoCorrect: 'off', spellCheck: false } as const
 
@@ -11,13 +11,13 @@ export function PasswordBox({ label, value, hint, focus, required, onChange, fet
   return (
     <label>{label}
       <span className="with-eye">
-        <input className="field" name="password" aria-label={label || 'Password'} type={shown ? 'text' : 'password'} value={value} placeholder={hint} autoFocus={focus} required={required} onChange={(e) => onChange(e.target.value)} {...plain} />
-        {(value || fetch) && <button type="button" className="link" onClick={() => { if (!shown) void fetch?.(); setShown(!shown) }}>{shown ? 'Hide' : 'Show'}</button>}
+        <input className="field" name="password" aria-label={label || say('passwordBox.password')} type={shown ? 'text' : 'password'} value={value} placeholder={hint} autoFocus={focus} required={required} onChange={(e) => onChange(e.target.value)} {...plain} />
+        {(value || fetch) && <button type="button" className="link" onClick={() => { if (!shown) void fetch?.(); setShown(!shown) }}>{shown ? say('passwordBox.hide') : say('passwordBox.show')}</button>}
       </span>
     </label>
   )
 }
 
 export const Remember = ({ on, set }: { on: boolean; set: (on: boolean) => void }) => (
-  <label className="remember"><input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} /> Save it in {KEYCHAIN}</label>
+  <label className="remember"><input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} /> {say('passwordBox.saveItIn')}</label>
 )

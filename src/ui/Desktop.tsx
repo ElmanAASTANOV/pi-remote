@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { say } from '../language'
 import { askToEmpty } from '../actions'
 import { isBuiltIn, titleOfApp } from '../apps'
 import { useTucked } from '../dock'
@@ -49,7 +50,7 @@ export function Desktop() {
   const stable = [...windows, ...leaving].sort((a, b) => a.id - b.id)
   return (
     <div className="desktop">
-      <MenuBar title={front ? titleOfApp(front.app) : 'Desktop'} />
+      <MenuBar title={front ? titleOfApp(front.app) : say('desktop.desktop')} />
       <DesktopItems />
       <HalfOffer order={windows.length} />
       {stable.map((w) => (
@@ -85,7 +86,7 @@ function MenuBar({ title }: { title: string }) {
   const heat = newer ?? info.temperature
   // The device's clock, moved on by the time since we read it.
   const clock = info.clock.now + (now - takenAt)
-  const state = reading ? 'Reading…' : live ? `Read ${age(now - takenAt)}` : `Saved copy, ${age(now - takenAt)}`
+  const state = reading ? say('desktop.reading') : live ? say('desktop.read', { now: age(now - takenAt) }) : say('desktop.savedCopy', { now: age(now - takenAt) })
   return (
     <header className="menubar" data-tauri-drag-region>
       <DeviceMenu />
@@ -93,10 +94,10 @@ function MenuBar({ title }: { title: string }) {
       <span data-tauri-drag-region>{title}</span>
       <i data-tauri-drag-region />
       <Waiting />
-      <button className={live ? '' : 'old'} onClick={() => void refresh()} disabled={reading} title={`Read all values again (${shortcut('R')})`}>
+      <button className={live ? '' : 'old'} onClick={() => void refresh()} disabled={reading} title={say('desktop.readAllValuesAgain', { shortcut: shortcut('R') })}>
         {state} <Icon name="refresh" size={13} />
       </button>
-      {heat !== null && <button title="Open the System Monitor" onClick={() => openMonitor('cpu')}>{Math.round(heat)} °C</button>}
+      {heat !== null && <button title={say('desktop.openSystemMonitor')} onClick={() => openMonitor('cpu')}>{Math.round(heat)} °C</button>}
       <VpnMenu />
       <WifiMenu />
       <UserMenu />
@@ -112,8 +113,8 @@ function Banner() {
   return (
     <div className="banner" role="alert">
       <Icon name="warning" />
-      <div><strong>{title}</strong><p>{advice} You are looking at the last values read.</p></div>
-      <button onClick={() => void refresh()}>Try again</button>
+      <div><strong>{title}</strong><p>{say('desktop.areLookingLastValues', { advice })}</p></div>
+      <button onClick={() => void refresh()}>{say('desktop.tryAgain')}</button>
     </div>
   )
 }
@@ -125,12 +126,12 @@ function Dock() {
   const { ref, tucked } = useTucked()
   const openTrash = () => openApp('files', false, TRASH)
   return (
-    <nav ref={ref} className={tucked ? 'dock tucked' : 'dock'} aria-label="Apps">
+    <nav ref={ref} className={tucked ? 'dock tucked' : 'dock'} aria-label={say('desktop.apps')}>
       <DockApps />
       <hr />
-      <button aria-label={inTrash ? `Trash, ${inTrash} ${inTrash === 1 ? 'item' : 'items'}` : 'Trash, empty'} data-trash onClick={openTrash}
-        onContextMenu={(e) => showMenu(e, [{ label: 'Open', run: openTrash }, null, { label: 'Empty Trash…', disabled: !inTrash, run: () => askToEmpty(null, inTrash, as) }])}>
-        <span className="tip">Trash</span>
+      <button aria-label={inTrash ? say('desktop.trashItems', { n: inTrash }) : say('desktop.trashEmpty')} data-trash onClick={openTrash}
+        onContextMenu={(e) => showMenu(e, [{ label: say('desktop.open'), run: openTrash }, null, { label: say('desktop.emptyTrash'), disabled: !inTrash, run: () => askToEmpty(null, inTrash, as) }])}>
+        <span className="tip">{say('desktop.trash')}</span>
         <TrashIcon full={inTrash > 0} />
         <span className={windows.some((w) => w.path === TRASH) ? 'dot on' : 'dot'} />
       </button>

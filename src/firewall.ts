@@ -1,5 +1,6 @@
 /** What the app knows about the device's firewall, and its changes. */
 import { create } from 'zustand'
+import { list, say } from './language'
 import { backend, toSshError } from './backend'
 import { guard } from './guard'
 import { doorsIn, PLACES, rulesOf, toggled, type Firewall, type NetApp, type Place, type Rule, type Way } from './probe/firewall'
@@ -93,12 +94,16 @@ async function apply(next: Firewall): Promise<boolean> {
 const withApps = (f: Firewall, change: (a: NetApp) => NetApp): Firewall => ({ ...f, apps: f.apps.map(change) })
 const withPorts = (f: Firewall, ports: Map<number, Place[]>) => withApps(f, (a) => ({ ...a, doors: a.doors.map((d) => ({ ...d, open: ports.get(d.port) ?? d.open })) }))
 
+/** The words for that question. `name` is what waits at the ports, if anybody knows. */
+export const lettingIn = (ports: (string | number)[], name?: string) => [
+  say('firewall.letInternet', { n: ports.length, ports: list(ports) }), name ? say('firewall.thenAnybodyWorldCan', { name }) : say('firewall.thenAnybodyItsUse'),
+] as const
 /** Runs a change, but asks before the internet gets in, since anybody may come from there. */
-export function careful(what: string, name: string, run: () => void) {
+export function careful(title: string, text: string, run: () => void) {
   ask({
-    title: `Let the internet in at ${what}?`,
-    text: `Then anybody in the world can try to use ${name}, if your router lets them through. Make sure it asks for a password.`,
-    answers: [{ label: 'Let it in', run }, { label: 'Cancel' }],
+    title,
+    text,
+    answers: [{ label: say('firewall.letItIn'), run }, { label: say('firewall.cancel') }],
   })
 }
 
@@ -108,10 +113,10 @@ export const setPorts = (ports: { port: number; open: Place[] }[]) => apply(with
 function carefulWithSsh(place: Place, now: Place, to: boolean, run: () => void) {
   const name = PLACES[place].in
   ask({
-    title: to ? `Let ${name} in at SSH?` : `Close SSH for ${name}?`,
-    text: to ? 'Programs all over the internet try passwords on SSH day and night. Use an SSH key or a very long password.'
-      : `Then Pi Remote and the Terminal can't reach this device over ${name} any more. You are connected over ${PLACES[now].in} right now, and that stays open.`,
-    answers: [{ label: to ? 'Let it in' : 'Close it', wait: 10, run: () => void askForAdmin().then((given) => given && run()) }, { label: 'Cancel' }],
+    title: to ? say('firewall.letSsh', { name }) : say('firewall.closeSsh', { name }),
+    text: to ? say('firewall.programsAllOverInternet')
+      : say('firewall.thenPiRemoteTerminal', { name, in: PLACES[now].in }),
+    answers: [{ label: to ? say('firewall.letItIn') : say('firewall.closeIt'), wait: 10, run: () => void askForAdmin().then((given) => given && run()) }, { label: say('firewall.cancel') }],
   })
 }
 
@@ -121,7 +126,7 @@ export function flipPort(port: number, place: Place, to: boolean) {
   const run = () => void setPorts([{ port, open: toggled(doorsIn(get().firewall!).find((d) => d.port === port)?.open ?? [], place, to) }])
   const now = app?.doors.find((d) => d.port === port)?.fixed[0]
   if (now && (!to || place === 'internet')) carefulWithSsh(place, now, to, run)
-  else if (place === 'internet' && to) careful(`port ${port}`, app?.title ?? 'it', run)
+  else if (place === 'internet' && to) careful(...lettingIn([port], app?.title), run)
   else run()
 }
 
@@ -130,7 +135,7 @@ export const setOut = (group: string, open: Place[]) => apply(withApps(get().fir
 /** What new ports and new services start with. */
 export function setFresh(way: Way, open: Place[]) {
   const run = () => void apply({ ...get().firewall!, fresh: { ...get().firewall!.fresh, [way]: open } })
-  if (way === 'in' && open.includes('internet') && !get().firewall!.fresh.in.includes('internet')) careful('every new port', 'every app you start later', run)
+  if (way === 'in' && open.includes('internet') && !get().firewall!.fresh.in.includes('internet')) careful(say('firewall.letInternetNew'), say('firewall.thenAnybodyNew'), run)
   else run()
 }
 
@@ -144,9 +149,9 @@ export const dropRule = (id: string) => apply({ ...get().firewall!, own: get().f
 
 export function removeRule(rule: Rule) {
   ask({
-    title: `Remove the rule "${rule.title}"?`,
-    text: 'Then this port goes by what "New apps" says.',
-    answers: [{ label: 'Cancel' }, { label: 'Remove', run: () => void dropRule(rule.id) }],
+    title: say('firewall.removeRule', { title: rule.title }),
+    text: say('firewall.thenPortGoesBy'),
+    answers: [{ label: say('firewall.cancel') }, { label: say('firewall.remove'), is: 'harm', run: () => void dropRule(rule.id) }],
   })
 }
 
@@ -165,16 +170,16 @@ export const dontStart = () => set({ starting: false })
 export async function start(shut: number[]) {
   const f = get().firewall!
   set({ starting: false })
-  if (await apply({ ...withPorts(f, new Map(shut.map((p) => [p, []]))), on: true })) tell({ text: 'The firewall is on, and the device still answers.' })
+  if (await apply({ ...withPorts(f, new Map(shut.map((p) => [p, []]))), on: true })) tell({ text: say('firewall.firewallDeviceStillAnswers') })
 }
 
 export async function askToStop() {
   const f = get().firewall!
   const closed = doorsIn(f).filter((d) => d.open.length === 0).length
   if (await guard({
-    title: 'Turn off the firewall?',
-    button: 'Turn it off',
-    points: [`${PLACES.home.in[0]!.toUpperCase()}${PLACES.home.in.slice(1)}${f.tailscale ? ', Tailscale' : ''} and whoever else gets as far as the device can then use every port${closed ? `, also the ${closed === 1 ? 'one' : closed} you closed` : ''}.`, 'Your choices stay for the next time.'],
+    title: say('firewall.turnOffFirewall'),
+    button: say('firewall.turnOff'),
+    points: [closed ? say(f.tailscale ? 'firewall.offTailscaleClosed' : 'firewall.offHomeClosed', { n: closed }) : say(f.tailscale ? 'firewall.offTailscale' : 'firewall.offHome'), say('firewall.choicesStayNextTime')],
   })) await stop()
 }
 export const stop = () => apply({ ...get().firewall!, on: false })

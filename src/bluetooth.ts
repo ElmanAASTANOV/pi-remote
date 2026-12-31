@@ -1,5 +1,6 @@
 /** What the app knows about the device's Bluetooth: searching, pairing and connecting. */
 import { create } from 'zustand'
+import { list, say } from './language'
 import { backend, newWatch, toSshError, type BluetoothChange, type PairStep, type Target } from './backend'
 import { readBluetooth, type Bluetooth, type BtDevice } from './probe/bluetooth'
 import { ask, onDevice, tell, useApp } from './store'
@@ -64,7 +65,7 @@ async function allowed<T>(run: (on: Target) => Promise<T>): Promise<T> {
 /** Keeps what the last search found: the device itself forgets it after half a minute. */
 function take(next: Bluetooth) {
   // One missing answer does not mean that the radio is gone.
-  if (next.lack === 'silent' && get().bluetooth?.adapter) return set({ problem: 'The device did not answer the last question about its Bluetooth. This is what it said before.' })
+  if (next.lack === 'silent' && get().bluetooth?.adapter) return set({ problem: say('bluetooth.deviceDidNotAnswer') })
   const known = new Set(next.devices.map((d) => d.address))
   const heard = next.adapter?.on ? (get().bluetooth?.devices ?? []).filter((d) => !d.paired && !known.has(d.address)) : []
   set({ bluetooth: { ...next, devices: [...next.devices, ...heard] } })
@@ -106,8 +107,8 @@ export function stopSearch() {
 }
 
 const DONE: Partial<Record<BluetoothChange, (name: string) => string>> = {
-  connect: (n) => `${n} is connected.`,
-  forget: (n) => `The device forgot ${n}.`,
+  connect: (name) => say('bluetooth.isConnected', { name }),
+  forget: (name) => say('bluetooth.deviceForgot', { name }),
 }
 
 export async function change(what: BluetoothChange, d: BtDevice | null, name = '') {
@@ -122,7 +123,7 @@ export async function change(what: BluetoothChange, d: BtDevice | null, name = '
     await (what === 'on' || what === 'off' ? onDevice(admin(), run) : allowed(run))
     if (here() !== device) return
     if (what === 'forget') set((s) => ({ details: null, bluetooth: s.bluetooth && { ...s.bluetooth, devices: s.bluetooth.devices.filter((x) => x.address !== at) } }))
-    const text = d ? DONE[what]?.(d.name) : what === 'rename' && `Others see it as ${name || get().bluetooth?.adapter?.ownName} from now on.`
+    const text = d ? DONE[what]?.(d.name) : what === 'rename' && say('bluetooth.othersSeeAsFrom', { name: name || get().bluetooth?.adapter?.ownName })
     if (text) tell({ text })
   } catch (e) {
     const { kind, message } = toSshError(e)
@@ -138,17 +139,17 @@ export function askToTurnOff() {
   const used = get().bluetooth?.devices.filter((d) => d.connected) ?? []
   if (used.length === 0) return void change('off', null)
   ask({
-    title: 'Turn Bluetooth off?',
-    text: `The device loses ${used.map((d) => d.name).join(' and ')}. Bluetooth stays off after a restart too.`,
-    answers: [{ label: 'Cancel' }, { label: 'Turn off', run: () => void change('off', null) }],
+    title: say('bluetooth.turnBluetoothOff'),
+    text: say('bluetooth.deviceLosesBluetoothStays', { names: list(used.map((d) => d.name)) }),
+    answers: [{ label: say('bluetooth.cancel') }, { label: say('bluetooth.turnOff'), run: () => void change('off', null) }],
   })
 }
 
 export function askToForget(d: BtDevice) {
   ask({
-    title: `Forget ${d.name}?`,
-    text: `The device deletes its key${d.connected ? ' and disconnects it at once' : ''}. To use it again, you have to pair it anew.`,
-    answers: [{ label: 'Cancel' }, { label: 'Forget', run: () => void change('forget', d) }],
+    title: say('bluetooth.forget', { name: d.name }),
+    text: say(d.connected ? 'bluetooth.forgetConnected' : 'bluetooth.forgetApart'),
+    answers: [{ label: say('bluetooth.cancel') }, { label: say('bluetooth.forget2'), run: () => void change('forget', d) }],
   })
 }
 
@@ -176,7 +177,7 @@ export async function show() {
   if (!device || get().visible) return
   stopSearch()
   const mine = (open = newWatch())
-  let guest = { address: '', name: 'Unknown device' }
+  let guest = { address: '', name: say('bluetooth.unknownDevice') }
   set({ visible: 'starting' })
   const onStep = (step: PairStep) => {
     if (open !== mine) return
@@ -186,7 +187,7 @@ export async function show() {
       const known = get().bluetooth?.devices.find((d) => d.address === step.address)
       guest = { address: step.address, name: step.name ?? known?.name ?? step.address }
     } else if (step.step === 'done' && !get().pairing) {
-      tell({ text: `${guest.name} is paired.` })
+      tell({ text: say('bluetooth.isPaired', { name: guest.name }) })
     } else {
       const known = get().bluetooth?.devices.find((d) => d.address === guest.address)
       const device: BtDevice = known ?? { ...guest, ownName: null, kind: 'other', paired: false, trusted: false, connected: true, battery: null, signal: null, offers: [], lowEnergy: false }

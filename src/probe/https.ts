@@ -1,5 +1,7 @@
 /** Reads what src-tauri/src/tools/https-facts.sh prints: addresses with https over Tailscale, and certificates on the device. */
 
+import { say } from '../language'
+
 export interface SafeAddress {
   /** The port in the address. */
   port: number
@@ -70,7 +72,7 @@ export function readHttps(text: string): Https {
     const issuer = value('issuer')
     return [{
       path, names: names.length ? names : [common(value('subject')) || path], until, from: Date.parse(value('notBefore')) || 0,
-      by: issuer === value('subject') ? 'itself' : (/O\s*=\s*"?([^,/"]+)/.exec(issuer)?.[1]?.trim() ?? (common(issuer) || 'somebody unknown')), certbot: /^\/etc\/letsencrypt\/live\/([^/]+)\//.exec(path)?.[1] ?? null,
+      by: issuer === value('subject') ? say('https.itself') : (/O\s*=\s*"?([^,/"]+)/.exec(issuer)?.[1]?.trim() ?? (common(issuer) || say('https.somebodyUnknown'))), certbot: /^\/etc\/letsencrypt\/live\/([^/]+)\//.exec(path)?.[1] ?? null,
     }]
   }).sort((a, b) => a.until - b.until)
   return { name, addresses, certificates, hidden: parts.has('hidden'), ports: (parts.get('ports') ?? []).map(Number).filter(Boolean), canRenew: (parts.get('tools') ?? []).includes('certbot') }

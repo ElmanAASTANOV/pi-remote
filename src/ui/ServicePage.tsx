@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { say } from '../language'
 import { bytes, percent, rate } from '../format'
 import { addressesOf, knowsFlue, loadFlue, openSite, useFlue, useKnown } from '../flue'
 import { FLUE, waysTo } from '../probe/flue'
@@ -40,37 +41,37 @@ export function ServicePage({ service: s }: { service: Service }) {
     if (added) setLogged(added)
     setPicked(ports)
   }
-  const lines = copies.flatMap((c, i) => (chosen.includes(c.port) ? [{ name: `port ${c.port}`, tone: toneOf(i), samples: history[copyKey(s.name, c.port)] ?? NONE, on: c.pid !== null }] : []))
+  const lines = copies.flatMap((c, i) => (chosen.includes(c.port) ? [{ name: say('service.port', { port: c.port }), tone: toneOf(i), samples: history[copyKey(s.name, c.port)] ?? NONE, on: c.pid !== null }] : []))
   return (
     <div className="sm-page one">
       <header className={`sm-hero is-${s.phase}`}>
         <div className="sm-hero-top">
-          <button className="sm-dots" title="All services" aria-label="All services" onClick={() => goTo({ at: 'list' })}><Icon name="back" size={17} /></button>
+          <button className="sm-dots" title={say('service.allServices')} aria-label={say('service.allServices')} onClick={() => goTo({ at: 'list' })}><Icon name="back" size={17} /></button>
           {own ? <span className="fl-tile"><FlueSign size={28} /></span> : <RunnerTile runner={s.runner} size={50} />}
           <div>
             <h2>{titleOf(s)}</h2>
-            <p><Phase service={s} />{s.uptime_s !== null && <> for {shortSpan(s.uptime_s)}</>} · {RUNNERS[s.runner].name} as {s.user}{(s.copies?.length ?? 0) > 1 && ` · ${s.copies!.length} copies`}{s.restarts > 0 && ` · ${s.restarts} ${s.restarts === 1 ? 'restart' : 'restarts'}`}</p>
+            <p><Phase service={s} />{s.uptime_s !== null && <> {say('service.for', { uptime_s: shortSpan(s.uptime_s) })}</>} · {say('service.as', { name: RUNNERS[s.runner].name, user: s.user })}{(s.copies?.length ?? 0) > 1 && ` · ${say('service.copies', { n: s.copies!.length })}`}{s.restarts > 0 && ` · ${say('services.restarts', { n: s.restarts })}`}</p>
           </div>
           <Controls service={s} words />
-          <button className="sm-dots" title="More" aria-label="More" onClick={(e) => showMenu(e, own ? [{ label: 'Show Flue in the Store', run: () => showInStore('flue') }] : menuFor(s).slice(-1))}><Icon name="dots" size={17} /></button>
+          <button className="sm-dots" title={say('service.more')} aria-label={say('service.more')} onClick={(e) => showMenu(e, own ? [{ label: say('service.showFlueStore'), run: () => showInStore('flue') }] : menuFor(s).slice(-1))}><Icon name="dots" size={17} /></button>
         </div>
         <Addresses service={s} />
       </header>
       {s.message && s.phase !== 'running' && <p className="sm-strip bad"><Icon name="warning" size={16} /><span>{s.message}</span></p>}
-      {s.changed && <p className="sm-strip"><Icon name="gear" size={16} /><span>It still runs with the old settings.</span><button onClick={() => void change(s, 'restart')}>Restart now</button></p>}
+      {s.changed && <p className="sm-strip"><Icon name="gear" size={16} /><span>{say('service.stillRunsWithOld')}</span><button onClick={() => void change(s, 'restart')}>{say('service.restartNow')}</button></p>}
       {own && <FlueUpdate />}
       {parcel ? <NewFiles service={s} /> : (
         <>
           <div className="sm-bar">
-            {own ? <button className="pill" onClick={() => goToPage('web')}><Icon name="network" size={15} /> Show its addresses</button> : <Choice label="Show" value={tab} options={[{ value: 'now', name: 'Overview' }, { value: 'settings', name: 'Settings' }]} onChange={setTab} />}
+            {own ? <button className="pill" onClick={() => goToPage('web')}><Icon name="network" size={15} /> {say('service.showAddresses')}</button> : <Choice label={say('service.show')} value={tab} options={[{ value: 'now', name: say('service.overview') }, { value: 'settings', name: say('service.settings') }]} onChange={setTab} />}
             <i />
             <Size service={s} />
-            <button className="pill" onClick={() => openFolder(s)}><Icon name="folder" size={15} /> Open folder</button>
-            {!own && <button className="pill" disabled={looking} onClick={chooseFiles}><Icon name="upload" size={15} /> {looking ? 'Looking…' : 'Upload new version'}</button>}
+            <button className="pill" onClick={() => openFolder(s)}><Icon name="folder" size={15} /> {say('service.openFolder')}</button>
+            {!own && <button className="pill" disabled={looking} onClick={chooseFiles}><Icon name="upload" size={15} /> {looking ? say('service.looking') : say('service.uploadNewVersion')}</button>}
           </div>
           {tab === 'now' ? <><CopiesNow service={s} chosen={chosen} choose={choose} />
             {lines.length ? <CopyCharts lines={lines} /> : <Charts samples={history[s.name] ?? NONE} on={s.pid !== null || copies.some((c) => c.pid !== null)} />}
-            <LiveLog key={log} service={{ name: log, mine: s.mine }} tools={copies.length > 0 && <select aria-label="Whose log" value={copies[at]!.port} onChange={(e) => setLogged(Number(e.target.value))}>{copies.map((c) => <option key={c.port} value={c.port}>port {c.port}</option>)}</select>} /></> : <Settings service={s} />}
+            <LiveLog key={log} service={{ name: log, mine: s.mine }} tools={copies.length > 0 && <select aria-label={say('service.whoseLog')} value={copies[at]!.port} onChange={(e) => setLogged(Number(e.target.value))}>{copies.map((c) => <option key={c.port} value={c.port}>{say('service.port', { port: c.port })}</option>)}</select>} /></> : <Settings service={s} />}
         </>
       )}
     </div>
@@ -91,22 +92,22 @@ function Addresses({ service: s }: { service: Service }) {
       {addressesOf(s, settings, webAddress).map(({ key, url, port, inside, way }) => (
         <li key={key} className={url.startsWith('https') ? 'ht-link' : ''}>
           <Icon name={url.startsWith('https') ? 'lock' : 'network'} size={15} />
-          <button className="url" title={s.pid === null ? 'Start the service to open it' : 'Open in the browser'} disabled={s.pid === null} onClick={() => openUrl(url)}>{url}</button>
+          <button className="url" title={s.pid === null ? say('service.startServiceOpen') : say('service.openBrowser')} disabled={s.pid === null} onClick={() => openUrl(url)}>{url}</button>
           <Copy text={url} />
-          {way?.at === 'site' && <button className="copy" title="Change this address" aria-label={`Change ${url}`} onClick={() => void openSite({ host: way.site.host })}><Icon name="edit" size={14} /></button>}
-          {inside !== null && <small>{(s.copies?.length ?? 0) > 1 && way ? `goes to ${s.copies!.length} copies` : `goes to port ${inside}`}</small>}
+          {way?.at === 'site' && <button className="copy" title={say('service.changeAddress')} aria-label={say('service.change', { url })} onClick={() => void openSite({ host: way.site.host })}><Icon name="edit" size={14} /></button>}
+          {inside !== null && <small>{(s.copies?.length ?? 0) > 1 && way ? say('service.goesCopies', { n: s.copies!.length }) : say('service.goesPort', { inside })}</small>}
           {(!way || way.at === 'port') && <Reach port={port} />}
         </li>
       ))}
       {knowsFlue() && flue && s.ports.length > 0 && !named && (
-        <li className="ht-add"><button title="A name such as weather.local instead of a number" onClick={() => void openSite({ host: null, app: s.name })}><Icon name="network" size={14} /> Give it a web address</button></li>
+        <li className="ht-add"><button title={say('service.nameSuchAsWeather')} onClick={() => void openSite({ host: null, app: s.name })}><Icon name="network" size={14} /> {say('service.giveWebAddress')}</button></li>
       )}
       {facts?.name && s.ports.map((port) => {
         const safe = facts.addresses.find((a) => a.to === port)
         return safe ? (
-          <li key={`safe-${port}`} className="ht-link"><Icon name="lock" size={15} /><button className="url" title="Open in the browser" disabled={s.pid === null} onClick={() => openPage(safe.url)}>{safe.url}</button><Copy text={safe.url} /></li>
+          <li key={`safe-${port}`} className="ht-link"><Icon name="lock" size={15} /><button className="url" title={say('service.openBrowser')} disabled={s.pid === null} onClick={() => openPage(safe.url)}>{safe.url}</button><Copy text={safe.url} /></li>
         ) : (
-          <li key={`safe-${port}`} className="ht-add"><button disabled={busy.has(port)} title="A second address with https, for your devices in Tailscale" onClick={() => void setHttps(titleOf(s), port, true)}>{busy.has(port) ? <span className="spinner" /> : <Icon name="lock" size={14} />} Add https{s.ports.length > 1 && ` for port ${port}`}</button></li>
+          <li key={`safe-${port}`} className="ht-add"><button disabled={busy.has(port)} title={say('service.secondAddress')} onClick={() => void setHttps(titleOf(s), port, true)}>{busy.has(port) ? <span className="spinner" /> : <Icon name="lock" size={14} />} {s.ports.length > 1 ? say('service.addHttpsFor', { port }) : say('service.addHttps')}</button></li>
         )
       })}
       <OtherWays service={s} />
@@ -123,7 +124,7 @@ function Size({ service: s }: { service: Service }) {
     if (s.mine) sizeOf(s).then((n) => current && setSize(n), () => {})
     return () => void (current = false)
   }, [s.name, s.mine])
-  return size === null ? null : <small>{bytes(size)} of files</small>
+  return size === null ? null : <small>{say('service.ofFiles', { size: bytes(size) })}</small>
 }
 
 /** A short history fills the chart too. It grows to two minutes. */
@@ -139,7 +140,7 @@ const Use = ({ title, about, value, note, series, times, format, atLeast }: { ti
     <Chart label={title} series={series} times={times} range={rangeOf(times)} height={62} format={format} atLeast={atLeast} />
   </section>
 )
-const NoNetwork = () => <section className="sm-chart"><header><h3>Network</h3><b>–</b></header><p>This device can't count it for one service.</p></section>
+const NoNetwork = () => <section className="sm-chart"><header><h3>{say('service.network')}</h3><b>–</b></header><p>{say('service.deviceCantCountOne')}</p></section>
 const Key = ({ tone, dash = false, children }: { tone: Tone; dash?: boolean; children: ReactNode }) => <span><i className={`tone${tone}${dash ? ' dash' : ''}`} />{children}</span>
 const memoryText = (n: number) => bytes(n, 1024)
 
@@ -150,13 +151,13 @@ function Charts({ samples, on }: { samples: Sample[]; on: boolean }) {
   const one = (name: string, of: (s: Sample) => number): Series[] => [{ name, tone: 1, values: samples.map(of) }]
   const two = (a: string, ofA: (s: Sample) => number, b: string, ofB: (s: Sample) => number): Series[] => [{ name: a, tone: 1, values: samples.map(ofA) }, { name: b, tone: 2, values: samples.map(ofB) }]
   const card = (title: string, value: string | null, note: ReactNode, series: Series[], format: (n: number) => string, atLeast: number) =>
-    <Use title={title} value={on ? (value ?? '…') : '–'} note={on && last ? note : on ? 'Collecting…' : 'It does not run'} series={series} times={times} format={format} atLeast={atLeast} />
+    <Use title={title} value={on ? (value ?? '…') : '–'} note={on && last ? note : on ? say('service.collecting') : say('service.doesNotRun')} series={series} times={times} format={format} atLeast={atLeast} />
   return (
     <div className="sm-charts">
-      {card('CPU', last ? percent(last.cpu) : null, 'of one core', one('CPU', (s) => s.cpu), percent, 5)}
-      {card('Memory', last ? memoryText(last.memory) : null, total && last ? `${percent((last.memory / total) * 100)} of the device` : '', one('Memory', (s) => s.memory), memoryText, 1024 ** 2)}
-      {!last || last.down !== null ? card('Network', last ? rate(last.down! + last.up!) : null, last && <><Key tone={1}>{rate(last.down!)} in</Key><Key tone={2}>{rate(last.up!)} out</Key></>, two('in', (s) => s.down ?? 0, 'out', (s) => s.up ?? 0), rate, 1000) : <NoNetwork />}
-      {card('Disk', last ? rate(last.read + last.write) : null, last && <><Key tone={1}>{rate(last.read)} read</Key><Key tone={2}>{rate(last.write)} write</Key></>, two('read', (s) => s.read, 'write', (s) => s.write), rate, 1000)}
+      {card('CPU', last ? percent(last.cpu) : null, say('service.oneCore'), one('CPU', (s) => s.cpu), percent, 5)}
+      {card(say('service.memory'), last ? memoryText(last.memory) : null, total && last ? say('service.ofTheDevice', { percent: percent((last.memory / total) * 100) }) : '', one(say('service.memory'), (s) => s.memory), memoryText, 1024 ** 2)}
+      {!last || last.down !== null ? card(say('service.network'), last ? rate(last.down! + last.up!) : null, last && <><Key tone={1}>{say('service.in', { down: rate(last.down!) })}</Key><Key tone={2}>{say('service.out', { up: rate(last.up!) })}</Key></>, two(say('service.lineIn'), (s) => s.down ?? 0, say('service.lineOut'), (s) => s.up ?? 0), rate, 1000) : <NoNetwork />}
+      {card(say('service.disk'), last ? rate(last.read + last.write) : null, last && <><Key tone={1}>{say('service.read', { read: rate(last.read) })}</Key><Key tone={2}>{say('service.write', { write: rate(last.write) })}</Key></>, two(say('service.lineRead'), (s) => s.read, say('service.lineWrite'), (s) => s.write), rate, 1000)}
     </div>
   )
 }
@@ -171,14 +172,14 @@ function CopyCharts({ lines }: { lines: Line[] }) {
   const newest = byTime.map((m, i) => (lines[i]!.on ? m.get(times.at(-1)!) : undefined))
   const some = newest.some(Boolean)
   const alone = lines.length === 1
-  const wait = lines.some((l) => l.on) ? 'Collecting…' : alone ? 'It does not run' : 'They do not run'
+  const wait = lines.some((l) => l.on) ? say('service.collecting') : alone ? say('service.doesNotRun') : say('service.theyDoNotRun')
   const series = (of: (s: Sample) => number, name?: string, dash = false): Series[] =>
     lines.map((l, i) => ({ name: name ?? l.name, tone: l.tone, dash, values: times.map((t) => { const s = byTime[i]!.get(t); return s ? of(s) : null }) }))
   const card = (title: string, of: (s: Sample) => number, format: (n: number) => string, atLeast: number, ways?: [string, (s: Sample) => number][]) => {
     const both = alone && ways
     const mine = newest[0]
     return (
-      <Use title={title} about={ways && !alone ? `${ways[0]![0]} and ${ways[1]![0]} together` : undefined} value={some ? format(newest.reduce((n, s) => n + (s ? of(s) : 0), 0)) : '–'} times={times} format={format} atLeast={atLeast}
+      <Use title={title} about={ways && !alone ? say('service.andTogether', { ways: ways[0]![0], ways2: ways[1]![0] }) : undefined} value={some ? format(newest.reduce((n, s) => n + (s ? of(s) : 0), 0)) : '–'} times={times} format={format} atLeast={atLeast}
         series={both ? ways.flatMap(([name, way], i) => series(way, name, i === 1)) : series(of)}
         note={!some ? wait : both ? ways.map(([name, way], i) => <Key key={name} tone={lines[0]!.tone} dash={i === 1}>{format(way(mine!))} {name}</Key>)
           : alone ? lines[0]!.name : newest.map((s, i) => <Key key={lines[i]!.name} tone={lines[i]!.tone}>{s ? format(of(s)) : '–'}</Key>)} />
@@ -188,9 +189,9 @@ function CopyCharts({ lines }: { lines: Line[] }) {
   return (
     <div className="sm-charts">
       {card('CPU', (s) => s.cpu, percent, 5)}
-      {card('Memory', (s) => s.memory, memoryText, 1024 ** 2)}
-      {counted ? card('Network', (s) => s.down! + s.up!, rate, 1000, [['in', (s) => s.down!], ['out', (s) => s.up!]]) : <NoNetwork />}
-      {card('Disk', (s) => s.read + s.write, rate, 1000, [['read', (s) => s.read], ['write', (s) => s.write]])}
+      {card(say('service.memory'), (s) => s.memory, memoryText, 1024 ** 2)}
+      {counted ? card(say('service.network'), (s) => s.down! + s.up!, rate, 1000, [[say('service.lineIn'), (s) => s.down!], [say('service.lineOut'), (s) => s.up!]]) : <NoNetwork />}
+      {card(say('service.disk'), (s) => s.read + s.write, rate, 1000, [[say('service.lineRead'), (s) => s.read], [say('service.lineWrite'), (s) => s.write]])}
     </div>
   )
 }
@@ -206,7 +207,7 @@ function Settings({ service: s }: { service: Service }) {
     return () => void (current = false)
     // Read once. A new list every two seconds must not undo what you type.
   }, [s.name, s.mine])
-  if (!draft) return problem ? <p className="sm-strip bad"><Icon name="warning" size={16} /><span>{problem}</span></p> : <div className="reading"><span className="spinner" /> Reading the settings…</div>
+  if (!draft) return problem ? <p className="sm-strip bad"><Icon name="warning" size={16} /><span>{problem}</span></p> : <div className="reading"><span className="spinner" /> {say('service.readingSettings')}</div>
   async function save(restart: boolean) {
     const config = configOf(draft!)
     if (typeof config === 'string') return setProblem(config)
@@ -232,10 +233,10 @@ function Settings({ service: s }: { service: Service }) {
       <Cards draft={draft} set={(part) => { setProblem(null); setDraft({ ...draft, ...part }) }} fixed entries={[]} />
       {(!same || problem) && (
         <footer className="sm-end">
-          <p role="alert" className={problem ? 'bad' : ''}>{problem ?? 'You changed the settings.'}</p>
-          <button type="button" className="pill" disabled={busy} onClick={() => setDraft(JSON.parse(before))}>Undo</button>
-          {!live && <button type="button" className="pill" disabled={busy} onClick={() => void save(false)}>Save for later</button>}
-          <button className="sm-go" disabled={busy}>{busy ? 'Saving…' : live ? 'Save' : s.pid === null ? 'Save and start' : 'Save and restart'}</button>
+          <p role="alert" className={problem ? 'bad' : ''}>{problem ?? say('service.changedSettings')}</p>
+          <button type="button" className="pill" disabled={busy} onClick={() => setDraft(JSON.parse(before))}>{say('service.undo')}</button>
+          {!live && <button type="button" className="pill" disabled={busy} onClick={() => void save(false)}>{say('service.saveLater')}</button>}
+          <button className="sm-go" disabled={busy}>{busy ? say('service.saving') : live ? say('service.save') : s.pid === null ? say('service.saveStart') : say('service.saveRestart')}</button>
         </footer>
       )}
     </form>
@@ -255,17 +256,17 @@ function NewFiles({ service: s }: { service: Service }) {
   return (
     <div className="sm-form">
       <section className="sm-card">
-        <h3>New version of {titleOf(s)}</h3>
+        <h3>{say('service.newVersion', { titleOf: titleOf(s) })}</h3>
         <ParcelView parcel={parcel} runner={s.runner} />
-        <p className="hint">Old files with the same name go to the Trash of {s.user}, so you can go back. All others stay. Then the service {s.pid === null ? 'starts' : 'starts again'}.</p>
+        <p className="hint">{say(s.pid === null ? 'service.oldFilesStart' : 'service.oldFilesStartAgain', { user: s.user })}</p>
         {step && <Sending {...step} />}
       </section>
       <footer className="sm-end">
         <p role="alert" className="bad">{problem}</p>
-        {step ? <button className="pill" disabled={step.text !== 'Uploading'} onClick={stopSending}>Stop</button> : (
+        {step ? <button className="pill" disabled={step.text !== say('services.uploading')} onClick={stopSending}>{say('service.stop')}</button> : (
           <>
-            <button className="pill" onClick={() => useServices.setState({ parcel: null })}>Cancel</button>
-            <button className="sm-go" autoFocus onClick={() => void go()}>Upload and {s.pid === null ? 'start' : 'restart'}</button>
+            <button className="pill" onClick={() => useServices.setState({ parcel: null })}>{say('service.cancel')}</button>
+            <button className="sm-go" autoFocus onClick={() => void go()}>{say(s.pid === null ? 'service.uploadStart' : 'service.uploadRestart')}</button>
           </>
         )}
       </footer>

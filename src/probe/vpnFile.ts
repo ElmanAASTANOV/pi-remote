@@ -1,3 +1,4 @@
+import { say } from '../language'
 /**
  * Reads the settings a VPN company or your own server gives out, and writes them anew for the device.
  *
@@ -36,10 +37,10 @@ const inside = (host: string) => (host.startsWith('[') ? host.slice(1, -1) : hos
 /** Gives back what the file says, or a sentence about what is wrong. */
 export function readVpnFile(text: string): VpnFile | string {
   const clean = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n')
-  if (!clean.trim()) return 'This is empty'
+  if (!clean.trim()) return say('vpnFile.thisIsEmpty')
   if (/^\s*\[(interface|peer)\]/im.test(clean)) return readWireGuard(clean)
   if (/^\s*(client|remote\s|tls-client|<ca>|<connection>)/im.test(clean)) return readOpenVpn(clean)
-  return 'This is neither a file for WireGuard nor one for OpenVPN'
+  return say('vpnFile.neitherFileWireguardNor')
 }
 
 interface Peer { key: string; shared: string; allowed: string[]; server: string; alive: string }
@@ -60,17 +61,17 @@ function readWireGuard(text: string): VpnFile | string {
       continue
     }
     const [, name = '', value = ''] = /^(\w+)\s*=\s*(.*)$/.exec(line) ?? []
-    const wrong = `The line "${name || line.slice(0, 40)}" is not right`
+    const wrong = say('vpnFile.lineNotRight', { name: name || line.slice(0, 40) })
     if (!name) return wrong
     const key = `${part}.${name.toLowerCase()}`
     switch (key) {
-      case 'interface.privatekey': if (!isKey(value)) return 'The private key is not right'; own.key = value; break
+      case 'interface.privatekey': if (!isKey(value)) return say('vpnFile.privateKeyNotRight'); own.key = value; break
       case 'interface.address': if (!pieces(value).every(isRange)) return wrong; own.addresses.push(...pieces(value).map(sized)); break
       case 'interface.dns': for (const d of pieces(value)) { if (isV4(d) || isV6(d)) own.dns.push(d); else if (isHost(d)) own.search.push(d); else return wrong } break
       case 'interface.mtu': if (!isNumber(value, 65535)) return wrong; own.mtu = value; break
       case 'interface.listenport': if (!isNumber(value, 65535)) return wrong; own.port = value; break
-      case 'peer.publickey': if (!isKey(value)) return 'The public key is not right'; peer!.key = value; break
-      case 'peer.presharedkey': if (!isKey(value)) return 'The preshared key is not right'; peer!.shared = value; break
+      case 'peer.publickey': if (!isKey(value)) return say('vpnFile.publicKeyNotRight'); peer!.key = value; break
+      case 'peer.presharedkey': if (!isKey(value)) return say('vpnFile.presharedKeyNotRight'); peer!.shared = value; break
       case 'peer.allowedips': if (!pieces(value).every(isRange)) return wrong; peer!.allowed.push(...pieces(value).map(sized)); break
       case 'peer.endpoint': {
         const [, host = '', port = ''] = /^(.+):(\d+)$/.exec(value) ?? []
@@ -82,11 +83,11 @@ function readWireGuard(text: string): VpnFile | string {
       default: left.push(line.slice(0, 200))
     }
   }
-  if (!own.key) return 'The private key is missing'
-  if (!own.addresses.length) return 'The address of the device in the VPN is missing'
-  if (!peers.length) return 'The part about the server is missing. It starts with [Peer]'
-  if (peers.some((p) => !p.key)) return 'The public key of the server is missing'
-  if (!peers.some((p) => p.server)) return 'The address of the server is missing. It is in the line "Endpoint"'
+  if (!own.key) return say('vpnFile.privateKeyMissing')
+  if (!own.addresses.length) return say('vpnFile.addressDeviceVpnMissing')
+  if (!peers.length) return say('vpnFile.partAboutServerMissing')
+  if (peers.some((p) => !p.key)) return say('vpnFile.publicKeyServerMissing')
+  if (!peers.some((p) => p.server)) return say('vpnFile.addressServerMissingLine')
   return {
     kind: 'wireguard', server: peers.find((p) => p.server)!.server, dns: own.dns, login: false, left,
     all: peers.some((p) => p.allowed.some((a) => /\/0$/.test(a)) || (p.allowed.includes('0.0.0.0/1') && p.allowed.includes('128.0.0.0/1'))),
@@ -150,11 +151,11 @@ function readOpenVpn(text: string): VpnFile | string {
     if (line === '</connection>' && connection) { connection = false; kept.push(line); continue }
     if (part) {
       const end = lines.findIndex((l, n) => n > i && l.trim() === `</${part}>`)
-      if (end < 0) return `The end of the part <${part}> is missing`
+      if (end < 0) return say('vpnFile.endPartMissing', { part })
       if (OPENVPN_PARTS.has(part)) {
         // A line of its own that looks like the end of a part would let more settings in.
         const body = lines.slice(i + 1, end).map((l) => l.trim())
-        if (body.some((l) => l.startsWith('<'))) return `The part <${part}> is not right`
+        if (body.some((l) => l.startsWith('<'))) return say('vpnFile.partNotRight', { part })
         have.add(part)
         kept.push(line, ...body, `</${part}>`)
       } else left.push(line)
@@ -164,27 +165,27 @@ function readOpenVpn(text: string): VpnFile | string {
     const [word = '', first = '', second = ''] = line.replace(/\s[#;].*$/, '').split(/\s+/)
     const name = word.replace(/^--/, '').toLowerCase()
     if (name === 'remote') {
-      if (!isHost(first) || (second && !isNumber(second, 65535))) return `The line "${line.slice(0, 60)}" is not right`
+      if (!isHost(first) || (second && !isNumber(second, 65535))) return say('vpnFile.lineNotRight2', { value: line.slice(0, 60) })
       server ||= second ? `${first}:${second}` : first
     }
     if (name === 'port' || name === 'rport') {
-      if (!isNumber(first, 65535)) return `The line "${line.slice(0, 60)}" is not right`
+      if (!isNumber(first, 65535)) return say('vpnFile.lineNotRight2', { value: line.slice(0, 60) })
       port = first
       // On the device it may not choose the port it sends from, which "port" would do too.
       if (name === 'port') kept.push(`rport ${port}`)
     }
     if (name === 'dev' || name === 'dev-type') tap ||= first.startsWith('tap')
     if (name === 'redirect-gateway') all = true
-    if (name === 'secret') return 'This file uses one shared key, which newer versions of OpenVPN no longer take'
+    if (name === 'secret') return say('vpnFile.fileUsesOneShared')
     if (name === 'auth-user-pass') login = true
     else if (OPENVPN_PARTS.has(name) && first && first !== '[inline]') {
-      return `This needs the file "${first.slice(0, 60)}" too. Ask for one file with all in it, often called "unified" or "inline"`
+      return say('vpnFile.needsFileTooAsk', { value: first.slice(0, 60) })
     } else if (OPENVPN.has(name)) kept.push(line)
     else if (!NOT_NEEDED.has(name) && !(OPENVPN_PARTS.has(name) && first === '[inline]')) left.push(line.slice(0, 200))
   }
-  if (connection) return 'The end of the part <connection> is missing'
-  if (!server) return 'The address of the server is missing. It is in the line "remote"'
-  if (!have.has('ca') && !have.has('peer-fingerprint')) return 'The certificate of the server is missing. It is in the part <ca>'
+  if (connection) return say('vpnFile.endPartMissing2')
+  if (!server) return say('vpnFile.addressServerMissingLineRemote')
+  if (!have.has('ca') && !have.has('peer-fingerprint')) return say('vpnFile.certificateServerMissingPart')
   return {
     kind: 'openvpn', server: /:\d+$/.test(server) ? server : `${server}:${port}`, all, dns: [], login, left,
     // The card gets the name of the VPN, so the app finds it again.
@@ -195,11 +196,11 @@ function readOpenVpn(text: string): VpnFile | string {
 /** A name for the card of the VPN, from the name of its file. */
 export const nameFrom = (file: string) => file.replace(/\.[^.]*$/, '').normalize('NFKD').replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^[^A-Za-z0-9]+/, '').slice(0, 15).replace(/[-_]+$/, '')
 export function nameProblem(name: string, taken: string[]): string | null {
-  if (!name) return 'Give it a name'
-  if (name.length > 15) return 'The name has 15 characters at most, as Linux wants it'
-  if (!/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(name)) return 'The name can only have plain letters, digits, - and _, and starts with a letter or digit'
-  if (/^(all|default|lo)$/.test(name)) return 'Linux keeps this name for itself'
-  return taken.some((t) => t.toLowerCase() === name.toLowerCase()) ? `There is already a VPN called ${name}` : null
+  if (!name) return say('vpnFile.giveName')
+  if (name.length > 15) return say('vpnFile.nameHas15Characters')
+  if (!/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(name)) return say('vpnFile.nameCanOnlyHave')
+  if (/^(all|default|lo)$/.test(name)) return say('vpnFile.linuxKeepsNameItself')
+  return taken.some((t) => t.toLowerCase() === name.toLowerCase()) ? say('vpnFile.thereAlreadyVpnCalled', { name }) : null
 }
 /** The number of a ZeroTier network. */
 export const isZeroTierId = (s: string) => /^[0-9a-f]{16}$/i.test(s)

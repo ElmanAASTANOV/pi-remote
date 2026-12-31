@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react'
+import { rich, say, sentences } from '../../language'
 import { allowSwitching, followPins, loadHardware, setPin, setWay, useHardware, WAYS } from '../../hardware'
 import { askToRestart } from '../../power'
 import { HEADER, isFree, meaningOf, pinCount, WAY_PINS, type Hardware, type PinState, type WayName } from '../../probe/hardware'
@@ -18,17 +19,17 @@ export function HardwarePage() {
   const ways = (Object.keys(WAYS) as WayName[]).filter((w) => h?.ways[w])
   const waits = ways.filter((w) => h!.ways[w]!.set !== h!.ways[w]!.live)
   return (
-    <Page icon="cpu" tint="lime" title="Hardware" about="The pins of the board, and what may use them">
+    <Page icon="cpu" tint="lime" title={say('hardware.hardware')} about={say('hardware.pinsBoardWhatMay')}>
       {problem && <p className="problem" role="alert">{problem}</p>}
-      {!h && !problem && <div className="reading"><span className="spinner" /> Looking at the board…</div>}
-      {h && !h.hasPins && !ways.length && <p className="sh-none"><Icon name="cpu" size={26} /><span>This page needs a Raspberry Pi with Raspberry Pi OS. On this device it finds neither pinctrl nor config.txt.</span></p>}
+      {!h && !problem && <div className="reading"><span className="spinner" /> {say('hardware.lookingBoard')}</div>}
+      {h && !h.hasPins && !ways.length && <p className="sh-none"><Icon name="cpu" size={26} /><span>{say('hardware.pageNeedsRaspberryPi')}</span></p>}
       {h?.hasPins && <Pins near={near} />}
       {waits.length > 0 && (
-        <p className="hw-wait"><Icon name="refresh" size={17} /><span><b>{waits.map((w) => WAYS[w].name).join(', ')}</b> {waits.length === 1 ? 'changes' : 'change'} with the next restart.</span><button className="pill go" onClick={askToRestart}>Restart…</button></p>
+        <p className="hw-wait"><Icon name="refresh" size={17} /><span>{rich('hardware.changeRestart', { n: waits.length, names: waits.map((w) => WAYS[w].name).join(', ') })}</span><button className="pill go" onClick={askToRestart}>{say('hardware.restart')}</button></p>
       )}
       {ways.length > 0 && (
         <>
-          <h3 className="over">Interfaces <small>{h!.canSet ? 'Ready-made jobs for some of the pins' : 'To change them, the Pi needs raspi-config'}</small></h3>
+          <h3 className="over">{say('hardware.interfaces')} <small>{h!.canSet ? say('hardware.readyMadeJobsSome') : say('hardware.changeThemPiNeeds')}</small></h3>
           <ul className="sh-ways">{ways.map((w) => <Way key={w} name={w} h={h!} busy={busy} onNear={setNear} />)}</ul>
         </>
       )}
@@ -44,14 +45,16 @@ function Way({ name, h, busy, onNear }: { name: WayName; h: Hardware; busy: WayN
     <li onPointerEnter={() => onNear(name)} onPointerLeave={() => onNear(null)}>
       <div>
         <Tile icon={icon} tint={tint} size={34} />
-        <span><b>{title}</b><small>{about}{name === 'onewire' && live && h.oneWire.length > 0 && `. ${h.oneWire.length} found`}</small></span>
-        {set !== live && <span className="hw-later">after a restart</span>}
+        <span><b>{title}</b><small>{name === 'onewire' && live && h.oneWire.length > 0 ? say('hardware.found', { about, n: h.oneWire.length }) : about}</small></span>
+        {set !== live && <span className="hw-later">{say('hardware.afterRestart')}</span>}
         {busy === name && <span className="spinner" />}
         <Switch on={set} label={title} disabled={!h.canSet || busy !== null || (name === 'console' && !set && !h.ways.serial?.set)} onChange={(to) => void setWay(name, to)} />
       </div>
     </li>
   )
 }
+
+const stateOf = (p: PinState) => [p.way === 'out' && say('hardware.isOutput'), p.way === 'in' && say('hardware.isInput'), p.high ? say('hardware.high') : say('hardware.low')].filter(Boolean).join(', ')
 
 /** The header as it sits on the board: odd numbers below, even ones above, pin 1 on the left. */
 function Pins({ near }: { near: WayName | null }) {
@@ -71,10 +74,10 @@ function Pins({ near }: { near: WayName | null }) {
     const p = typeof at === 'number' ? pins?.get(at) : undefined
     const m = meaningOf(at, p)
     const high = p?.high === true || at === '3V3' || at === '5V'
-    const state = p ? `${p.way === 'out' ? 'output, ' : p.way === 'in' ? 'input, ' : ''}${p.high ? 'high' : 'low'}` : ''
+    const state = p ? stateOf(p) : ''
     return (
       <button key={place} type="button" className={`hw-pin ${m.tone}${high ? ' high' : ''}${p?.way === 'out' && isFree(p) ? ' out' : ''}${chosen === place ? ' chosen' : ''}${typeof at === 'number' && lit.includes(at) ? ' near' : near ? ' faint' : ''}`}
-        style={{ ['--n' as string]: Math.floor((place - 1) / 2) } as CSSProperties} aria-pressed={chosen === place} aria-label={`Pin ${place}, ${m.name}${state && `, ${state}`}`}
+        style={{ ['--n' as string]: Math.floor((place - 1) / 2) } as CSSProperties} aria-pressed={chosen === place} aria-label={`${say('hardware.pinLabel', { place, name: m.name })}${state && `, ${state}`}`}
         onPointerEnter={() => setOver(place)} onPointerLeave={() => setOver(null)} onClick={() => setChosen(chosen === place ? null : place)}>
         <span>{m.sign}</span><i><b key={String(high)} /></i>
       </button>
@@ -84,8 +87,8 @@ function Pins({ near }: { near: WayName | null }) {
   return (
     <section className="hw-board">
       <header>
-        <div><small>{pins ? 'Live from the board' : 'Reading the pins…'}</small><h3>{pins ? `${free.length} pins are free` : 'The pins'}</h3></div>
-        <label className={mayswitch ? 'hw-allow on' : 'hw-allow'}><Icon name={mayswitch ? 'warning' : 'lock'} size={14} /> Allow switching <Switch on={mayswitch} label="Allow switching" disabled={!pins} onChange={(to) => void allowSwitching(to)} /></label>
+        <div><small>{pins ? say('hardware.liveFromBoard') : say('hardware.readingPins')}</small><h3>{pins ? say('hardware.pinsAreFree', { n: free.length }) : say('hardware.thePins')}</h3></div>
+        <label className={mayswitch ? 'hw-allow on' : 'hw-allow'}><Icon name={mayswitch ? 'warning' : 'lock'} size={14} /> {say('hardware.allowSwitching')} <Switch on={mayswitch} label={say('hardware.allowSwitching')} disabled={!pins} onChange={(to) => void allowSwitching(to)} /></label>
       </header>
       {pinProblem && <p className="hw-problem" role="alert"><Icon name="warning" size={15} /> {pinProblem}</p>}
       <div className={pins ? 'hw-header' : 'hw-header dark'} style={{ ['--count' as string]: count / 2 } as CSSProperties}>
@@ -102,8 +105,8 @@ function Detail({ place, pins, free, mayswitch }: { place: number | null; pins: 
     const on = free.filter((p) => p.way === 'out' && p.high).length
     return (
       <div className="hw-detail">
-        <ul className="hw-key"><li className="volt">5 V</li><li className="low-volt">3.3 V</li><li className="ground">Ground</li><li className="i2c">I²C</li><li className="spi">SPI</li><li className="serial">Serial</li><li className="onewire">1-Wire</li><li className="free">Free</li></ul>
-        <small>{on > 0 ? `${on} ${on === 1 ? 'output is' : 'outputs are'} on. ` : ''}A pin that glows carries a voltage. Point at one to see what it does.</small>
+        <ul className="hw-key"><li className="volt">5 V</li><li className="low-volt">3.3 V</li><li className="ground">{say('hardware.ground')}</li><li className="i2c">I²C</li><li className="spi">{'SPI'}</li><li className="serial">{say('hardware.serial')}</li><li className="onewire">{say('hardware.n1Wire')}</li><li className="free">{say('hardware.free')}</li></ul>
+        <small>{sentences(on > 0 && say('hardware.outputsOn', { n: on }), say('hardware.glows'))}</small>
       </div>
     )
   }
@@ -114,18 +117,18 @@ function Detail({ place, pins, free, mayswitch }: { place: number | null; pins: 
   return (
     <div className="hw-detail">
       <span className={`hw-big ${m.tone}${p?.high || typeof at === 'string' && at !== 'GND' ? ' high' : ''}`}>{m.sign}</span>
-      <p><b>{m.name}</b><small>Pin {place}{p && p.way !== 'off' && `, ${p.way === 'out' ? 'output, ' : p.way === 'in' ? 'input, ' : ''}${p.high ? 'high' : 'low'}`}. {m.text}</small></p>
+      <p><b>{m.name}</b><small>{say('hardware.pin', { place })}{p && p.way !== 'off' && `, ${stateOf(p)}`}. {m.text}</small></p>
       {can && mayswitch && (
         <div className="hw-set">
-          <Choice label={`GPIO ${p.gpio} is an`} value={p.way === 'out' ? 'out' : 'in'} options={[{ value: 'in', name: 'Input' }, { value: 'out', name: 'Output' }]}
+          <Choice label={say('hardware.gpioIsAn', { gpio: p.gpio })} value={p.way === 'out' ? 'out' : 'in'} options={[{ value: 'in', name: say('hardware.input') }, { value: 'out', name: say('hardware.output') }]}
             onChange={(way) => way !== p.way && void setPin(p.gpio, way === 'out' ? ['out', 'low'] : ['in', p.pull ?? 'none'])} />
           {p.way === 'out'
-            ? <Switch on={p.high === true} label={`GPIO ${p.gpio}`} onChange={(to) => void setPin(p.gpio, ['out', to ? 'high' : 'low'])} />
-            : <Choice label="When nothing is connected" value={p.pull ?? 'none'} options={[{ value: 'up', name: 'Pull up' }, { value: 'down', name: 'Down' }, { value: 'none', name: 'None' }]} onChange={(to) => void setPin(p.gpio, ['in', to])} />}
+            ? <Switch on={p.high === true} label={say('hardware.gpio3', { gpio: p.gpio })} onChange={(to) => void setPin(p.gpio, ['out', to ? 'high' : 'low'])} />
+            : <Choice label={say('hardware.whenNothingConnected')} value={p.pull ?? 'none'} options={[{ value: 'up', name: say('hardware.pullUp') }, { value: 'down', name: say('hardware.down') }, { value: 'none', name: say('hardware.none') }]} onChange={(to) => void setPin(p.gpio, ['in', to])} />}
         </div>
       )}
-      {can && !mayswitch && <small className="hw-locked"><Icon name="lock" size={13} /> Allow switching first</small>}
-      {p && !can && <small className="hw-locked"><Icon name="lock" size={13} /> Has a job</small>}
+      {can && !mayswitch && <small className="hw-locked"><Icon name="lock" size={13} /> {say('hardware.allowSwitchingFirst')}</small>}
+      {p && !can && <small className="hw-locked"><Icon name="lock" size={13} /> {say('hardware.hasJob')}</small>}
     </div>
   )
 }

@@ -1,4 +1,5 @@
 /** Turns what the device says about Wi-Fi into values. */
+import { say } from '../language'
 import { type ByHand, maskOf } from './address'
 
 export interface Network {
@@ -129,7 +130,7 @@ function fields(line: string): string[] {
 
 function band(frequency: string): string {
   const mhz = parseInt(frequency)
-  return !mhz ? '' : mhz > 5900 ? '6 GHz' : mhz > 4900 ? '5 GHz' : '2.4 GHz'
+  return !mhz ? '' : mhz > 5900 ? say('wifi.n6Ghz') : mhz > 4900 ? say('wifi.n5Ghz') : say('wifi.n24Ghz')
 }
 
 export function readWifi(text: string): Wifi {

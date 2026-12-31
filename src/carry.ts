@@ -3,6 +3,7 @@
  * folder path, as for files from Finder, or data-trash, or data-pin for the sidebar, or data-takes for an app that opens files. A picture of the items follows the pointer.
  */
 import { create } from 'zustand'
+import { say } from './language'
 import { addDownload, knownSize, sameDisk, sendItems, trashItems, type How } from './actions'
 import { backend, type Entry } from './backend'
 import { together } from './clipboard'
@@ -79,7 +80,7 @@ export function hover(load: Load, at: At, always: boolean) {
   mark(place)
   wait(place)
   const to = place?.dataset.drop
-  set({ load, x, y, shown: always || away(x, y), ends: null, says: !place ? null : place.dataset.takes !== undefined ? `Open in ${titleOfApp(place.dataset.app!)}` : place.dataset.pin !== undefined ? 'Add to the sidebar' : to === undefined ? 'Move to Trash' : `${howTo(load, to, at) === 'copy' ? 'Copy' : 'Move'} to ${fileName(to) || 'the top folder'}` })
+  set({ load, x, y, shown: always || away(x, y), ends: null, says: !place ? null : place.dataset.takes !== undefined ? say('carry.openIn', { app: titleOfApp(place.dataset.app!) }) : place.dataset.pin !== undefined ? say('carry.addSidebar') : to === undefined ? say('carry.moveTrash') : say(howTo(load, to, at) === 'copy' ? 'carry.copyTo' : 'carry.moveTo', { to: fileName(to) || say('actions.topFolder') }) })
 }
 
 function end(how: 'in' | 'back' | null, x: number, y: number) {
@@ -149,7 +150,7 @@ export function watchDragOut() {
     const from = out[drag]
     const entry = from?.load.entries[number]
     const done = (error: string | null) => void backend.draggedOut(key, error)
-    if (!from || !entry || from.stopped || from.device !== useApp.getState().device) return done('Pi Remote is no longer connected to this device, or you stopped it.')
+    if (!from || !entry || from.stopped || from.device !== useApp.getState().device) return done(say('carry.piRemoteNoLonger'))
     const { folder, as } = from.load
     addDownload({ folder, as, names: [entry.name], size: knownSize([entry]), to: parentOf(path), exact: { path, done: (error) => {
       if (error?.kind === 'stopped') from.stopped = true // the others of this drag are no longer wanted either

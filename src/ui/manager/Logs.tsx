@@ -1,4 +1,5 @@
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { say } from '../../language'
 import { bytes, deviceTime } from '../../format'
 import { changeJournal, exportLog, followJournal, readFacts, useManager } from '../../manager'
 import { ALL_LOGS, heights, type LogFilter, type LogLine, type Severity } from '../../probe/journal'
@@ -7,8 +8,8 @@ import { Icon } from '../icons'
 import { Choice, useSeen } from '../Monitor'
 
 const MOST = 4000
-const LEAST: { value: Severity; name: string }[] = [{ value: 'debug', name: 'All' }, { value: 'info', name: 'No chatter' }, { value: 'warn', name: 'Warnings' }, { value: 'bad', name: 'Errors' }]
-const TIMES = [['', 'Any time'], ['-1h', 'Last hour'], ['-6h', 'Last 6 hours'], ['-24h', 'Last 24 hours'], ['today', 'Today'], ['yesterday', 'Since yesterday'], ['own', 'From … to …']] as const
+const LEAST: { value: Severity; name: string }[] = [{ value: 'debug', name: say('logs.all') }, { value: 'info', name: say('logs.noChatter') }, { value: 'warn', name: say('logs.warnings') }, { value: 'bad', name: say('logs.errors') }]
+const TIMES = [['', say('logs.anyTime')], ['-1h', say('logs.lastHour')], ['-6h', say('logs.last6Hours')], ['-24h', say('logs.last24Hours')], ['today', say('logs.today')], ['yesterday', say('logs.sinceYesterday')], ['own', say('logs.fromTo')]] as const
 
 export function Logs() {
   const { facts, logOf, problem: noFacts } = useManager()
@@ -63,60 +64,60 @@ export function Logs() {
     setFollowing(false)
     box.current.children[Math.max(0, i)]?.scrollIntoView({ block: 'center' })
   }
-  const save = () => void exportLog(`${host} log${filter.unit ? ` ${filter.unit.replace('.service', '')}` : ''}.txt`, lines ?? [])
+  const save = () => void exportLog(filter.unit ? say('logs.fileNameOf', { host, unit: filter.unit.replace('.service', '') }) : say('logs.fileName', { host }), lines ?? [])
   const more = (e: MouseEvent) => showMenu(e, [
-    { label: facts?.kept ? 'Forget logs at each restart…' : 'Keep logs after a restart', run: () => void changeJournal(facts?.kept ? 'forget' : 'keep') },
+    { label: facts?.kept ? say('logs.forgetLogsEachRestart') : say('logs.keepLogsAfterRestart'), run: () => void changeJournal(facts?.kept ? 'forget' : 'keep') },
     null,
-    ...['100M', '50M', '10M'].map((s) => ({ label: `Keep only the newest ${s.replace('M', ' MB')}…`, disabled: !facts?.bytes || facts.bytes <= parseInt(s) * 1024 ** 2, run: () => void changeJournal('shrink', s) })),
+    ...['100M', '50M', '10M'].map((s) => ({ label: say('logs.keepOnlyNewest', { value: s.replace('M', ' MB') }), disabled: !facts?.bytes || facts.bytes <= parseInt(s) * 1024 ** 2, run: () => void changeJournal('shrink', s) })),
   ])
 
   return (
     <div className="mg-logs">
       <div className="mg-tools">
-        <Choice label="How bad" value={filter.least} options={LEAST} onChange={(least) => change({ least })} />
-        <select className="sm-field" aria-label="Which service" value={filter.unit} onChange={(e) => change({ unit: e.target.value, kernel: false })}>
-          <option value="">Every service</option>
+        <Choice label={say('logs.howBad')} value={filter.least} options={LEAST} onChange={(least) => change({ least })} />
+        <select className="sm-field" aria-label={say('logs.whichService')} value={filter.unit} onChange={(e) => change({ unit: e.target.value, kernel: false })}>
+          <option value="">{say('logs.everyService')}</option>
           {[...new Set([...(filter.unit ? [filter.unit] : []), ...(facts?.units ?? [])])].map((u) => <option key={u} value={u}>{u.replace(/\.service$/, '')}</option>)}
         </select>
-        <select className="sm-field" aria-label="Time" value={own ? 'own' : filter.since} onChange={(e) => { const v = e.target.value; setOwn(v === 'own'); change({ since: v === 'own' ? '' : v, until: '' }) }}>
+        <select className="sm-field" aria-label={say('logs.time')} value={own ? 'own' : filter.since} onChange={(e) => { const v = e.target.value; setOwn(v === 'own'); change({ since: v === 'own' ? '' : v, until: '' }) }}>
           {TIMES.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
         </select>
-        <select className="sm-field" aria-label="Which start of the device" value={filter.boot} onChange={(e) => change({ boot: e.target.value })}>
-          <option value="0">Since the last start</option>
-          {facts?.boots.filter((b) => b.number !== '0').map((b) => <option key={b.number} value={b.number}>Start of {b.from.slice(0, 16)}</option>)}
-          <option value="">Every start</option>
+        <select className="sm-field" aria-label={say('logs.whichStartDevice')} value={filter.boot} onChange={(e) => change({ boot: e.target.value })}>
+          <option value="0">{say('logs.sinceLastStart')}</option>
+          {facts?.boots.filter((b) => b.number !== '0').map((b) => <option key={b.number} value={b.number}>{say('logs.startOf', { value: b.from.slice(0, 16) })}</option>)}
+          <option value="">{say('logs.everyStart')}</option>
         </select>
-        <button className="mg-toggle" aria-pressed={filter.kernel} title="Only messages of Linux itself, such as USB, disks and power" onClick={() => change({ kernel: !filter.kernel, unit: '' })}><Icon name="cpu" size={14} /> Kernel</button>
+        <button className="mg-toggle" aria-pressed={filter.kernel} title={say('logs.onlyMessagesLinuxItself')} onClick={() => change({ kernel: !filter.kernel, unit: '' })}><Icon name="cpu" size={14} /> {say('logs.kernel')}</button>
         {own && <span className="mg-span">
-          <input className="sm-field" type="datetime-local" aria-label="From" onChange={(e) => change({ since: e.target.value.replace('T', ' ') })} /> to
-          <input className="sm-field" type="datetime-local" aria-label="To" onChange={(e) => change({ until: e.target.value.replace('T', ' ') })} />
+          <input className="sm-field" type="datetime-local" aria-label={say('logs.from')} onChange={(e) => change({ since: e.target.value.replace('T', ' ') })} /> {say('logs.to')}
+          <input className="sm-field" type="datetime-local" aria-label={say('logs.to2')} onChange={(e) => change({ until: e.target.value.replace('T', ' ') })} />
         </span>}
       </div>
-      <section className="sm-log mg-journal" aria-label="Log of the system">
+      <section className="sm-log mg-journal" aria-label={say('logs.logSystem')}>
         <header>
-          <button className={`mg-live${live && !past ? '' : ' off'}`} disabled={past} aria-pressed={live && !past} title={past ? 'Nothing new comes for this time' : live ? 'Pause' : 'Go on'} onClick={() => setLive(!live)}><i />{past ? 'Past' : live ? 'Live' : 'Paused'}</button>
-          {!following && <button onClick={() => setFollowing(true)}>Jump to the newest</button>}
-          <label><Icon name="search" size={14} /><input type="search" placeholder="Search on the device" value={words} onChange={(e) => setWords(e.target.value)} /></label>
-          <button title="Save what you see to Downloads" aria-label="Save to Downloads" disabled={!lines?.length} onClick={save}><Icon name="upload" size={15} /></button>
+          <button className={`mg-live${live && !past ? '' : ' off'}`} disabled={past} aria-pressed={live && !past} title={past ? say('logs.nothingNewComesTime') : live ? say('logs.pause') : say('logs.goOn')} onClick={() => setLive(!live)}><i />{past ? say('logs.past') : live ? say('logs.live') : say('logs.paused')}</button>
+          {!following && <button onClick={() => setFollowing(true)}>{say('logs.jumpNewest')}</button>}
+          <label><Icon name="search" size={14} /><input type="search" placeholder={say('logs.searchDevice')} value={words} onChange={(e) => setWords(e.target.value)} /></label>
+          <button title={say('logs.saveWhatSeeDownloads')} aria-label={say('logs.saveDownloads')} disabled={!lines?.length} onClick={save}><Icon name="upload" size={15} /></button>
         </header>
-        <div className="mg-bars" onClick={jump} title="Click to go to this time" aria-hidden="true">
+        <div className="mg-bars" onClick={jump} title={say('logs.clickGoTime')} aria-hidden="true">
           {bars.map((b, i) => <i key={i}><u style={{ transform: `scaleY(${b.all ? Math.max(0.08, b.all / tallest) : 0.03})` }} /><s style={{ transform: `scaleY(${b.bad ? Math.max(0.08, b.bad / tallest) : 0})` }} /></i>)}
         </div>
         <div className="sm-lines" ref={box} tabIndex={0} role="log" aria-live="off" onScroll={(e) => { const b = e.currentTarget; setFollowing(b.scrollHeight - b.scrollTop - b.clientHeight < 30) }}>
           {lines?.map((l, i) => (
             <p key={l.id} className={l.severity === 'info' ? undefined : l.severity}>
               <time title={deviceTime(l.at, clock, { dateStyle: 'full', timeStyle: 'medium' })}>{(i === 0 || day(lines[i - 1]!.at) !== day(l.at)) && <b>{day(l.at)}</b>}{deviceTime(l.at, clock, { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</time>
-              <button title={l.unit ? `Show only ${l.from}` : l.from} onClick={() => (l.from === 'kernel' ? change({ kernel: true, unit: '' }) : l.unit?.endsWith('.service') && change({ unit: l.unit, kernel: false }))}>{l.from}</button>
+              <button title={l.unit ? say('logs.showOnly', { from: l.from }) : l.from} onClick={() => (l.from === 'kernel' ? change({ kernel: true, unit: '' }) : l.unit?.endsWith('.service') && change({ unit: l.unit, kernel: false }))}>{l.from}</button>
               <span>{l.text}</span>
             </p>
           ))}
-          {problem ? <p className="bad"><time /><span>{problem}</span></p> : lines === null ? <p className="own"><time /><span>Reading the log…</span></p> : lines.length === 0 && <p className="own"><time /><span>Nothing matches. New lines show up here.</span></p>}
+          {problem ? <p className="bad"><time /><span>{problem}</span></p> : lines === null ? <p className="own"><time /><span>{say('logs.readingLog')}</span></p> : lines.length === 0 && <p className="own"><time /><span>{say('logs.nothingMatchesNewLines')}</span></p>}
         </div>
       </section>
       <footer className="mg-logfoot">
-        <span>{lines ? `${lines.length} ${lines.length === 1 ? 'line' : 'lines'}` : ''}{errors > 0 && <b className="mg-tag bad">{errors} {errors === 1 ? 'error' : 'errors'}</b>}</span>
-        {facts && <span title={facts.kept ? 'They are on the disk and outlast a restart.' : 'They are in memory and go with each restart.'}><Icon name="storage" size={14} /> {facts.bytes === null ? 'Logs' : `Logs take ${bytes(facts.bytes, 1024)}`}, {facts.kept ? 'kept after a restart' : 'gone after a restart'}</span>}
-        <button className="link" onClick={more}>Change…</button>
+        <span>{lines ? say('logs.lineCount', { n: lines.length }) : ''}{errors > 0 && <b className="mg-tag bad">{say('logs.errorCount', { n: errors })}</b>}</span>
+        {facts && <span title={facts.kept ? say('logs.theyAreDiskOutlast') : say('logs.theyAreMemoryGo')}><Icon name="storage" size={14} /> {facts.bytes === null ? say('logs.logs') : say('logs.logsTake', { bytes: bytes(facts.bytes, 1024) })}, {facts.kept ? say('logs.keptAfterRestart') : say('logs.goneAfterRestart')}</span>}
+        <button className="link" onClick={more}>{say('logs.change')}</button>
       </footer>
     </div>
   )

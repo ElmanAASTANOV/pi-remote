@@ -1,11 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { rich, say } from '../language'
 import { backend, toSshError, type Device, type DeviceForm, type DeviceSettings } from '../backend'
 import { leaveDevice, loadDevices, openDevice, useApp } from '../store'
 import { explain } from './errors'
 import { Icon } from './icons'
 import { PasswordBox, Remember } from './PasswordBox'
 import { VersionLine } from './UpdateCard'
-import { KEYCHAIN } from '../system'
 
 export function DevicePicker() {
   const { devices, listError, device: opening, reading, error, hostKey, login } = useApp()
@@ -19,7 +19,7 @@ export function DevicePicker() {
       <div className="drag" data-tauri-drag-region />
       {editing ? <EditForm key={editing.id} device={editing} onDone={() => setEditing(null)} /> : (
         <section className="panel">
-          <h1>Choose a device</h1>
+          <h1>{say('devicePicker.chooseDevice')}</h1>
           {listError && <p className="problem">{listError}</p>}
           <ul className="devices">
             {devices?.map((d) => (
@@ -36,7 +36,7 @@ export function DevicePicker() {
           {showForm ? (
             <AddForm onDone={() => setAdding(false)} canCancel={!!devices?.length} />
           ) : (
-            devices && <button className="quiet" onClick={() => setAdding(true)}><Icon name="plus" size={16} /> Add device</button>
+            devices && <button className="quiet" onClick={() => setAdding(true)}><Icon name="plus" size={16} /> {say('devicePicker.addDevice')}</button>
           )}
         </section>
       )}
@@ -50,16 +50,16 @@ const inConfig = (d: Device) => d.id.startsWith('config:')
 
 function DeviceRow({ device, busy, blocked, onEdit }: { device: Device; busy: boolean; blocked: boolean; onEdit: () => void }) {
   const address = `${device.user ? `${device.user}@` : ''}${device.address ?? device.target}${device.port ? `:${device.port}` : ''}`
-  const detail = device.source === 'config' ? 'From your SSH config' : address
+  const detail = device.source === 'config' ? say('devicePicker.fromSshConfig') : address
   return (
     <li>
       <button className="device" disabled={blocked && !busy} onClick={() => !busy && void openDevice(device)}>
         <span className="device-glyph"><Icon name="board" size={22} /></span>
-        <span className="device-text"><b>{device.name}</b><small>{busy ? 'Connecting…' : detail}</small></span>
+        <span className="device-text"><b>{device.name}</b><small>{busy ? say('devicePicker.connecting') : detail}</small></span>
         {busy ? <span className="spinner" /> : <Icon name="chevron" size={16} />}
       </button>
-      {busy ? <button className="side" onClick={leaveDevice}>Stop</button> : (
-        <button className="side icon" disabled={blocked} aria-label={`Settings of ${device.name}`} title="Connection settings" onClick={onEdit}><Icon name="edit" size={16} /></button>
+      {busy ? <button className="side" onClick={leaveDevice}>{say('devicePicker.stop')}</button> : (
+        <button className="side icon" disabled={blocked} aria-label={say('devicePicker.settingsOf', { name: device.name })} title={say('devicePicker.connectionSettings')} onClick={onEdit}><Icon name="edit" size={16} /></button>
       )}
     </li>
   )
@@ -72,10 +72,10 @@ const portOf = (text: string) => (text ? Number(text) : null)
 function Fields({ start, hints }: { start?: { target: string; user: string; port: string; name: string }; hints?: DeviceSettings }) {
   return (
     <>
-      <label className="wide">Address<input name="target" defaultValue={start?.target} placeholder="raspberrypi.local" required autoFocus {...plain} /></label>
-      <label>User<input name="user" defaultValue={start?.user} placeholder={hints?.user ?? 'pi'} {...plain} /></label>
-      <label>Port<input name="port" type="number" min={1} max={65535} defaultValue={start?.port} placeholder={String(hints?.port ?? 22)} /></label>
-      <label className="wide">Name (optional)<input name="name" defaultValue={start?.name} placeholder="Living room Pi" autoComplete="off" /></label>
+      <label className="wide">{say('devicePicker.address')}<input name="target" defaultValue={start?.target} placeholder="raspberrypi.local" required autoFocus {...plain} /></label>
+      <label>{say('devicePicker.user')}<input name="user" defaultValue={start?.user} placeholder={hints?.user ?? 'pi'} {...plain} /></label>
+      <label>{say('devicePicker.port')}<input name="port" type="number" min={1} max={65535} defaultValue={start?.port} placeholder={String(hints?.port ?? 22)} /></label>
+      <label className="wide">{say('devicePicker.nameOptional')}<input name="name" defaultValue={start?.name} placeholder={say('devicePicker.livingRoomPi')} autoComplete="off" /></label>
     </>
   )
 }
@@ -130,26 +130,26 @@ function EditForm({ device, onDone }: { device: Device; onDone: () => void }) {
   return (
     <section className="panel">
       <h1>{device.name}</h1>
-      {config && <p className="dim">This device comes from your SSH config. Changes stay in this app, the file stays as it is.</p>}
+      {config && <p className="dim">{say('devicePicker.deviceComesFromSsh')}</p>}
       {!start ? (problem ? <p className="problem" role="alert">{problem}</p> : <span className="spinner" />) : (
         <form className="add" onSubmit={submit}>
           <Fields start={start} hints={settings} />
           <div className="wide field-group">
-            <PasswordBox label="Password" value={password} hint={kept ? '••••••••' : 'None saved'} onChange={(text) => { setPassword(text); setTyped(true) }}
+            <PasswordBox label={say('devicePicker.password')} value={password} hint={kept ? '••••••••' : say('devicePicker.noneSaved')} onChange={(text) => { setPassword(text); setTyped(true) }}
               fetch={kept && !password ? () => backend.savedPassword(device.id).then((p) => setPassword(p ?? ''), failed) : undefined} />
-            <small>{kept ? <>Saved in {KEYCHAIN}. <button type="button" className="link" onClick={() => { setPassword(''); setTyped(true) }}>Delete it</button></>
-              : settings.password && !password ? 'It gets deleted when you save.'
-              : `Goes into ${KEYCHAIN}. Without one, the app uses your SSH key or asks.`}</small>
+            <small>{kept ? <>{rich('devicePicker.savedDelete', { link: (words) => <button type="button" className="link" onClick={() => { setPassword(''); setTyped(true) }}>{words}</button> })}</>
+              : settings.password && !password ? say('devicePicker.getsDeletedWhenSave')
+              : say('devicePicker.goesIntoWithoutOne')}</small>
           </div>
           {problem && <p className="problem wide" role="alert">{problem}</p>}
           <div className="buttons wide">
-            {device.source === 'saved' && <button type="button" className="danger first" disabled={busy} onClick={() => void finish(backend.removeDevice(device.id))}>{config ? 'Undo changes' : 'Remove device'}</button>}
-            <button type="button" disabled={busy} onClick={onDone}>Cancel</button>
-            <button className="primary" disabled={busy}>Save</button>
+            {device.source === 'saved' && <button type="button" className="danger first" disabled={busy} onClick={() => void finish(backend.removeDevice(device.id))}>{config ? say('devicePicker.undoChanges') : say('devicePicker.removeDevice')}</button>}
+            <button type="button" disabled={busy} onClick={onDone}>{say('devicePicker.cancel')}</button>
+            <button className="primary" disabled={busy}>{say('devicePicker.save')}</button>
           </div>
         </form>
       )}
-      {!start && problem && <div className="buttons"><button onClick={onDone}>Back</button></div>}
+      {!start && problem && <div className="buttons"><button onClick={onDone}>{say('devicePicker.back')}</button></div>}
     </section>
   )
 }
@@ -174,13 +174,13 @@ function AddForm({ onDone, canCancel }: { onDone: () => void; canCancel: boolean
     <form className="add" onSubmit={submit}>
       <Fields />
       <div className="wide field-group">
-        <PasswordBox label="Password (optional)" value={password} hint="Leave empty to use your SSH key" onChange={setPassword} />
+        <PasswordBox label={say('devicePicker.passwordOptional')} value={password} hint={say('devicePicker.leaveEmptyUseSsh')} onChange={setPassword} />
         {password && <Remember on={remember} set={setRemember} />}
       </div>
       {problem && <p className="problem wide" role="alert">{problem}</p>}
       <div className="buttons wide">
-        {canCancel && <button type="button" onClick={onDone}>Cancel</button>}
-        <button className="primary">Add and connect</button>
+        {canCancel && <button type="button" onClick={onDone}>{say('devicePicker.cancel')}</button>}
+        <button className="primary">{say('devicePicker.addConnect')}</button>
       </div>
     </form>
   )

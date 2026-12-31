@@ -1,19 +1,19 @@
 /** The Store: which apps there are, which of them the device has, and getting, updating and deleting them. */
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { create } from 'zustand'
+import { list, say } from './language'
 import { newUpload } from './actions'
 import { forgetFiles } from './appFiles'
 import { appOf, hasProgram, hasWindow, isNewer, isThere, NOTHING_THERE, titleOfApp, useThere, type Coming, type StoreApp, type There } from './apps'
 import { backend, toSshError, type StoreRequest } from './backend'
 import { forgetKept } from './box'
-import { bytes } from './format'
+import { bytes, whole } from './format'
 import { addFlue, askToRemoveFlue, forgetApp, loadFlue, updateFlue, useFlue } from './flue'
 import { askToRemoveApp, refused } from './guard'
 import { goToPage } from './manager'
 import { readThere } from './probe/there'
 import { askToRemoveStoker, callStoker, installStoker, useServices } from './services'
 import { copyPorts, type ServiceList } from './probe/services'
-import { COMPUTER } from './system'
 import { ask, closeWindow, onDevice, openApp, openFromDock, tell, useApp } from './store'
 
 interface State {
@@ -47,7 +47,7 @@ export function lookAtStore(byHand = false, again = AGAIN): Promise<void> {
 /** For the button. It also says so if there is nothing new. */
 export async function checkForUpdates() {
   await lookAtStore(true)
-  if (get().list && !get().problem && !updatesOf(useThere.getState()).length) tell({ text: 'All your apps are up to date.' })
+  if (get().list && !get().problem && !updatesOf(useThere.getState()).length) tell({ text: say('store.allUpToDate') })
 }
 /** Waits only if this app is not on the list yet. */
 export const knowApp = async (id: string) => { if (!entryOf(id)) await lookAtStore() }
@@ -100,13 +100,13 @@ export const versionThere = (id: string, there: There = useThere.getState()) => 
 export const missingFor = (app: StoreApp, there: There = useThere.getState()) => app.needs.filter((n) => !versionThere(n, there))
 export const neededBy = (id: string) => get().list?.filter((a) => a.needs.includes(id)) ?? []
 /** What an update means for the user, if there is one. */
-export const heedOf = (app: StoreApp, there: There) => (!updateOf(app.id, there) ? null : app.id === 'stoker' ? 'Your services start again, one after the other. Their settings and files stay.' : app.id === 'flue' ? 'Your addresses keep working. Settings and certificates stay.' : app.type === 'service' ? 'If it runs now, it starts again. Its settings stay.' : 'What you made with it stays.')
+export const heedOf = (app: StoreApp, there: There) => (!updateOf(app.id, there) ? null : app.id === 'stoker' ? say('shop.servicesStartAgainOne') : app.id === 'flue' ? say('shop.addressesKeepWorkingSettings') : app.type === 'service' ? say('shop.ifRunsNowStarts') : say('shop.whatMadeWithStays'))
 /** What the page of an app says about those it needs and those that need it. */
 export function tiesOf(app: StoreApp, list: StoreApp[], there: There) {
   const has = (a: StoreApp) => versionThere(a.id, there) !== null
   return [
-    ...list.filter((a) => app.needs.includes(a.id)).map((a) => ({ a, title: `Needs ${a.name}`, says: has(a) ? 'It is on your device already' : `Not on your device. It comes along when you get ${app.name}` })),
-    ...neededBy(app.id).map((a) => ({ a, title: `${a.name} needs it`, says: !has(a) ? `${a.name} is not on your device` : app.id === 'stoker' && a.id === 'flue' ? `If you remove ${app.name}, ${a.name} goes too` : `If you remove ${app.name}, ${a.name} stops working` })),
+    ...list.filter((a) => app.needs.includes(a.id)).map((a) => ({ a, title: say('shop.needs', { name: a.name }), says: has(a) ? say('shop.deviceAlready') : say('shop.notDeviceComesAlong', { name: app.name }) })),
+    ...neededBy(app.id).map((a) => ({ a, title: say('shop.needsIt', { name: a.name }), says: !has(a) ? say('shop.notDevice', { name: a.name }) : app.id === 'stoker' && a.id === 'flue' ? say('shop.ifRemoveGoesToo', { name: app.name, name2: a.name }) : say('shop.ifRemoveStopsWorking', { name: app.name, name2: a.name }) })),
   ]
 }
 const nameOf = (id: string) => entryOf(id)?.name ?? titleOfApp(id)
@@ -114,9 +114,9 @@ const nameOf = (id: string) => entryOf(id)?.name ?? titleOfApp(id)
 const chip = (machine: string) => (machine === 'aarch64' ? 'arm64' : /^armv[678]l$/.test(machine) ? 'arm' : null)
 /** Why an app can't run here, or null. */
 export function whyNot(app: StoreApp, machine = useThere.getState().machine, version = get().version): string | null {
-  if (version && isNewer(app['pi-remote'], version)) return `Needs Pi Remote ${app['pi-remote']}`
-  if (!hasWindow(app) && app.type !== 'system') return 'Needs a newer Pi Remote'
-  if (machine && !app.files?.all && !app.files?.[chip(machine) ?? '']) return 'Does not run on this device'
+  if (version && isNewer(app['pi-remote'], version)) return say('shop.needsPiRemote', { app: app['pi-remote'] })
+  if (!hasWindow(app) && app.type !== 'system') return say('shop.needsNewerPiRemote')
+  if (machine && !app.files?.all && !app.files?.[chip(machine) ?? '']) return say('shop.doesNotRunDevice')
   return null
 }
 /** The newer version of an app that the device has, if there is one that runs. */
@@ -151,13 +151,13 @@ export const useStoreList = () => useEffect(() => {
 // ---- what they are for
 
 /** An app says in its app.toml to which of these it belongs. */
-const CATEGORIES = [{ value: 'services', name: 'Services' }, { value: 'productivity', name: 'Productivity' }, { value: 'developer', name: 'Developer tools' }]
+const CATEGORIES = [{ value: 'services', name: say('store.services') }, { value: 'productivity', name: say('store.productivity') }, { value: 'developer', name: say('store.developerTools') }]
 /** Null for an app that has none, or one that only a newer Pi Remote knows. */
 export const categoryOf = (app: Pick<StoreApp, 'category'>) => CATEGORIES.find((c) => c.value === app.category) ?? null
 /** What the Store offers to choose from, and the apps to show. There is no choice if all apps are of one kind. */
 export function choiceOf(list: StoreApp[], chosen: string) {
   const some = CATEGORIES.filter((c) => list.some((a) => a.category === c.value))
-  const choices = some.length > 1 ? [{ value: '', name: 'All apps' }, ...some] : []
+  const choices = some.length > 1 ? [{ value: '', name: say('store.allApps') }, ...some] : []
   const value = choices.some((c) => c.value === chosen) ? chosen : ''
   return { choices, value, apps: value ? list.filter((a) => a.category === value) : list }
 }
@@ -189,7 +189,7 @@ export function starOf(list: StoreApp[], there: There = useThere.getState()): St
 }
 
 /** How far the step is, to be put behind its name. */
-export const percent = (c: Coming) => (c.step !== undefined && c.step < 2 && c.at ? ` ${Math.round(c.at * 100)}%` : '')
+export const percent = (c: Coming) => (c.step !== undefined && c.step < 2 && c.at ? ` ${whole(c.at * 100)}` : '')
 /** The way of an app onto the device, step by step, while it comes and for a moment after that. Null at all other times. */
 export function useSteps(app: StoreApp): { title: string; says: string; is: 'done' | 'now' | 'next'; at: number }[] | null {
   const coming = useThere((s) => s.coming[app.id])
@@ -210,13 +210,13 @@ export function useSteps(app: StoreApp): { title: string; says: string; is: 'don
   const at = now ? (coming.step ?? -1) : 3
   const size = sizeOf(app)
   return [
-    { title: 'Download', says: `GitHub to this ${COMPUTER}` },
-    { title: 'Send', says: `This ${COMPUTER} to ${name}` },
-    { title: 'Set up', says: `On ${name}` },
+    { title: say('shop.download'), says: say('shop.githubToThis') },
+    { title: say('shop.send'), says: say('shop.thisTo', { name }) },
+    { title: say('shop.setUp'), says: say('shop.on', { name }) },
   ].map((s, i) => {
     const is = i < at ? 'done' : i === at ? 'now' : 'next'
     const far = is === 'now' ? (coming?.at ?? 0) : 0
-    return { ...s, is, at: far, says: is === 'now' && i < 2 && size ? `${bytes(Math.round(size * far))} of ${bytes(size)}` : s.says }
+    return { ...s, is, at: far, says: is === 'now' && i < 2 && size ? say('shop.of', { size: bytes(Math.round(size * far)), size2: bytes(size) }) : s.says }
   })
 }
 
@@ -250,33 +250,33 @@ const isCut = (e: unknown) => ['dropped', 'unreachable'].includes(toSshError(e).
 export function bring(id: string, flue: StoreRequest['flue'] = null, quiet = false): Promise<void> {
   const device = here()
   const app = entryOf(id)
-  if (!device) return Promise.reject({ kind: 'stopped', message: 'You left the device.' })
-  if (!app) return Promise.reject({ kind: 'other', message: get().problem ?? 'The Store has no such app' })
+  if (!device) return Promise.reject({ kind: 'stopped', message: say('shop.leftDevice') })
+  if (!app) return Promise.reject({ kind: 'other', message: get().problem ?? say('shop.storeHasNoSuch') })
   let stopped = false
   let upload = 0
   let wake = () => {}
   const gone = () => stopped || here()?.id !== device.id
   stops.set(id, () => { stopped = true; if (upload) backend.stopUpload(upload); wake() })
-  put(id, { app, state: 'waiting', part: 0, says: 'Waits for its turn' })
+  put(id, { app, state: 'waiting', part: 0, says: say('shop.waitsTurn') })
   const waits = (says: string) => { if (!gone()) put(id, { state: 'running', part: 0, says, step: undefined, at: 0 }) }
-  const steps = ['Downloading', `Sending to ${device.name}`, `Setting up on ${device.name}`] as const
+  const steps = [say('shop.downloading'), say('shop.sendingTo', { name: device.name }), say('shop.settingUp', { name: device.name })] as const
   const goes = (step: 0 | 1 | 2, at: number) => { if (!gone()) put(id, { state: 'running', part: Math.min(1, step * 0.45 + at * 0.45), says: steps[step], step, at }) }
   const once = () => {
     upload = newUpload()
-    waits(`Asking ${device.name}`)
+    waits(say('shop.asking', { name: device.name }))
     const run = (on: { id: string; as: string | null }) => backend.storeGet(on, { upload, name: id, flue }, (s) => (s.step === 'setup' ? goes(2, 0) : goes(s.step === 'send' ? 1 : 0, s.part)))
     return quiet ? run({ id: device.id, as: admin() }) : onDevice(admin(), run)
   }
   const work = line.then(async () => {
     try {
       for (let n = 0; ; n++) {
-        if (gone()) throw { kind: 'stopped', message: 'You stopped it' }
+        if (gone()) throw { kind: 'stopped', message: say('shop.youStoppedIt') }
         try {
           await once()
           break
         } catch (e) {
           if (gone() || !isCut(e) || n >= PAUSES.length) throw e
-          waits(`Waits for ${device.name}`)
+          waits(say('shop.waitsFor', { name: device.name }))
           await new Promise<void>((done) => { wake = done; setTimeout(done, PAUSES[n]! * 1000) })
         }
       }
@@ -303,7 +303,7 @@ export async function getApp(id: string, quiet = false): Promise<boolean> {
       return ok
     }
     await bring(id, null, quiet)
-    if (!quiet) tell({ text: update ? `${app!.name} is up to date (${app!.version}).` : `${app!.name} is ready.`, action: { label: 'Open', run: () => openApp(id) } })
+    if (!quiet) tell({ text: update ? say('shop.upDate', { name: app!.name, version: app!.version }) : say('shop.isReady', { name: app!.name }), action: { label: say('shop.open'), run: () => openApp(id) } })
     return true
   } catch (e) {
     const { kind, message } = toSshError(e)
@@ -316,20 +316,20 @@ export function wantApp(id: string) {
   const app = entryOf(id)
   const missing = app ? missingFor(app) : []
   if (!app || !missing.length || versionThere(id)) return void getApp(id)
-  const names = missing.map(nameOf).join(' and ')
+  const names = list(missing.map(nameOf))
   const go = async () => {
     // Flue brings Stoker itself.
     if (id !== 'flue') {
-      const wait = hold(id, `Waits for ${names}`, missing[0]!)
+      const wait = hold(id, say('shop.waitsFor2', { names }), missing[0]!)
       for (const n of missing) if (!(await getApp(n)) || wait.stopped) return wait.end()
       wait.end()
     }
     void getApp(id)
   }
   ask({
-    title: `Get ${app.name} and ${names}?`,
-    text: `${app.name} needs ${names}, which ${missing.length === 1 ? 'is' : 'are'} not on your device. ${missing.length === 1 ? 'It comes' : 'They come'} first, and then ${app.name}.`,
-    answers: [{ label: 'Cancel' }, { label: missing.length === 1 ? 'Get both' : 'Get all', run: () => void go() }],
+    title: say('shop.getAnd', { name: app.name, names }),
+    text: say('shop.needsFirst', { n: missing.length, app: app.name, names }),
+    answers: [{ label: say('shop.cancel') }, { label: missing.length === 1 ? say('shop.getBoth') : say('shop.getAll'), run: () => void go() }],
   })
 }
 export async function updateAll(ids: string[]) {
@@ -358,13 +358,13 @@ export function askToRemove(id: string) {
     forgetFiles(device, id)
     forgetKept(device, id)
     if (here()?.id === device) learn({ ...useThere.getState(), apps: useThere.getState().apps.filter((a) => a.id !== id) }, true)
-    tell({ text: `${name} is gone from the device.` })
+    tell({ text: say('shop.goneFromDevice', { name }) })
     if (!isService) return
     useServices.setState((s) => ({ list: s.list && { ...s.list, services: s.list.services.filter((o) => o.name !== id) } }))
     // No web address may lead to where it was.
     if (ports.length && versionThere('flue') && (await loadFlue())) void forgetApp(ports)
   }
-  askToRemoveApp(titleOfApp(id), files.length ? `What you made with it stays in ${files.join(' and ')}.` : isService ? 'It stops, and what it keeps on the device goes too.' : 'It keeps nothing on the device.', go)
+  askToRemoveApp(titleOfApp(id), files.length ? say('shop.whatMadeWithStays2', { files: list(files) }) : isService ? say('shop.stopsWhatKeepsDevice') : say('shop.keepsNothingDevice'), go)
 }
 
 // ---- Tasks was a part of Pi Remote until version 0.20
@@ -385,7 +385,7 @@ async function tasksFromNowOn() {
     if (here() !== device || !entryOf('tasks') || whyNot(entryOf('tasks')!)) return
     if (await getApp('tasks', true)) return settle()
     const failed = useThere.getState().coming.tasks
-    if (failed) tell({ text: 'Tasks comes from the Store now. Your tasks are where they were.', action: { label: 'Get Tasks', run: () => void getApp('tasks').then((ok) => { if (ok) settle() }) } })
+    if (failed) tell({ text: say('shop.tasksComesFromStore'), action: { label: say('shop.getTasks'), run: () => void getApp('tasks').then((ok) => { if (ok) settle() }) } })
   } catch { /* the next time, then */ }
 }
 
@@ -411,21 +411,21 @@ export function openStoreApp(id: string) {
 
 /** How far the closed box reaches, or null for a program of the system. */
 export const boxOf = (app: Pick<StoreApp, 'type'>) =>
-  app.type === 'window' ? 'It has no network of its own and reaches nothing else on your device.'
-    : hasProgram(app) ? `Its window has no network of its own. Its program is not shut in like that${app.type === 'tool' ? ': it could do on the device what you can do' : ''}. So the Store has only programs whose code everybody can read.` : null
+  app.type === 'window' ? say('shop.hasNoNetworkOwn')
+    : hasProgram(app) ? say(app.type === 'tool' ? 'shop.boxOfTool' : 'shop.boxOfService') : null
 /** What `may` in app.toml means, in words. */
 export function rightsOf(app: Pick<StoreApp, 'may' | 'type' | 'service'>): string[] {
-  if (app.type === 'system') return ['It is a program that runs on the device']
+  if (app.type === 'system') return [say('shop.programRunsDevice')]
   const places = (how: string) => app.may.filter((m) => m.startsWith(`${how}:`)).map((m) => m.slice(how.length + 1))
   const [change, read] = [places('change'), places('read')]
   return [
-    ...(app.type === 'tool' ? ['Run its program on the device, with your rights, for as long as an answer takes'] : []),
-    ...(app.type === 'service' ? ['Run its program on the device as a user of its own, while you let it'] : []),
-    ...(app.service ? [`Take visitors at port ${app.service.port}, or the next free one`] : []),
-    ...(change.length ? [`Read and change ${change.join(', ')}`] : []),
-    ...(read.length ? [`Read ${read.join(', ')}`] : []),
-    'Use files that you choose for it',
-    ...(app.may.includes('people') ? ['See who can sign in'] : []),
-    ...(app.may.includes('status') ? ['See how busy and how warm the device is'] : []),
+    ...(app.type === 'tool' ? [say('shop.runProgramDeviceWith')] : []),
+    ...(app.type === 'service' ? [say('shop.runProgramDeviceAs')] : []),
+    ...(app.service ? [say('shop.takeVisitorsPortOr', { port: app.service.port })] : []),
+    ...(change.length ? [say('shop.readChange', { value: change.join(', ') })] : []),
+    ...(read.length ? [say('shop.read', { value: read.join(', ') })] : []),
+    say('shop.useFilesChoose'),
+    ...(app.may.includes('people') ? [say('shop.seeWhoCanSign')] : []),
+    ...(app.may.includes('status') ? [say('shop.seeHowBusyHow')] : []),
   ]
 }

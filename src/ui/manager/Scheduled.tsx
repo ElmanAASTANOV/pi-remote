@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
+import { rich, say } from '../../language'
 import { age, deviceTime, span } from '../../format'
 import { changeCron, changeTask, changeTimer, pauseCron, readAllTasks, showLog, useManager } from '../../manager'
 import { jobsAt, type Job } from '../../probe/read'
@@ -49,21 +50,21 @@ export function Scheduled() {
       <div className="sm-page mg-jobs" ref={page} onScroll={(e) => (scrolled.current = e.currentTarget.scrollTop)}>
         <div className="mg-stay">
           <Trouble />
-          <Hero tone="indigo" icon="clock" title={first ? <>Next job in <b className="mg-count">{span(Math.max(0, first.next! - now))}</b></> : 'Let the device do it for you'}
-            about={first ? `${first.title}, at ${deviceTime(first.next!, info.clock, { hour: '2-digit', minute: '2-digit' })}` : 'A job runs by itself at the time you choose.'}
+          <Hero tone="indigo" icon="clock" title={first ? <>{rich('scheduled.nextJob', { span: span(Math.max(0, first.next! - now)), mark: (words) => <b className="mg-count">{words}</b> })}</> : say('scheduled.letDeviceDo')}
+            about={first ? say('scheduled.at', { title: first.title, next: deviceTime(first.next!, info.clock, { hour: '2-digit', minute: '2-digit' }) }) : say('scheduled.jobRunsByItself')}
             below={<Day mine={mine} cron={cron} now={now} />}>
-            <button className="sm-go mg-light" onClick={() => setForm({})}><Icon name="plus" size={15} /> New job</button>
+            <button className="sm-go mg-light" onClick={() => setForm({})}><Icon name="plus" size={15} /> {say('scheduled.newJob')}</button>
           </Hero>
         </div>
-        {!tasks ? <Loading text="Reading the jobs…" /> : (
+        {!tasks ? <Loading text={say('scheduled.readingJobs')} /> : (
           <>
             <div className="sm-bar">
-              <h3>Your jobs{bad > 0 && <span className="mg-tag bad">{bad} failed</span>}</h3>
-              {ofSystem > 0 && <label className="mg-system"><span>System cron jobs ({ofSystem})</span><Switch on={system} label="Show system cron jobs" onChange={showSystem} /></label>}
+              <h3>{say('scheduled.yourJobs')}{bad > 0 && <span className="mg-tag bad">{say('scheduled.failedJobs', { n: bad })}</span>}</h3>
+              {ofSystem > 0 && <label className="mg-system"><span>{say('scheduled.systemCronJobs', { ofSystem })}</span><Switch on={system} label={say('scheduled.showSystemCronJobs')} onChange={showSystem} /></label>}
             </div>
-            {jobs.length === 0 ? <Empty icon="clock" title="No jobs yet" text="Copy files at night, water the plants, restart a camera: write the command and choose a time."><button className="sm-go" onClick={() => setForm({})}>Make the first one</button></Empty>
+            {jobs.length === 0 ? <Empty icon="clock" title={say('scheduled.noJobsYet')} text={say('scheduled.copyFilesNightWater')}><button className="sm-go" onClick={() => setForm({})}>{say('scheduled.makeFirstOne')}</button></Empty>
               : <ul className="mg-list">{jobs.map((j) => j.row)}</ul>}
-            {!info.sawOtherUsers && <p className="hint">Jobs of other users don’t show here, because the device asks for a password to read them.</p>}
+            {!info.sawOtherUsers && <p className="hint">{say('scheduled.jobsOtherUsersDont')}</p>}
             {timers.length > 0 && <Timers timers={timers} now={now} />}
           </>
         )}
@@ -89,7 +90,7 @@ function Day({ mine, cron, now }: { mine: Task[]; cron: Job[]; now: number }) {
     return { left: (at - offset - now) / 86_400_000, name: new Date(at).getUTCHours() }
   }).filter((h) => h.left < 0.985)
   return (
-    <div className="mg-day" role="img" aria-label={`Jobs in the next 24 hours: ${lanes.map((l) => `${l.title}, ${l.runs.length} times`).join('; ')}`}>
+    <div className="mg-day" role="img" aria-label={say('scheduled.jobsNext24Hours', { value: lanes.map((l) => say('scheduled.jobTimes', { title: l.title, n: l.runs.length })).join('; ') })}>
       <div className="mg-lanes">
         {hours.map((h) => <u key={h.left} style={{ left: `${h.left * 100}%` }}><small>{String(h.name).padStart(2, '0')}</small></u>)}
         {lanes.map((l, i) => (
@@ -108,26 +109,26 @@ export function TaskCard({ task: t, now, edit }: { task: Task; now: number; edit
   const busy = useManager((s) => s.busy.has(t.id))
   const unit = `pi-remote-${t.id}.service`
   const menu = [
-    { label: 'Edit', run: edit }, { label: 'Show its log', run: () => showLog(unit) }, null,
-    { label: t.on ? 'Turn off' : 'Turn on', run: () => void changeTask(t, t.on ? 'off' : 'on') },
-    { label: 'Delete…', run: () => void changeTask(t, 'delete') },
+    { label: say('scheduled.edit'), run: edit }, { label: say('scheduled.showLog'), run: () => showLog(unit) }, null,
+    { label: t.on ? say('scheduled.turnOff') : say('scheduled.turnOn'), run: () => void changeTask(t, t.on ? 'off' : 'on') },
+    { label: say('scheduled.delete'), run: () => void changeTask(t, 'delete') },
   ]
   return (
     <li className={`mg-card${t.on ? '' : ' paused'}${t.running ? ' running' : ''}`} onContextMenu={(e) => showMenu(e, menu)}>
       <header>
-        <button className="mg-name" onClick={edit}><b>{t.title}</b><small>{t.net ? 'Once the device is in the network' : 'As soon as the device starts'}, as {t.user}</small></button>
-        <Switch on={t.on} label={`Turn ${t.title} ${t.on ? 'off' : 'on'}`} disabled={busy} onChange={(on) => void changeTask(t, on ? 'on' : 'off')} />
+        <button className="mg-name" onClick={edit}><b>{t.title}</b><small>{say(t.net ? 'scheduled.onceNetworkAs' : 'scheduled.startAs', { user: t.user })}</small></button>
+        <Switch on={t.on} label={say(t.on ? 'scheduled.turnOffJob' : 'scheduled.turnOnJob', { title: t.title })} disabled={busy} onChange={(on) => void changeTask(t, on ? 'on' : 'off')} />
       </header>
       <div className="mg-result">
-        {t.running ? <span className="mg-badge run"><span className="spinner" />Runs now</span>
-          : t.last ? <span className={t.last.ok ? 'mg-badge good' : 'mg-badge bad'}><Icon name={t.last.ok ? 'check' : 'warning'} size={13} />{t.last.ok ? 'Worked' : `Failed with error ${t.last.code}`}{t.last.at !== null && `, ${age(now - t.last.at)}`}</span>
-            : <span className="mg-badge">Did not run yet</span>}
+        {t.running ? <span className="mg-badge run"><span className="spinner" />{say('scheduled.runsNow')}</span>
+          : t.last ? <span className={t.last.ok ? 'mg-badge good' : 'mg-badge bad'}><Icon name={t.last.ok ? 'check' : 'warning'} size={13} />{t.last.ok ? say('scheduled.worked') : say('scheduled.failedWithError', { code: t.last.code })}{t.last.at !== null && `, ${age(now - t.last.at)}`}</span>
+            : <span className="mg-badge">{say('scheduled.didNotRunYet')}</span>}
       </div>
       <footer>
-        {t.running ? <button disabled={busy} onClick={() => void changeTask(t, 'stop')}><Icon name="stop" size={14} /> Stop</button> : <button disabled={busy} onClick={() => void changeTask(t, 'run')}><Icon name="play" size={14} /> Run now</button>}
-        <button onClick={() => showLog(unit)}><Icon name="log" size={14} /> Log</button>
-        <button onClick={edit}><Icon name="edit" size={14} /> Edit</button>
-        <button className="bad" aria-label={`Delete ${t.title}`} title="Delete" disabled={busy} onClick={() => void changeTask(t, 'delete')}><Icon name="trash" size={14} /></button>
+        {t.running ? <button disabled={busy} onClick={() => void changeTask(t, 'stop')}><Icon name="stop" size={14} /> {say('scheduled.stop')}</button> : <button disabled={busy} onClick={() => void changeTask(t, 'run')}><Icon name="play" size={14} /> {say('scheduled.runNow')}</button>}
+        <button onClick={() => showLog(unit)}><Icon name="log" size={14} /> {say('scheduled.log')}</button>
+        <button onClick={edit}><Icon name="edit" size={14} /> {say('scheduled.edit')}</button>
+        <button className="bad" aria-label={say('scheduled.delete2', { title: t.title })} title={say('scheduled.delete3')} disabled={busy} onClick={() => void changeTask(t, 'delete')}><Icon name="trash" size={14} /></button>
       </footer>
     </li>
   )
@@ -147,28 +148,28 @@ function JobRow({ task: t, line: j, now, edit }: { task?: Task; line?: Job; now:
   const turn = () => void (t ? changeTask(t, on ? 'off' : 'on') : pauseCron(j!))
   const remove = () => void (t ? changeTask(t, 'delete') : changeCron(j!, ''))
   const menu = [
-    { label: 'Edit', run: edit }, ...(t ? [{ label: t.running ? 'Stop' : 'Run now', run: () => void changeTask(t, t.running ? 'stop' : 'run') }, { label: 'Show its log', run: () => showLog(unit) }] : []), null,
-    { label: on ? 'Pause' : 'Go on', run: turn }, { label: 'Delete…', run: remove },
+    { label: say('scheduled.edit'), run: edit }, ...(t ? [{ label: t.running ? say('scheduled.stop') : say('scheduled.runNow'), run: () => void changeTask(t, t.running ? 'stop' : 'run') }, { label: say('scheduled.showLog'), run: () => showLog(unit) }] : []), null,
+    { label: on ? say('scheduled.pause') : say('scheduled.goOn'), run: turn }, { label: say('scheduled.delete'), run: remove },
   ]
-  const about = t ? (t.when ? sayWhen(t.when) : 'No set time') : j!.when
+  const about = t ? (t.when ? sayWhen(t.when) : say('scheduled.noSetTime')) : j!.when
   return (
     <li className={`mg-row mg-job${on ? '' : ' paused'}`} onContextMenu={own ? (e) => showMenu(e, menu) : undefined}>
       <div className="mg-line">
-        <button className="mg-name" disabled={!own} title={j?.command} onClick={edit}><b>{job.title}{j?.group === 'system' && <span className="mg-tag own">System</span>}</b><small>{about}{job.user ? `, as ${job.user}` : ''}</small></button>
-        {t && (t.running ? <span className="mg-badge run"><span className="spinner" />Runs now</span>
-          : t.last && <span className={t.last.ok ? 'mg-badge good' : 'mg-badge bad'} title={t.last.ok ? undefined : `Failed with error ${t.last.code}`}><Icon name={t.last.ok ? 'check' : 'warning'} size={13} />{t.last.ok ? 'Worked' : 'Failed'}{t.last.at !== null && `, ${age(now - t.last.at)}`}</span>)}
-        <span className="mg-word" title={on && job.next ? deviceTime(job.next, clock, { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : undefined}>{!on ? 'Paused' : job.next ? `in ${span(Math.max(0, job.next - now))}` : ''}</span>
+        <button className="mg-name" disabled={!own} title={j?.command} onClick={edit}><b>{job.title}{j?.group === 'system' && <span className="mg-tag own">{say('scheduled.system')}</span>}</b><small>{about}{job.user ? `, ${say('scheduled.as', { user: job.user })}` : ''}</small></button>
+        {t && (t.running ? <span className="mg-badge run"><span className="spinner" />{say('scheduled.runsNow')}</span>
+          : t.last && <span className={t.last.ok ? 'mg-badge good' : 'mg-badge bad'} title={t.last.ok ? undefined : say('scheduled.failedWithError', { code: t.last.code })}><Icon name={t.last.ok ? 'check' : 'warning'} size={13} />{t.last.ok ? say('scheduled.worked') : say('scheduled.failed')}{t.last.at !== null && `, ${age(now - t.last.at)}`}</span>)}
+        <span className="mg-word" title={on && job.next ? deviceTime(job.next, clock, { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : undefined}>{!on ? say('scheduled.paused') : job.next ? say('scheduled.inSpan', { span: span(Math.max(0, job.next - now)) }) : ''}</span>
         <span className="mg-acts" aria-busy={busy}>
           {busy ? <span className="spinner" /> : own && <>
             {t && <>
-              <button title={t.running ? 'Stop' : 'Run now'} aria-label={t.running ? `Stop ${t.title}` : `Run ${t.title} now`} onClick={() => void changeTask(t, t.running ? 'stop' : 'run')}><Icon name={t.running ? 'stop' : 'play'} size={15} /></button>
-              <button title="Log" aria-label={`Log of ${t.title}`} onClick={() => showLog(unit)}><Icon name="log" size={15} /></button>
+              <button title={t.running ? say('scheduled.stop') : say('scheduled.runNow')} aria-label={t.running ? say('scheduled.stop2', { title: t.title }) : say('scheduled.runNow2', { title: t.title })} onClick={() => void changeTask(t, t.running ? 'stop' : 'run')}><Icon name={t.running ? 'stop' : 'play'} size={15} /></button>
+              <button title={say('scheduled.log')} aria-label={say('scheduled.logOf', { title: t.title })} onClick={() => showLog(unit)}><Icon name="log" size={15} /></button>
             </>}
-            <button title="Edit" aria-label={`Edit ${job.title}`} onClick={edit}><Icon name="edit" size={15} /></button>
-            <button title="Delete" aria-label={`Delete ${job.title}`} onClick={remove}><Icon name="trash" size={15} /></button>
+            <button title={say('scheduled.edit')} aria-label={say('scheduled.edit2', { title: job.title })} onClick={edit}><Icon name="edit" size={15} /></button>
+            <button title={say('scheduled.delete3')} aria-label={say('scheduled.delete2', { title: job.title })} onClick={remove}><Icon name="trash" size={15} /></button>
           </>}
         </span>
-        <span className="mg-turn">{own && <Switch on={on} label={on ? `Pause ${job.title}` : `Go on with ${job.title}`} disabled={busy} onChange={turn} />}</span>
+        <span className="mg-turn">{own && <Switch on={on} label={on ? say('scheduled.pause2', { title: job.title }) : say('scheduled.goWith', { title: job.title })} disabled={busy} onChange={turn} />}</span>
       </div>
     </li>
   )
@@ -180,13 +181,13 @@ export function CronRow({ job: j, now, edit }: { job: Job; now: number; edit: ()
   return (
     <li className={`mg-row${j.paused ? ' paused' : ''}`}>
       <div className="mg-line cron">
-        <button className="mg-name" disabled={!own} onClick={edit}><b>{j.title}</b><small>{j.when}{j.user ? `, as ${j.user}` : ''} · {j.source}</small></button>
-        <span className="mg-word">{j.paused ? 'Paused' : j.next ? `in ${span(Math.max(0, j.next - now))}` : ''}</span>
+        <button className="mg-name" disabled={!own} onClick={edit}><b>{j.title}</b><small>{j.when}{j.user ? `, ${say('scheduled.as', { user: j.user })}` : ''} · {j.source}</small></button>
+        <span className="mg-word">{j.paused ? say('scheduled.paused') : j.next ? say('scheduled.inSpan', { span: span(Math.max(0, j.next - now)) }) : ''}</span>
         <span className="mg-acts" aria-busy={busy}>
           {busy ? <span className="spinner" /> : own && <>
-            <button title={j.paused ? 'Go on' : 'Pause'} aria-label={`${j.paused ? 'Go on with' : 'Pause'} ${j.title}`} onClick={() => void pauseCron(j)}><Icon name={j.paused ? 'play' : 'pause'} size={15} /></button>
-            <button title="Edit" aria-label={`Edit ${j.title}`} onClick={edit}><Icon name="edit" size={15} /></button>
-            <button title="Delete" aria-label={`Delete ${j.title}`} onClick={() => void changeCron(j, '')}><Icon name="trash" size={15} /></button>
+            <button title={j.paused ? say('scheduled.goOn') : say('scheduled.pause')} aria-label={say(j.paused ? 'scheduled.goWith' : 'scheduled.pause2', { title: j.title })} onClick={() => void pauseCron(j)}><Icon name={j.paused ? 'play' : 'pause'} size={15} /></button>
+            <button title={say('scheduled.edit')} aria-label={say('scheduled.edit2', { title: j.title })} onClick={edit}><Icon name="edit" size={15} /></button>
+            <button title={say('scheduled.delete3')} aria-label={say('scheduled.delete2', { title: j.title })} onClick={() => void changeCron(j, '')}><Icon name="trash" size={15} /></button>
           </>}
         </span>
       </div>
@@ -199,7 +200,7 @@ function Timers({ timers, now }: { timers: SystemTimer[]; now: number }) {
   const busy = useManager((s) => s.busy)
   return (
     <>
-      <button className="mg-fold" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="chevron" size={13} /><b>Timers of the system</b><small>{timers.length}, for updates, cleaning up and the like</small></button>
+      <button className="mg-fold" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="chevron" size={13} /><b>{say('scheduled.timersSystem')}</b><small>{say('scheduled.updatesCleaningUpLike', { n: timers.length })}</small></button>
       {open && (
         <ul className="mg-list">{timers.map((t) => {
           const calendar = fromCalendar(t.when)
@@ -207,8 +208,8 @@ function Timers({ timers, now }: { timers: SystemTimer[]; now: number }) {
             <li key={t.id} className={`mg-row${t.on ? '' : ' paused'}`}>
               <div className="mg-line cron">
                 <span className="mg-name"><b>{t.title}</b><small>{calendar.every === 'own' ? t.when : sayWhen(calendar)}</small></span>
-                <span className="mg-word">{t.on && t.next ? `in ${span(Math.max(0, t.next - now))}` : t.on ? '' : 'Off'}</span>
-                <span className="mg-acts">{busy.has(t.id) ? <span className="spinner" /> : <button title="Run now" aria-label={`Run ${t.title} now`} onClick={() => void changeTimer(t, 'run')}><Icon name="play" size={15} /></button>}</span>
+                <span className="mg-word">{t.on && t.next ? say('scheduled.inSpan', { span: span(Math.max(0, t.next - now)) }) : t.on ? '' : say('scheduled.off')}</span>
+                <span className="mg-acts">{busy.has(t.id) ? <span className="spinner" /> : <button title={say('scheduled.runNow')} aria-label={say('scheduled.runNow2', { title: t.title })} onClick={() => void changeTimer(t, 'run')}><Icon name="play" size={15} /></button>}</span>
                 <Switch on={t.on} label={t.title} disabled={busy.has(t.id)} onChange={(on) => void changeTimer(t, on ? 'on' : 'off')} />
               </div>
             </li>

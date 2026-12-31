@@ -1,5 +1,6 @@
 /** What a visitor from the internet passes on the way to the device, and what is left to do at each of these gates. */
 import { useEffect, useState, type ReactNode } from 'react'
+import { lettingIn } from '../../src/firewall'
 import { useGates, type Gate } from '../../src/gates'
 import type { FlueSettings } from '../../src/probe/flue'
 import { openUrl } from '../../src/services'
@@ -23,7 +24,7 @@ export function DomainCheck({ f, name, safe, fit }: { f: FlueSettings; name: str
       <small>Look there for “port forwarding” or “port sharing”. {home ? <>Your router should show <b>{home}</b> as its own address on the internet. If it shows another one, your provider shares it between several homes, and nobody gets in this way.</> : 'Some providers share one address between several homes. Then nobody gets in this way.'}</small>
       {g.router && <TextButton onClick={() => openUrl(`http://${g.router}`)}>Open the router</TextButton>}
     </>,
-    ...(g.shut.length > 0 && { wall: <><small>From then on, everybody in the world can knock here. Make sure your app asks for a password.</small><TextButton onClick={() => letIn(g.shutText, name || 'it', g.letIn)}>Let the internet in</TextButton></> }),
+    ...(g.shut.length > 0 && { wall: <><small>From then on, everybody in the world can knock here. Make sure your app asks for a password.</small><TextButton onClick={() => letIn(...lettingIn(g.shut, name), g.letIn)}>Let the internet in</TextButton></> }),
     ...(!fit && { lock: <><small>You get one for free from Let’s Encrypt, or where you bought the domain.</small><TextButton onClick={() => open({ is: 'https' })}>Show certificates</TextButton></> }),
   }
   const shown = chosen ?? (g.facts ? g.gates.find((x) => x.mark !== 'good')?.id : null)

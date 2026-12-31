@@ -1,5 +1,6 @@
 /** Divides, formats, opens and ejects disks. The device itself checks again that the system does not run from them. */
 import { create } from 'zustand'
+import { say } from './language'
 import { backend, toSshError } from './backend'
 import { bytes } from './format'
 import { guard, refused, type Danger } from './guard'
@@ -61,45 +62,45 @@ async function change(what: What, on: { name: string; id: string }, text: string
 }
 
 export const nameOf = (p: DiskPart) => p.label || p.name
-const LOST = 'Everything on it is gone for good. It does not go to the Trash, and nobody can bring it back.'
-const held = (p: DiskPart) => (p.used ? [`It holds ${bytes(p.used)} right now.`] : [])
+const LOST = say('disks.everythingGoneGoodDoes')
+const held = (p: DiskPart) => (p.used ? [say('disks.holdsRightNow', { used: bytes(p.used) })] : [])
 
-export const mountPart = (p: DiskPart) => change('mount', p, 'Opening…', `${nameOf(p)} is open.`)
-export const unmountPart = (p: DiskPart) => change('unmount', p, 'Closing…', `${nameOf(p)} is closed.`)
-export const setAlways = (p: DiskPart, to: boolean) => change(to ? 'auto' : 'manual', p, 'Saving…', to ? `The device opens ${nameOf(p)} at each start.` : `The device no longer opens ${nameOf(p)} at each start.`)
-export const renamePart = (p: DiskPart, label: string) => change('rename', p, 'Renaming…', `It is now called ${label}.`, { label })
-export const ejectDisk = (d: DiskDetails) => change('eject', d, 'Ejecting…', 'You can unplug it now.').then((done) => { if (done) openDisk(null) })
+export const mountPart = (p: DiskPart) => change('mount', p, say('disks.opening'), say('disks.isOpen', { nameOf: nameOf(p) }))
+export const unmountPart = (p: DiskPart) => change('unmount', p, say('disks.closing'), say('disks.isClosed', { nameOf: nameOf(p) }))
+export const setAlways = (p: DiskPart, to: boolean) => change(to ? 'auto' : 'manual', p, say('disks.saving'), to ? say('disks.deviceOpensEachStart', { nameOf: nameOf(p) }) : say('disks.deviceNoLongerOpens', { nameOf: nameOf(p) }))
+export const renamePart = (p: DiskPart, label: string) => change('rename', p, say('disks.renaming'), say('disks.nowCalled', { label }), { label })
+export const ejectDisk = (d: DiskDetails) => change('eject', d, say('disks.ejecting'), say('disks.canUnplugNow')).then((done) => { if (done) openDisk(null) })
 
 const sure = async (danger: Danger, run: () => Promise<boolean>) => (await guard(danger)) && run()
 
 export const formatPart = (p: DiskPart, to: NewPart) => sure(
-  { title: `Format ${nameOf(p)}?`, button: 'Format it', type: nameOf(p), points: [LOST, ...held(p)] },
-  () => change('format', p, 'Formatting…', `${to.label} is ready.`, to))
+  { title: say('disks.format', { nameOf: nameOf(p) }), button: say('disks.formatIt'), type: nameOf(p), points: [LOST, ...held(p)] },
+  () => change('format', p, say('disks.formatting'), say('disks.isReady', { label: to.label }), to))
 
 export const deletePart = (p: DiskPart) => sure(
-  { title: `Delete the part ${nameOf(p)}?`, button: 'Delete it', type: nameOf(p), points: [LOST, ...held(p), 'Its place on the disk becomes free for another part.'] },
-  () => change('delete', p, 'Deleting…', `${nameOf(p)} is gone, and its place is free.`))
+  { title: say('disks.deletePart', { nameOf: nameOf(p) }), button: say('disks.deleteIt'), type: nameOf(p), points: [LOST, ...held(p), say('disks.placeDiskBecomesFree')] },
+  () => change('delete', p, say('disks.deleting'), say('disks.gonePlaceFree', { nameOf: nameOf(p) })))
 
 export const eraseDisk = (d: DiskDetails, to: NewPart) => sure(
-  { title: `Erase the whole ${d.label}?`, button: 'Erase everything', type: d.name, points: [`This is ${[d.model, bytes(d.size)].filter(Boolean).join(', ')}, called ${d.name} on the device.`, LOST, ...(d.parts.length > 1 ? [`All ${d.parts.length} parts go: ${d.parts.map(nameOf).join(', ')}.`] : [])] },
-  () => change('erase', d, 'Erasing…', `${to.label} is ready.`, to))
+  { title: say('disks.eraseWhole', { label: d.label }), button: say('disks.eraseEverything'), type: d.name, points: [say('disks.calledDevice', { value: [d.model, bytes(d.size)].filter(Boolean).join(', '), name: d.name }), LOST, ...(d.parts.length > 1 ? [say('disks.allPartsGo', { n: d.parts.length, value: d.parts.map(nameOf).join(', ') })] : [])] },
+  () => change('erase', d, say('disks.erasing'), say('disks.isReady', { label: to.label }), to))
 
-export const addPart = (d: DiskDetails, gap: Pick<Gap, 'start' | 'length'>, to: NewPart) => change('add', d, 'Making the part…', `${to.label} is ready.`, to, gap)
+export const addPart = (d: DiskDetails, gap: Pick<Gap, 'start' | 'length'>, to: NewPart) => change('add', d, say('disks.makingPart'), say('disks.isReady', { label: to.label }), to, gap)
 
 export const growPart = (p: DiskPart, d: DiskDetails, by: number) => sure(
-  { title: `Make ${d.system ? 'the system' : nameOf(p)} ${bytes(by)} larger?`, button: 'Make it larger', points: [
-    'It takes the free space right behind it. Your files stay.',
-    ...(d.system ? ['The device runs from it right now. If the power fails in the middle of this, it may no longer start. Copy what matters first.'] : ['Don’t unplug the disk until it is done.']),
-    'The app can’t make it smaller again.',
+  { title: d.system ? say('disks.growSystem', { size: bytes(by) }) : say('disks.growPart', { name: nameOf(p), size: bytes(by) }), button: say('disks.makeLarger'), points: [
+    say('disks.takesFreeSpaceRight'),
+    ...(d.system ? [say('disks.deviceRunsFromRight')] : [say('disks.dontUnplugDiskUntil')]),
+    say('disks.appCantMakeSmaller'),
   ] },
-  () => change('grow', p, 'Growing…', `${d.system ? 'The system' : nameOf(p)} now has ${bytes(by)} more room.`))
+  () => change('grow', p, say('disks.growing'), d.system ? say('disks.grownSystem', { size: bytes(by) }) : say('disks.grownPart', { name: nameOf(p), size: bytes(by) })))
 
 /** For places that know a disk only by its name. The device tells the rest first. */
 export async function ejectByName(name: string) {
   await loadDisks()
   const disk = get().facts?.disks.find((d) => d.name === name)
   if (disk) await ejectDisk(disk)
-  else tell({ bad: true, text: get().problem ?? 'This disk is no longer there.' })
+  else tell({ bad: true, text: get().problem ?? say('disks.diskNoLongerThere') })
 }
 
 /** Opens a part and gives back its folder. */
@@ -107,7 +108,7 @@ export async function openPart(name: string): Promise<string | null> {
   const find = () => get().facts?.disks.flatMap((d) => [...d.parts, ...(d.whole ? [d.whole] : [])]).find((p) => p.name === name)
   await loadDisks()
   const part = find()
-  if (!part) return tell({ bad: true, text: get().problem ?? 'This disk is no longer there.' }), null
+  if (!part) return tell({ bad: true, text: get().problem ?? say('disks.diskNoLongerThere') }), null
   return part.mount ?? ((await mountPart(part)) ? (find()?.mount ?? null) : null)
 }
 

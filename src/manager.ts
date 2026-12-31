@@ -1,5 +1,6 @@
 /** What the pages of Service Manager know about the system of the device. Each page reads only while it is open. */
 import { create } from 'zustand'
+import { say } from './language'
 import { backend, newWatch, toSshError } from './backend'
 import { guard, refused } from './guard'
 import { readChecked, type Checked, type Needed } from './probe/command'
@@ -85,12 +86,12 @@ const asRoot = (name: Parameters<typeof backend.tool>[1], args: string[], input?
 
 // ---- services of the system ----
 
-const DONE: Record<UnitAction, string> = { start: 'runs', stop: 'is stopped', restart: 'runs again', on: 'now starts with the device', off: 'no longer starts with the device', kill: 'was forced to quit' }
+const DONE = { start: 'manager.runs', stop: 'manager.isStopped', restart: 'manager.runsAgain', on: 'manager.nowStartsWithDevice', off: 'manager.noLongerStartsWith', kill: 'manager.wasForcedQuit' } as const satisfies Record<UnitAction, string>
 
 export async function changeUnit(unit: Unit, what: UnitAction) {
   const danger = dangerOf(unit, what)
   if (danger && !(await guard(danger))) return
-  await change(unit.id, asRoot('unit', [what, unit.id]), readAllUnits, `${unit.name} ${DONE[what]}.`)
+  await change(unit.id, asRoot('unit', [what, unit.id]), readAllUnits, say(DONE[what], { name: unit.name }))
 }
 
 // ---- jobs and scripts at startup ----
@@ -98,15 +99,15 @@ export async function changeUnit(unit: Unit, what: UnitAction) {
 export interface TaskEdit { id: string; title: string; user: string; script: string; when: When | null; net: boolean; fresh: boolean }
 
 export const saveTask = (t: TaskEdit) =>
-  change(t.id, asRoot('task-save', [t.id, t.title.trim(), t.user, t.when ? toCalendar(t.when) : '', t.net ? 'yes' : 'no', t.fresh ? 'yes' : 'no'], t.script.replace(/\s*$/, '\n')), readAllTasks, `${t.title.trim()} is ${t.fresh ? 'set up' : 'saved'}.`)
+  change(t.id, asRoot('task-save', [t.id, t.title.trim(), t.user, t.when ? toCalendar(t.when) : '', t.net ? 'yes' : 'no', t.fresh ? 'yes' : 'no'], t.script.replace(/\s*$/, '\n')), readAllTasks, say(t.fresh ? 'manager.isSetUp' : 'manager.isSaved', { title: t.title.trim() }))
 
 export async function changeTask(t: Task, what: 'run' | 'stop' | 'on' | 'off' | 'delete') {
   if (what === 'delete' && !(await guard({
-    title: `Delete ${t.title}?`,
-    button: 'Delete it',
-    points: ['Its script is gone for good. It does not go to the Trash.', ...(t.running ? ['It runs right now, and stops.'] : [])],
+    title: say('manager.delete', { title: t.title }),
+    button: say('manager.deleteIt'),
+    points: [say('manager.scriptGoneGoodDoes'), ...(t.running ? [say('manager.runsRightNowStops')] : [])],
   }))) return
-  await change(t.id, asRoot('task', [what, t.id]), readAllTasks, what === 'run' ? `${t.title} started.` : what === 'delete' ? `${t.title} is deleted.` : undefined)
+  await change(t.id, asRoot('task', [what, t.id]), readAllTasks, what === 'run' ? say('manager.started', { title: t.title }) : what === 'delete' ? say('manager.isDeleted', { title: t.title }) : undefined)
 }
 
 /** The script of a task. Only root and its user may read it. */
@@ -120,11 +121,11 @@ export const scriptOf = async (id: string): Promise<string> => {
 
 export async function changeTimer(t: SystemTimer, what: 'on' | 'off' | 'run') {
   if (what === 'off' && !(await guard({
-    title: `Turn off “${t.title}”?`,
-    button: 'Turn it off',
-    points: ['It came with the system or a program on it. Without it, cleaning up, updates or backups may no longer happen.', 'You can turn it on again here.'],
+    title: say('manager.turnOff', { title: t.title }),
+    button: say('manager.turnOff2'),
+    points: [say('manager.cameWithSystemOr'), say('manager.canTurnAgainHere')],
   }))) return
-  await change(t.id, asRoot('timer', [what, t.id]), readAllTasks, what === 'run' ? `${t.starts.replace(/\.service$/, '')} started.` : undefined)
+  await change(t.id, asRoot('timer', [what, t.id]), readAllTasks, what === 'run' ? say('manager.started2', { value: t.starts.replace(/\.service$/, '') }) : undefined)
 }
 
 // ---- lines of cron ----
@@ -132,23 +133,23 @@ export async function changeTimer(t: SystemTimer, what: 'on' | 'off' | 'run') {
 /** Whose crontab a job is in, and in which file. */
 function placeOf(job: Job): { who: string; file: string; as: string | null } {
   if (job.source.startsWith('/etc/')) return { who: '', file: job.source, as: admin() }
-  return job.group === 'mine' ? { who: '', file: '', as: null } : { who: job.source.replace('crontab of ', ''), file: '', as: admin() }
+  return job.group === 'mine' ? { who: '', file: '', as: null } : { who: job.user ?? '', file: '', as: admin() }
 }
 
 /** Changes one line and its name, and no other. An empty line deletes both. */
 export async function changeCron(job: Job, line: string, name = job.name ?? ''): Promise<boolean> {
   const { who, file, as } = placeOf(job)
   if ((file || !line) && !(await guard({
-    title: line ? 'Change a job of the system?' : `Delete ${job.title}?`,
-    button: line ? 'Change it' : 'Delete it',
-    points: [line ? `The line is in ${file}. The system or a program on it put it there.` : 'The line is gone for good. To keep it for later, pause it instead.'],
+    title: line ? say('manager.changeJobSystem') : say('manager.delete', { title: job.title }),
+    button: line ? say('manager.changeIt') : say('manager.deleteIt'),
+    points: [line ? say('manager.lineSystemOrProgram', { file }) : say('manager.lineGoneGoodKeep')],
   }))) return false
   return change(job.id, () => onDevice(as, (on) => backend.tool(on, 'cron', [who, file, job.line ?? '', line, job.name ?? '', name])), refresh)
 }
 /** Adds a line at the end of the crontab of `user`. The lines that are there stay as they are. */
 export const addCron = (user: string, line: string, name: string) => {
   const mine = user === useApp.getState().info?.user
-  return change('cron-new', () => onDevice(mine ? null : admin(), (on) => backend.tool(on, 'cron', [mine ? '' : user, '', '', line, '', name])), refresh, `${name} is set up.`)
+  return change('cron-new', () => onDevice(mine ? null : admin(), (on) => backend.tool(on, 'cron', [mine ? '' : user, '', '', line, '', name])), refresh, say('manager.setUp', { name }))
 }
 /** Looks at the files of a command as the user who will run it, because the answer depends on who asks. */
 export async function checkFiles(user: string, needed: Needed[]): Promise<Checked[]> {
@@ -199,18 +200,18 @@ export function followJournal(filter: LogFilter, live: boolean, onLines: (lines:
 export async function changeJournal(what: 'keep' | 'forget' | 'shrink', size = '') {
   const danger = {
     keep: null,
-    forget: { title: 'Forget logs at each restart?', button: 'Forget them', points: ['After a crash you can no longer see what happened before it.', 'Logs on the disk stay there, but the device adds nothing to them.'] },
-    shrink: { title: `Keep only the newest ${size.replace('M', ' MB')} of logs?`, button: 'Delete old logs', points: ['The device deletes older lines for good.'] },
+    forget: { title: say('manager.forgetLogsEachRestart'), button: say('manager.forgetThem'), points: [say('manager.afterCrashCanNo'), say('manager.logsDiskStayThere')] },
+    shrink: { title: say('manager.keepOnlyNewestLogs', { value: size.replace('M', ' MB') }), button: say('manager.deleteOldLogs'), points: [say('manager.deviceDeletesOlderLines')] },
   }[what]
   if (danger && !(await guard(danger))) return
-  await change('journal', asRoot('journal-do', [what, size]), readFacts, what === 'keep' ? 'Logs now outlast a restart.' : what === 'forget' ? 'Logs now go with each restart.' : 'Old logs are gone.')
+  await change('journal', asRoot('journal-do', [what, size]), readFacts, what === 'keep' ? say('manager.logsNowOutlastRestart') : what === 'forget' ? say('manager.logsNowGoWith') : say('manager.oldLogsAreGone'))
 }
 
 export async function exportLog(name: string, lines: LogLine[]) {
   const text = lines.map((l) => `${new Date(l.at).toISOString()} ${l.severity.padEnd(5)} ${l.from}${l.pid ? `[${l.pid}]` : ''}: ${l.text}`).join('\n')
   try {
     const file = await backend.saveText(name, `${text}\n`)
-    tell({ text: `Saved ${file.slice(file.lastIndexOf('/') + 1)} in Downloads.` })
+    tell({ text: say('manager.savedDownloads', { value: file.slice(file.lastIndexOf('/') + 1) }) })
   } catch (e) {
     refused(e)
   }

@@ -1,3 +1,4 @@
+import { say, sentences } from '../language'
 import { useFlue } from '../flue'
 import { BALANCES, balanceOf, waysTo, type Balance } from '../probe/flue'
 import { copyPorts, MOST_COPIES, phaseText, shortSpan, type Draft, type Service } from '../probe/services'
@@ -12,9 +13,9 @@ import { Icon } from './icons'
 export function Fan({ copies, balance }: { copies: { /** Null for one that gets its port with the change. */ port: number | null; up: boolean }[]; balance: Balance | null }) {
   return (
     <div className="fl-copies" aria-hidden="true">
-      <span><Icon name="people" size={20} /><small>Visitors</small></span>
+      <span><Icon name="people" size={20} /><small>{say('serviceCopies.visitors')}</small></span>
       <Wires from={lined(['on'])} to={lined(copies.map((c) => (c.up ? 'on' : 'dead')))} balance={balance ?? 'turns'} asleep={!balance} />
-      <ul style={{ height: `calc(${lined(copies.map(() => 'on')).height} * var(--px))` }}>{copies.map((c, i) => <li key={c.port ?? -i} className={c.up ? 'up' : 'down'}><i />{c.port ? `port ${c.port}` : 'new copy'}</li>)}</ul>
+      <ul style={{ height: `calc(${lined(copies.map(() => 'on')).height} * var(--px))` }}>{copies.map((c, i) => <li key={c.port ?? -i} className={c.up ? 'up' : 'down'}><i />{c.port ? say('serviceCopies.port', { port: c.port }) : say('serviceCopies.newCopy')}</li>)}</ul>
     </div>
   )
 }
@@ -28,19 +29,21 @@ export function Copies({ draft: d, set }: { draft: Draft; set: (part: Partial<Dr
   const go = (times: number) => set({ times: Math.min(MOST_COPIES, Math.max(1, times)) })
   return (
     <>
-      <div className="sm-row"><span>Copies<small>{!single ? 'For an app with one port' : many ? 'If one fails or restarts, the others go on' : 'With two or more, a restart leaves no gap'}</small></span>
-        <div className="fl-step"><button type="button" aria-label="One less" disabled={d.times <= 1} onClick={() => go(d.times - 1)}>−</button><output key={d.times}>{d.times}</output><button type="button" aria-label="One more" disabled={!single || d.times >= MOST_COPIES} onClick={() => go(d.times + 1)}>+</button></div></div>
+      <div className="sm-row"><span>{say('serviceCopies.copies')}<small>{!single ? say('serviceCopies.appWithOnePort') : many ? say('serviceCopies.ifOneFailsOr') : say('serviceCopies.withTwoOrMore')}</small></span>
+        <div className="fl-step"><button type="button" aria-label={say('serviceCopies.oneLess')} disabled={d.times <= 1} onClick={() => go(d.times - 1)}>−</button><output key={d.times}>{d.times}</output><button type="button" aria-label={say('serviceCopies.oneMore')} disabled={!single || d.times >= MOST_COPIES} onClick={() => go(d.times + 1)}>+</button></div></div>
       {many && (
         <>
-          <div className="fl-balance" role="radiogroup" aria-label="How visitors are shared">
+          <div className="fl-balance" role="radiogroup" aria-label={say('serviceCopies.howVisitorsAreShared')}>
             {(Object.keys(BALANCES) as Balance[]).map((b) => <button key={b} type="button" role="radio" aria-checked={d.balance === b} onClick={() => set({ balance: b })}><b>{BALANCES[b].name}</b><small>{BALANCES[b].about}</small></button>)}
           </div>
-          <p className="hint">Each copy gets a port of its own as the variable PORT, and needs its own memory. {cores === 1 ? 'This device has one processor core, so copies do not make it faster. They keep it going while one restarts.' : `This device has ${cores} processor cores. Up to ${cores} copies can make it faster.`}</p>
+          <p className="hint">{sentences(say('serviceCopies.eachPort'), cores === 1 ? say('serviceCopies.oneCore') : say('serviceCopies.manyCores', { cores }))}</p>
         </>
       )}
     </>
   )
 }
+
+const SHARED = { turns: 'serviceCopies.visitorsTurns', fewest: 'serviceCopies.visitorsFewest', visitor: 'serviceCopies.visitorsSame' } as const satisfies Record<Balance, string>
 
 /** The colour of a copy, in the tiles and in the charts. It stays the same, whichever others are chosen. */
 /** So many colours there are. */
@@ -56,22 +59,22 @@ export function CopiesNow({ service: s, chosen, choose }: { service: Service; ch
   const balance = f && waysTo(f, copyPorts(s)).length > 0 ? balanceOf(f, copyPorts(s)) : null
   return (
     <section className="fl-now">
-      <header><h3>{up === s.copies.length ? `${up} copies run` : `${up} of ${s.copies.length} copies run`}</h3><small>{balance ? `Visitors: ${BALANCES[balance].name.toLowerCase()}` : 'No address shares visitors between them yet'}</small>
-        <button className="pill" disabled={busy || !up} title="One after the other, so that there is always one that answers" onClick={() => void change(s, 'restart')}><Icon name="refresh" size={14} /> Restart one by one</button></header>
+      <header><h3>{up === s.copies.length ? say('serviceCopies.copiesRun', { up }) : say('serviceCopies.copiesRun2', { up, n: s.copies.length })}</h3><small>{balance ? say(SHARED[balance]) : say('serviceCopies.noAddressSharesVisitors')}</small>
+        <button className="pill" disabled={busy || !up} title={say('serviceCopies.oneAfterOtherSo')} onClick={() => void change(s, 'restart')}><Icon name="refresh" size={14} /> {say('serviceCopies.restartOneByOne')}</button></header>
       <Fan copies={s.copies.map((c) => ({ port: c.port, up: c.phase === 'running' }))} balance={balance} />
-      <ul role="group" aria-label="What the charts show">
+      <ul role="group" aria-label={say('serviceCopies.whatChartsShow')}>
         <li>
           <button className="all" aria-pressed={chosen.length === 0} onClick={() => choose([])}>
-            <i className="mark" /><b>All together</b><small>{bytes(s.memory, 1024)} in {up} {up === 1 ? 'copy' : 'copies'}</small>
+            <i className="mark" /><b>{say('serviceCopies.allTogether')}</b><small>{say('serviceCopies.in', { memory: bytes(s.memory, 1024), n: up })}</small>
           </button>
         </li>
         {s.copies.map((c, i) => {
           const on = chosen.includes(c.port)
           return (
             <li key={c.port}>
-              <button className={`tone${toneOf(i)}`} aria-pressed={on} title={on ? 'Take it out of the charts' : 'Show it in the charts'} onClick={() => choose(on ? chosen.filter((p) => p !== c.port) : [...chosen, c.port])}>
-                <i className="mark">{on && <Icon name="check" size={11} />}</i><b>port {c.port}</b><span className={`sm-phase is-${c.phase}`} title={phaseText(c)}><i /></span>
-                <small>{c.pid === null ? `${phaseText(c)}${c.message ? `. ${c.message}` : ''}` : `${bytes(c.memory, 1024)}${c.uptime_s !== null ? `, for ${shortSpan(c.uptime_s)}` : ''}`}{c.restarts > 0 && `, ${c.restarts} ${c.restarts === 1 ? 'restart' : 'restarts'}`}</small>
+              <button className={`tone${toneOf(i)}`} aria-pressed={on} title={on ? say('serviceCopies.takeOutCharts') : say('serviceCopies.showCharts')} onClick={() => choose(on ? chosen.filter((p) => p !== c.port) : [...chosen, c.port])}>
+                <i className="mark">{on && <Icon name="check" size={11} />}</i><b>{say('serviceCopies.port', { port: c.port })}</b><span className={`sm-phase is-${c.phase}`} title={phaseText(c)}><i /></span>
+                <small>{c.pid === null ? `${phaseText(c)}${c.message ? `. ${c.message}` : ''}` : c.uptime_s === null ? bytes(c.memory, 1024) : say('serviceCopies.memoryFor', { memory: bytes(c.memory, 1024), span: shortSpan(c.uptime_s) })}{c.restarts > 0 && `, ${say('services.restarts', { n: c.restarts })}`}</small>
               </button>
             </li>
           )

@@ -1,6 +1,7 @@
 import { useRef, type PointerEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { create } from 'zustand'
+import { say } from '../language'
 import { titleOfApp } from '../apps'
 import { TRASH } from '../files'
 import { changeWindow, fileName, focusWindow, requestClose, type Side, type Win } from '../store'
@@ -104,7 +105,7 @@ export function Window({ win, order, active, gone, children }: { win: Win; order
   }
 
   // A Files window starts without a path, and the top folder and the Trash have no name of their own.
-  const title = win.path === TRASH ? 'Trash' : (win.path && fileName(win.path)) || win.path || titleOfApp(win.app)
+  const title = win.path === TRASH ? say('window.trash') : (win.path && fileName(win.path)) || win.path || titleOfApp(win.app)
   const zoom = () => glide(() => changeWindow(win.id, { zoomed: !win.zoomed }))
   const place = win.zoomed
     ? { left: 0, top: 'var(--menu-bar)', width: '100%', height: 'calc(100% - var(--menu-bar))' }
@@ -117,11 +118,11 @@ export function Window({ win, order, active, gone, children }: { win: Win; order
       <div className="frame">
         <header className="titlebar" onPointerDown={drag('move')} onDragStart={(e) => e.preventDefault()} onDoubleClick={zoom}>
           <span className="lights">
-            <button className="red" aria-label="Close" onClick={() => requestClose(win.id)}><Sign d="m3.6 3.6 4.8 4.8m0-4.8L3.6 8.4" /></button>
-            <button className="yellow" aria-label="Minimize" onClick={() => changeWindow(win.id, { minimized: true })}><Sign d="M3 6h6" /></button>
-            <button className="green" aria-label="Zoom" onClick={zoom}><Sign full d={win.zoomed ? 'M5.7 5.7V2.3L2.3 5.7zM6.3 6.3v3.4l3.4-3.4z' : 'M3.1 3.1h4L3.1 7.1zM8.9 8.9h-4l4-4z'} /></button>
+            <button className="red" aria-label={say('window.close')} onClick={() => requestClose(win.id)}><Sign d="m3.6 3.6 4.8 4.8m0-4.8L3.6 8.4" /></button>
+            <button className="yellow" aria-label={say('window.minimize')} onClick={() => changeWindow(win.id, { minimized: true })}><Sign d="M3 6h6" /></button>
+            <button className="green" aria-label={say('window.zoom')} onClick={zoom}><Sign full d={win.zoomed ? 'M5.7 5.7V2.3L2.3 5.7zM6.3 6.3v3.4l3.4-3.4z' : 'M3.1 3.1h4L3.1 7.1zM8.9 8.9h-4l4-4z'} /></button>
           </span>
-          <span className="title" title={win.path ?? undefined}>{title}{win.as && <small> as {win.as}</small>}{win.unsaved && win.path && <small> not saved</small>}</span>
+          <span className="title" title={win.path ?? undefined}>{title}{win.as && <small> {say('window.as', { as: win.as })}</small>}{win.unsaved && win.path && <small> {say('window.notSaved')}</small>}</span>
         </header>
         <div className="content">{children}</div>
       </div>

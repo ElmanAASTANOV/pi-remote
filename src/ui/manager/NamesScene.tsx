@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { say } from '../../language'
 import { isResting } from '../../rest'
 import type { FoundName } from '../../backend'
 import { useApp } from '../../store'
@@ -33,10 +34,10 @@ export function NamesScene({ talks, asked, silent }: { talks: Talk[]; asked: Ask
     <div className={`nm-scene${asked ? ' real' : ''}${waits ? ' waits' : ''}${none ? ' none' : ''}`} aria-hidden="true">
       <div className="nm-air" key={asked ? `asked ${asked.turn}` : turn}>
         <span className="nm-who"><i /><i /><i /><b><Icon name={asked ? 'mac' : ASKERS[turn % ASKERS.length]!} size={26} /></b></span>
-        <p className="nm-ask">Who is <b>{name ?? 'photos.local'}</b>?</p>
+        <p className="nm-ask">{say('namesScene.whoIs')} <b>{name ?? 'photos.local'}</b>?</p>
         <span className="nm-others">{OTHERS.map((o) => <Icon key={o} name={o} size={20} />)}</span>
         <span className="nm-back"><i /></span>
-        {!waits && <p className="nm-says">{none ? 'Nobody answers' : <>{!talk || talk.mine ? 'That’s me' : 'I know that one'}{address && <b>{address}</b>}{got && <small>{got.millis} ms</small>}</>}</p>}
+        {!waits && <p className="nm-says">{none ? say('namesScene.nobodyAnswers') : <>{!talk || talk.mine ? say('namesScene.thatsMe') : say('namesScene.iKnowOne')}{address && <b>{address}</b>}{got && <small>{`${got.millis} ms`}</small>}</>}</p>}
       </div>
       <span className="nm-pi"><BoardView model={model} /></span>
     </div>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { rich, say } from '../language'
 import { THINK, useGuard, type Danger } from '../guard'
 import { Icon } from './icons'
 
@@ -38,13 +39,13 @@ function Sheet({ danger: { title, points, button, type }, answer }: { danger: Da
         <ul id="guard-points">{points.map((p, i) => <li key={p} style={{ animationDelay: `${120 + i * 90}ms` }}><Icon name="warning" size={15} /><span>{p}</span></li>)}</ul>
         {type && (
           <label className="guard-type">
-            <span>Type <b>{type}</b> to go on</span>
+            <span>{rich('guard.typeGo', { type })}</span>
             <input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} />
           </label>
         )}
         <div className="buttons">
-          <button type="submit" className="guard-go" disabled={!ready} aria-label={left ? `${button}, in ${left} seconds` : button}>{left ? `${button} in ${left}` : button}</button>
-          <button type="button" className="primary" autoFocus onClick={() => answer(false)}>Cancel</button>
+          <button type="submit" className="guard-go" disabled={!ready} aria-label={left ? say('guard.inSeconds', { button, left }) : button}>{left ? say('guard.in', { button, left }) : button}</button>
+          <button type="button" className="primary" autoFocus onClick={() => answer(false)}>{say('guard.cancel')}</button>
         </div>
       </form>
     </div>

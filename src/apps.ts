@@ -1,18 +1,19 @@
 /** Which apps there are: those that belong to Pi Remote, and those that this device has from the Store. */
 import { create } from 'zustand'
+import { say } from './language'
 
 export type BuiltIn = 'files' | 'monitor' | 'settings' | 'services' | 'terminal' | 'editor' | 'store'
 /** One of ours, or the id of an app from the Store. */
 export type AppName = BuiltIn | (string & {})
 
 const BUILT_IN: Record<BuiltIn, { title: string; size: [number, number] }> = {
-  files: { title: 'Files', size: [1040, 620] },
-  monitor: { title: 'System Monitor', size: [1120, 680] },
-  store: { title: 'Store', size: [980, 700] },
-  editor: { title: 'Text Editor', size: [720, 500] },
-  settings: { title: 'Settings', size: [880, 680] },
-  services: { title: 'Service Manager', size: [1060, 700] },
-  terminal: { title: 'Terminal', size: [760, 470] },
+  files: { title: say('apps.files'), size: [1040, 620] },
+  monitor: { title: say('apps.systemMonitor'), size: [1120, 680] },
+  store: { title: say('apps.store'), size: [980, 700] },
+  editor: { title: say('apps.textEditor'), size: [720, 500] },
+  settings: { title: say('apps.settings'), size: [880, 680] },
+  services: { title: say('apps.serviceManager'), size: [1060, 700] },
+  terminal: { title: say('apps.terminal'), size: [760, 470] },
 }
 export const isBuiltIn = (app: AppName): app is BuiltIn => Object.hasOwn(BUILT_IN, app)
 

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { say } from '../../language'
 import { saveRule } from '../../firewall'
 import { holderIn, placesOf, portsText, readPorts, type Firewall, type Kind, type Rule } from '../../probe/firewall'
 import { Icon } from '../icons'
@@ -7,7 +8,7 @@ import { RuleWays } from './FirewallPage'
 
 /** Ports that people often need. */
 const KNOWN: { title: string; port: number; kind: Kind }[] = [
-  { title: 'Website', port: 80, kind: 'tcp' }, { title: 'Secure website', port: 443, kind: 'tcp' }, { title: 'Shared folders', port: 445, kind: 'tcp' },
+  { title: say('ruleForm.website'), port: 80, kind: 'tcp' }, { title: say('ruleForm.secureWebsite'), port: 443, kind: 'tcp' }, { title: say('ruleForm.sharedFolders'), port: 445, kind: 'tcp' },
   { title: 'Home Assistant', port: 8123, kind: 'tcp' }, { title: 'MQTT', port: 1883, kind: 'tcp' }, { title: 'Pi-hole DNS', port: 53, kind: 'both' },
   { title: 'Minecraft', port: 25565, kind: 'tcp' }, { title: 'WireGuard', port: 51820, kind: 'udp' },
 ]
@@ -32,32 +33,32 @@ export function RuleForm({ f, rule: r, set, onShow }: { f: Firewall; rule: Rule;
   function save() {
     setTried(true)
     if (wrong || holder) return
-    void saveRule({ ...r, title: r.title.trim() || known.find((k) => k.port === r.from && r.to === r.from)?.title || `Port ${portsText(r)}` })
+    void saveRule({ ...r, title: r.title.trim() || known.find((k) => k.port === r.from && r.to === r.from)?.title || say('ruleForm.port', { portsText: portsText(r) }) })
     onShow(r.id)
   }
   return (
-    <form className="fw-form" aria-label={old ? 'Edit rule' : 'New rule'} onSubmit={(e) => { e.preventDefault(); save() }}>
+    <form className="fw-form" aria-label={old ? say('ruleForm.editRule') : say('ruleForm.newRule')} onSubmit={(e) => { e.preventDefault(); save() }}>
       <header>
-        <button type="button" className="round" title="Back to the list" aria-label="Back to the list" onClick={() => set(null)}><Icon name="back" size={17} /></button>
-        <h3>{old ? 'Edit rule' : 'New rule'}</h3><small>For a port that is not in the list</small>
+        <button type="button" className="round" title={say('ruleForm.backList')} aria-label={say('ruleForm.backList')} onClick={() => set(null)}><Icon name="back" size={17} /></button>
+        <h3>{old ? say('ruleForm.editRule') : say('ruleForm.newRule')}</h3><small>{say('ruleForm.portNotList')}</small>
       </header>
       {!old && (
-        <div className="fw-known" role="group" aria-label="Often used">
+        <div className="fw-known" role="group" aria-label={say('ruleForm.oftenUsed')}>
           {known.map((k, i) => <button key={k.port} type="button" style={{ animationDelay: `${i * 35}ms` }} aria-pressed={r.from === k.port && r.to === k.port} onClick={() => { setText(String(k.port)); set({ ...r, title: k.title, from: k.port, to: k.port, kind: k.kind }) }}>{k.title} <b>{k.port}</b></button>)}
         </div>
       )}
       <div className="fw-fields">
-        <label className={(tried && wrong) || holder ? 'bad' : ''}><span>Port</span><input value={text} inputMode="numeric" placeholder="8123" autoFocus autoComplete="off" aria-invalid={!!holder || (tried && !!wrong)} onChange={(e) => type(e.target.value)} /></label>
-        <label><span>Name</span><input value={r.title} placeholder="What is it for?" maxLength={40} autoComplete="off" onChange={(e) => set({ ...r, title: e.target.value })} /></label>
-        <div><span>Type</span><Choice label="Type" value={r.kind} options={[{ value: 'tcp', name: 'TCP' }, { value: 'udp', name: 'UDP' }, { value: 'both', name: 'Both' }]} onChange={(kind) => set({ ...r, kind })} /></div>
+        <label className={(tried && wrong) || holder ? 'bad' : ''}><span>{say('ruleForm.port2')}</span><input value={text} inputMode="numeric" placeholder="8123" autoFocus autoComplete="off" aria-invalid={!!holder || (tried && !!wrong)} onChange={(e) => type(e.target.value)} /></label>
+        <label><span>{say('ruleForm.name')}</span><input value={r.title} placeholder={say('ruleForm.whatIsItFor')} maxLength={40} autoComplete="off" onChange={(e) => set({ ...r, title: e.target.value })} /></label>
+        <div><span>{say('ruleForm.type')}</span><Choice label={say('ruleForm.type')} value={r.kind} options={[{ value: 'tcp', name: 'TCP' }, { value: 'udp', name: 'UDP' }, { value: 'both', name: say('ruleForm.both') }]} onChange={(kind) => set({ ...r, kind })} /></div>
       </div>
       <p className="fw-hint" role="alert">
-        {holder ? <><Icon name="warning" size={15} /><span>Port {holder.port} belongs to {holder.title}. Change it there.</span><button type="button" className="pill" onClick={() => onShow(holder.key)}>Show it</button></>
+        {holder ? <><Icon name="warning" size={15} /><span>{say('ruleForm.portBelongsChangeThere', { port: holder.port, title: holder.title })}</span><button type="button" className="pill" onClick={() => onShow(holder.key)}>{say('ruleForm.showIt')}</button></>
           : tried && wrong ? <><Icon name="warning" size={15} /><span>{wrong}</span></>
-            : <span className="calm">Most apps use TCP. Games, calls and WireGuard often use UDP. For several ports, type a range like 5000-5010.</span>}
+            : <span className="calm">{say('ruleForm.mostAppsUseTcp')}</span>}
       </p>
       <div className="fw-ways still"><RuleWays rule={r} set={set} places={placesOf(f)} /></div>
-      <footer><button type="button" className="pill" onClick={() => set(null)}>Cancel</button><button className="fw-go">{old ? 'Save rule' : 'Add rule'}</button></footer>
+      <footer><button type="button" className="pill" onClick={() => set(null)}>{say('ruleForm.cancel')}</button><button className="fw-go">{old ? say('ruleForm.saveRule') : say('ruleForm.addRule')}</button></footer>
     </form>
   )
 }

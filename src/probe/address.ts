@@ -1,3 +1,4 @@
+import { say } from '../language'
 /** Checks and turns around the addresses a person types for the device. */
 
 /** An address for the device that the user chose, instead of one from the router. */
@@ -31,16 +32,16 @@ export function sizeOf(mask: string): number | null {
 export function readAddress(typed: TypedAddress): ByHand | string {
   const [address, router] = [typed.address.trim(), typed.router.trim()]
   const [own, way, size] = [numberOf(address), numberOf(router), sizeOf(typed.mask)]
-  if (own === null) return 'Type an IP address such as 192.168.1.50'
-  if (size === null) return 'The subnet mask is not right. Most are 255.255.255.0'
-  if (way === null) return 'Type the address of the router, such as 192.168.1.1'
-  if (own === way) return 'The device needs another address than the router'
+  if (own === null) return say('address.typeIpAddressSuch')
+  if (size === null) return say('address.subnetMaskNotRight')
+  if (way === null) return say('address.typeAddressRouterSuch')
+  if (own === way) return say('address.deviceNeedsAnotherAddress')
   const room = 2 ** (32 - size)
   const start = Math.floor(own / room) * room
-  if (Math.floor(way / room) * room !== start) return `The router ${router} is not in the same network as ${address}`
-  if (size < 31 && (own === start || own === start + room - 1)) return `${address} is kept for the network itself. Take one in between`
+  if (Math.floor(way / room) * room !== start) return say('address.routerNotSameNetwork', { router, address })
+  if (size < 31 && (own === start || own === start + room - 1)) return say('address.keptNetworkItselfTake', { address })
   const dns = typed.dns.split(/[\s,;]+/).filter(Boolean)
   const wrong = dns.find((d) => numberOf(d) === null)
-  if (wrong) return `"${wrong}" is not the address of a DNS server`
+  if (wrong) return say('address.notAddressDnsServer', { wrong })
   return { address: `${address}/${size}`, router, dns: dns.length ? dns : [router] }
 }

@@ -1,12 +1,13 @@
 /** What Flue is good for, in a picture and four lines, before it is on the device. */
+import { say } from '../language'
 import { FlueSign } from './FlueSign'
 import { Icon, type IconName } from './icons'
 
 export const GOOD_FOR: [IconName, string, string][] = [
-  ['network', 'Names, not numbers', 'weather.local works on every phone and computer at home.'],
-  ['lock', 'https at home', 'Nobody on the way can read along. No domain needed.'],
-  ['picture', 'Websites', 'Drop a folder with pages here, and it is online.'],
-  ['group', 'Several copies', 'Visitors are shared, and an app restarts without a gap.'],
+  ['network', say('flueScene.namesNotNumbers'), say('flueScene.weatherLocalWorksEvery')],
+  ['lock', say('flueScene.httpsHome'), say('flueScene.nobodyWayCanRead')],
+  ['picture', say('flueScene.websites'), say('flueScene.dropFolderWithPages')],
+  ['group', say('flueScene.severalCopies'), say('flueScene.visitorsAreSharedApp')],
 ]
 
 /** Visitors come in on the left, pass Flue in the middle and leave to the apps on the right. */

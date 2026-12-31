@@ -1,9 +1,9 @@
 /** What the app knows about the device's Wi-Fi, and joining networks. */
 import { create } from 'zustand'
+import { say, sentences } from './language'
 import { backend, toSshError, type JoinEnd, type NewNetwork, type WifiEdit } from './backend'
 import { readDetails, readWifi, type SavedNetwork, type Wifi, type WifiDetails } from './probe/wifi'
 import { ask, onDevice, refresh, tell, useApp } from './store'
-import { COMPUTER } from './system'
 
 /** What the sheet is open for. */
 export type Asking =
@@ -66,11 +66,11 @@ export async function loadWifi(scan = false) {
 /** What to say where the list of networks is empty, or old because the device did not search. Null if the list says it all. */
 export function aboutNearby({ wifi, search, busy }: Pick<State, 'wifi' | 'search' | 'busy'>): { title: string; note: string } | null {
   if (!wifi) return null
-  if (!wifi.on) return { title: 'Wi-Fi is off', note: 'Turn it on to see networks.' }
-  if (busy === 'scanning') return wifi.nearby.length ? null : { title: 'Looking for networks…', note: 'This takes a few seconds.' }
-  if (search === 'refused') return { title: 'The device did not search', note: 'Only root may do that, so it needs your password.' }
+  if (!wifi.on) return { title: say('wifi.wiFiOff'), note: say('wifi.turnSeeNetworks') }
+  if (busy === 'scanning') return wifi.nearby.length ? null : { title: say('wifi.lookingNetworks'), note: say('wifi.takesFewSeconds') }
+  if (search === 'refused') return { title: say('wifi.deviceDidNotSearch'), note: say('wifi.onlyRootMayDo') }
   if (wifi.nearby.length) return null
-  return search === 'done' ? { title: 'No other network in reach', note: 'The device just searched.' } : { title: 'No other network known yet', note: 'Let the device search for them.' }
+  return search === 'done' ? { title: say('wifi.noOtherNetworkReach'), note: say('wifi.deviceJustSearched') } : { title: say('wifi.noOtherNetworkKnown'), note: say('wifi.letDeviceSearchThem') }
 }
 
 export const savedAs = (name: string) => get().wifi?.saved.find((s) => s.name === name) ?? null
@@ -91,7 +91,7 @@ async function loadDetails(id: string) {
     if (here() !== device) return
     const { asking } = get()
     if (asking && 'id' in asking && asking.id === id && !get().details[id]) set({ asking: null })
-    tell({ bad: true, text: `Can't show the settings. ${toSshError(e).message}` })
+    tell({ bad: true, text: say('wifi.cantShowSettings', { message: toSshError(e).message }) })
   }
 }
 
@@ -101,8 +101,8 @@ export const readPassword = (id: string) => onDevice(admin(), (on) => backend.wi
 /** What a click on a network does: join it if the device knows the password, or ask for it. Or only save it. */
 export function chooseNetwork(name: string, security: string, toJoin = true) {
   if (get().joining) return
-  if (/802\.1X/.test(security)) return tell({ bad: true, text: `${name} asks for a user name too, as in many companies. The app can't set that up. Run "sudo nmtui" in the Terminal.` })
-  if (/WEP/.test(security)) return tell({ bad: true, text: `${name} uses WEP, which anyone can break. The app does not join such networks.` })
+  if (/802\.1X/.test(security)) return tell({ bad: true, text: say('wifi.asksUserNameToo', { name }) })
+  if (/WEP/.test(security)) return tell({ bad: true, text: say('wifi.usesWepWhichAnyone', { name }) })
   const saved = savedAs(name)
   if (saved) return askToJoin(saved)
   const open = security === ''
@@ -115,11 +115,11 @@ function askToJoin({ id, name }: Pick<SavedNetwork, 'id' | 'name'>) {
   const from = get().wifi?.active?.name
   if (from === name) return
   ask({
-    title: `Join ${name}?`,
+    title: say('wifi.join3', { name }),
     text: from
-      ? `The device leaves ${from}. If this ${COMPUTER} can't reach it on ${name} within a minute, it goes back by itself.`
-      : `If this ${COMPUTER} can't reach the device on ${name} within a minute, it leaves that network again.`,
-    answers: [{ label: 'Cancel' }, { label: 'Join and stay in any case', run: () => void join(id, name, true) }, { label: 'Join', run: () => void join(id, name, false) }],
+      ? say('wifi.deviceLeavesIfCant', { from, name })
+      : say('wifi.ifCantReachDeviceWithin', { name }),
+    answers: [{ label: say('wifi.cancel') }, { label: say('wifi.joinStayAnyCase'), is: 'stay', run: () => void join(id, name, true) }, { label: say('wifi.join2'), run: () => void join(id, name, false) }],
   })
 }
 export const joinSaved = askToJoin
@@ -135,7 +135,7 @@ async function fromSheet<T>(run: () => Promise<T>, then: (result: T) => void): P
     return null
   } catch (e) {
     const { kind, message } = toSshError(e)
-    return kind === 'stopped' ? 'Not saved.' : message
+    return kind === 'stopped' ? say('wifi.notSaved') : message
   }
 }
 
@@ -145,7 +145,7 @@ export function saveNetwork(network: NewNetwork, alsoJoin: boolean): Promise<str
     void loadWifi()
     if (alsoJoin) void join(id, network.name, false)
     // The settings show the new one in their list. From the menu bar nothing would show it.
-    else if (asking?.what === 'new' && asking.join) tell({ text: `Saved ${network.name}.` })
+    else if (asking?.what === 'new' && asking.join) tell({ text: say('wifi.saved2', { name: network.name }) })
   })
 }
 
@@ -177,7 +177,7 @@ export function changeNetwork(id: string, before: WifiDetails, edit: WifiEdit, s
         await onDevice(admin(), (on) => backend.changeWifi(on, 'forget', id))
       } else await onDevice(admin(), (on) => backend.changeWifi(on, 'forget', changed))
     } catch (e) {
-      tell({ bad: true, text: `${name} is now saved twice. ${toSshError(e).message}` })
+      tell({ bad: true, text: say('wifi.nowSavedTwice', { name, message: toSshError(e).message }) })
     }
     void loadWifi()
   })
@@ -194,18 +194,18 @@ async function join(id: string, name: string, stay: boolean, changed = false): P
     end = await onDevice(admin(), (on) => backend.joinWifi(on, id, stay))
   } catch (e) {
     const { kind, message } = toSshError(e)
-    if (here() === device && kind !== 'stopped') tell({ bad: true, text: `Not joined. ${message}` })
+    if (here() === device && kind !== 'stopped') tell({ bad: true, text: say('wifi.notJoined', { message }) })
   }
   if (here() !== device) return null
   set({ joining: null })
-  const back = changed ? 'It uses the old settings again.' : from ? `The device is back on ${from}.` : 'The device left it again.'
-  if (end?.end === 'wrongPassword' && changed) tell({ bad: true, text: `${name} did not take the new password. The device keeps the old one.` })
-  else if (end?.end === 'wrongPassword') set({ asking: { what: 'password', id, name, problem: `${name} did not take this password.` } })
-  else if (end?.end === 'joined') tell({ text: changed ? `The device uses the new settings for ${name}.` : `The device is on ${name} now.` })
-  else if (end?.end === 'returned') tell({ bad: true, text: `This ${COMPUTER} could not reach the device ${changed ? 'with the new settings' : `on ${name}`}. ${back}` })
-  else if (end?.end === 'outOfReach') tell({ bad: true, text: `${name} is out of reach.${changed ? ` ${back}` : from ? ` The device stays on ${from}.` : ''}` })
-  else if (end?.end === 'failed') tell({ bad: true, text: `Not joined. ${end.why}` })
-  else if (end?.end === 'gone') tell({ bad: true, text: `The device no longer answers. If it is on ${name} now, connect to it under its address there.` })
+  const back = changed ? say('wifi.usesOldSettingsAgain') : from ? say('wifi.deviceBack', { from }) : say('wifi.deviceLeftAgain')
+  if (end?.end === 'wrongPassword' && changed) tell({ bad: true, text: say('wifi.didNotTakeNew', { name }) })
+  else if (end?.end === 'wrongPassword') set({ asking: { what: 'password', id, name, problem: say('wifi.didNotTakePassword', { name }) } })
+  else if (end?.end === 'joined') tell({ text: changed ? say('wifi.deviceUsesNewSettings', { name }) : say('wifi.deviceNow', { name }) })
+  else if (end?.end === 'returned') tell({ bad: true, text: sentences(changed ? say('wifi.couldNotReachNew') : say('wifi.couldNotReachOn', { name }), back) })
+  else if (end?.end === 'outOfReach') tell({ bad: true, text: sentences(say('wifi.outOfReach', { name }), changed ? back : from && say('wifi.staysOn', { from })) })
+  else if (end?.end === 'failed') tell({ bad: true, text: say('wifi.notJoined2', { why: end.why }) })
+  else if (end?.end === 'gone') tell({ bad: true, text: say('wifi.deviceNoLongerAnswers', { name }) })
   void loadWifi()
   if (end?.end === 'joined') void refresh() // its address and router may be others now
   return end?.end ?? null
@@ -222,7 +222,7 @@ export async function changeSaved(network: SavedNetwork, what: 'forget' | 'auto'
     await onDevice(admin(), (on) => backend.changeWifi(on, what, network.id))
   } catch (e) {
     const { kind, message } = toSshError(e)
-    if (kind !== 'stopped') tell({ bad: true, text: `${network.name} was not changed. ${message}` })
+    if (kind !== 'stopped') tell({ bad: true, text: say('wifi.wasNotChanged', { name: network.name, message }) })
   }
   void loadWifi()
 }
@@ -230,9 +230,9 @@ export async function changeSaved(network: SavedNetwork, what: 'forget' | 'auto'
 export function askToForget(network: SavedNetwork) {
   const inUse = get().wifi?.active?.name === network.name
   ask({
-    title: `Forget ${network.name}?`,
-    text: inUse ? `Careful: the device is on this network now. It leaves it at once, and this ${COMPUTER} may no longer reach the device.` : 'The device deletes its password and no longer joins it by itself.',
-    answers: inUse ? [{ label: 'Forget it', run: () => void changeSaved(network, 'forget') }, { label: 'Cancel' }] : [{ label: 'Cancel' }, { label: 'Forget', run: () => void changeSaved(network, 'forget') }],
+    title: say('wifi.forget2', { name: network.name }),
+    text: inUse ? say('wifi.carefulDeviceNetworkNow') : say('wifi.deviceDeletesPasswordNo'),
+    answers: inUse ? [{ label: say('wifi.forgetIt'), is: 'forget', run: () => void changeSaved(network, 'forget') }, { label: say('wifi.cancel') }] : [{ label: say('wifi.cancel') }, { label: say('wifi.forget3'), run: () => void changeSaved(network, 'forget') }],
   })
 }
 
@@ -258,7 +258,7 @@ export async function turnOff(): Promise<'off' | 'returns' | null> {
   } catch (e) {
     const { kind, message } = toSshError(e)
     end = kind === 'unreachable' ? 'returns' : null
-    if (here() === device && kind !== 'stopped') tell(end ? { text: `This ${COMPUTER} reaches the device only over Wi-Fi, so the device turns it on again within a minute.` } : { bad: true, text: message })
+    if (here() === device && kind !== 'stopped') tell(end ? { text: say('wifi.reachesDeviceOnlyOver') } : { bad: true, text: message })
   }
   if (here() === device && end === 'off') void loadWifi()
   return end

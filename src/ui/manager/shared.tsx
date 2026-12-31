@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { say } from '../../language'
 import { useManager } from '../../manager'
 import { SELDOM, useSeldom, type Seldom } from '../../pace'
 import { Icon, type IconName } from '../icons'
@@ -9,7 +10,7 @@ export function useReading(page: Seldom, read: () => Promise<unknown>): ReactNod
   const { at, reading, again, every, choose } = useSeldom(page, read, useSeen('services'))
   return (
     <PaceBar readAt={at} live={at > 0} own={{ rates: SELDOM, every, choose }}>
-      <button className="round" aria-label="Read now" title="Read now" disabled={reading} onClick={again}>{reading && at > 0 ? <span className="spinner" /> : <Icon name="refresh" size={14} />}</button>
+      <button className="round" aria-label={say('shared.readNow')} title={say('shared.readNow')} disabled={reading} onClick={again}>{reading && at > 0 ? <span className="spinner" /> : <Icon name="refresh" size={14} />}</button>
     </PaceBar>
   )
 }

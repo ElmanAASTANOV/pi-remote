@@ -1,4 +1,5 @@
 /** Small helpers for paths and permissions. */
+import { say } from './language'
 import type { Entry } from './backend'
 import { kindOf } from './kinds'
 import { isCommand } from './system'
@@ -22,11 +23,11 @@ export function freeName(name: string, taken: ReadonlySet<string>): string {
 
 /** What is wrong with a name, or null. The device checks again. */
 export function nameProblem(name: string, taken: Entry[] = []): string | null {
-  if (!name.trim()) return 'Enter a name'
-  if (name === '.' || name === '..') return 'Linux keeps this name for itself'
-  if (name.includes('/') || name.includes('\0')) return "A name can't contain /"
-  if (new TextEncoder().encode(name).length > 255) return 'This name is too long'
-  return taken.some((e) => e.name === name) ? 'Something with this name is already there' : null
+  if (!name.trim()) return say('files.enterName')
+  if (name === '.' || name === '..') return say('files.linuxKeepsNameItself')
+  if (name.includes('/') || name.includes('\0')) return say('files.nameCantContain')
+  if (new TextEncoder().encode(name).length > 255) return say('files.nameTooLong')
+  return taken.some((e) => e.name === name) ? say('files.somethingWithNameAlready') : null
 }
 
 /** The parts of a path, each with the full path up to it. */

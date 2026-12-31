@@ -1,5 +1,6 @@
 /** The Hardware page: interfaces of the board and its pins. */
 import { create } from 'zustand'
+import { say } from './language'
 import { backend, newWatch, toSshError } from './backend'
 import { guard, refused } from './guard'
 import { admin } from './manager'
@@ -68,18 +69,18 @@ export function followPins(): () => void {
 }
 
 export const WAYS: Record<WayName, { name: string; about: string; loss: string }> = {
-  i2c: { name: 'I²C', about: 'Sensors, small screens and clocks, many on two wires', loss: 'Sensors, screens and clocks on these two wires stop working.' },
-  spi: { name: 'SPI', about: 'Fast parts, such as displays and radio modules', loss: 'Displays and radio modules on these wires stop working.' },
-  onewire: { name: '1-Wire', about: 'Thermometers such as the DS18B20', loss: 'Thermometers on this wire no longer answer.' },
-  serial: { name: 'Serial port', about: 'Talks to GPS receivers, boards and other computers', loss: 'Whatever talks to the Pi over this port no longer gets an answer, also the console.' },
-  console: { name: 'Console on the serial port', about: 'Sign in over a cable, even when the network is down', loss: 'You can no longer sign in over a serial cable when the network is down.' },
-  camera: { name: 'Find cameras by itself', about: 'Looks for a camera on the flat cable at each start', loss: 'A camera on the flat cable no longer works, unless you set it up by hand.' },
+  i2c: { name: 'I²C', about: say('hardware.sensorsSmallScreensClocks'), loss: say('hardware.sensorsScreensClocksThese') },
+  spi: { name: 'SPI', about: say('hardware.fastPartsSuchAs'), loss: say('hardware.displaysRadioModulesThese') },
+  onewire: { name: say('hardware.n1Wire'), about: say('hardware.thermometersSuchAsDs18b20'), loss: say('hardware.thermometersWireNoLonger') },
+  serial: { name: say('hardware.serialPort'), about: say('hardware.talksGpsReceiversBoards'), loss: say('hardware.whateverTalksPiOver') },
+  console: { name: say('hardware.consoleSerialPort'), about: say('hardware.signOverCableEven'), loss: say('hardware.canNoLongerSign') },
+  camera: { name: say('hardware.findCamerasByItself'), about: say('hardware.looksCameraFlatCable'), loss: say('hardware.cameraFlatCableNo') },
 }
 
 export async function setWay(name: WayName, to: boolean) {
   if (get().busy) return
   const w = WAYS[name]
-  if (!to && !(await guard({ title: `Turn off ${w.name}?`, button: 'Turn it off', points: [w.loss, 'You can turn it on again here.'] }))) return
+  if (!to && !(await guard({ title: say('hardware.turnOff', { name: w.name }), button: say('hardware.turnOff2'), points: [w.loss, say('hardware.canTurnAgainHere')] }))) return
   set({ busy: name })
   try {
     await onDevice(admin(), (on) => backend.tool(on, 'hw-set', [name, to ? 'on' : 'off']))
@@ -89,16 +90,16 @@ export async function setWay(name: WayName, to: boolean) {
   await loadHardware()
   set({ busy: null })
   const now = get().hardware?.ways[name]
-  if (now?.set === to) tell({ text: `${w.name} is ${to ? 'on' : 'off'}${now.live === to ? '.' : ' after the next restart.'}` })
+  if (now?.set === to) tell({ text: say(now.live === to ? (to ? 'hardware.nowOn' : 'hardware.nowOff') : to ? 'hardware.onAfterRestart' : 'hardware.offAfterRestart', { name: w.name }) })
 }
 
 export async function allowSwitching(to: boolean) {
   if (to && !(await guard({
-    title: 'Switch pins by hand?', button: 'Allow it',
+    title: say('hardware.switchPinsByHand'), button: say('hardware.allowIt'),
     points: [
-      'A pin you switch acts at once. A motor may start, a relay may close.',
-      'An output that is wired to ground or to power can break the Pi for good. Check your wires first.',
-      'Pins that do a job for the system stay locked.',
+      say('hardware.pinSwitchActsOnce'),
+      say('hardware.outputWiredGroundOr'),
+      say('hardware.pinsDoJobSystem'),
     ],
   }))) return
   set({ mayswitch: to })
@@ -117,6 +118,6 @@ export async function setPin(gpio: number, order: PinOrder) {
     const old = get().pins?.get(gpio)
     if (old) set({ pins: new Map(get().pins).set(gpio, { ...old, way: order[0], ...(order[0] === 'out' ? { high: order[1] === 'high' } : { pull: order[1] }) }) })
   } catch (e) {
-    refused(e, `GPIO ${gpio}: `)
+    refused(e, `GPIO ${gpio}:`)
   }
 }

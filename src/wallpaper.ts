@@ -1,22 +1,22 @@
 /** The desktop background: one of ours, or the user's own picture. The same for all devices. */
 import { create } from 'zustand'
+import { say } from './language'
 import { backend } from './backend'
-import { COMPUTER } from './system'
 
 export const BUILT_IN = [
-  { id: 'dusk', name: 'Dusk' },
-  { id: 'forest', name: 'Forest' },
-  { id: 'sea', name: 'Sea' },
-  { id: 'berry', name: 'Berry' },
-  { id: 'plain', name: 'Plain' },
+  { id: 'dusk', name: say('wallpaper.dusk') },
+  { id: 'forest', name: say('wallpaper.forest') },
+  { id: 'sea', name: say('wallpaper.sea') },
+  { id: 'berry', name: say('wallpaper.berry') },
+  { id: 'plain', name: say('wallpaper.plain') },
 ] as const
 
 /** Those that show what the device does, see living.ts. Not in the list above, which the phone app shares. */
 export const LIVING = [
-  { id: 'volcano', name: 'Volcano' },
-  { id: 'harbour', name: 'Harbour' },
-  { id: 'station', name: 'Space station' },
-  { id: 'motherboard', name: 'Motherboard' },
+  { id: 'volcano', name: say('wallpaper.volcano') },
+  { id: 'harbour', name: say('wallpaper.harbour') },
+  { id: 'station', name: say('wallpaper.spaceStation') },
+  { id: 'motherboard', name: say('wallpaper.motherboard') },
 ] as const
 
 export type LivingId = (typeof LIVING)[number]['id']
@@ -52,14 +52,14 @@ export async function useOwnPicture(file: File) {
   try {
     const picture = new Image()
     picture.src = url
-    await picture.decode().catch(() => Promise.reject(new Error(`This ${COMPUTER} can't read that picture. Try a JPEG or PNG.`)))
+    await picture.decode().catch(() => Promise.reject(new Error(say('wallpaper.cantReadPictureTry'))))
     const scale = Math.min(1, MAX_SIDE / Math.max(picture.naturalWidth, picture.naturalHeight))
     const canvas = document.createElement('canvas')
     canvas.width = Math.max(1, Math.round(picture.naturalWidth * scale))
     canvas.height = Math.max(1, Math.round(picture.naturalHeight * scale))
     canvas.getContext('2d')!.drawImage(picture, 0, 0, canvas.width, canvas.height)
     const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', 0.88))
-    if (!blob) throw new Error("This picture can't be used as a background.")
+    if (!blob) throw new Error(say('wallpaper.pictureCantBeUsed'))
     const jpeg = new Uint8Array(await blob.arrayBuffer())
     await backend.saveWallpaper(jpeg)
     showOwn(jpeg)

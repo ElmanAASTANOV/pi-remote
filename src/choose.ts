@@ -1,4 +1,5 @@
 /** Asks for files and folders of this computer. */
+import { say } from './language'
 import { backend, toSshError } from './backend'
 import { ask, tell } from './store'
 import { isMac } from './system'
@@ -7,5 +8,5 @@ import { isMac } from './system'
 export function chooseHere(text: string, use: (paths: string[]) => Promise<void>, failed = (e: unknown) => tell({ bad: true, text: toSshError(e).message })) {
   const choose = (folders: boolean) => void backend.chooseFiles(folders).then(use).catch(failed)
   if (isMac) return choose(false)
-  ask({ title: 'What do you want to choose?', text, answers: [{ label: 'Cancel' }, { label: 'Files', run: () => choose(false) }, { label: 'A folder', run: () => choose(true) }] })
+  ask({ title: say('choose.whatDoWantChoose'), text, answers: [{ label: say('choose.cancel') }, { label: say('choose.files'), run: () => choose(false) }, { label: say('choose.aFolder'), run: () => choose(true) }] })
 }

@@ -10,10 +10,8 @@ export const isMac = false
 /** Where the windows of apps from the Store come from. See src-tauri/src/closed.rs. */
 export const BOX = 'http://box.localhost'
 
-export const COMPUTER = 'phone'
-export const SHOW_FILE = 'Open'
-export const CANT_KEEP = "This phone can't keep these names."
-export const KEYCHAIN = 'the safe of this phone'
+/** For texts that differ by where the app runs. */
+export const HERE: System | 'phone' = 'phone'
 
 type Keys = { metaKey: boolean; ctrlKey: boolean }
 export const isCommand = (e: Keys) => e.ctrlKey

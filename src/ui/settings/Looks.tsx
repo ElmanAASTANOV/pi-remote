@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { say } from '../../language'
 import { backend, toSshError, type Look } from '../../backend'
 import { chooseDock, DOCK_MODES, useDockMode, type DockMode } from '../../dock'
 import { useApp } from '../../store'
@@ -8,12 +9,11 @@ import { Icon } from '../icons'
 import { Picture } from '../Picture'
 import { ALIVE } from '../Wallpaper'
 import { Page } from './parts'
-import { COMPUTER } from '../../system'
 
 const LOOKS: { id: Look; name: string }[] = [
-  { id: 'auto', name: 'Automatic' },
-  { id: 'light', name: 'Light' },
-  { id: 'dark', name: 'Dark' },
+  { id: 'auto', name: say('looks.automatic') },
+  { id: 'light', name: say('looks.light') },
+  { id: 'dark', name: say('looks.dark') },
 ]
 
 /** A small window on a desktop. Automatic shows half of each. */
@@ -38,7 +38,7 @@ function LookPicture({ look }: { look: Look }) {
 /** How the app itself looks: light or dark, and the picture behind the windows. */
 export function LookPage() {
   return (
-    <Page icon="picture" tint="orange" title="Appearance" about={`How this app looks on your ${COMPUTER}, for all devices`}>
+    <Page icon="picture" tint="orange" title={say('looks.appearance')} about={say('looks.howAppLooksAll')}>
       <LightOrDark />
       <TextSize />
       <DockChoice />
@@ -58,8 +58,8 @@ function LightOrDark() {
   }
   return (
     <>
-      <h3 className="over">Light or dark <small>Automatic uses the same setting as your {COMPUTER}</small></h3>
-      <div className="tiles looks" role="radiogroup" aria-label="Light or dark">
+      <h3 className="over">{say('looks.lightOrDark')} <small>{say('looks.automaticUsesSameSetting')}</small></h3>
+      <div className="tiles looks" role="radiogroup" aria-label={say('looks.lightOrDark')}>
         {LOOKS.map((l) => <button key={l.id} role="radio" aria-checked={look === l.id} onClick={() => choose(l.id)}><LookPicture look={l.id} />{l.name}</button>)}
       </div>
       {problem && <p className="problem" role="alert">{problem}</p>}
@@ -79,12 +79,12 @@ function TextSize() {
   const keys: Record<string, number> = { ArrowLeft: chosen - 1, ArrowDown: chosen - 1, ArrowRight: chosen + 1, ArrowUp: chosen + 1, Home: 0, End: last }
   return (
     <>
-      <h3 className="over">Text size <small>{near.name}</small></h3>
+      <h3 className="over">{say('looks.textSize')} <small>{near.name}</small></h3>
       <div className="text-sizes">
         <span aria-hidden="true">A</span>
         <div>
           {TEXT_SIZES.map((s) => <i key={s.scale} />)}
-          <input type="range" min={0} max={last} step={0.01} value={at ?? chosen} aria-label="Text size" aria-valuetext={near.name}
+          <input type="range" min={0} max={last} step={0.01} value={at ?? chosen} aria-label={say('looks.textSize')} aria-valuetext={near.name}
             onChange={(e) => setAt(Number(e.target.value))} onPointerUp={letGo} onPointerCancel={letGo} onBlur={letGo}
             onKeyDown={(e) => { if (e.key in keys) { e.preventDefault(); choose(keys[e.key]!) } }} />
         </div>
@@ -110,16 +110,16 @@ function DockChoice() {
   const { mode } = useDockMode()
   return (
     <>
-      <h3 className="over">Dock <small>{DOCK_MODES.find((m) => m.id === mode)!.about}</small></h3>
-      <div className="tiles looks" role="radiogroup" aria-label="Dock">
+      <h3 className="over">{say('looks.dock')} <small>{DOCK_MODES.find((m) => m.id === mode)!.about}</small></h3>
+      <div className="tiles looks" role="radiogroup" aria-label={say('looks.dock')}>
         {DOCK_MODES.map((m) => <button key={m.id} role="radio" aria-checked={mode === m.id} title={m.about} onClick={() => chooseDock(m.id)}><DockPicture mode={m.id} />{m.name}</button>)}
       </div>
-      {mode !== 'always' && <p className="hint">To bring it back, move the pointer to the bottom edge.</p>}
+      {mode !== 'always' && <p className="hint">{say('looks.bringBackMovePointer')}</p>}
     </>
   )
 }
 
-const LiveMark = () => <span className="live-mark"><i />Live</span>
+const LiveMark = () => <span className="live-mark"><i />{say('looks.live')}</span>
 
 /** The small picture moves for a moment when it comes in sight, and while the pointer is on it, so one can see that it is alive. */
 function LiveTile({ id, name, chosen }: { id: LivingId; name: string; chosen: boolean }) {
@@ -138,7 +138,7 @@ function LiveTile({ id, name, chosen }: { id: LivingId; name: string; chosen: bo
   }, [])
   const Alive = ALIVE[id]
   return (
-    <button ref={tile} className="live-tile" role="radio" aria-checked={chosen} aria-label={`${name}, live`} onClick={() => chooseWallpaper(id)}
+    <button ref={tile} className="live-tile" role="radio" aria-checked={chosen} aria-label={say('looks.live2', { name })} onClick={() => chooseWallpaper(id)}
       onMouseEnter={() => setMoves(true)} onMouseLeave={() => setMoves(false)}>
       <Alive small moves={moves && !matchMedia('(prefers-reduced-motion: reduce)').matches} /><LiveMark />{name}
     </button>
@@ -152,24 +152,24 @@ function Wallpapers() {
   const input = useRef<HTMLInputElement>(null)
   return (
     <>
-      <h3 className="over">Wallpaper <small>One of these, or any picture from your {COMPUTER}</small></h3>
+      <h3 className="over">{say('looks.wallpaper')} <small>{say('looks.oneTheseOrAny')}</small></h3>
       <div className="walls">
-        <div className="tiles" role="radiogroup" aria-label="Wallpaper">
+        <div className="tiles" role="radiogroup" aria-label={say('looks.wallpaper')}>
           {LIVING.map((w) => <LiveTile key={w.id} {...w} chosen={id === w.id} />)}
           {BUILT_IN.map((w) => (
             <button key={w.id} role="radio" aria-checked={id === w.id} onClick={() => chooseWallpaper(w.id)}><Picture id={w.id} small />{w.name}</button>
           ))}
-          {ownUrl && <button role="radio" aria-checked={id === 'own'} onClick={() => chooseWallpaper('own')}><img className="thumb" src={ownUrl} alt="" draggable={false} />Your picture</button>}
-          <button className="add-picture" aria-label={ownUrl ? 'Choose another picture' : 'Add your picture'} onClick={() => input.current!.click()}><span className="thumb"><Icon name="plus" size={24} /></span>{ownUrl ? 'Another picture…' : 'Add your picture…'}</button>
+          {ownUrl && <button role="radio" aria-checked={id === 'own'} onClick={() => chooseWallpaper('own')}><img className="thumb" src={ownUrl} alt="" draggable={false} />{say('looks.yourPicture')}</button>}
+          <button className="add-picture" aria-label={ownUrl ? say('looks.chooseAnotherPicture') : say('looks.addPicture')} onClick={() => input.current!.click()}><span className="thumb"><Icon name="plus" size={24} /></span>{ownUrl ? say('looks.anotherPicture') : say('looks.addPicture2')}</button>
         </div>
         <div className="live-cost">
-          <p className="live-what"><LiveMark />These move with what {host} does right now.</p>
-          <div><Icon name="mac" size={19} /><p><b>Your {COMPUTER} draws it</b>That takes some processor and battery, and more while {host} is busy.</p></div>
-          <div><Icon name="board" size={19} /><p><b>{host} reports for it</b>One short reading every 5 seconds takes a little processor and network.</p></div>
-          <p className="live-rest"><Icon name="pause" size={14} />Both stop while you use another app or a window fills the screen.</p>
+          <p className="live-what"><LiveMark />{say('looks.theseMoveWithWhat', { host })}</p>
+          <div><Icon name="mac" size={19} /><p><b>{say('looks.yourDrawsIt')}</b>{say('looks.takesSomeProcessorBattery', { host })}</p></div>
+          <div><Icon name="board" size={19} /><p><b>{say('looks.reportsForIt', { host })}</b>{say('looks.oneShortReadingEvery')}</p></div>
+          <p className="live-rest"><Icon name="pause" size={14} />{say('looks.bothStopWhileUse')}</p>
         </div>
       </div>
-      <input ref={input} type="file" accept="image/*" hidden aria-label="Picture"
+      <input ref={input} type="file" accept="image/*" hidden aria-label={say('looks.picture')}
         onChange={(e) => {
           const file = e.target.files?.[0]
           e.target.value = '' // so the same picture can be chosen again
@@ -177,7 +177,7 @@ function Wallpapers() {
           if (file) useOwnPicture(file).catch((err) => setProblem(err instanceof Error ? err.message : toSshError(err).message))
         }} />
       {problem && <p className="problem" role="alert">{problem}</p>}
-      <p className="hint">The app keeps its own copy of a picture you choose on this {COMPUTER}.</p>
+      <p className="hint">{say('looks.appKeepsOwnCopy')}</p>
     </>
   )
 }

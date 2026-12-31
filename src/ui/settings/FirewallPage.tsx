@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { askToStart, askToStop, flipPort, loadFirewall, removeRule, saveRule, careful, setFresh, setOut, setPorts, useFirewall } from '../../firewall'
+import { say } from '../../language'
+import { askToStart, askToStop, flipPort, loadFirewall, removeRule, saveRule, careful, setFresh, setOut, setPorts, lettingIn, useFirewall } from '../../firewall'
 import { asApp, doorsIn, inOf, keyOf, PLACES, placesOf, portsText, spareDoors, toggled, whereTo, whoIn, type Door, type Firewall, type NetApp, type Place, type Rule, type Way } from '../../probe/firewall'
 import { useApp } from '../../store'
 import { Icon } from '../icons'
@@ -9,9 +10,8 @@ import { Choices, Panel, PLACE_SIGNS, PortLabel } from './FirewallParts'
 import { Scene } from './FirewallScene'
 import { newRule, RuleForm } from './RuleForm'
 import { Page, Switch, Tile } from './parts'
-import { COMPUTER } from '../../system'
 
-const several = (n: number) => (n === 1 ? '1 port' : `${n} ports`)
+const several = (n: number) => (n === 1 ? say('firewall.n1Port') : say('firewall.ports', { n }))
 const NEW = '+'
 
 /** Who may reach which app of the device, and where the apps may go. */
@@ -32,22 +32,22 @@ export function FirewallPage() {
   const open = f ? doorsIn(f).filter((d) => d.open.length > 0).length : 0
   const shown = near ?? chosen
   return (
-    <Page icon="shield" tint="brick" title="Firewall"
-      about={!f ? 'Reading…' : f.other ? `${f.other} looks after the ports` : f.on ? `On, ${several(open)} open` : 'Off, every port is open'}
-      actions={f && !f.other && <Switch on={f.on} label="Firewall" disabled={!!until} onChange={(to) => (to ? askToStart() : askToStop())} />}>
+    <Page icon="shield" tint="brick" title={say('firewall.firewall')}
+      about={!f ? say('firewall.reading') : f.other ? say('firewall.looksAfterPorts', { other: f.other }) : f.on ? say('firewall.onOpen', { open: several(open) }) : say('firewall.offEveryPortOpen')}
+      actions={f && !f.other && <Switch on={f.on} label={say('firewall.firewall')} disabled={!!until} onChange={(to) => (to ? askToStart() : askToStop())} />}>
       {problem && <p className="problem" role="alert">{problem}</p>}
       {refused && <p className="problem" role="alert">{refused}</p>}
-      {f?.broken && !until && <p className="problem" role="alert">The firewall should be on, but the device could not start it. Every port is open. Turn it on again.</p>}
-      {!f && !problem && <div className="reading"><span className="spinner" /> Looking at the ports…</div>}
+      {f?.broken && !until && <p className="problem" role="alert">{say('firewall.firewallShouldBeBut')}</p>}
+      {!f && !problem && <div className="reading"><span className="spinner" /> {say('firewall.lookingPorts')}</div>}
       {f && (
         <>
-          <Scene f={f} model={model} app={draft ? asApp({ ...draft, title: draft.title || 'New rule' }) : (f.apps.find((a) => keyOf(a) === shown) ?? f.own.filter((r) => r.id === shown).map(asApp)[0] ?? null)} />
+          <Scene f={f} model={model} app={draft ? asApp({ ...draft, title: draft.title || say('firewall.newRule') }) : (f.apps.find((a) => keyOf(a) === shown) ?? f.own.filter((r) => r.id === shown).map(asApp)[0] ?? null)} />
           {!f.other && <Trial until={until} />}
           {!draft && !f.other && f.on && spareDoors(f).map(({ app, spare, front }) => (
             <section key={spare.port} className="fw-spare">
               <span className="fw-two" aria-hidden="true"><i>{front.port}</i><i>{spare.port}</i></span>
-              <p><b>{app.title} has two ways in</b><small>Visitors use port {front.port}. Nobody needs port {spare.port}.</small></p>
-              <button className="pill" onClick={() => void setPorts([{ port: spare.port, open: [] }])}>Close {spare.port}</button>
+              <p><b>{say('firewall.hasTwoWays', { title: app.title })}</b><small>{say('firewall.visitorsUsePortNobody', { port: front.port, port2: spare.port })}</small></p>
+              <button className="pill" onClick={() => void setPorts([{ port: spare.port, open: [] }])}>{say('firewall.close', { port: spare.port })}</button>
             </section>
           ))}
           {draft && f.on && !f.other
@@ -74,7 +74,7 @@ function Trial({ until }: { until: number | null }) {
       {until && (
         <p>
           <span className="fw-clock"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" /><circle key={until} className="run" cx="18" cy="18" r="15" /></svg><b>{left}</b></span>
-          <span><b>Checking that this {COMPUTER} can still reach the device…</b><small>If not, the device takes the old rules back by itself.</small></span>
+          <span><b>{say('firewall.checkingCanStillReach')}</b><small>{say('firewall.ifNotDeviceTakes')}</small></span>
         </p>
       )}
     </div>
@@ -96,24 +96,24 @@ function Apps({ f, chosen, onChoose, onNear, onRule }: { f: Firewall; chosen: st
   )
   return (
     <section className="fw-apps">
-      <header><h3>{edit ? 'Your apps' : 'Ports in use'}</h3>{edit && <><small>Click one to open or close its ways in and out</small><button className="pill" onClick={() => { onNear(null); onRule(newRule(f)) }}><Icon name="plus" size={13} /> New rule</button></>}</header>
+      <header><h3>{edit ? say('firewall.yourApps') : say('firewall.portsUse')}</h3>{edit && <><small>{say('firewall.clickOneOpenOr')}</small><button className="pill" onClick={() => { onNear(null); onRule(newRule(f)) }}><Icon name="plus" size={13} /> {say('firewall.newRule')}</button></>}</header>
       <ul>
         {f.apps.map((a) => {
           const ssh = a.doors.some((d) => d.fixed.length > 0)
           return row(keyOf(a), ssh ? <Tile icon="lock" tint="slate" size={34} /> : a.runner ? <RunnerTile runner={a.runner} size={34} /> : <Tile icon="program" tint="teal" size={34} />,
-            a.title, a.doors, f.other ? `${f.other} decides who can reach it` : !f.on ? 'Everybody can reach it' : a.doors.length ? whoIn(inOf(a), places) : 'Nobody has to reach it',
+            a.title, a.doors, f.other ? say('firewall.decidesWhoCanReach', { other: f.other }) : !f.on ? say('firewall.everybodyCanReach') : a.doors.length ? whoIn(inOf(a), places) : say('firewall.nobodyHasReach'),
             inOf(a), a.out, <><In app={a} places={places} /><Out app={a} places={places} /></>)
         })}
         {edit && f.own.map((r) => row(r.id, <Tile icon="edit" tint="indigo" size={34} />, r.title, [{ port: portsText(r), open: r.in }], whoIn(r.in, places), r.in, r.out,
           <><RuleWays rule={r} set={(rule) => void saveRule(rule)} places={places} />
-            <p className="fw-tools"><button className="pill" onClick={() => { onNear(null); onRule(r) }}><Icon name="edit" size={14} /> Edit</button><button className="pill" onClick={() => removeRule(r)}><Icon name="trash" size={14} /> Remove</button></p></>))}
-        {edit && row(NEW, <span className="fw-plus"><Icon name="plus" size={17} /></span>, 'New apps', [], f.fresh.in.length ? `They start like this. ${whoIn(f.fresh.in, places).replace(/it$/, 'them')}` : 'Closed until you open them here', f.fresh.in, f.fresh.out,
+            <p className="fw-tools"><button className="pill" onClick={() => { onNear(null); onRule(r) }}><Icon name="edit" size={14} /> {say('firewall.edit')}</button><button className="pill" onClick={() => removeRule(r)}><Icon name="trash" size={14} /> {say('firewall.remove')}</button></p></>))}
+        {edit && row(NEW, <span className="fw-plus"><Icon name="plus" size={17} /></span>, say('firewall.newApps'), [], f.fresh.in.length ? say('firewall.theyStartLike', { value: whoIn(f.fresh.in, places).replace(/it$/, 'them') }) : say('firewall.closedUntilOpenThem'), f.fresh.in, f.fresh.out,
           <>
-            <Panel way="in" open={places.filter((p) => f.fresh.in.includes(p))} text="Who may use a port that opens later" onSwitch={(to) => setFresh('in', to ? places.filter((p) => p !== 'internet') : [])}>
-              <Choices way="in" label="New apps, in" places={places} open={f.fresh.in} onFlip={(p, to) => setFresh('in', toggled(f.fresh.in, p, to))} />
+            <Panel way="in" open={places.filter((p) => f.fresh.in.includes(p))} text={say('firewall.whoMayUsePort')} onSwitch={(to) => setFresh('in', to ? places.filter((p) => p !== 'internet') : [])}>
+              <Choices way="in" label={say('firewall.newApps2')} places={places} open={f.fresh.in} onFlip={(p, to) => setFresh('in', toggled(f.fresh.in, p, to))} />
             </Panel>
-            {f.noLimits ? <Panel way="out" open={places} text="Where a new service may go" locked="Always open"><p className="fw-none">Always open. {f.noLimits}</p></Panel> : <Panel way="out" open={places.filter((p) => f.fresh.out.includes(p))} text="Where a new service may go" onSwitch={(to) => setFresh('out', to ? places : [])}>
-              <Choices way="out" label="New apps, out" places={places} open={f.fresh.out} onFlip={(p, to) => setFresh('out', toggled(f.fresh.out, p, to))} />
+            {f.noLimits ? <Panel way="out" open={places} text={say('firewall.whereNewServiceMay')} locked={say('firewall.alwaysOpen')}><p className="fw-none">{say('firewall.alwaysOpen2', { noLimits: f.noLimits })}</p></Panel> : <Panel way="out" open={places.filter((p) => f.fresh.out.includes(p))} text={say('firewall.whereNewServiceMay')} onSwitch={(to) => setFresh('out', to ? places : [])}>
+              <Choices way="out" label={say('firewall.newAppsOut')} places={places} open={f.fresh.out} onFlip={(p, to) => setFresh('out', toggled(f.fresh.out, p, to))} />
             </Panel>}
           </>)}
       </ul>
@@ -126,8 +126,8 @@ const Lights = ({ way, open, places }: { way: Way; open: Place[] | null; places:
   const lit = (p: Place) => open === null || open.includes(p)
   const names = places.filter(lit).map((p) => PLACES[p].short)
   return (
-    <span className={`fw-lights ${way}`} role="img" aria-label={`${way === 'in' ? 'In' : 'Out'}: ${names.join(', ') || 'closed'}`} title={`${way === 'in' ? 'In from' : 'Out to'}: ${names.join(', ') || 'nobody'}`}>
-      <small>{way === 'in' ? 'In' : 'Out'}</small>{places.map((p) => <i key={p} className={lit(p) ? 'lit' : ''}><Icon name={PLACE_SIGNS[p]} size={12} /></i>)}
+    <span className={`fw-lights ${way}`} role="img" aria-label={names.length ? `${way === 'in' ? say('firewall.in') : say('firewall.out')}: ${names.join(', ')}` : say(way === 'in' ? 'firewall.inClosed' : 'firewall.outClosed')} title={names.length ? `${way === 'in' ? say('firewall.inFrom') : say('firewall.outTo')}: ${names.join(', ')}` : say(way === 'in' ? 'firewall.inNobody' : 'firewall.outNobody')}>
+      <small>{way === 'in' ? say('firewall.in') : say('firewall.out')}</small>{places.map((p) => <i key={p} className={lit(p) ? 'lit' : ''}><Icon name={PLACE_SIGNS[p]} size={12} /></i>)}
     </span>
   )
 }
@@ -137,16 +137,16 @@ export function RuleWays({ rule: r, set, places }: { rule: Rule; set: (rule: Rul
   const near = places.filter((p) => p !== 'internet')
   const flipIn = (p: Place, to: boolean) => {
     const run = () => set({ ...r, in: toggled(r.in, p, to) })
-    if (p === 'internet' && to) careful(`port ${portsText(r)}`, r.title || 'it', run)
+    if (p === 'internet' && to) careful(...lettingIn([portsText(r)], r.title), run)
     else run()
   }
   return (
     <>
-      <Panel way="in" open={places.filter((p) => r.in.includes(p))} text="Who may use this port" onSwitch={(to) => set({ ...r, in: to ? near : [] })}>
-        <Choices way="in" label="In" places={places} open={r.in} onFlip={flipIn} />
+      <Panel way="in" open={places.filter((p) => r.in.includes(p))} text={say('firewall.whoMayUsePort2')} onSwitch={(to) => set({ ...r, in: to ? near : [] })}>
+        <Choices way="in" label={say('firewall.in')} places={places} open={r.in} onFlip={flipIn} />
       </Panel>
-      <Panel way="out" open={places.filter((p) => r.out.includes(p))} text="Where the device may use it" onSwitch={(to) => set({ ...r, out: to ? places : [] })}>
-        <Choices way="out" label="Out" places={places} open={r.out} onFlip={(p, to) => set({ ...r, out: toggled(r.out, p, to) })} />
+      <Panel way="out" open={places.filter((p) => r.out.includes(p))} text={say('firewall.whereDeviceMayUse')} onSwitch={(to) => set({ ...r, out: to ? places : [] })}>
+        <Choices way="out" label={say('firewall.out')} places={places} open={r.out} onFlip={(p, to) => set({ ...r, out: toggled(r.out, p, to) })} />
       </Panel>
     </>
   )
@@ -154,33 +154,33 @@ export function RuleWays({ rule: r, set, places }: { rule: Rule; set: (rule: Rul
 
 function In({ app: a, places }: { app: NetApp; places: Place[] }) {
   const fixed = a.doors.flatMap((d) => d.fixed)[0]
-  if (a.doors.length === 0) return <Panel way="in" open={[]} text="It has no port, so there is no way in" locked="It has no port"><p className="fw-none">Give it a port in Service Manager if somebody has to reach it.</p></Panel>
+  if (a.doors.length === 0) return <Panel way="in" open={[]} text={say('firewall.hasNoPortSo')} locked={say('firewall.hasNoPort')}><p className="fw-none">{say('firewall.givePortServiceManager')}</p></Panel>
   // The port behind another one stays closed. Nobody needs it.
   const front = a.doors.filter((d) => !a.doors.some((x) => x.to === d.port))
   const by = (d: Door) => a.doors.find((x) => x.to === d.port)!.port
   return (
-    <Panel way="in" open={places.filter((p) => inOf(a).includes(p))} text="Who may use it" locked="Pi Remote comes in here, so one way always stays open"
+    <Panel way="in" open={places.filter((p) => inOf(a).includes(p))} text={say('firewall.whoMayUse')} locked={say('firewall.piRemoteComesHere')}
       onSwitch={fixed ? undefined : (to) => void setPorts(a.doors.map((d) => ({ port: d.port, open: to && front.includes(d) ? places.filter((p) => p !== 'internet') : [] })))}>
       {a.doors.map((d) => (
         <div key={d.port} className="fw-door">
-          <p><PortLabel port={d.port} open={d.open} /><small>{!d.open.length && <b>Blocked. </b>}{front.includes(d) ? whoIn(d.open, places) : d.open.length ? `${whoIn(d.open, places)}, but port ${by(d)} is enough` : `Visitors use port ${by(d)} instead`}</small></p>
-          <Choices way="in" label={`Port ${d.port}`} places={places} open={d.open} fixed={d.fixed} onFlip={(p, to) => flipPort(d.port, p, to)} />
+          <p><PortLabel port={d.port} open={d.open} /><small>{!d.open.length && <b>{say('firewall.blocked')} </b>}{front.includes(d) ? whoIn(d.open, places) : d.open.length ? say('firewall.butPortEnough', { open: whoIn(d.open, places), by: by(d) }) : say('firewall.visitorsUsePortInstead', { by: by(d) })}</small></p>
+          <Choices way="in" label={say('firewall.port', { port: d.port })} places={places} open={d.open} fixed={d.fixed} onFlip={(p, to) => flipPort(d.port, p, to)} />
         </div>
       ))}
-      {fixed && <p className="fw-none">You are connected over {PLACES[fixed].in} right now, so that way stays open.</p>}
+      {fixed && <p className="fw-none">{say('firewall.areConnectedOverRight', { in: PLACES[fixed].in })}</p>}
     </Panel>
   )
 }
 
 function Out({ app: a, places }: { app: NetApp; places: Place[] }) {
-  if (!a.out || !a.group) return <Panel way="out" open={places} text="Where it may go" locked="Always open"><p className="fw-none">Always open. {a.why}</p></Panel>
+  if (!a.out || !a.group) return <Panel way="out" open={places} text={say('firewall.whereMayGo')} locked={say('firewall.alwaysOpen')}><p className="fw-none">{say('firewall.alwaysOpen3', { why: a.why })}</p></Panel>
   return (
-    <Panel way="out" open={places.filter((p) => a.out!.includes(p))} text="Where it may go" onSwitch={(to) => void setOut(a.group!, to ? places : [])}>
+    <Panel way="out" open={places.filter((p) => a.out!.includes(p))} text={say('firewall.whereMayGo')} onSwitch={(to) => void setOut(a.group!, to ? places : [])}>
       <div className="fw-door">
         <p><small>{whereTo(a.out, places)}</small></p>
-        <Choices way="out" label="Out" places={places} open={a.out} onFlip={(p, to) => void setOut(a.group!, toggled(a.out!, p, to))} />
+        <Choices way="out" label={say('firewall.out')} places={places} open={a.out} onFlip={(p, to) => void setOut(a.group!, toggled(a.out!, p, to))} />
       </div>
-      <p className="fw-none">{a.doors.some((d) => d.fixed.length > 0) ? "This can't cut you off: whoever signs in still gets answers. Programs you start in the Terminal are not part of it." : 'Visitors still get their answers.'}</p>
+      <p className="fw-none">{a.doors.some((d) => d.fixed.length > 0) ? say('firewall.cantCutOffWhoever') : say('firewall.visitorsStillGetTheir')}</p>
     </Panel>
   )
 }
@@ -189,8 +189,8 @@ const Rest = ({ f }: { f: Firewall }) => (
   <p className="fw-rest">
     <Icon name="check" size={14} />
     <span>
-      {f.inside.length > 0 && <>{f.inside.map((d) => `${d.title} (${d.port})`).join(', ')} {f.inside.length === 1 ? 'listens' : 'listen'} only on the device itself, so nobody else can reach {f.inside.length === 1 ? 'it' : 'them'}. </>}
-      {!f.other && `Updates of the device, names like pi.local${f.tailscale ? ' and Tailscale' : ''} always work.`}
+      {f.inside.length > 0 && `${say('firewall.onlyInside', { n: f.inside.length, names: f.inside.map((d) => `${d.title} (${d.port})`).join(', ') })} `}
+      {!f.other && say(f.tailscale ? 'firewall.updatesWorkTailscale' : 'firewall.updatesWork')}
     </span>
   </p>
 )

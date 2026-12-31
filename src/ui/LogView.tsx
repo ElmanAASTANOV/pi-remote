@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { say } from '../language'
 import { toSshError } from '../backend'
 import { detailsOf, logOf, useMonitor } from '../monitor'
 import { logSources, readDetails, type Details, type Process } from '../probe/monitor'
@@ -64,20 +65,20 @@ export function LogView({ process: p }: { process: Process }) {
   return (
     <div className="log">
       <div className="process-bar">
-        <button className="back" onClick={() => useMonitor.setState({ log: null })}><Icon name="back" size={14} /> Back</button>
+        <button className="back" onClick={() => useMonitor.setState({ log: null })}><Icon name="back" size={14} /> {say('logView.back')}</button>
         <h3>{p.name}</h3>
-        <select aria-label="Where the log comes from" value={name ?? ''} onChange={(e) => setChosen(e.target.value)}>
+        <select aria-label={say('logView.whereLogComesFrom')} value={name ?? ''} onChange={(e) => setChosen(e.target.value)}>
           {sources.map((s) => <option key={`${s.kind}${s.name}`} value={s.name}>{s.label}</option>)}
         </select>
-        <label className="search"><Icon name="search" size={15} /><input type="search" placeholder="Search the log" value={words} onChange={(e) => setWords(e.target.value)} /></label>
-        <button className="round" title={live ? 'Stop reading new lines' : 'Read new lines'} aria-label={live ? 'Stop reading new lines' : 'Read new lines'} onClick={() => setLive(!live)}><Icon name={live ? 'pause' : 'play'} size={15} /></button>
+        <label className="search"><Icon name="search" size={15} /><input type="search" placeholder={say('logView.searchLog')} value={words} onChange={(e) => setWords(e.target.value)} /></label>
+        <button className="round" title={live ? say('logView.stopReadingNewLines') : say('logView.readNewLines')} aria-label={live ? say('logView.stopReadingNewLines') : say('logView.readNewLines')} onClick={() => setLive(!live)}><Icon name={live ? 'pause' : 'play'} size={15} /></button>
       </div>
       {problem && <p className="problem strip" role="alert">{problem}</p>}
-      <div className="log-lines" ref={box} tabIndex={0} aria-label="Log" onScroll={(e) => { const b = e.currentTarget; atEnd.current = b.scrollHeight - b.scrollTop - b.clientHeight < 24 }}>
+      <div className="log-lines" ref={box} tabIndex={0} aria-label={say('logView.log')} onScroll={(e) => { const b = e.currentTarget; atEnd.current = b.scrollHeight - b.scrollTop - b.clientHeight < 24 }}>
         {lines.map((l, i) => <div key={i} className={kindOf(l)}>{l}</div>)}
-        {text === null ? <div className="reading"><span className="spinner" /> Reading the log…</div> : lines.length === 0 && !problem && <p className="empty">{words ? 'No line matches.' : 'Nothing here. Choose another source above, or the program may not write a log.'}</p>}
+        {text === null ? <div className="reading"><span className="spinner" /> {say('logView.readingLog')}</div> : lines.length === 0 && !problem && <p className="empty">{words ? say('logView.noLineMatches') : say('logView.nothingHereChooseAnother')}</p>}
       </div>
-      <footer className="status"><span>{lines.length} {lines.length === 1 ? 'line' : 'lines'}{!words && lines.length >= 400 ? ', the latest ones' : ''}</span><span>{live ? `Reads new lines every ${every === 1 ? 'second' : `${every} seconds`}` : 'Paused'}</span></footer>
+      <footer className="status"><span>{say(!words && lines.length >= 400 ? 'logView.latestLines' : 'logView.lines', { n: lines.length })}</span><span>{live ? say('logView.readsEvery', { n: every }) : say('logView.paused')}</span></footer>
     </div>
   )
 }

@@ -1,5 +1,6 @@
 /** The live side of the System Monitor: starts and stops the readings and keeps what they add up to. */
 import { create } from 'zustand'
+import { list, say } from './language'
 import { backend, newWatch, toSshError } from './backend'
 import { guard } from './guard'
 import { branch } from './probe/processes'
@@ -107,7 +108,7 @@ export function startWatching(insist = false) {
       if (insist && kind !== 'stopped') tell({ bad: true, text: `${message}.` })
       return startWatching()
     }
-    set({ problem: message || 'The device stopped sending readings.' })
+    set({ problem: message || say('monitor.deviceStoppedSendingReadings') })
     retry = setTimeout(() => watching === mine && startWatching(), TRY_AGAIN)
   })
 }
@@ -126,40 +127,40 @@ export const logOf = (kind: string, name: string) => backend.processLog(as(), ki
 
 /** Why ending a process is not offered at all, or null. */
 export const cannotEnd = (p: Process) =>
-  p.kind === 'init' ? 'The whole system runs below this process.' : p.kind === 'kernel' ? 'This is a part of the kernel.' : p.state === 'Z' ? 'It has ended already. Its parent has not cleared it away yet.' : null
+  p.kind === 'init' ? say('monitor.wholeSystemRunsBelow') : p.kind === 'kernel' ? say('monitor.partKernel') : p.state === 'Z' ? say('monitor.hasEndedAlreadyParent') : null
 
 /** Asks first, then ends a process, or it and all below it. */
 export function askToEnd(p: Process, withAll = false) {
   const all = withAll ? branch(get().now?.processes ?? [], p.pid) : [p]
-  if (all.some(cannotEnd)) return tell({ bad: true, text: cannotEnd(p) ?? 'One of these processes is a part of the system.' })
+  if (all.some(cannotEnd)) return tell({ bad: true, text: cannotEnd(p) ?? say('monitor.oneTheseProcessesPart') })
   const link = all.some((x) => x.kind === 'link')
   const user = useApp.getState().info!.user
   const others = [...new Set(all.map((x) => x.user).filter((u) => u && u !== user))]
   const below = branch(get().now?.processes ?? [], p.pid).length - 1
-  const cancel = { label: 'Cancel' }
+  const cancel = { label: say('monitor.cancel') }
   // What root runs is mostly the system itself, and this Mac may need it to get in.
   const go = async (force: boolean) => {
     if ((link || others.includes('root')) && !(await guard({
-      title: `${force ? 'Force' : 'Ask'} ${p.name} to quit?`,
-      button: force ? 'Force it to quit' : 'End it',
+      title: say(force ? 'monitor.forceToQuit' : 'monitor.askToQuit', { name: p.name }),
+      button: force ? say('monitor.forceQuit') : say('monitor.endIt'),
       points: [
-        link ? 'The app reaches the device through this. You may be locked out until the device starts again.' : 'Root runs it, so it may be a part of the system. Something else may stop with it.',
-        ...(force ? ['It gets no time to save its work.'] : []),
-        ...(p.service ? [`It is part of ${p.service.name}. To stop it for longer, use System services in Service Manager.`] : []),
+        link ? say('monitor.appReachesDeviceThrough') : say('monitor.rootRunsSoMay'),
+        ...(force ? [say('monitor.getsNoTimeSave')] : []),
+        ...(p.service ? [say('monitor.partStopLongerUse', { name: p.service.name })] : []),
       ],
     }))) return
     await end(p, all, force)
   }
-  const forceQuit = { label: 'Force quit', run: () => void go(true) }
-  const quit = { label: 'Quit', run: () => void go(false) }
+  const forceQuit = { label: say('monitor.forceQuit2'), is: 'harm' as const, run: () => void go(true) }
+  const quit = { label: say('monitor.quit'), is: 'quit' as const, run: () => void go(false) }
   ask({
-    title: withAll ? `End ${p.name} and ${all.length - 1} ${all.length === 2 ? 'subprocess' : 'subprocesses'}?` : `End ${p.name}?`,
+    title: withAll ? say('monitor.endWithAll', { name: p.name, n: all.length - 1 }) : say('monitor.end', { name: p.name }),
     text: [
-      link && 'Careful: the app reaches the device through this. If you end it, you may be locked out until the device starts again.',
-      'Quit lets the program save its work first. Force quit stops it at once.',
-      others.length > 0 && `It belongs to ${others.join(' and ')}, so the app does this as root.`,
-      p.service && `It is part of ${p.service.name}, so the system may start it again.`,
-      !withAll && below > 0 && `It has ${below} ${below === 1 ? 'subprocess' : 'subprocesses'}, which may go on or end with it.`,
+      link && say('monitor.carefulAppReachesDevice'),
+      say('monitor.quitLetsProgramSave'),
+      others.length > 0 && say('monitor.belongsSoAppDoes', { names: list(others.filter((o) => o !== null && o !== undefined)) }),
+      p.service && say('monitor.partSoSystemMay', { name: p.service.name }),
+      !withAll && below > 0 && say('monitor.hasSubprocesses', { n: below }),
     ].filter(Boolean).join(' '),
     // The last answer is the one the Return key takes.
     answers: link ? [quit, forceQuit, cancel] : [cancel, forceQuit, quit],
@@ -175,11 +176,11 @@ async function end(p: Process, all: Process[], force: boolean) {
     const { left } = await onDevice(by, (on) => backend.endProcesses(on, all.map(idOf), force))
     const still = all.filter((x) => left.includes(x.pid))
     if (!still.length) return
-    if (force) return tell({ bad: true, text: `${p.name} still runs. It may wait for a disk or another device.` })
+    if (force) return tell({ bad: true, text: say('monitor.stillRunsMayWait', { name: p.name }) })
     ask({
-      title: `${p.name} did not quit`,
-      text: `${still.length === 1 ? 'It still runs' : `${still.length} processes still run`} after three seconds. Force quit stops ${still.length === 1 ? 'it' : 'them'} at once, and unsaved work is lost.`,
-      answers: [{ label: 'Cancel' }, { label: 'Force quit', run: () => void end(p, still, true) }],
+      title: say('monitor.didNotQuit', { name: p.name }),
+      text: say('monitor.stillRunsAfter', { n: still.length }),
+      answers: [{ label: say('monitor.cancel') }, { label: say('monitor.forceQuit2'), is: 'harm', run: () => void end(p, still, true) }],
     })
   } catch (e) {
     const error = toSshError(e)
