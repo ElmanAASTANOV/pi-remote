@@ -170,7 +170,7 @@ export type ToolName =
   | 'units' | 'unit' | 'unit-file' | 'boot' | 'tasks' | 'task-text' | 'task-save' | 'task' | 'timer' | 'cron' | 'cron-check'
   | 'journal' | 'journal-facts' | 'journal-do'
   | 'wifi-off' | 'pulse' | 'port-holder' | 'https-facts' | 'https' | 'cert-renew'
-  | 'disk-facts' | 'disk'
+  | 'disk-facts' | 'disk' | 'disk-health' | 'share-facts' | 'share' | 'share-set' | 'share-remove' | 'share-people' | 'share-person'
   | 'hw-facts' | 'hw-set' | 'pins' | 'pin-set'
   | 'ssh-facts' | 'ssh-port' | 'ssh-set' | 'ssh-marks' | 'ssh-user' | 'ssh-power' | 'ssh-key' | 'ssh-key-remove'
   | 'vpn-facts' | 'vpn' | 'vpn-add' | 'vpn-remove' | 'vpn-signin'

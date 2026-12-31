@@ -56,6 +56,12 @@ enum Is {
     Domain,
     /// `192.168.1.8`
     Address,
+    /// `Family photos`: what a shared folder is called in the network
+    Share,
+    /// A folder, from the top
+    Folder,
+    /// Names of users with a space between them
+    Users,
     /// The same, or nothing
     Maybe(&'static Is),
 }
@@ -100,6 +106,9 @@ impl Is {
             HomeName => value.ends_with(".local") && Domain.fits(value),
             Domain => value.len() <= 253 && value.contains('.') && value.strip_prefix("*.").unwrap_or(value).split('.').all(|part| Host.fits(&part.replace('_', "a"))),
             Address => value.parse::<std::net::Ipv4Addr>().is_ok(),
+            Share => value.chars().count() <= 40 && value.trim() == value && value.chars().next().is_some_and(char::is_alphanumeric) && value.chars().all(|c| c.is_alphanumeric() || " ._-".contains(c)) && !value.ends_with('.'),
+            Folder => value.starts_with('/') && Line.fits(value),
+            Users => value.split(' ').all(|name| User.fits(name)),
             Maybe(is) => value.is_empty() || is.fits(value),
         }
     }
@@ -130,9 +139,16 @@ const TOOLS: &[(&str, &str, &[Is])] = &[
     ("pin-set", include_str!("tools/pin-set.sh"), &[Number, OneOf(&["in", "out"]), OneOf(&["up", "down", "none", "high", "low"])]),
     ("disk-facts", include_str!("tools/disk-facts.sh"), &[]),
     ("disk", include_str!("tools/disk.sh"), &[
-        OneOf(&["mount", "unmount", "auto", "manual", "eject", "format", "rename", "delete", "add", "erase", "grow"]),
+        OneOf(&["mount", "unmount", "auto", "manual", "eject", "format", "rename", "delete", "add", "erase", "setup", "grow"]),
         Disk, Big, Maybe(&OneOf(&["ext4", "vfat", "exfat"])), Maybe(&Label), User, Maybe(&Big), Maybe(&Big),
     ]),
+    ("disk-health", include_str!("tools/disk-health.sh"), &[OneOf(&["ask", "install"])]),
+    ("share-facts", include_str!("tools/share-facts.sh"), &[]),
+    ("share", include_str!("tools/share.sh"), &[OneOf(&["install"])]),
+    ("share-set", include_str!("tools/share.sh"), &[OneOf(&["set"]), Maybe(&Share), Share, Folder, YES, YES, Maybe(&Users)]),
+    ("share-remove", include_str!("tools/share.sh"), &[OneOf(&["remove"]), Share]),
+    ("share-people", include_str!("tools/share-people.sh"), &[OneOf(&["list"])]),
+    ("share-person", include_str!("tools/share-people.sh"), &[OneOf(&["set", "remove"]), User]),
     ("pulse", include_str!("tools/pulse.sh"), &[Number]),
     ("port-holder", include_str!("tools/port-holder.sh"), &[OneOf(&["who", "stop"]), Port, Line]),
     ("https-facts", include_str!("tools/https-facts.sh"), &[]),
@@ -184,7 +200,7 @@ fn find(name: &str, args: &[String]) -> Result<String, SshError> {
     if let Some((_, value)) = takes.iter().zip(args).find(|(is, value)| !is.fits(value)) {
         return Err(SshError::other(said!("said.deviceCantTakeHere", value = value.chars().take(60).collect::<String>())));
     }
-    Ok([COMMON, match name { "hw-facts" | "hw-set" => HARDWARE, "disk" | "disk-facts" => DISKS, "vpn" | "vpn-facts" | "vpn-add" | "vpn-remove" => VPNS, _ => "" }, script].concat())
+    Ok([COMMON, match name { "hw-facts" | "hw-set" => HARDWARE, "disk" | "disk-facts" | "disk-health" => DISKS, "vpn" | "vpn-facts" | "vpn-add" | "vpn-remove" => VPNS, _ => "" }, script].concat())
 }
 
 impl Ssh {
@@ -330,6 +346,11 @@ mod tests {
         assert!(disk("mmcblk0p2", "Photos-2"));
         for (name, label) in [("/dev/sda", "a"), ("../sda", "a"), ("", "a"), ("sda 1", "a"), ("sda1", "-L"), ("sda1", "a b"), ("sda1", "much-too-long")] {
             assert!(!disk(name, label), "{name} {label}");
+        }
+        let share = |name: &str, folder: &str, people: &str| ok("share-set", &["set", "", name, folder, "yes", "no", people]);
+        assert!(share("Family photos", "/mnt/Photos", "pi anna") && share("Fotos für Əli", "/home/pi/a b", "") && ok("share-remove", &["remove", "Photos"]));
+        for (name, folder, people) in [("", "/a", "pi"), ("[global]", "/a", "pi"), ("a]", "/a", "pi"), ("a\nb", "/a", "pi"), ("a/b", "/a", "pi"), (" a", "/a", "pi"), ("a%u", "/a", "pi"), ("a", "b", "pi"), ("a", "/a\nguest ok = yes", "pi"), ("a", "/a", "pi  anna"), ("a", "/a", "@admins"), ("a", "/a", "pi\nx")] {
+            assert!(!share(name, folder, people), "{name} {folder} {people}");
         }
         let uuid = "11111111-2222-4333-8444-555555555555";
         for good in ["tailscale", &format!("nm:{uuid}"), "zerotier:8056c2e21c000001", "unit:wg-quick@wg0.service", "unit:openvpn-client@my.home.service"] {

@@ -418,6 +418,30 @@ fn divides_a_usb_drive_and_leaves_the_system_alone() {
     let e = go("grow", &format!("{system}1"), "", "", "", "");
     assert!(e.is_ok() || e.unwrap_err().message.contains("said.thereNoFreeSpace"));
     assert_eq!(sh("findmnt -no SOURCE /; systemctl --failed --no-legend | grep -c mount"), format!("/dev/{system}1\n0"));
+
+    // A new disk in one go: it is open, belongs to the user, and comes back at each start without holding it up.
+    assert!(b.ssh.tool(&root, "disk", &["setup", "sda", "12345", "ext4", "x", "pi", "", ""].map(String::from), "").unwrap_err().message.contains("said.disksChangedInMeantime"));
+    assert!(go("setup", &system, "ext4", "no", "", "").unwrap_err().message.contains("system"));
+    go("setup", "sda", "ext4", "Movies", "", "").unwrap();
+    assert_eq!(sh("findmnt -no TARGET /dev/sda1; stat -c %U /mnt/Movies; grep -c '/mnt/Movies ext4 nofail' /etc/fstab; grep -c /mnt/card /etc/fstab"), "/mnt/Movies\npi\n1\n0");
+
+    // Others at home can open a folder of it. Without the disk they can't, so nothing lands on the disk of the system.
+    if sh("command -v smbd && command -v smbclient || echo none") != "none" {
+        let share = |tool: &str, args: &[&str], input: &str| b.ssh.tool(&root, tool, &args.iter().map(|a| a.to_string()).collect::<Vec<_>>(), input);
+        let look = |who: &str| sh(&format!("smbclient //127.0.0.1/Movies {who} -c ls 2>&1"));
+        sh("echo hello > /mnt/Movies/note");
+        assert!(share("share-set", &["set", "", "Etc", "/etc", "no", "no", "pi"], "").unwrap_err().message.contains("said.folderSystemNotShared"));
+        share("share-set", &["set", "", "Movies", "/mnt/Movies", "yes", "no", "pi"], "").unwrap();
+        share("share-person", &["set", "pi"], "only-for-this-test\n").unwrap();
+        assert!(look("-U pi%only-for-this-test").contains("note"));
+        assert!(look("-U pi%wrong").contains("NT_STATUS_LOGON_FAILURE") && look("-N").contains("NT_STATUS_ACCESS_DENIED"));
+        go("unmount", "sda1", "", "", "", "").unwrap();
+        assert!(look("-U pi%only-for-this-test").contains("NT_STATUS_ACCESS_DENIED"));
+        assert!(share("share-facts", &[], "").unwrap().contains("@away\n/mnt/Movies"));
+        share("share-remove", &["remove", "Movies"], "").unwrap();
+        share("share-person", &["remove", "pi"], "").unwrap();
+    }
+    go("manual", "sda1", "", "", "", "").unwrap();
     go("eject", "sda", "", "", "", "").unwrap();
     assert!(!facts().contains("\nsda "));
 }
