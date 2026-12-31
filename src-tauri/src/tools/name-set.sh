@@ -4,18 +4,18 @@ old=$1 new=$2 ip=$3
 list=/etc/pi-remote/names hosts=/etc/avahi/hosts run=/usr/local/lib/pi-remote/names u=pi-remote-names
 unit=/etc/systemd/system/$u.service
 if [ -n "$new" ]; then
-  has avahi-daemon || say 'This device has no Avahi. Type "sudo apt install avahi-daemon" in the Terminal'
-  [ "$new" != "$( (cat /etc/hostname 2>/dev/null || hostname) | tr 'A-Z' 'a-z').local" ] || say "$new is the name of this device itself"
-  if [ "$new" != "$old" ] && { grep -q "^$new " $list || grep -qiE "^[^#]*[[:space:]]$(printf %s "$new" | sed 's/\./\\./g')([[:space:]]|\$)" $hosts; } 2>/dev/null; then say "$new is on the list already"; fi
+  has avahi-daemon || say said.deviceHasNoAvahi
+  [ "$new" != "$( (cat /etc/hostname 2>/dev/null || hostname) | tr 'A-Z' 'a-z').local" ] || say said.nameDeviceItself new "$new"
+  if [ "$new" != "$old" ] && { grep -q "^$new " $list || grep -qiE "^[^#]*[[:space:]]$(printf %s "$new" | sed 's/\./\\./g')([[:space:]]|\$)" $hosts; } 2>/dev/null; then say said.onListAlready new "$new"; fi
   # Avahi's own list takes only one name for each device, and none for this one. The small program from avahi-utils has no such limit.
   if ! has avahi-publish; then
-    has apt-get || say 'The device needs the program avahi-publish for this, and the app can only install it with apt'
+    has apt-get || say said.deviceNeedsProgramAvahi
     get() { DEBIAN_FRONTEND=noninteractive timeout 600 apt-get -o DPkg::Lock::Timeout=60 install -y -q --no-install-recommends avahi-utils 2>&1 < /dev/null; }
     says=$(get) || { timeout 600 apt-get -o DPkg::Lock::Timeout=60 update -q > /dev/null 2>&1 < /dev/null; says=$(get); }
-    has avahi-publish || say "The device could not install avahi-utils, which it needs for this. $(printf '%s\n' "$says" | grep '^E:' | head -n 1)"
+    has avahi-publish || say said.deviceCouldNotInstall says "$(printf '%s\n' "$says" | grep '^E:' | head -n 1)"
   fi
 fi
-mkdir -p "${list%/*}" "${run%/*}" && chmod 755 "${list%/*}" "${run%/*}" && t=$(mktemp -d) || say 'The disk of the device is full or can only be read'
+mkdir -p "${list%/*}" "${run%/*}" && chmod 755 "${list%/*}" "${run%/*}" && t=$(mktemp -d) || say said.diskDeviceFullOr
 trap 'rm -rf "$t"' EXIT
 [ ! -e $list ] || cat $list > "$t/list"
 [ ! -e $hosts ] || cat $hosts > "$t/hosts"
@@ -94,7 +94,7 @@ awk -v old="$old" '
   { hit = 0; rest = v[1]; for (i = 2; i <= at; i++) if (tolower(v[i]) == old) hit = 1; else rest = rest " " v[i]; if (!hit) print; else if (rest != v[1]) print rest }
 ' "$t/hosts" > "$t/hosts.new"
 put_hosts "$t/hosts.new"
-use "$t/list.new" || { back; say 'The device did not take the name. Nothing has changed'; }
+use "$t/list.new" || { back; say said.deviceDidNotTakeName; }
 [ -n "$new" ] && [ -e /run/avahi-daemon/pid ] && has busctl || exit 0
 # It first asks the network for about a second if somebody else has the name. So look whether it works.
 i=0 got=
@@ -106,5 +106,5 @@ while [ $i -lt 8 ]; do
   [ -z "$got" ] || [ $i -lt 3 ] || break
 done
 back
-[ -z "$got" ] || say "$got at home answers to $new already, so nothing has changed"
-say 'The device could not give out the name. Nothing has changed'
+[ -z "$got" ] || say said.atHomeAnswersAlready got "$got" new "$new"
+say said.deviceCouldNotGive

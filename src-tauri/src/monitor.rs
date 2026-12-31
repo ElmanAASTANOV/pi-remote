@@ -154,8 +154,8 @@ fn is_process(text: &str) -> bool {
 
 fn check(processes: &[String]) -> Result<(), SshError> {
     match processes.iter().find(|p| !is_process(p)) {
-        Some(p) => Err(SshError::other(format!("The app can't do this with process {p}"))),
-        None if processes.is_empty() => Err(SshError::other("No process was given")),
+        Some(p) => Err(SshError::other(said!("said.appCantDoWith", process = p))),
+        None if processes.is_empty() => Err(SshError::other(said!("said.noProcessGiven"))),
         None => Ok(()),
     }
 }
@@ -249,7 +249,7 @@ impl Ssh {
 
     pub fn process_log(&self, device: &Device, kind: &str, name: &str) -> Result<String, SshError> {
         if name.starts_with('-') || name.is_empty() {
-            return Err(SshError::other("There is no such log"));
+            return Err(SshError::other(said!("said.thereNoSuchLog")));
         }
         self.process_script(device, LOG, &[kind, name])
     }
@@ -268,8 +268,8 @@ impl Ssh {
         let stderr = String::from_utf8_lossy(&output.stderr);
         match output.status.code().unwrap_or(1) {
             0 => Ok(String::from_utf8_lossy(&output.stdout).into_owned()),
-            12 => Err(SshError::missing("It has already ended")),
-            31 => Err(SshError::other("This device keeps no system journal")),
+            12 => Err(SshError::missing(said!("said.hasAlreadyEnded"))),
+            31 => Err(SshError::other(said!("said.deviceKeepsNoSystem"))),
             code => Err(error_for(code, &stderr).unwrap_or_else(|| SshError::other(stderr.trim().to_string()))),
         }
     }

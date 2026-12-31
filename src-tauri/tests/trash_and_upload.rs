@@ -250,14 +250,14 @@ fn a_stopped_or_failed_upload_leaves_nothing() {
     let small = mac.file("small", b"x");
     assert_eq!(up(small.clone(), "/etc").kind, ErrorKind::Denied);
     assert_eq!(up(small.clone(), &format!("{dir}/gone")).kind, ErrorKind::Missing);
-    assert!(up(mac.0.join("not here"), &dir).message.contains("on this "));
+    assert!(up(mac.0.join("not here"), &dir).message.contains("said.cantReadOn"));
 
     on_pi(&b, "\nmkdir \"$1/disk\" && sudo -n mount -t tmpfs -o size=1m none \"$1/disk\" && sudo -n chown pi \"$1/disk\"", &[&dir]);
     let full = up(big, &format!("{dir}/disk"));
     let left = listed(&b, &d, &format!("{dir}/disk"));
     std::thread::sleep(Duration::from_millis(50));
     on_pi(&b, "\nsudo -n umount \"$1/disk\"", &[&dir]);
-    assert!(full.message.contains("not enough space"), "{}", full.message);
+    assert!(full.message.contains("said.thereNotEnoughSpaceOnDevice"), "{}", full.message);
     assert!(left.is_empty());
 
     // The Desktop folder does not exist on a system without a screen, so it is made on the first drop.

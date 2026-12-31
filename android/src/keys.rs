@@ -49,7 +49,7 @@ impl Ssh {
 
     /// Makes a key for this phone. Never touches one that is there.
     pub fn make_key(&self, _device: &Device) -> Result<(), SshError> {
-        let failed = |e: &dyn std::fmt::Display| SshError::other(format!("Could not make a key: {e}"));
+        let failed = |e: &dyn std::fmt::Display| SshError::other(said!("said.couldNotMakeKey", why = e));
         let mut seed = [0u8; 32];
         getrandom::fill(&mut seed).map_err(|e| failed(&e))?;
         let name = computer_name();
@@ -61,7 +61,7 @@ impl Ssh {
 
     /// The device answers at another port or name from now on. It is still the same device, so the key this phone trusts counts there too.
     pub(crate) fn trust_at(&self, device: &Device, now: &Device) -> Result<(), SshError> {
-        let failed = |e: &dyn std::fmt::Display| SshError::other(format!("Could not save the key of the device: {e}"));
+        let failed = |e: &dyn std::fmt::Display| SshError::other(said!("said.couldNotSaveKey", why = e));
         let (old, new) = (self.place_of(device), self.place_of(now));
         let known = |name: &str| known_host_keys_path(name, 22, &old.known).map_err(|e| failed(&e));
         let host = new.known_as();

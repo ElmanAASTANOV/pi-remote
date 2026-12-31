@@ -125,7 +125,7 @@ impl Terminals {
 
     pub fn write(&self, id: u32, data: &[u8]) -> Result<(), String> {
         let sent = self.shells.lock().unwrap().get(&id).is_some_and(|shell| shell.typed.send(data.to_vec()).is_ok());
-        if sent { Ok(()) } else { Err("This terminal is closed".into()) }
+        if sent { Ok(()) } else { Err(said!("said.terminalClosed").into()) }
     }
 
     pub fn resize(&self, id: u32, cols: u16, rows: u16) {

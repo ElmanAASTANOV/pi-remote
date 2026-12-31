@@ -135,28 +135,28 @@ fn is_address(text: &str) -> bool {
 fn in_words(says: &str) -> String {
     let has = |parts: &[&str]| parts.iter().any(|p| says.contains(p));
     if has(&["profile-unavailable", "Protocol not available", "NotAvailable"]) {
-        "No program on the device plays sound over Bluetooth. On Raspberry Pi OS Lite, install one: sudo apt install pipewire wireplumber libspa-0.2-bluetooth".into()
+        said!("said.noProgramOnDevice").into()
     } else if has(&["key-missing", "Invalid exchange"]) {
-        "The other device no longer knows this one. Forget it here, then pair it again.".into()
+        said!("said.otherDeviceNoLonger").into()
     } else if has(&["AuthenticationFailed", "Authentication Failed", "AuthenticationRejected", "Authentication Rejected"]) {
-        "It did not take the code, or did not want to pair.".into()
+        said!("said.didNotTakeCode").into()
     } else if has(&["AuthenticationCanceled", "Authentication Canceled"]) {
-        "The other device stopped the pairing.".into()
+        said!("said.otherDeviceStoppedPairing").into()
     } else if has(&["AuthenticationTimeout", "Authentication Timeout"]) {
-        "Nobody confirmed the pairing in time.".into()
+        said!("said.nobodyConfirmedPairingIn").into()
     } else if has(&["page-timeout", "Page Timeout", "ConnectionAttemptFailed", "Host is down", "connection-timeout", "abort-by", "NoReply", "timed out", "Connection timed out", "le-connection", "create-socket", "Connection refused"]) {
-        "It does not answer. Turn it on, bring it closer, and check that it is not connected to something else.".into()
+        said!("said.doesNotAnswerTurn").into()
     } else if has(&["not available", "DoesNotExist", "Does Not Exist", "UnknownObject", "Unknown object", "doesn't exist"]) {
-        "The device no longer knows it. Search again.".into()
+        said!("said.deviceNoLongerKnows").into()
     } else if has(&["InProgress", "In Progress", "Operation already in progress", "busy"]) {
-        "The device is still busy with it. Try again in a moment.".into()
+        said!("said.deviceStillBusyWith").into()
     } else if has(&["NotReady", "Not Ready", "adapter-not-powered"]) {
-        "Bluetooth is off.".into()
+        said!("said.bluetoothOff").into()
     } else if has(&["Blocked", "rfkill"]) {
-        "The device keeps its radio off. Restart it and try again.".into()
+        said!("said.deviceKeepsItsRadio").into()
     } else {
         let short = says.trim().trim_start_matches("Call failed: ").trim_start_matches("Failed to pair: ").trim_start_matches("Failed to connect: ");
-        if short.is_empty() { "The device did not say why.".into() } else { format!("The device says: {short}") }
+        if short.is_empty() { said!("said.deviceDidNotSay").into() } else { said!("said.deviceSays", short = short) }
     }
 }
 
@@ -377,8 +377,8 @@ impl<'a> Talk<'a> {
     /// What to say if nothing comes any more. BlueZ itself ends a pairing or a connection that takes too long.
     fn late(&mut self) -> Option<String> {
         let why = match self.stage {
-            Stage::Starting if self.since.elapsed() > START_WITHIN => "The Bluetooth program of the device does not answer.",
-            Stage::Looking if self.since.elapsed() > LOOK_FOR => "The device does not hear it any more. Put it in pairing mode again and bring it closer.",
+            Stage::Starting if self.since.elapsed() > START_WITHIN => said!("said.bluetoothProgramDeviceDoes"),
+            Stage::Looking if self.since.elapsed() > LOOK_FOR => said!("said.deviceDoesNotHear"),
             // Without an open question, nobody came in time.
             Stage::Visible if self.since.elapsed() > VISIBLE_FOR && self.asked.is_empty() => "",
             Stage::Welcome if self.since.elapsed() > Duration::from_secs(5) => "",
@@ -392,7 +392,7 @@ impl<'a> Talk<'a> {
 impl Ssh {
     fn bluetooth_error(says: &str) -> SshError {
         if ["Access denied", "AccessDenied", "Permission denied", "not authorized"].iter().any(|p| says.contains(p)) {
-            return SshError::new(ErrorKind::Denied, "Your user on the device may not use Bluetooth");
+            return SshError::new(ErrorKind::Denied, said!("said.yourUserOnDevice"));
         }
         SshError::other(in_words(says))
     }
@@ -425,14 +425,14 @@ impl Ssh {
     /// `address` is empty for the radio itself. `name` is only for renaming; an empty one brings back the own name.
     pub fn change_bluetooth(&self, device: &Device, what: &str, address: &str, name: &str) -> Result<(), SshError> {
         if !CHANGES.contains(&what) {
-            return Err(SshError::other("The app does not know this change"));
+            return Err(SshError::other(said!("said.appDoesNotKnow")));
         }
         let of_the_radio = matches!(what, "on" | "off" | "start") || what == "rename" && address.is_empty();
         if !of_the_radio && !is_address(address) {
-            return Err(SshError::other("This is not the address of a Bluetooth device"));
+            return Err(SshError::other(said!("said.notAddressBluetoothDevice")));
         }
         if name.chars().any(char::is_control) || name.len() > 240 {
-            return Err(SshError::other("Choose a shorter name, without line breaks"));
+            return Err(SshError::other(said!("said.chooseShorterNameWithout")));
         }
         let output = self.script(device, CHANGE, &[what, address, name], b"")?;
         if output.status.success() {
@@ -444,7 +444,7 @@ impl Ssh {
     /// Pairs, then lets the other device connect by itself from now on, and connects. `job.say` answers its questions.
     pub fn pair_bluetooth(&self, device: &Device, job: &Job, address: &str, on_step: impl Fn(Step) + Sync) -> Result<(), SshError> {
         if !is_address(address) {
-            return Err(SshError::other("This is not the address of a Bluetooth device"));
+            return Err(SshError::other(said!("said.notAddressBluetoothDevice")));
         }
         self.talk(device, job, TALK, Talk::new(address), on_step)
     }
@@ -505,7 +505,7 @@ impl Ssh {
         }
         match (talk.into_inner().unwrap().stage, ended) {
             (Stage::Over, Err(e)) if e.kind == ErrorKind::Other => Ok(()),
-            (_, Err(e)) if e.kind == ErrorKind::Other => Err(SshError::other("The Bluetooth program of the device ended too early. Try again")),
+            (_, Err(e)) if e.kind == ErrorKind::Other => Err(SshError::other(said!("said.bluetoothProgramDeviceEnded"))),
             (_, ended) => ended,
         }
     }
@@ -586,7 +586,7 @@ mod tests {
         assert_eq!(talk.hear("yes\n"), []);
         assert_eq!(talk.hear("\r[agent] Enter PIN code: "), [Act::Show(Step::Pin { only_digits: false })]);
         assert_eq!(talk.hear("1234\n"), []);
-        assert_eq!(talk.hear("Failed to pair: org.bluez.Error.AuthenticationFailed\n"), [Act::Fail("It did not take the code, or did not want to pair.".into())]);
+        assert_eq!(talk.hear("Failed to pair: org.bluez.Error.AuthenticationFailed\n"), [Act::Fail(said!("said.didNotTakeCode").into())]);
     }
 
     #[test]
@@ -595,7 +595,7 @@ mod tests {
         pairing(&mut talk);
         talk.hear("\rFailed to pair: org.bluez.Error.AlreadyExists\n");
         let acts = talk.hear("\rFailed to connect: org.bluez.Error.NotAvailable br-connection-profile-unavailable\n");
-        assert!(matches!(&acts[..], [Act::Show(Step::Done { connected: false, why: Some(why) })] if why.contains("plays sound")), "{acts:?}");
+        assert!(matches!(&acts[..], [Act::Show(Step::Done { connected: false, why: Some(why) })] if why.contains("said.noProgramOnDevice")), "{acts:?}");
     }
 
     #[test]
@@ -608,9 +608,9 @@ mod tests {
 
     #[test]
     fn says_what_to_do() {
-        assert!(in_words("Call failed: br-connection-page-timeout").contains("does not answer"));
-        assert!(in_words("Call failed: Connection timed out").contains("does not answer"));
-        assert!(in_words("Failed to pair: org.bluez.Error.ConnectionAttemptFailed").contains("does not answer"));
-        assert_eq!(in_words("Call failed: Something new\n"), "The device says: Something new");
+        assert!(in_words("Call failed: br-connection-page-timeout").contains("said.doesNotAnswerTurn"));
+        assert!(in_words("Call failed: Connection timed out").contains("said.doesNotAnswerTurn"));
+        assert!(in_words("Failed to pair: org.bluez.Error.ConnectionAttemptFailed").contains("said.doesNotAnswerTurn"));
+        assert_eq!(in_words("Call failed: Something new\n"), said!("said.deviceSays", short = "Something new"));
     }
 }

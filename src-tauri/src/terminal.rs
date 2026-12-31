@@ -184,7 +184,7 @@ impl Terminals {
             By::System(start) => start,
             By::Own(start) => return self.own.open(start, cols, rows, on_event).map(|id| id | OWN),
         };
-        let (line, mut reader, mut child, mut notes) = start.run(size(cols, rows)).map_err(|e| format!("Can't open a terminal: {e}"))?;
+        let (line, mut reader, mut child, mut notes) = start.run(size(cols, rows)).map_err(|e| said!("said.cantOpenTerminal", why = e))?;
         let id = self.next.fetch_add(1, Ordering::Relaxed);
         self.shells.lock().unwrap().insert(id, Shell { line: Some(line), size: size(cols, rows), early: Some(Vec::new()) });
 
@@ -234,7 +234,7 @@ impl Terminals {
         if id & OWN != 0 {
             return self.own.write(id & !OWN, data);
         }
-        let closed = || "This terminal is closed".to_string();
+        let closed = || said!("said.terminalClosed").to_string();
         let mut shells = self.shells.lock().unwrap();
         let shell = shells.get_mut(&id).ok_or_else(closed)?;
         let sent = shell.line.as_ref().is_some_and(|line| line.typed.send(data.to_vec()).is_ok());

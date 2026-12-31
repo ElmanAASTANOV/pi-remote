@@ -88,12 +88,12 @@ fn check_user(name: &str) -> Result<(), SshError> {
     if first && rest && name.len() <= 32 {
         return Ok(());
     }
-    Err(SshError::other("A user name has small letters, digits, - and _, and starts with a letter"))
+    Err(SshError::other(said!("said.userNameHasSmall")))
 }
 
 fn check_password(password: &str) -> Result<(), SshError> {
     if password.is_empty() || password.contains(['\n', '\0']) {
-        return Err(SshError::other("Type a password"));
+        return Err(SshError::other(said!("said.typePassword")));
     }
     Ok(())
 }
@@ -109,14 +109,14 @@ impl Ssh {
         let stderr = String::from_utf8_lossy(&output.stderr);
         let message = match output.status.code() {
             Some(0) => return Ok(()),
-            Some(12) => return Err(SshError::missing("This user no longer exists on the device")),
-            Some(17) => return Err(SshError::new(ErrorKind::Exists, "There is already a user with this name")),
-            Some(41) => "The app needs this user to reach the device, so it can't change that",
+            Some(12) => return Err(SshError::missing(said!("said.userNoLongerExists"))),
+            Some(17) => return Err(SshError::new(ErrorKind::Exists, said!("said.thereAlreadyUserWith"))),
+            Some(41) => said!("said.appNeedsUserReach"),
             Some(BUSY) => return Err(SshError::new(ErrorKind::Changed, stderr.trim())),
-            Some(45) => "The device did not take this password. Try a longer one",
-            Some(46) => "This device has no group for administrators",
-            Some(47) => "This user is still an administrator, because a file in /etc/sudoers.d says so",
-            Some(48) => "The home folder is not only this user's own, so the app does not delete it. Delete the user and keep the files",
+            Some(45) => said!("said.deviceDidNotTakePassword"),
+            Some(46) => said!("said.deviceHasNoGroup"),
+            Some(47) => said!("said.userStillAdministratorBecause"),
+            Some(48) => said!("said.homeFolderNotOnly"),
             _ => return Err(SshError::other(stderr.trim())),
         };
         Err(SshError::other(message))
@@ -126,7 +126,7 @@ impl Ssh {
         check_user(name)?;
         check_password(password)?;
         if about.contains([':', ',', '\n']) {
-            return Err(SshError::other("The full name can't contain : or ,"));
+            return Err(SshError::other(said!("said.fullNameCantContain")));
         }
         self.user_script(device, ADD, &[name, about, if admin { "admin" } else { "" }], format!("{password}\n").as_bytes())
     }

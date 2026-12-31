@@ -6,7 +6,6 @@
 
 use crate::devices::Device;
 use crate::ssh::{now_ms, ErrorKind, Ssh, SshError};
-use crate::system::COMPUTER;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -17,9 +16,9 @@ const SCRIPT: &str = include_str!("firewall.sh");
 /// The first Stoker that tells the firewall when it starts a service.
 const STOKER_TELLS: [u32; 3] = [0, 1, 3];
 
-const NO_GROUPS: &str = "The system of this device can't tell the traffic of one app from the rest. A newer system can.";
-const OLD_STOKER: &str = "Update Stoker in Service Manager first. This version does not tell the firewall when it starts an app.";
-const BY_HAND: &str = "Somebody started this program by hand, so the device can't tell its traffic from the rest. Run it in Service Manager to change this.";
+const NO_GROUPS: &str = said!("said.systemDeviceCantTell");
+const OLD_STOKER: &str = said!("said.updateStokerInService");
+const BY_HAND: &str = said!("said.somebodyStartedProgramBy");
 
 /// Anybody may read all of this. Only the count of visitors sent away takes root.
 const FACTS: &str = r#"
@@ -316,9 +315,9 @@ fn unit(group: &str) -> Option<&str> {
 fn title_of(unit: &str) -> String {
     match unit.trim_end_matches(".service") {
         "ssh" | "sshd" => "SSH".into(),
-        "cups" => "Printing".into(),
+        "cups" => said!("said.printing").into(),
         "docker" => "Docker".into(),
-        "smbd" | "nmbd" => "File sharing".into(),
+        "smbd" | "nmbd" => said!("said.fileSharing").into(),
         "pihole-FTL" => "Pi-hole".into(),
         other => other.to_string(),
     }
@@ -389,7 +388,7 @@ fn judge(text: &str) -> Firewall {
         let mut title = match (unit, l.program) {
             (Some(unit), _) => title_of(unit),
             (None, Some(program)) => program.to_string(),
-            (None, None) => format!("Program on port {}", l.port),
+            (None, None) => said!("said.programOnPort", port = l.port),
         };
         if way.is_some_and(|(p, _)| p == l.port) {
             title = "SSH".into();
@@ -412,7 +411,7 @@ fn judge(text: &str) -> Firewall {
     let mut inside: Vec<Inside> = Vec::new();
     for l in listeners.iter().filter(|l| l.inside && !l.udp && !taken.contains(&l.port)) {
         if !inside.iter().any(|i| i.port == l.port) {
-            inside.push(Inside { port: l.port, title: unit(l.group).map(title_of).or(l.program.map(Into::into)).unwrap_or("A program".into()) });
+            inside.push(Inside { port: l.port, title: unit(l.group).map(title_of).or(l.program.map(Into::into)).unwrap_or(said!("said.program").into()) });
         }
     }
     inside.sort_by_key(|i| i.port);
@@ -486,16 +485,16 @@ fn fill_in_tailscale(old: &Rules, new: &mut Rules) {
 fn check(rules: &Rules) -> Result<(), SshError> {
     let no = |text: &str| Err(SshError::other(text));
     if rules.ports.iter().any(|p| p.port == 0) || rules.own.iter().any(|r| r.from == 0 || r.from > r.to) {
-        return no("A port is a number from 1 to 65535");
+        return no(said!("said.portNumberFrom1"));
     }
     if rules.own.iter().any(|r| r.title.chars().count() > 60 || r.title.contains(char::is_control) || r.id.len() > 80) {
-        return no("The name of a rule has at most 60 letters");
+        return no(said!("said.nameRuleHasAt"));
     }
     if rules.own.len() > 200 || rules.ports.len() > 2000 || rules.out.len() > 500 {
-        return no("These are too many rules");
+        return no(said!("said.theseAreTooMany"));
     }
     match rules.out.iter().find(|o| path_of(&o.group).is_none()) {
-        Some(o) => Err(SshError::other(format!("The firewall can't set rules for {}", o.group))),
+        Some(o) => Err(SshError::other(said!("said.firewallCantSetRules", group = o.group))),
         None => Ok(()),
     }
 }
@@ -661,9 +660,9 @@ impl Ssh {
         let says = String::from_utf8_lossy(&output.stderr).trim().to_string();
         match output.status.code() {
             Some(0) => Ok(()),
-            Some(43) => Err(SshError::other("Only an administrator may change the firewall")),
-            Some(45) => Err(SshError::other("This device has no nftables, which the firewall needs. Install it in the Terminal: sudo apt install nftables")),
-            _ => Err(SshError::other(format!("The device did not take these rules, so nothing has changed. {}", says.lines().next().unwrap_or_default()).trim())),
+            Some(43) => Err(SshError::other(said!("said.onlyAdministratorMayChange"))),
+            Some(45) => Err(SshError::other(said!("said.deviceHasNoNftables"))),
+            _ => Err(SshError::other(said!("said.deviceDidNotTake", says = says.lines().next().unwrap_or_default()))),
         }
     }
 
@@ -682,12 +681,12 @@ impl Ssh {
         }
         let now_on = facts.is("on") && facts.is("live");
         if let Some(other) = facts.first("other").filter(|_| !now_on) {
-            return Err(SshError::other(format!("{other} looks after the ports of this device already. Turn it off first")));
+            return Err(SshError::other(said!("said.looksAfterPortsDevice", other = other)));
         }
         if !facts.is("systemd") {
-            return Err(SshError::other("The firewall needs systemd, which this system does not use"));
+            return Err(SshError::other(said!("said.firewallNeedsSystemdWhich")));
         }
-        let way = facts.way_in().ok_or_else(|| SshError::other("The app can't tell how it is connected to the device, so it could lock itself out. Nothing has changed"))?;
+        let way = facts.way_in().ok_or_else(|| SshError::other(said!("said.appCantTellHow")))?;
         // Whatever the screen says, this way stays open.
         match rules.ports.iter_mut().find(|p| p.port == way.0) {
             Some(p) if p.open.contains(&way.1) => {}
@@ -696,7 +695,7 @@ impl Ssh {
         }
         let groups = groups_text(&rules);
         if !groups.is_empty() && !facts.is("groups") {
-            return Err(SshError::other("The system of this device can't tell the traffic of one app from the rest"));
+            return Err(SshError::other(said!("said.systemDeviceCantTellTraffic")));
         }
         let trial = format!("{:x}", now_ms());
         self.change_firewall(device, TRY, &[&trial, &rules_text(&rules, way), &groups, &keep(&rules)?, SCRIPT])?;
@@ -711,8 +710,8 @@ impl Ssh {
         match undone.map(|o| o.status.code()) {
             // Nobody waits for a word on this trial any more: "keep" came through, only its answer got lost.
             Ok(Some(44)) if self.firewall_facts(&Device { run_as: None, ..device.clone() }, false).is_ok_and(|t| t.lines().any(|l| l == "is:on")) && since.elapsed() < Duration::from_secs(28) => Ok(()),
-            Ok(Some(0 | 44)) => Err(SshError::new(ErrorKind::Unreachable, format!("This {COMPUTER} could not reach the device under the new rules, so the device took the old ones back. Nothing has changed. {says}").trim())),
-            _ => Err(SshError::new(ErrorKind::Unreachable, format!("This {COMPUTER} could not reach the device under the new rules. The device takes the old ones back by itself within 30 seconds."))),
+            Ok(Some(0 | 44)) => Err(SshError::new(ErrorKind::Unreachable, said!("said.couldNotReachDevice", says = says))),
+            _ => Err(SshError::new(ErrorKind::Unreachable, said!("said.couldNotReachDeviceUnder"))),
         }
     }
 }
@@ -747,8 +746,8 @@ mod tests {
             ("python3", None, vec![(4000, None)]),
             ("SSH", Some("ssh.service"), vec![(22, None)]),
         ]);
-        assert!(f.apps[2].why.unwrap().contains("by hand"));
-        assert_eq!((f.home.as_str(), f.inside[0].title.as_str(), f.inside.len()), ("192.168.1.x", "Printing", 1));
+        assert!(f.apps[2].why.unwrap().contains("said.somebodyStartedProgramBy"));
+        assert_eq!((f.home.as_str(), f.inside[0].title.as_str(), f.inside.len()), ("192.168.1.x", said!("said.printing"), 1));
         assert_eq!(f.apps[3].doors[0].fixed, [Home]);
         // The names that src/probe/firewall.ts reads
         let json = serde_json::to_value(&f).unwrap();
@@ -757,7 +756,7 @@ mod tests {
         assert_eq!((names(&json["apps"][0]), names(&json["fresh"])), ("doors group out runner service title why".into(), "in out".into()));
         assert_eq!((names(&json["apps"][0]["doors"][0]), &json["apps"][0]["doors"][0]["open"][0]), ("fixed open port to".into(), &Value::from("home")));
         let old = judge(&PI.replace("stoker:0.1.3", "stoker:0.1.2"));
-        assert!(old.apps[0].group.is_none() && old.apps[0].why.unwrap().contains("Update Stoker"));
+        assert!(old.apps[0].group.is_none() && old.apps[0].why.unwrap().contains("said.updateStokerInService"));
     }
 
     #[test]

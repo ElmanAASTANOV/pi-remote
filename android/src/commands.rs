@@ -66,7 +66,7 @@ impl App {
 
     fn device(&self, id: &str) -> Result<Device, SshError> {
         let all = self.devices().map_err(SshError::other)?;
-        all.into_iter().find(|d| d.id == id).ok_or_else(|| SshError::other("This device is no longer in the list"))
+        all.into_iter().find(|d| d.id == id).ok_or_else(|| SshError::other(said!("said.deviceNoLongerIn")))
     }
 }
 
@@ -114,7 +114,7 @@ pub async fn edit_device(
     app: State<'_, App>, id: String, name: String, target: String, user: Option<String>, port: Option<u16>, password: Option<String>,
 ) -> Result<(), SshError> {
     if password.as_ref().is_some_and(|p| p.contains(['\n', '\r', '\0'])) {
-        return Err(SshError::other("A password can't contain a line break"));
+        return Err(SshError::other(said!("said.passwordCantContainLine")));
     }
     let old = app.device(&id)?;
     let (ssh, keychain, before) = (Arc::clone(&app.ssh), app.keychain.clone(), old.clone());
@@ -139,7 +139,7 @@ pub async fn edit_device(
     }
     let mut saved = devices::load_saved(&app.saved_file()).map_err(SshError::other)?;
     let place = saved.iter().position(|d| d.id == id);
-    let place = place.ok_or_else(|| SshError::other("This device is no longer in the list"))?;
+    let place = place.ok_or_else(|| SshError::other(said!("said.deviceNoLongerIn")))?;
     saved[place] = new;
     devices::store_saved(&app.saved_file(), &saved).map_err(SshError::other)
 }
@@ -200,7 +200,7 @@ pub async fn read_device(app: State<'_, App>, id: String) -> Result<Snapshot, Ss
             Some(password) => keychain.save(&id, &password),
             None => keychain.delete(&id),
         });
-        snapshot.trouble = done.await?.err().map(|e| format!("Could not save the password. {e}."));
+        snapshot.trouble = done.await?.err().map(|e| said!("said.couldNotSavePassword", why = e));
     }
     app.connected.lock().unwrap().insert(id.clone(), device);
     if let Err(e) = private_write(&app.snapshot_file(&id), snapshot.text.as_bytes()) {
@@ -232,8 +232,8 @@ pub async fn scan_host_key(app: State<'_, App>, id: String) -> Result<HostKey, S
 
 #[tauri::command]
 pub fn trust_host_key(app: State<App>, id: String) -> Result<(), String> {
-    let key = app.offered_keys.lock().unwrap().remove(&id).ok_or("There is no key waiting for this device")?;
-    key.trust().map_err(|e| format!("Can't save the host key: {e}"))
+    let key = app.offered_keys.lock().unwrap().remove(&id).ok_or(said!("said.thereNoKeyWaiting"))?;
+    key.trust().map_err(|e| said!("said.cantSaveHostKey", why = e))
 }
 
 #[tauri::command]
@@ -570,12 +570,12 @@ fn save_new(folder: &std::path::Path, name: &str, text: &str) -> Result<PathBuf,
     for n in 1..1000 {
         let file = folder.join(if n == 1 { format!("{stem}.{end}") } else { format!("{stem} {n}.{end}") });
         match fs::File::create_new(&file) {
-            Ok(mut f) => return std::io::Write::write_all(&mut f, text.as_bytes()).map(|()| file).map_err(|e| SshError::other(format!("Could not save it: {e}"))),
+            Ok(mut f) => return std::io::Write::write_all(&mut f, text.as_bytes()).map(|()| file).map_err(|e| SshError::other(said!("said.couldNotSave", why = e))),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
-            Err(e) => return Err(SshError::other(format!("Could not save it: {e}"))),
+            Err(e) => return Err(SshError::other(said!("said.couldNotSave", why = e))),
         }
     }
-    Err(SshError::other("Downloads holds too many files with this name"))
+    Err(SshError::other(said!("said.downloadsHoldsTooMany")))
 }
 
 /// The front page of a device, or the page where Tailscale asks its owner to allow https. A device could make up any other link.
@@ -631,7 +631,7 @@ pub async fn tool(app: State<'_, App>, id: String, run_as: Option<String>, name:
 #[tauri::command]
 pub async fn find_name(name: String) -> Result<Found, SshError> {
     if name.len() > 253 || !name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_')) {
-        return Err(SshError::other("That is not a name"));
+        return Err(SshError::other(said!("said.notName")));
     }
     let since = std::time::Instant::now();
     let mut addresses: Vec<String> = crate::find::addresses(&name, 0).await.unwrap_or_default().iter().filter(|a| a.is_ipv4()).map(|a| a.ip().to_string()).collect();
@@ -816,7 +816,7 @@ pub async fn settle_speed(app: State<'_, App>, id: String, run_as: Option<String
         "keep" => ssh.keep_speed(d),
         "drop" => ssh.drop_trial(d),
         "normal" => ssh.normal_speed(d),
-        _ => Err(SshError::other("The app does not know this")),
+        _ => Err(SshError::other(said!("said.appDoesNotKnow2"))),
     }).await
 }
 
@@ -835,7 +835,7 @@ pub async fn space(app: State<'_, App>, id: String, run_as: Option<String>, path
 #[tauri::command]
 pub async fn give_password(app: State<'_, App>, id: String, run_as: String, password: String) -> Result<(), SshError> {
     if password.contains(['\n', '\0']) {
-        return Err(SshError::other("A password can't contain a line break"));
+        return Err(SshError::other(said!("said.passwordCantContainLine")));
     }
     let mut device = app.device(&id)?;
     device.run_as = Some(RunAs { user: run_as, password: Some(password.clone()) });
@@ -917,7 +917,7 @@ pub fn choose_folder(app: State<App>) -> Result<Option<PathBuf>, SshError> {
 #[tauri::command]
 pub async fn open_web(app: State<'_, App>, address: String) -> Result<(), SshError> {
     if !may_open(&address) {
-        return Err(SshError::other("The app can't open this address"));
+        return Err(SshError::other(said!("said.appCantOpenAddress")));
     }
     let phone = app.phone.clone();
     blocking(move || phone.open_page(&address)).await?.map_err(SshError::other)
@@ -981,9 +981,9 @@ pub struct Backups {
 
 fn read_plans(app: &App) -> Result<HashMap<String, backup::Plan>, SshError> {
     match fs::read(app.data.join("backups.json")) {
-        Ok(text) => serde_json::from_slice(&text).map_err(|e| SshError::other(format!("Can't read the settings of the backups: {e}"))),
+        Ok(text) => serde_json::from_slice(&text).map_err(|e| SshError::other(said!("said.cantReadSettingsBackups", why = e))),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(HashMap::new()),
-        Err(e) => Err(SshError::other(format!("Can't read the settings of the backups: {e}"))),
+        Err(e) => Err(SshError::other(said!("said.cantReadSettingsBackups", why = e))),
     }
 }
 
@@ -1005,7 +1005,7 @@ pub fn set_backup_plan(app: State<App>, id: String, plan: backup::Plan) -> Resul
     let mut all = read_plans(&app)?;
     all.insert(id, plan);
     let text = serde_json::to_vec_pretty(&all).map_err(|e| SshError::other(e.to_string()))?;
-    private_write(&app.data.join("backups.json"), &text).map_err(|e| SshError::other(format!("Can't save the settings of the backups: {e}")))
+    private_write(&app.data.join("backups.json"), &text).map_err(|e| SshError::other(said!("said.cantSaveSettingsBackups", why = e)))
 }
 
 /// `upload` is the number under which stop_upload ends it.
@@ -1013,7 +1013,7 @@ pub fn set_backup_plan(app: State<App>, id: String, plan: backup::Plan) -> Resul
 pub async fn back_up(app: State<'_, App>, id: String, run_as: Option<String>, upload: u32, progress: Channel<(u64, u64)>) -> Result<backup::Run, SshError> {
     let (plan, vault) = vault(&app, &id)?;
     if plan.to.as_ref().is_some_and(|to| !to.is_dir()) {
-        return Err(SshError::new(ErrorKind::Missing, "The folder for the backups is not there right now. If it is on a disk, plug the disk in."));
+        return Err(SshError::new(ErrorKind::Missing, said!("said.folderForBackupsNot")));
     }
     let job = Arc::new(Job::default());
     app.uploads.lock().unwrap().insert(upload, Arc::clone(&job));
@@ -1085,17 +1085,17 @@ pub fn look(app: State<App>) -> String {
 
 #[tauri::command]
 pub fn set_look(app: State<App>, look: String) -> Result<(), String> {
-    private_write(&app.data.join("look"), look.as_bytes()).map_err(|e| format!("Can't keep this choice: {e}"))
+    private_write(&app.data.join("look"), look.as_bytes()).map_err(|e| said!("said.cantKeepChoice", why = e))
 }
 
 /// Keeps the user's own background picture. The screen side has already made it a JPEG of a sensible size.
 #[tauri::command]
 pub fn save_wallpaper(app: State<App>, request: tauri::ipc::Request) -> Result<(), String> {
-    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else { return Err("That is not a picture".into()) };
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else { return Err(said!("said.notPicture").into()) };
     if !bytes.starts_with(&[0xff, 0xd8, 0xff]) || bytes.len() > 30_000_000 {
-        return Err("That is not a picture this app can use".into());
+        return Err(said!("said.notPictureAppCan").into());
     }
-    private_write(&app.data.join("wallpaper.jpg"), bytes).map_err(|e| format!("Can't keep the picture: {e}"))
+    private_write(&app.data.join("wallpaper.jpg"), bytes).map_err(|e| said!("said.cantKeepPicture", why = e))
 }
 
 #[tauri::command]

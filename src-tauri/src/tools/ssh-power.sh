@@ -9,5 +9,5 @@ case $1 in
   off) says=$(systemctl disable --now $all 2>&1) ;;
   on) says=$(systemctl enable --now $svc.service 2>&1) ;;
   *) exit 2 ;;
-esac || say "${says:-It did not work}"
+esac || { [ -z "$says" ] || tell "$says"; say said.didNotWorkAtAll; }
 exit 0

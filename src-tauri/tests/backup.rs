@@ -84,7 +84,7 @@ fn saves_all_once_and_gives_it_back() {
         }
     }
     let error = b.ssh.put_back_from(&d, &Job::default(), &vault, third.at, &format!("{dir}/docs/deep/s2"), |_, _| {}).unwrap_err();
-    assert!(error.message.contains("damaged"), "{error:?}");
+    assert!(error.message.contains("said.backupDamaged"), "{error:?}");
     assert_eq!(on_pi(&b, "\ncat \"$1/docs/deep/s2\"; ls -A \"$1/docs/deep\"", &[&dir]), "sames2");
     on_pi(&b, "\nchmod 755 \"$1/locked\"", &[&dir]);
 }

@@ -100,7 +100,7 @@ impl SshError {
 
     /// All seats are taken. See seats.rs.
     fn full() -> Self {
-        Self::new(ErrorKind::Full, "Too much is open on this device at the same time. Close a window or a terminal and try again")
+        Self::new(ErrorKind::Full, said!("said.tooMuchOpenOn"))
     }
 
     pub(crate) fn from_stderr(stderr: &str) -> Self {
@@ -519,7 +519,7 @@ impl Ssh {
         let open = |command: &str| {
             let mut command = self.session(device, place, command);
             let command = command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
-            command.spawn().map(Child::from).map_err(|e| SshError::other(format!("Can't run ssh: {e}")))
+            command.spawn().map(Child::from).map_err(|e| SshError::other(said!("said.cantRunSsh", why = e)))
         };
         if self.stands(device, line, place) {
             return if self.shares() { open(&waiting()) } else { let_in(&open) };
@@ -797,7 +797,7 @@ impl Ssh {
     /// From now on signs in with this password, until `logins.forget`. The device has not seen it yet.
     pub fn sign_in_with(&self, device: &Device, password: &str) -> Result<(), SshError> {
         if password.is_empty() || password.contains(['\n', '\r', '\0']) {
-            return Err(SshError::other("A password can't be empty or contain a line break"));
+            return Err(SshError::other(said!("said.passwordCantBeEmpty")));
         }
         let get = self.resolve(device)?;
         let host = get("hostkeyalias").or_else(|| get("hostname")).unwrap_or_else(|| device.target.clone());
@@ -812,7 +812,7 @@ impl Ssh {
         let get = self.resolve(device)?;
         if get("proxyjump").is_some() || get("proxycommand").is_some() {
             return Err(SshError::other(
-                "This device is reached through another host. Connect once with ssh in Terminal to trust its key.",
+                said!("said.deviceReachedThroughAnother"),
             ));
         }
         let host = get("hostname").unwrap_or_else(|| device.target.clone());
@@ -846,7 +846,7 @@ impl Ssh {
             }
         }
         if lines.is_empty() {
-            return Err(SshError::new(ErrorKind::Unreachable, format!("{host} did not send a host key")));
+            return Err(SshError::new(ErrorKind::Unreachable, said!("said.didNotSendHost", host = host)));
         }
 
         let mut print = program("ssh-keygen");
@@ -963,15 +963,15 @@ pub(crate) fn sudo_error(code: Option<i32>, stderr: &str) -> Option<SshError> {
         return None;
     }
     let (kind, message) = if has("sudo: a password is required") {
-        (ErrorKind::NeedsPassword, "The device asks for your password first")
+        (ErrorKind::NeedsPassword, said!("said.deviceAsksForYour"))
     } else if has("incorrect password") || has("no password was provided") || has("Sorry, try again") {
-        (ErrorKind::WrongPassword, "That password is not right")
+        (ErrorKind::WrongPassword, said!("said.passwordNotRight"))
     } else if has("not in the sudoers") || has("is not allowed to") || has("may not run sudo") {
-        (ErrorKind::NoAdmin, "Your user on the device has no right to act as others")
+        (ErrorKind::NoAdmin, said!("said.yourUserOnDeviceHas"))
     } else if has("sudo: unknown user") {
-        (ErrorKind::Missing, "This user no longer exists on the device")
+        (ErrorKind::Missing, said!("said.userNoLongerExists"))
     } else if has("sudo: not found") || has("sudo: command not found") {
-        (ErrorKind::NoAdmin, "The device has no sudo, so the app can't act as others there")
+        (ErrorKind::NoAdmin, said!("said.deviceHasNoSudo"))
     } else {
         return None;
     };
@@ -1035,11 +1035,11 @@ fn let_in(open: impl Fn(&str) -> Result<Child, SshError>) -> Result<Child, SshEr
 
 pub(crate) fn run(mut command: Command, input: &[u8]) -> Result<Output, SshError> {
     let child = command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn();
-    finish(child.map_err(|e| SshError::other(format!("Can't run ssh: {e}")))?.into(), input)
+    finish(child.map_err(|e| SshError::other(said!("said.cantRunSsh", why = e)))?.into(), input)
 }
 
 fn finish(mut child: Child, input: &[u8]) -> Result<Output, SshError> {
-    let failed = |e: std::io::Error| SshError::other(format!("Can't run ssh: {e}"));
+    let failed = |e: std::io::Error| SshError::other(said!("said.cantRunSsh", why = e));
     let stdin = child.stdin.take();
     std::thread::scope(|scope| {
         // Write on the side while reading, so a long text can't block both ends.

@@ -1,6 +1,11 @@
 //! Pi Remote for Android phones. The desktop app next door stays as it is: this one reads the files that both need from
 //! there. Most of them compile unchanged, since `ssh.rs` here offers what the one there does.
 
+/// Its macro names the sentences in all files below, so it comes first.
+#[macro_use]
+#[path = "../../src-tauri/src/said.rs"]
+pub mod said;
+
 /// A file of the desktop app, as it is.
 macro_rules! shared {
     ($($name:ident = $file:literal,)*) => { $(#[path = $file] pub mod $name;)* };

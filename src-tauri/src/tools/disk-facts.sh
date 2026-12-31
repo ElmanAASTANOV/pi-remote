@@ -1,4 +1,4 @@
-has lsblk && has findmnt || say 'This device can’t tell about its disks'
+has lsblk && has findmnt || say said.deviceCantTellAbout
 echo '@disks'
 lsblk -J -b -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINT,LABEL,UUID,PTTYPE,RO,RM,TRAN,ROTA,MODEL,VENDOR 2>/dev/null
 echo '@places'

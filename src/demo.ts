@@ -546,6 +546,7 @@ const answers: Backend = {
       close: () => {},
     }
   },
+  nameMenu: async () => {},
   onMenu: () => {},
   onMacButtons: (handler) => handler(query.has('macbuttons')),
   appVersion: async () => '0.23.1',

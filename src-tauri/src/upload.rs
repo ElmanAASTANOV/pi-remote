@@ -9,7 +9,6 @@ use crate::files::{check_path, error_for, DENY};
 use crate::pack::Packing;
 use crate::process::{Child, ChildStdin, ExitStatus};
 use crate::ssh::{fnv1a, now_ms, sudo_error, ErrorKind, Ssh, SshError, Use};
-use crate::system::COMPUTER;
 use crate::trash::{encode, full_path, trash_name, TO_TRASH};
 use std::collections::HashSet;
 use std::io::{Read, Write};
@@ -96,7 +95,7 @@ impl Job {
 
     pub(crate) fn check(&self) -> Result<(), SshError> {
         if self.stopped.load(Ordering::SeqCst) {
-            return Err(SshError::new(ErrorKind::Stopped, "You stopped it"));
+            return Err(SshError::new(ErrorKind::Stopped, said!("said.youStopped")));
         }
         Ok(())
     }
@@ -125,7 +124,7 @@ impl Job {
 /// Counts what will be sent. Links are sent as links, except for the dropped items themselves.
 fn total_size(path: &Path, top: bool, job: &Job) -> Result<u64, SshError> {
     job.check()?;
-    let cannot = |e: std::io::Error| SshError::other(format!("Can't read {} on this {COMPUTER}: {e}", path.display()));
+    let cannot = |e: std::io::Error| SshError::other(said!("said.cantReadOn", path = path.display(), why = e));
     let about = if top { std::fs::metadata(path) } else { std::fs::symlink_metadata(path) }.map_err(cannot)?;
     if !about.is_dir() {
         return Ok(about.len() + 1024); // tar puts a header before each file and rounds up
@@ -150,7 +149,7 @@ impl Ssh {
         let mut total = 0;
         for source in sources {
             let name = source.file_name().and_then(|n| n.to_str());
-            let name = name.ok_or_else(|| SshError::other(format!("Can't upload {}", source.display())))?;
+            let name = name.ok_or_else(|| SshError::other(said!("said.cantUpload", path = source.display())))?;
             names.push(name.to_string());
             total += total_size(source, true, job)?;
         }
@@ -158,7 +157,7 @@ impl Ssh {
             return Ok(names);
         }
         if names.iter().collect::<HashSet<_>>().len() < names.len() {
-            return Err(SshError::other("Two of these items have the same name. Upload them one after the other."));
+            return Err(SshError::other(said!("said.twoTheseItemsHave")));
         }
 
         // Find out about a missing password, or one that sudo does not want, before sending anything.
@@ -231,7 +230,7 @@ impl Ssh {
                 code if device.run_as.is_some() && sudo_error(code, &receive_says).is_some() => {
                     return Err(sudo_error(code, &receive_says).unwrap());
                 }
-                Some(26) => return Err(SshError::other("There is not enough space on the device")),
+                Some(26) => return Err(SshError::other(said!("said.thereNotEnoughSpaceOnDevice"))),
                 // Without the end of the stream the device can only say that it is broken.
                 Some(1) if filled.is_err() => return filled,
                 Some(code) => return Err(error_for(code, &receive_says).unwrap_or_else(|| SshError::other(receive_says))),
@@ -281,7 +280,7 @@ impl<P: Fn(u64, u64)> Write for Counted<'_, P> {
 }
 
 fn cannot_start(e: std::io::Error) -> SshError {
-    SshError::other(format!("Can't start the upload: {e}"))
+    SshError::other(said!("said.cantStartUpload", why = e))
 }
 
 /// Packs files of this computer.

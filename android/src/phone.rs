@@ -101,13 +101,13 @@ impl Phone {
     fn ask<T: DeserializeOwned>(&self, what: &str, with: impl Serialize) -> Result<T, String> {
         use tauri::plugin::mobile::PluginInvokeError;
         self.0.run_mobile_plugin(what, with).map_err(|e| match e {
-            PluginInvokeError::InvokeRejected(r) => r.message.unwrap_or_else(|| "The phone refused".into()),
+            PluginInvokeError::InvokeRejected(r) => r.message.unwrap_or_else(|| said!("said.phoneRefused").into()),
             e => e.to_string(),
         })
     }
     #[cfg(not(target_os = "android"))]
     fn ask<T: DeserializeOwned>(&self, _what: &str, _with: impl Serialize) -> Result<T, String> {
-        Err("This is not a phone".into())
+        Err(said!("said.notPhone").into())
     }
 
     /// Only this app on this phone can read it again.
@@ -230,6 +230,6 @@ impl crate::store::Web for Phone {
             }
             got(std::fs::metadata(to).map_or(0, |m| m.len()));
         }
-        over.join().unwrap_or_else(|_| Err("The download broke off. Try again.".into()))
+        over.join().unwrap_or_else(|_| Err(said!("said.downloadBrokeOffTry").into()))
     }
 }

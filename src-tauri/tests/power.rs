@@ -15,7 +15,7 @@ fn restarts_and_comes_back() {
     let pi = b.trusted("spare");
     let admin = Device { run_as: Some(RunAs { user: "root".into(), password: None }), ..pi.clone() };
 
-    assert!(b.ssh.power(&pi, false).unwrap_err().message.contains("administrator"));
+    assert!(b.ssh.power(&pi, false).unwrap_err().message.contains("said.onlyAdministratorMayRestart"));
     let before = b.ssh.power(&admin, false).unwrap();
     assert_eq!(before.len(), 36, "{before}");
 

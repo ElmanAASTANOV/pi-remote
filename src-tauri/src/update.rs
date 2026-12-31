@@ -3,7 +3,6 @@
 //! The release workflow (.github/workflows/release.yml) puts a list of the newest version there. A new version only gets in if it is signed with the key
 //! that belongs to `pubkey` in tauri.conf.json, for the very version the list names.
 
-use crate::system::COMPUTER;
 use serde::Serialize;
 use std::sync::Mutex;
 use std::time::Duration;
@@ -29,23 +28,23 @@ pub struct Newer {
 fn explain(e: Error) -> String {
     use std::io::ErrorKind::{PermissionDenied, ReadOnlyFilesystem};
     match e {
-        Error::Reqwest(_) | Error::Network(_) => format!("GitHub did not answer. Check if this {COMPUTER} is online, then try again."),
-        Error::TargetNotFound(_) | Error::TargetsNotFound(_) => "There is a new version, but not for this system.".into(),
-        Error::ReleaseNotFound => "GitHub has no version of the app to download right now.".into(),
+        Error::Reqwest(_) | Error::Network(_) => said!("said.githubDidNotAnswer").into(),
+        Error::TargetNotFound(_) | Error::TargetsNotFound(_) => said!("said.thereNewVersionBut").into(),
+        Error::ReleaseNotFound => said!("said.githubHasNoVersion").into(),
         Error::Minisign(_) | Error::Base64(_) | Error::SignatureUtf8(_) | Error::SignedVersionMismatch { .. } | Error::MissingSignedVersion => {
-            "The download is not signed with the key of this app, so it was not installed.".into()
+            said!("said.downloadNotSignedWith").into()
         }
-        Error::AuthenticationFailed => format!("Your {COMPUTER} did not get the permission to replace the app."),
+        Error::AuthenticationFailed => said!("said.yourDidNotGet").into(),
         Error::TempDirNotOnSameMountPoint | Error::FailedToDetermineExtractPath => IN_APPLICATIONS.into(),
         Error::Io(e) if matches!(e.kind(), PermissionDenied | ReadOnlyFilesystem) => IN_APPLICATIONS.into(),
-        other => format!("The update did not work: {other}"),
+        other => said!("said.updateDidNotWork", other = other),
     }
 }
 
 const IN_APPLICATIONS: &str = if cfg!(target_os = "macos") {
-    "The app can't be replaced where it is now. Move it to the Applications folder, start it there and try again."
+    said!("said.appCantBeReplaced")
 } else {
-    "The app can't be replaced where it is now. Move it to a folder of your own, start it there and try again."
+    said!("said.appCantBeReplacedWhere")
 };
 
 #[tauri::command]
@@ -70,7 +69,7 @@ pub async fn look_for_update(handle: AppHandle, found: State<'_, Found>) -> Resu
 /// `part` gets how much of it is here, from 0 to 1.
 #[tauri::command]
 pub async fn install_update(found: State<'_, Found>, part: Channel<f64>) -> Result<(), String> {
-    let update = found.update.lock().unwrap().take().ok_or("Look for a new version first.")?;
+    let update = found.update.lock().unwrap().take().ok_or(said!("said.lookForNewVersion"))?;
     let (mut here, mut told) = (0, 0.0);
     let progress = |more: usize, all: Option<u64>| {
         here += more;

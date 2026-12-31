@@ -5,6 +5,7 @@ import type { ByHand } from './probe/address'
 import type { Firewall, FirewallRules } from './probe/firewall'
 import type { FlueLook, FlueSettings, FlueStatus, Pages } from './probe/flue'
 import type { Parcel, ServiceConfig, ServiceList } from './probe/services'
+import { heard } from './said'
 import { track } from './waiting'
 import { BOX, SYSTEM, isMac } from './system'
 
@@ -548,6 +549,8 @@ export interface Backend {
   installUpdate(onPart: (part: number) => void): Promise<void>
   /** On Windows this installs the new version first, which can fail. */
   restartApp(): Promise<void>
+  /** What the items of the Mac's own menu bar are called. */
+  nameMenu(words: Record<string, string>): Promise<void>
   onMenu(handler: (item: string) => void): void
   /** Says if the Mac's own window buttons lie over the top left corner of the page, now and after each change. */
   onMacButtons(handler: (shown: boolean) => void): void
@@ -565,8 +568,15 @@ export function toSshError(error: unknown): SshError {
 }
 
 async function tauri(): Promise<Backend> {
-  const { invoke, Channel } = await import('@tauri-apps/api/core')
-  const { listen } = await import('@tauri-apps/api/event')
+  const core = await import('@tauri-apps/api/core')
+  const events = await import('@tauri-apps/api/event')
+  // Here the names of texts from the Rust part turn into sentences, for the whole app. See said.ts.
+  const invoke = <T>(...asked: Parameters<typeof core.invoke>): Promise<T> => core.invoke<T>(...asked).then(heard, (e) => { throw heard(e) })
+  class Channel<T> extends core.Channel<T> {
+    override set onmessage(handler: (message: T) => void) { super.onmessage = (message) => handler(heard(message)) }
+    override get onmessage() { return super.onmessage }
+  }
+  const listen = <T>(name: string, handler: (e: { payload: T }) => void) => events.listen<T>(name, (e) => handler({ payload: heard(e.payload) }))
   const { getCurrentWebview } = await import('@tauri-apps/api/webview')
   const { getCurrentWindow } = await import('@tauri-apps/api/window')
   const at = (on: Target) => ({ id: on.id, runAs: on.as })
@@ -752,7 +762,7 @@ async function tauri(): Promise<Backend> {
     folderSize: (on, folder) => invoke('folder_size', { ...at(on), folder }),
     openWeb: (address) => invoke('open_web', { address }),
     chooseFiles: (folders) => invoke('choose_files', { folders }),
-    chooseFolder: () => invoke('choose_folder'),
+    chooseFolder: () => invoke('choose_folder', { prompt: say('menubar.saveHere') }),
     backups: (id) => invoke('backups', { id }),
     setBackupPlan: (id, plan) => invoke('set_backup_plan', { id, plan }),
     backUp: (on, upload, onProgress) => invoke('back_up', { ...at(on), upload, progress: parts(onProgress) }),
@@ -794,6 +804,7 @@ async function tauri(): Promise<Backend> {
       return invoke('install_update', { part })
     },
     restartApp: () => invoke('restart_app'),
+    nameMenu: (words) => invoke('name_menu', { words }),
     onMenu: (handler) => void listen<string>('menu', (e) => handler(e.payload)),
     onMacButtons(handler) {
       if (!isMac) return handler(false)

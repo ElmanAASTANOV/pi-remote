@@ -2,8 +2,8 @@
 root
 new=$2
 old=$(cat /etc/hostname 2>/dev/null || hostname)
-[ "$(echo "$old" | tr 'A-Z' 'a-z')" = "$1" ] || say "The device is called $old by now. Look again"
-[ "$new" != "$old" ] || say "The device is called $old already"
+[ "$(echo "$old" | tr 'A-Z' 'a-z')" = "$1" ] || say said.deviceCalledByNow old "$old"
+[ "$new" != "$old" ] || say said.deviceCalledAlready old "$old"
 # $1 becomes $2, in all places that hold the name.
 change=$(cat <<'SH'
 set_name() {
@@ -29,5 +29,5 @@ SH
 arm "$3" "$change
 set_name '$new' '$old'"
 eval "$change"
-set_name "$old" "$new" || { disarm "$3"; say 'The device could not change its name'; }
+set_name "$old" "$new" || { disarm "$3"; say said.deviceCouldNotChangeIts; }
 exit 0

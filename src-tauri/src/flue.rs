@@ -32,8 +32,8 @@ exit 0
 const INSTALL: &str = r#"
 PATH=$PATH:/usr/sbin:/sbin
 S=/usr/local/bin/stoker D=/var/lib/stoker/apps/flue E=/etc/flue V=/var/lib/flue
-[ "$(id -u)" = 0 ] || { echo 'Only root may add Flue' >&2; exit 1; }
-[ -x $S ] || { echo 'Flue needs Stoker, which is not on this device' >&2; exit 1; }
+[ "$(id -u)" = 0 ] || { printf '\016said.onlyRootMayAddFlue\017\n' >&2; exit 1; }
+[ -x $S ] || { printf '\016said.flueNeedsStokerWhich\017\n' >&2; exit 1; }
 ask() { a=$(printf '%s\n' "$1" | $S call 2>&1); case $a in '{"ok"'*) ;; *) echo "$a" >&2; return 1 ;; esac; }
 answers() {
   i=0
@@ -47,10 +47,10 @@ answers() {
 if [ -z "$old" ]; then
   for p in "$2" "$3"; do
     by=$(ss -Hltnp "sport = :$p" 2>/dev/null | sed -n 's/.*users:(("\([^"]*\)".*/\1/p' | grep -vx stoker | head -n 1)
-    [ -z "$by" ] || { cat >/dev/null; echo "$by uses port $p" >&2; exit 45; }
+    [ -z "$by" ] || { cat >/dev/null; printf '\016said.usesPort\037by=%s\037port=%s\017\n' "$by" "$p" >&2; exit 45; }
   done
   uid=$(id -u flue 2>/dev/null)
-  [ "${uid:-0}" -lt 1000 ] || { echo 'There is a person called flue on this device, so Flue can not use that name' >&2; exit 1; }
+  [ "${uid:-0}" -lt 1000 ] || { printf '\016said.therePersonCalledFlue\017\n' >&2; exit 1; }
 fi
 umask 022
 t=$(mktemp -d /var/lib/stoker/.flue-XXXXXX) || exit
@@ -59,13 +59,13 @@ trap 'rm -rf -- "$t"' EXIT
 i=0; while [ $i -lt "$4" ] && IFS= read -r l; do printf '%s\n' "$l" >> "$t/go"; i=$((i + 1)); done
 i=0; while [ $i -lt "$4" ] && IFS= read -r l; do printf '%s\n' "$l" >> "$t/back"; i=$((i + 1)); done
 take "$1" "$5" "$t/flue" || exit 1
-chmod 755 "$t/flue" && "$t/flue" version >/dev/null || { echo 'Flue does not run on this device' >&2; exit 1; }
+chmod 755 "$t/flue" && "$t/flue" version >/dev/null || { printf '\016said.flueDoesNotRun\017\n' >&2; exit 1; }
 
 if [ -n "$old" ]; then
   cp -p $D/flue "$t/old" && mv -f "$t/flue" $D/flue || exit
   # The new one takes the open ports over, and no visitor notices. Before 0.1.2, Flue could not do that yet.
   { $D/flue handover >/dev/null 2>&1 || ask '{"do":"restart","name":"flue"}'; } && answers && exit
-  mv -f "$t/old" $D/flue && ask '{"do":"restart","name":"flue"}' && answers && echo 'The new Flue does not start here, so the old one is back.' >&2
+  mv -f "$t/old" $D/flue && ask '{"do":"restart","name":"flue"}' && answers && printf '\016said.newFlueDoesNot\017\n' >&2
   exit 1
 fi
 
@@ -102,7 +102,7 @@ ask '{"do":"start","name":"flue"}' && answers || undo
 // to somebody else.
 const REMOVE: &str = r#"
 PATH=$PATH:/usr/sbin:/sbin
-[ "$(id -u)" = 0 ] || { echo 'Only root may remove Flue' >&2; exit 1; }
+[ "$(id -u)" = 0 ] || { printf '\016said.onlyRootMayRemoveFlue\017\n' >&2; exit 1; }
 a=$(printf '{"do":"remove","name":"flue","files":false}\n' | /usr/local/bin/stoker call 2>&1)
 case $a in '{"ok"'* | *'"missing"'*) ;; *) echo "$a" >&2; exit 1 ;; esac
 rm -rf /var/lib/stoker/apps/flue || exit
@@ -129,11 +129,11 @@ if [ "$6" = fresh ]; then
   k=2; while [ -e "$d/$name" ] || [ -L "$d/$name" ]; do name=$3-$k; k=$((k + 1)); done
 fi
 chmod -R a+rX -- "$d/$new" || exit
-runuser -u flue -- test -r "$d/$new/index.html" || { echo "Flue may not look into $d. Let everybody open that folder first." >&2; exit 1; }
-[ -L "$d/$name" ] && { echo "$name shows a folder on the device. Change the files there." >&2; exit 1; }
+runuser -u flue -- test -r "$d/$new/index.html" || { printf '\016said.flueMayNotLook\037folder=%s\017\n' "$d" >&2; exit 1; }
+[ -L "$d/$name" ] && { printf '\016said.showsFolderOnDevice\037name=%s\017\n' "$name" >&2; exit 1; }
 if [ -d "$d/$name" ]; then
   chown -R --reference="$d/$name" -- "$d/$new" || exit
-  to_trash "$d" "$name" "$4" "$5" || { echo "The old version in $d/$name can not go to the trash, so nothing has changed." >&2; exit 1; }
+  to_trash "$d" "$name" "$4" "$5" || { printf '\016said.oldVersionInCan\037folder=%s\037name=%s\017\n' "$d" "$name" >&2; exit 1; }
 fi
 mv -nT -- "$d/$new" "$d/$name" && printf %s "$d/$name"
 "#;
@@ -163,12 +163,12 @@ exit 0
 const ADOPT: &str = r#"
 PATH=$PATH:/usr/sbin:/sbin
 umask 022
-[ -f "$2/index.html" ] || { echo "There is no index.html in $2. That is the page visitors see first." >&2; exit 1; }
+[ -f "$2/index.html" ] || { printf '\016said.thereNoIndexHtmlInPage\037folder=%s\017\n' "$2" >&2; exit 1; }
 real "$2" || exit 12
 from=$r
 mkdir -p -- "$1" && real "$1" || exit 12
 d=$r
-case "$d/" in "$from/"*) echo "This folder holds all websites. Choose the folder of one." >&2; exit 1 ;; esac
+case "$d/" in "$from/"*) printf '\016said.folderHoldsAllWebsites\017\n' >&2; exit 1 ;; esac
 [ "${from%/*}" = "$d" ] && { printf %s "$from"; exit 0; }
 name=$3 k=2
 while [ -e "$d/$name" ] || [ -L "$d/$name" ]; do
@@ -179,10 +179,10 @@ if [ "$5" ]; then
   new=$d/.pi-remote-site-${4:?}
   trap 'rm -rf -- "${new:?}"' EXIT
   cp -rP --preserve=timestamps -T -- "$from" "$new" && find "$new" -mindepth 1 -name '.*' -prune -exec rm -rf -- {} + && chmod -R a+rX -- "$new" || exit 1
-  runuser -u flue -- test -r "$new/index.html" || { echo "Flue may not look into $d. Let everybody open that folder first." >&2; exit 1; }
+  runuser -u flue -- test -r "$new/index.html" || { printf '\016said.flueMayNotLook\037folder=%s\017\n' "$d" >&2; exit 1; }
   mv -nT -- "$new" "$d/$name" && [ -d "$d/$name" ] || exit 1
 else
-  runuser -u flue -- test -r "$from/index.html" || { echo "Flue may not look into $from." >&2; exit 1; }
+  runuser -u flue -- test -r "$from/index.html" || { printf '\016said.flueMayNotLookInto\037folder=%s\017\n' "$from" >&2; exit 1; }
   ln -s -T -- "$from" "$d/$name" || exit 1
 fi
 printf %s "$d/$name"
@@ -265,7 +265,7 @@ impl Ssh {
     pub fn flue_call(&self, device: &Device, args: &[String], input: &str) -> Result<String, SshError> {
         let args: Vec<&str> = args.iter().map(String::as_str).collect();
         if !may_ask(&args) {
-            return Err(SshError::other("Flue has no such command"));
+            return Err(SshError::other(said!("said.flueHasNoSuch")));
         }
         self.flue_script(device, CALL, &args, input.as_bytes())
     }
@@ -287,10 +287,10 @@ impl Ssh {
         &self, device: &Device, job: &Job, sources: &[PathBuf], name: &str, fresh: bool, progress: impl Fn(u64, u64),
     ) -> Result<String, SshError> {
         if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
-            return Err(SshError::other("The folder of a website has only letters, digits and dashes in its name"));
+            return Err(SshError::other(said!("said.folderWebsiteHasOnly")));
         }
         if !sources.iter().any(|s| s.ends_with("index.html")) {
-            return Err(SshError::other("There is no index.html in it"));
+            return Err(SshError::other(said!("said.thereNoIndexHtml")));
         }
         let number = format!("{:016x}", fnv1a(&format!("{}{:?}{name}", now_ms(), std::thread::current().id())));
         let hidden = format!("{WEBSITES}/.pi-remote-site-{number}");
@@ -337,7 +337,7 @@ impl Ssh {
         match output.status.code() {
             Some(0) => Ok(String::from_utf8_lossy(&output.stdout).into_owned()),
             Some(45) => Err(SshError::new(ErrorKind::Exists, says.trim())),
-            Some(126 | 127) => Err(SshError::missing("Flue is not on this device")),
+            Some(126 | 127) => Err(SshError::missing(said!("said.flueNotOnDevice"))),
             _ => Err(SshError::other(says.trim())),
         }
     }

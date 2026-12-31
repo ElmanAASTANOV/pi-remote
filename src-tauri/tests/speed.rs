@@ -4,6 +4,7 @@ mod common;
 
 use common::{docker, Bench, Spare};
 use pi_remote::devices::{Device, RunAs};
+use pi_remote::said;
 use std::time::{Duration, Instant};
 
 const BOOT: &str = "/boot/firmware";
@@ -38,9 +39,9 @@ fn a_new_speed_is_tried_first() {
     for bad in [0, 6, 50, 4_294_967_295] {
         assert!(b.ssh.try_speed(&root, bad).is_err(), "{bad}");
     }
-    assert!(b.ssh.keep_speed(&root).unwrap_err().message.contains("does not run"));
+    assert!(b.ssh.keep_speed(&root).unwrap_err().message.contains("said.deviceDoesNotRun"));
     for refused in [b.ssh.try_speed(&d, 5).map(drop), b.ssh.test_speed(&d).map(drop), b.ssh.drop_trial(&d), b.ssh.normal_speed(&d)] {
-        assert_eq!(refused.unwrap_err().message, "Only root may change the speed of the processor");
+        assert_eq!(refused.unwrap_err().message, said!("said.onlyRootMayChange"));
     }
     assert_eq!(on(&format!("ls {BOOT}")), "config.txt");
 
@@ -83,5 +84,5 @@ fn a_new_speed_is_tried_first() {
     // What others have set stays
     on(&format!("printf '\\narm_freq=1200\\r\\n' >> {BOOT}/config.txt"));
     assert!(b.ssh.speed(&d).unwrap().unwrap().obstacle.unwrap().contains("arm_freq=1200"));
-    assert!(b.ssh.try_speed(&root, 1).unwrap_err().message.contains("by hand"));
+    assert!(b.ssh.try_speed(&root, 1).unwrap_err().message.contains("said.somebodySetSpeedBy"));
 }

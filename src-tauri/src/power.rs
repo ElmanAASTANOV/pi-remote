@@ -32,7 +32,7 @@ impl Ssh {
         let output = self.script(device, POWER, &[how], b"")?;
         match output.status.code() {
             Some(0) => {}
-            Some(43) => return Err(SshError::other("Only an administrator may restart the device or shut it down")),
+            Some(43) => return Err(SshError::other(said!("said.onlyAdministratorMayRestart"))),
             _ => return Err(SshError::other(String::from_utf8_lossy(&output.stderr).trim())),
         }
         // What is left of the connection would hang once the device is gone.

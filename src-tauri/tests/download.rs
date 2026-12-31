@@ -108,10 +108,10 @@ fn tells_what_a_mac_can_not_keep_or_the_user_may_not_read() {
     assert_eq!((secret.kind, secret.helper.as_deref()), (ErrorKind::Denied, Some("root")));
     assert_eq!(get(&b, &d, &request(&dir, &["none"], &here)).unwrap_err().kind, ErrorKind::Missing);
     assert_eq!(get(&b, &d, &request("/root", &["x"], &here)).unwrap_err().kind, ErrorKind::Denied);
-    assert!(get(&b, &d, &request("/", &["proc"], &here)).unwrap_err().message.contains("nothing to save"));
+    assert!(get(&b, &d, &request("/", &["proc"], &here)).unwrap_err().message.contains("said.systemMakesUpAsYou"));
     assert!(get(&b, &d, &request(&dir, &["../x"], &here)).is_err());
     let gone = DownloadRequest { to: here.0.join("gone"), ..request(&dir, &["A"], &here) };
-    assert!(get(&b, &d, &gone).unwrap_err().message.contains("no longer there"));
+    assert!(get(&b, &d, &gone).unwrap_err().message.contains("said.folderOnNoLonger"));
     assert_eq!(here.names(), before, "nothing half done is left");
 
     // Root may read it, also where sudo wants a password.

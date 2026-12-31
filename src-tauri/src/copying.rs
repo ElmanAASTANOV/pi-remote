@@ -135,16 +135,16 @@ pub struct CopyRequest {
 
 fn error_of(code: i32, says: &str) -> SshError {
     match code {
-        22 => SshError::other("A folder can't go into itself"),
-        27 => SshError::other("This is a mounted disk, so it stays where it is. You can copy it."),
-        28 => SshError::other("This folder holds your home folder or the Trash, so it stays where it is"),
-        30 => SshError::other("The system makes this up as you look at it, so there is nothing to copy"),
-        31 => SshError::other(format!("All of it is at the new place, but the old one could not be deleted. {says}").trim()),
-        32 => SshError::other("There is not enough space on that disk"),
+        22 => SshError::other(said!("said.folderCantGoInto")),
+        27 => SshError::other(said!("said.mountedDiskSoStays")),
+        28 => SshError::other(said!("said.folderHoldsYourHome")),
+        30 => SshError::other(said!("said.systemMakesUpAs")),
+        31 => SshError::other(said!("said.allAtNewPlace", says = says)),
+        32 => SshError::other(said!("said.thereNotEnoughSpace")),
         _ if says.contains("Permission denied") || says.contains("Operation not permitted") => error_for(13, says).unwrap(),
-        _ if says.contains("File too large") => SshError::other("The file system of that disk takes no file of 4 GB or more"),
-        _ if says.contains("Invalid argument") => SshError::other("That disk does not take this name"),
-        _ => error_for(code, says).unwrap_or_else(|| SshError::other(if says.is_empty() { "The device could not copy this" } else { says })),
+        _ if says.contains("File too large") => SshError::other(said!("said.fileSystemDiskTakes")),
+        _ if says.contains("Invalid argument") => SshError::other(said!("said.diskDoesNotTake")),
+        _ => error_for(code, says).unwrap_or_else(|| SshError::other(if says.is_empty() { said!("said.deviceCouldNotCopy") } else { says })),
     }
 }
 
@@ -208,7 +208,7 @@ impl Ssh {
                 return Err(e);
             }
             if !reading.ended {
-                return Err(end.err().unwrap_or_else(|| SshError::other("The copy stopped half way. Nothing of it was kept.")));
+                return Err(end.err().unwrap_or_else(|| SshError::other(said!("said.copyStoppedHalfWay"))));
             }
             before += reading.total;
             for ((name, _), (code, says)) in batch.iter().zip(&reading.results) {
@@ -239,7 +239,7 @@ mod tests {
             assert_eq!(seen, [(40, 100), (100, 100)]);
             assert!(reading.ended && reading.failed.is_none());
             assert_eq!(reading.results.len(), 2);
-            assert!(error_of(1, &reading.results[1].1).message.contains("no space left"));
+            assert!(error_of(1, &reading.results[1].1).message.contains("said.deviceHasNoSpace"));
         }
         let mut reading = Reading::default();
         reading.take(b"x13\0helper=anna\0", |_, _| {});

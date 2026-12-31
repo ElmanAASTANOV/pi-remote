@@ -1,33 +1,33 @@
 root
 what=$1 n=$2 id=$3 kind=$4 label=$5 user=$6 from=$7 size=$8
-has lsblk && has findmnt && has sfdisk && has wipefs || say 'This device lacks the tools for this'
+has lsblk && has findmnt && has sfdisk && has wipefs || say said.deviceLacksToolsFor
 # Only one change at a time, also from another Mac.
-exec 9> /run/pi-remote-disk.lock; flock -n 9 || say 'Another change to a disk still runs'
-[ -b "/dev/$n" ] && [ -d "$sys/$n" ] || say 'This disk is no longer there'
-[ "$(id_of "$n")" = "$id" ] || say 'The disks changed in the meantime. Look again before you go on'
+exec 9> /run/pi-remote-disk.lock; flock -n 9 || say said.anotherChangeDiskStill
+[ -b "/dev/$n" ] && [ -d "$sys/$n" ] || say said.diskNoLongerThere
+[ "$(id_of "$n")" = "$id" ] || say said.disksChangedInMeantime
 d=$(disk_of "$n") part=
 [ "$d" = "$n" ] || part=$(cat "$sys/$n/partition")
 all=$(system_disks)
-[ "$all" ] || say 'The device can’t tell which disk the system is on, so nothing may change'
+[ "$all" ] || say said.deviceCantTellWhich
 ours=; ! printf '%s\n' "$all" | grep -qxF "$d" || ours=1
 case $what in
   grow | auto | manual) ;;
-  *) [ -z "$ours" ] || say 'The system runs from this disk, so it stays as it is' ;;
+  *) [ -z "$ours" ] || say said.systemRunsFromDisk ;;
 esac
 case $what in erase | eject | add) [ -z "$part" ] || exit 2 ;; *) [ "$part" ] || [ "$what" = mount ] || [ "$what" = unmount ] || [ "$what" = auto ] || [ "$what" = manual ] || exit 2 ;; esac
-[ "$(cat "$sys/$d/ro")" = 0 ] || case $what in mount | unmount | eject) ;; *) say 'This disk is read only' ;; esac
+[ "$(cat "$sys/$d/ro")" = 0 ] || case $what in mount | unmount | eject) ;; *) say said.diskReadOnly ;; esac
 
 info() { udevadm settle -t 5 2>/dev/null; lsblk -dno "$1" "/dev/${2:-$n}" 2>/dev/null | sed 's/ *$//'; }
 fresh() { blkid -p -s "$1" -o value "/dev/${2:-$n}" 2>/dev/null; }
 # A line of fstab that names this part goes, whoever wrote it. The old file stays as fstab.before.
 forget() {
   u=$(fresh UUID "$1"); q=$(info PARTUUID "$1")
-  awk -v a="UUID=$u" -v b="PARTUUID=$q" -v c="/dev/$1" '!(($1 == a && a != "UUID=") || ($1 == b && b != "PARTUUID=") || $1 == c)' /etc/fstab > /etc/fstab.new || say 'The device could not change fstab'
+  awk -v a="UUID=$u" -v b="PARTUUID=$q" -v c="/dev/$1" '!(($1 == a && a != "UUID=") || ($1 == b && b != "PARTUUID=") || $1 == c)' /etc/fstab > /etc/fstab.new || say said.deviceCouldNotChange
   cmp -s /etc/fstab /etc/fstab.new && return
   cp -p /etc/fstab /etc/fstab.before && cat /etc/fstab.new > /etc/fstab && systemctl daemon-reload 2>/dev/null
 }
 release() { # $1 is a part or a disk without parts
-  ! grep -q "^/dev/$1 " /proc/swaps || say "The system uses $1 as extra memory"
+  ! grep -q "^/dev/$1 " /proc/swaps || say said.systemUsesAsExtra part "$1"
   sync
   while m=$(findmnt -rnfo TARGET -S "/dev/$1") && [ "$m" ]; do
     m=$(printf '%b' "$m")
@@ -35,9 +35,10 @@ release() { # $1 is a part or a disk without parts
     who=$(for p in /proc/[0-9]*; do
       ls -l "$p/cwd" "$p/fd" 2>/dev/null | grep -qF -- "-> $m" && cat "$p/comm"
     done | sort -u | head -n 3 | tr '\n' ' ')
-    say "$m is in use${who:+ by: $who}. Close what is open there first"
+    [ -z "$who" ] || say said.inUseByClose folder "$m" who "$who"
+  say said.inUseCloseWhat folder "$m"
   done
-  [ -z "$(ls "$sys/$1/holders" 2>/dev/null)" ] || say "$1 belongs to a larger volume, which the app leaves alone"
+  [ -z "$(ls "$sys/$1/holders" 2>/dev/null)" ] || say said.belongsLargerVolumeWhich part "$1"
 }
 release_all() { for f in "$sys/$d/$d"*; do [ -e "$f/partition" ] && release "${f##*/}"; done; release "$d"; }
 table() { sfdisk -q --no-reread --no-tell-kernel "$@" 2>&1; }
@@ -57,10 +58,10 @@ make() { # a new file system on $1
     vfat) says=$(mkfs.vfat -F 32 -n "$(printf %s "$label" | tr a-z A-Z)" "/dev/$1" 2>&1) ;;
     exfat) says=$(mkfs.exfat -L "$label" "/dev/$1" 2>&1) || says=$(mkfs.exfat -n "$label" "/dev/$1" 2>&1) ;;
     *) exit 2 ;;
-  esac || say "The device could not format it: $(printf %s "$says" | tail -n 1)"
+  esac || say said.deviceCouldNotFormat says "$(printf %s "$says" | tail -n 1)"
   udevadm trigger --settle "/dev/$1" 2>/dev/null
 }
-can_make() { has "mkfs.$kind" || say "The device can’t make this kind of file system. It lacks mkfs.$kind"; }
+can_make() { has "mkfs.$kind" || say said.deviceCantMakeKind kind "$kind"; }
 place() { # a folder in /mnt with the name of the part
   l=$(fresh LABEL "$1" | tr -c 'A-Za-z0-9._\n-' '-'); [ "$l" ] && [ "${l#.}" = "$l" ] || l=$1
   m=/mnt/$l i=2
@@ -69,81 +70,81 @@ place() { # a folder in /mnt with the name of the part
 }
 options() { case $1 in vfat | exfat | ntfs*) echo "nofail,uid=$(id -u "$user"),gid=$(id -g "$user"),umask=022" ;; *) echo nofail ;; esac; }
 mount_it() { # $1 the part, $2 "new" if it was just made
-  t=$(fresh TYPE "$1"); [ "$t" ] || say 'There is no file system on it. Format it first'
-  if grep -q "^UUID=$(fresh UUID "$1")[[:space:]]" /etc/fstab; then says=$(mount "UUID=$(fresh UUID "$1")" 2>&1) || say "The device could not open it: $says"; return; fi
-  m=$(place "$1"); mkdir -p "$m" || say 'The device could not make a folder for it'
-  says=$(mount -o "$(options "$t")" "/dev/$1" "$m" 2>&1) || { rmdir "$m"; say "The device could not open it: $says"; }
+  t=$(fresh TYPE "$1"); [ "$t" ] || say said.thereNoFileSystem
+  if grep -q "^UUID=$(fresh UUID "$1")[[:space:]]" /etc/fstab; then says=$(mount "UUID=$(fresh UUID "$1")" 2>&1) || say said.deviceCouldNotOpen says "$says"; return; fi
+  m=$(place "$1"); mkdir -p "$m" || say said.deviceCouldNotMake
+  says=$(mount -o "$(options "$t")" "/dev/$1" "$m" 2>&1) || { rmdir "$m"; say said.deviceCouldNotOpen says "$says"; }
   # Otherwise only root could write to a new one.
   [ "$2" != new ] || [ "$t" != ext4 ] || chown "$user:" "$m"
 }
 
 case $what in
-  mount) [ -z "$(findmnt -rnfo TARGET -S "/dev/$n")" ] || say 'It is open already'; mount_it "$n" ;;
+  mount) [ -z "$(findmnt -rnfo TARGET -S "/dev/$n")" ] || say said.openAlready; mount_it "$n" ;;
   unmount) release "$n" ;;
   auto)
-    u=$(fresh UUID); t=$(fresh TYPE); [ "$u" ] && [ "$t" ] || say 'There is no file system on it. Format it first'
+    u=$(fresh UUID); t=$(fresh TYPE); [ "$u" ] && [ "$t" ] || say said.thereNoFileSystem
     m=$(findmnt -rnfo TARGET -S "/dev/$n"); m=$(printf '%b' "$m"); [ "$m" ] || m=$(place "$n")
-    case $m in *[[:space:]]*) say 'Its folder has a space in its name, which does not work here' ;; esac
+    case $m in *[[:space:]]*) say said.itsFolderHasSpace ;; esac
     forget "$n"; mkdir -p "$m"
-    cp -p /etc/fstab /etc/fstab.before && printf 'UUID=%s %s %s %s,x-systemd.device-timeout=10s 0 2\n' "$u" "$m" "$t" "$(options "$t")" >> /etc/fstab || say 'The device could not change fstab'
+    cp -p /etc/fstab /etc/fstab.before && printf 'UUID=%s %s %s %s,x-systemd.device-timeout=10s 0 2\n' "$u" "$m" "$t" "$(options "$t")" >> /etc/fstab || say said.deviceCouldNotChange
     systemctl daemon-reload 2>/dev/null ;;
-  manual) [ -z "$ours" ] || say 'The system needs this one at each start'; forget "$n" ;;
+  manual) [ -z "$ours" ] || say said.systemNeedsOneAt; forget "$n" ;;
   eject)
     release_all
     if has udisksctl && udisksctl power-off --no-user-interaction -b "/dev/$d" > /dev/null 2>&1; then :
     elif [ -w "$sys/$d/device/delete" ]; then echo 1 > "$sys/$d/device/delete"
-    else say 'Everything on it is closed, so you can take it out'; fi ;;
+    else say said.everythingOnClosedSo; fi ;;
   format)
     can_make; release "$n"; forget "$n"
-    wipefs -qa "/dev/$n" || say 'The device could not clear it'
+    wipefs -qa "/dev/$n" || say said.deviceCouldNotClear
     make "$n"; table --part-type "/dev/$d" "$part" "$(type_of)" > /dev/null
     mount_it "$n" new ;;
   rename)
-    t=$(fresh TYPE); has fatlabel || [ "$t" != vfat ] || say 'The device lacks fatlabel'
+    t=$(fresh TYPE); has fatlabel || [ "$t" != vfat ] || say said.deviceLacksFatlabel
     case $t in
       ext[234]) says=$(e2label "/dev/$n" "$label" 2>&1) ;;
       vfat) release "$n"; says=$(fatlabel "/dev/$n" "$(printf %s "$label" | tr a-z A-Z)" 2>&1) ;;
-      exfat) release "$n"; has exfatlabel || say 'The device lacks exfatlabel'; says=$(exfatlabel "/dev/$n" "$label" 2>&1) ;;
-      *) say 'This kind can’t get a name here' ;;
-    esac || say "It did not work: $says"
+      exfat) release "$n"; has exfatlabel || say said.deviceLacksExfatlabel; says=$(exfatlabel "/dev/$n" "$label" 2>&1) ;;
+      *) say said.kindCantGetName ;;
+    esac || say said.didNotWork2 says "$says"
     udevadm trigger --settle "/dev/$n" 2>/dev/null ;;
   delete)
     release "$n"; forget "$n"
     wipefs -qa "/dev/$n"
-    says=$(table --delete "/dev/$d" "$part") || say "It did not work: $says"
-    until_done gone || say 'It is deleted, but the system still holds on to it. Restart the device before you use its place'
+    says=$(table --delete "/dev/$d" "$part") || say said.didNotWork2 says "$says"
+    until_done gone || say said.deletedButSystemStill
     look_again ;;
   add)
-    can_make; [ "$(fresh PTTYPE "$d")" ] || say 'This disk has no table of parts yet. Erase it first'
+    can_make; [ "$(fresh PTTYPE "$d")" ] || say said.diskHasNoTable
     before=$(ls -d "$sys/$d/$d"* 2>/dev/null)
-    says=$(printf 'start=%s, size=%s, type=%s\n' "$from" "$size" "$(type_of)" | table --append "/dev/$d") || say "It did not work: $says"
+    says=$(printf 'start=%s, size=%s, type=%s\n' "$from" "$size" "$(type_of)" | table --append "/dev/$d") || say said.didNotWork2 says "$says"
     look_again
     new=$(for f in "$sys/$d/$d"*; do printf '%s\n' "$before" | grep -qxF "$f" || echo "${f##*/}"; done | head -n 1)
-    [ "$new" ] || say 'The device made the part, but does not show it yet. Restart it'
+    [ "$new" ] || say said.deviceMadePartBut
     wipefs -qa "/dev/$new"; make "$new"; mount_it "$new" new ;;
   erase)
     can_make; release_all
     for f in "$sys/$d/$d"*; do [ ! -e "$f/partition" ] || { forget "${f##*/}"; wipefs -qa "/dev/${f##*/}"; }; done
-    forget "$d"; wipefs -qa "/dev/$d" || say 'The device could not clear it'
+    forget "$d"; wipefs -qa "/dev/$d" || say said.deviceCouldNotClear
     l=gpt; [ "$(cat "$sys/$d/size")" -gt 4294967295 ] || [ "$kind" = ext4 ] || l=dos # cameras and other devices often only know the old one
-    says=$(echo "label: $l" | table "/dev/$d") || say "It did not work: $says"
-    says=$(printf ',,%s\n' "$(type_of)" | table --append "/dev/$d") || say "It did not work: $says"
+    says=$(echo "label: $l" | table "/dev/$d") || say said.didNotWork2 says "$says"
+    says=$(printf ',,%s\n' "$(type_of)" | table --append "/dev/$d") || say said.didNotWork2 says "$says"
     look_again; new=$(name_of_part 1)
-    [ "$new" ] || say 'The device made the part, but does not show it yet. Restart it'
+    [ "$new" ] || say said.deviceMadePartBut
     make "$new"; mount_it "$new" new ;;
   grow)
-    case $(fresh TYPE) in ext[234]) ;; *) say 'Only ext4 can grow here' ;; esac
-    has resize2fs || say 'The device lacks resize2fs'
+    case $(fresh TYPE) in ext[234]) ;; *) say said.onlyExt4CanGrow ;; esac
+    has resize2fs || say said.deviceLacksResize2fs
     old=$(cat "$sys/$n/size")
     # A table of the new sort keeps its copy at the end. On a card that got a larger copy it is still in the middle.
     ! sfdisk --verify "/dev/$d" 2>&1 | grep -q 'backup GPT' || sfdisk -q --relocate gpt-bak-std "/dev/$d" 2>/dev/null
-    says=$(echo ', +' | table --force -N "$part" "/dev/$d") || say "It did not work: $says"
+    says=$(echo ', +' | table --force -N "$part" "/dev/$d") || say said.didNotWork2 says "$says"
     planned=$(sfdisk -d "/dev/$d" 2>/dev/null | sed -n "s#^/dev/$n :.*size= *\([0-9]*\).*#\1#p")
-    [ "${planned:-0}" -gt "$old" ] || say 'There is no free space right behind it'
-    until_done grown || say 'The part is larger, but the system still uses its old size. Restart the device, then run: sudo resize2fs /dev/'"$n"''
+    [ "${planned:-0}" -gt "$old" ] || say said.thereNoFreeSpace
+    until_done grown || say said.partLargerButSystem part "$n"
     m=$(findmnt -rnfo TARGET -S "/dev/$n")
     [ "$m" ] || e2fsck -fp "/dev/$n" > /dev/null 2>&1
-    says=$(resize2fs "/dev/$n" 2>&1) || say "The part is larger, but its file system is not: $(printf %s "$says" | tail -n 1)" ;;
+    says=$(resize2fs "/dev/$n" 2>&1) || say said.partLargerButIts says "$(printf %s "$says" | tail -n 1)" ;;
   *) exit 2 ;;
 esac
 sync

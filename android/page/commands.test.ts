@@ -5,7 +5,7 @@ import { expect, test } from 'vitest'
 
 const read = (file: string) => readFileSync(resolve(import.meta.dirname, '..', file), 'utf8')
 /** A phone has no Finder, no windows to drag out of, no way to quit, and gets new versions another way, see versions.ts. A new certificate only its own settings can trust. */
-const NOT_HERE = ['auto_open', 'drag_out', 'dragged_out', 'home_trust', 'install_update', 'look_for_update', 'quit', 'restart_app', 'set_home_trust', 'show_in_finder']
+const NOT_HERE = ['auto_open', 'drag_out', 'dragged_out', 'home_trust', 'install_update', 'look_for_update', 'name_menu', 'quit', 'restart_app', 'set_home_trust', 'show_in_finder']
 
 test('knows every command of the shared page', () => {
   const asked = new Set([...read('../src/backend.ts').matchAll(/(?:invoke|call)(?:<[^>]*>)?\('([a-z_]+)'/g)].map((m) => m[1]!))

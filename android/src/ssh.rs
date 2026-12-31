@@ -36,7 +36,7 @@ const PATIENCE: Duration = Duration::from_secs(15);
 /// How long a device that let us in may take for its first answer, before the app looks into it.
 const FIRST_ANSWER: Duration = Duration::from_secs(5);
 /// The page knows this one by its text.
-const LOST: &str = "Your network loses the answers of this device";
+const LOST: &str = said!("said.networkLosesAnswers");
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -91,7 +91,7 @@ impl SshError {
 
     /// All seats are taken. See seats.rs.
     fn full() -> Self {
-        Self::new(ErrorKind::Full, "Too much is open on this device at the same time. Close a page or a terminal and try again")
+        Self::new(ErrorKind::Full, said!("said.tooMuchOpenOn"))
     }
 
     pub(crate) fn from_stderr(stderr: &str) -> Self {
@@ -116,7 +116,7 @@ impl SshError {
             ErrorKind::Other
         };
         let message = stderr.trim();
-        Self::new(kind, if message.is_empty() { "The connection ended without saying why" } else { message })
+        Self::new(kind, if message.is_empty() { said!("said.connectionEndedWithout") } else { message })
     }
 }
 
@@ -448,7 +448,7 @@ impl Ssh {
                 self.disconnect(device);
                 return Err(SshError::new(ErrorKind::Unreachable, LOST));
             }
-            is_done.recv().unwrap_or_else(|_| Err(SshError::other("The reading stopped")))
+            is_done.recv().unwrap_or_else(|_| Err(SshError::other(said!("said.readingStopped"))))
         })
     }
 
@@ -560,7 +560,7 @@ impl Ssh {
     /// From now on signs in with this password, until `logins.forget`. The device has not seen it yet.
     pub fn sign_in_with(&self, device: &Device, password: &str) -> Result<(), SshError> {
         if password.is_empty() || password.contains(['\n', '\r', '\0']) {
-            return Err(SshError::other("A password can't be empty or contain a line break"));
+            return Err(SshError::other(said!("said.passwordCantBeEmpty")));
         }
         self.logins.keep(&device.id, password);
         Ok(())
@@ -606,15 +606,15 @@ pub(crate) fn sudo_error(code: Option<i32>, stderr: &str) -> Option<SshError> {
         return None;
     }
     let (kind, message) = if has("sudo: a password is required") {
-        (ErrorKind::NeedsPassword, "The device asks for your password first")
+        (ErrorKind::NeedsPassword, said!("said.deviceAsksForYour"))
     } else if has("incorrect password") || has("no password was provided") || has("Sorry, try again") {
-        (ErrorKind::WrongPassword, "That password is not right")
+        (ErrorKind::WrongPassword, said!("said.passwordNotRight"))
     } else if has("not in the sudoers") || has("is not allowed to") || has("may not run sudo") {
-        (ErrorKind::NoAdmin, "Your user on the device has no right to act as others")
+        (ErrorKind::NoAdmin, said!("said.yourUserOnDeviceHas"))
     } else if has("sudo: unknown user") {
-        (ErrorKind::Missing, "This user no longer exists on the device")
+        (ErrorKind::Missing, said!("said.userNoLongerExists"))
     } else if has("sudo: not found") || has("sudo: command not found") {
-        (ErrorKind::NoAdmin, "The device has no sudo, so the app can't act as others there")
+        (ErrorKind::NoAdmin, said!("said.deviceHasNoSudo"))
     } else {
         return None;
     };

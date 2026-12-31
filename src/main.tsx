@@ -37,6 +37,8 @@ import { closeTab, newTab } from './tabs'
 import { loadTextSize } from './textSize'
 import { lookByHand, startUpdates } from './update'
 import { App } from './ui/App'
+import { menuWords } from './menubar'
+import { isMac } from './system'
 import { loadWallpaper } from './wallpaper'
 
 loadTextSize()
@@ -56,6 +58,7 @@ function onMenu(item: string) {
   if (item === 'tab' && info) newTab()
 }
 backend.onMenu(onMenu)
+if (isMac) void backend.nameMenu(menuWords)
 watchShortcuts(onMenu)
 
 // The browser's own right-click menu offers Reload and the like. Keep it only where it helps: in text boxes.

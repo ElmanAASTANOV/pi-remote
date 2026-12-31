@@ -1,3 +1,5 @@
+#[macro_use]
+pub mod said;
 pub mod backup;
 pub mod bluetooth;
 pub mod clock;
@@ -117,7 +119,7 @@ impl App {
 
     fn device(&self, id: &str) -> Result<Device, SshError> {
         let all = self.devices().map_err(SshError::other)?;
-        all.into_iter().find(|d| d.id == id).ok_or_else(|| SshError::other("This device is no longer in the list"))
+        all.into_iter().find(|d| d.id == id).ok_or_else(|| SshError::other(said!("said.deviceNoLongerIn")))
     }
 }
 
@@ -165,7 +167,7 @@ async fn edit_device(
     app: State<'_, App>, id: String, name: String, target: String, user: Option<String>, port: Option<u16>, password: Option<String>,
 ) -> Result<(), SshError> {
     if password.as_ref().is_some_and(|p| p.contains(['\n', '\r', '\0'])) {
-        return Err(SshError::other("A password can't contain a line break"));
+        return Err(SshError::other(said!("said.passwordCantContainLine")));
     }
     let old = app.device(&id)?;
     let config = devices::from_ssh_config(&app.ssh_config, &app.ssh_dir).into_iter().find(|d| d.id == id);
@@ -268,7 +270,7 @@ async fn read_device(app: State<'_, App>, id: String) -> Result<Snapshot, SshErr
             Some(password) => keychain.save(&id, &password),
             None => keychain.delete(&id),
         });
-        snapshot.trouble = done.await?.err().map(|e| format!("Could not save the password. {e}."));
+        snapshot.trouble = done.await?.err().map(|e| said!("said.couldNotSavePassword", why = e));
     }
     app.connected.lock().unwrap().insert(id.clone(), device);
     if let Err(e) = private_write(&app.snapshot_file(&id), snapshot.text.as_bytes()) {
@@ -300,8 +302,8 @@ async fn scan_host_key(app: State<'_, App>, id: String) -> Result<HostKey, SshEr
 
 #[tauri::command]
 fn trust_host_key(app: State<App>, id: String) -> Result<(), String> {
-    let key = app.offered_keys.lock().unwrap().remove(&id).ok_or("There is no key waiting for this device")?;
-    key.trust().map_err(|e| format!("Can't save the host key: {e}"))
+    let key = app.offered_keys.lock().unwrap().remove(&id).ok_or(said!("said.thereNoKeyWaiting"))?;
+    key.trust().map_err(|e| said!("said.cantSaveHostKey", why = e))
 }
 
 #[tauri::command]
@@ -632,12 +634,12 @@ fn save_new(folder: &std::path::Path, name: &str, text: &str) -> Result<PathBuf,
     for n in 1..1000 {
         let file = folder.join(if n == 1 { format!("{stem}.{end}") } else { format!("{stem} {n}.{end}") });
         match fs::File::create_new(&file) {
-            Ok(mut f) => return std::io::Write::write_all(&mut f, text.as_bytes()).map(|()| file).map_err(|e| SshError::other(format!("Could not save it: {e}"))),
+            Ok(mut f) => return std::io::Write::write_all(&mut f, text.as_bytes()).map(|()| file).map_err(|e| SshError::other(said!("said.couldNotSave", why = e))),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
-            Err(e) => return Err(SshError::other(format!("Could not save it: {e}"))),
+            Err(e) => return Err(SshError::other(said!("said.couldNotSave", why = e))),
         }
     }
-    Err(SshError::other("Downloads holds too many files with this name"))
+    Err(SshError::other(said!("said.downloadsHoldsTooMany")))
 }
 
 /// The front page of a device, or the page where Tailscale asks its owner to allow https. A device could make up any other link.
@@ -653,7 +655,7 @@ fn may_open(address: &str) -> bool {
 #[tauri::command]
 fn open_web(address: String) -> Result<(), String> {
     if !may_open(&address) {
-        return Err("The app can't open this address".into());
+        return Err(said!("said.appCantOpenAddress").into());
     }
     system::open_page(&address).map_err(|e| e.to_string())
 }
@@ -674,15 +676,18 @@ async fn choose_files(handle: AppHandle, folders: bool) -> Result<Vec<PathBuf>, 
 
 /// A folder on this computer to save something in.
 #[tauri::command]
-async fn choose_folder(handle: AppHandle) -> Result<Option<PathBuf>, SshError> {
+async fn choose_folder(handle: AppHandle, prompt: String) -> Result<Option<PathBuf>, SshError> {
     #[cfg(target_os = "macos")]
     {
         let (tell, chosen) = std::sync::mpsc::channel();
-        handle.run_on_main_thread(move || drop(tell.send(parcel::choose_folder()))).map_err(|e| SshError::other(e.to_string()))?;
+        handle.run_on_main_thread(move || drop(tell.send(parcel::choose_folder(&prompt)))).map_err(|e| SshError::other(e.to_string()))?;
         blocking(move || chosen.recv().unwrap_or_default()).await
     }
     #[cfg(not(target_os = "macos"))]
-    blocking(move || parcel::choose_folder(&handle)).await
+    {
+        let _ = prompt; // their windows have a button of their own
+        blocking(move || parcel::choose_folder(&handle)).await
+    }
 }
 
 #[tauri::command]
@@ -729,7 +734,7 @@ async fn tool(app: State<'_, App>, id: String, run_as: Option<String>, name: Str
 #[tauri::command]
 async fn find_name(name: String) -> Result<Found, SshError> {
     if name.len() > 253 || !name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_')) {
-        return Err(SshError::other("That is not a name"));
+        return Err(SshError::other(said!("said.notName")));
     }
     blocking(move || {
         let since = std::time::Instant::now();
@@ -911,7 +916,7 @@ async fn settle_speed(app: State<'_, App>, id: String, run_as: Option<String>, h
         "keep" => ssh.keep_speed(d),
         "drop" => ssh.drop_trial(d),
         "normal" => ssh.normal_speed(d),
-        _ => Err(SshError::other("The app does not know this")),
+        _ => Err(SshError::other(said!("said.appDoesNotKnow2"))),
     }).await
 }
 
@@ -930,7 +935,7 @@ async fn space(app: State<'_, App>, id: String, run_as: Option<String>, path: St
 #[tauri::command]
 async fn give_password(app: State<'_, App>, id: String, run_as: String, password: String) -> Result<(), SshError> {
     if password.contains(['\n', '\0']) {
-        return Err(SshError::other("A password can't contain a line break"));
+        return Err(SshError::other(said!("said.passwordCantContainLine")));
     }
     let mut device = app.device(&id)?;
     device.run_as = Some(RunAs { user: run_as, password: Some(password.clone()) });
@@ -1004,9 +1009,9 @@ struct Backups {
 
 fn read_plans(app: &App) -> Result<HashMap<String, backup::Plan>, SshError> {
     match fs::read(app.data.join("backups.json")) {
-        Ok(text) => serde_json::from_slice(&text).map_err(|e| SshError::other(format!("Can't read the settings of the backups: {e}"))),
+        Ok(text) => serde_json::from_slice(&text).map_err(|e| SshError::other(said!("said.cantReadSettingsBackups", why = e))),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(HashMap::new()),
-        Err(e) => Err(SshError::other(format!("Can't read the settings of the backups: {e}"))),
+        Err(e) => Err(SshError::other(said!("said.cantReadSettingsBackups", why = e))),
     }
 }
 
@@ -1028,7 +1033,7 @@ fn set_backup_plan(app: State<App>, id: String, plan: backup::Plan) -> Result<()
     let mut all = read_plans(&app)?;
     all.insert(id, plan);
     let text = serde_json::to_vec_pretty(&all).map_err(|e| SshError::other(e.to_string()))?;
-    private_write(&app.data.join("backups.json"), &text).map_err(|e| SshError::other(format!("Can't save the settings of the backups: {e}")))
+    private_write(&app.data.join("backups.json"), &text).map_err(|e| SshError::other(said!("said.cantSaveSettingsBackups", why = e)))
 }
 
 /// `upload` is the number under which stop_upload ends it.
@@ -1036,7 +1041,7 @@ fn set_backup_plan(app: State<App>, id: String, plan: backup::Plan) -> Result<()
 async fn back_up(app: State<'_, App>, id: String, run_as: Option<String>, upload: u32, progress: Channel<(u64, u64)>) -> Result<backup::Run, SshError> {
     let (plan, vault) = vault(&app, &id)?;
     if plan.to.as_ref().is_some_and(|to| !to.is_dir()) {
-        return Err(SshError::new(ErrorKind::Missing, "The folder for the backups is not there right now. If it is on a disk, plug the disk in."));
+        return Err(SshError::new(ErrorKind::Missing, said!("said.folderForBackupsNot")));
     }
     let job = Arc::new(Job::default());
     app.uploads.lock().unwrap().insert(upload, Arc::clone(&job));
@@ -1114,7 +1119,7 @@ async fn drag_out(webview: tauri::WebviewWindow, drag: u32, items: Vec<dragging:
             let app = handle.state::<App>();
             app.wanted.lock().unwrap().insert(key, tell);
             handle.emit("wanted", Wanted { key, drag, number, path }).map_err(|e| e.to_string())?;
-            done.recv().map_err(|_| "Pi Remote started again".to_string())?.map_or(Ok(()), Err)
+            done.recv().map_err(|_| said!("said.piRemoteStartedAgain").to_string())?.map_or(Ok(()), Err)
         });
         // SAFETY: this is the web view of the window, and it is a view of macOS.
         let view = unsafe { objc2::rc::Retained::retain(view.inner().cast::<objc2_app_kit::NSView>()) };
@@ -1171,17 +1176,17 @@ fn look(app: State<App>) -> String {
 #[tauri::command]
 fn set_look(handle: AppHandle, app: State<App>, look: String) -> Result<(), String> {
     handle.set_theme(theme(&look));
-    private_write(&app.data.join("look"), look.as_bytes()).map_err(|e| format!("Can't keep this choice: {e}"))
+    private_write(&app.data.join("look"), look.as_bytes()).map_err(|e| said!("said.cantKeepChoice", why = e))
 }
 
 /// Keeps the user's own background picture. The screen side has already made it a JPEG of a sensible size.
 #[tauri::command]
 fn save_wallpaper(app: State<App>, request: tauri::ipc::Request) -> Result<(), String> {
-    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else { return Err("That is not a picture".into()) };
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else { return Err(said!("said.notPicture").into()) };
     if !bytes.starts_with(&[0xff, 0xd8, 0xff]) || bytes.len() > 30_000_000 {
-        return Err("That is not a picture this app can use".into());
+        return Err(said!("said.notPictureAppCan").into());
     }
-    private_write(&app.data.join("wallpaper.jpg"), bytes).map_err(|e| format!("Can't keep the picture: {e}"))
+    private_write(&app.data.join("wallpaper.jpg"), bytes).map_err(|e| said!("said.cantKeepPicture", why = e))
 }
 
 #[tauri::command]
@@ -1223,34 +1228,60 @@ fn report(line: String) {
 
 /// The Mac's own menu bar. The default one gives Cmd-W to the whole app, here it closes a desktop window.
 /// Linux and Windows get none: its shortcuts would take keys such as Ctrl-R and Ctrl-W from the terminal. src/shortcuts.ts
-/// looks after them there.
+/// looks after them there. The words come from the screen side as soon as it runs, see src/menubar.ts.
 #[cfg(target_os = "macos")]
-fn menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
-    let item = |id: &str, text: &str, keys: &str| MenuItem::with_id(app, id, text, true, Some(keys));
+fn menu(app: &AppHandle, words: &HashMap<String, String>) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+    let word = |name: &str| words.get(name).cloned().unwrap_or_default();
+    let item = |id: &str, keys: &str| MenuItem::with_id(app, id, word(id), true, Some(keys));
     MenuBuilder::new(app)
         .items(&[
             &SubmenuBuilder::new(app, "Pi Remote")
-                .about(Some(AboutMetadata::default()))
-                .text("update", "Look for Updates…")
+                .about_with_text(word("about"), Some(AboutMetadata::default()))
+                .text("update", word("update"))
                 .separator()
-                .hide()
-                .hide_others()
-                .show_all()
+                .hide_with_text(word("hide"))
+                .hide_others_with_text(word("hideOthers"))
+                .show_all_with_text(word("showAll"))
                 .separator()
-                .item(&item("quit", "Quit Pi Remote", "CmdOrCtrl+Q")?)
+                .item(&item("quit", "CmdOrCtrl+Q")?)
                 .build()?,
-            &SubmenuBuilder::new(app, "Device")
-                .item(&item("terminal", "New Terminal", "CmdOrCtrl+N")?)
-                .item(&item("tab", "New Terminal Tab", "CmdOrCtrl+T")?)
-                .item(&item("refresh", "Read Again", "CmdOrCtrl+R")?)
-                .item(&item("save", "Save", "CmdOrCtrl+S")?)
+            &SubmenuBuilder::new(app, word("device"))
+                .item(&item("terminal", "CmdOrCtrl+N")?)
+                .item(&item("tab", "CmdOrCtrl+T")?)
+                .item(&item("refresh", "CmdOrCtrl+R")?)
+                .item(&item("save", "CmdOrCtrl+S")?)
                 .separator()
-                .item(&item("close", "Close Window", "CmdOrCtrl+W")?)
+                .item(&item("close", "CmdOrCtrl+W")?)
                 .build()?,
-            &SubmenuBuilder::new(app, "Edit").undo().redo().separator().cut().copy().paste().select_all().build()?,
-            &SubmenuBuilder::new(app, "Window").minimize().fullscreen().build()?,
+            &SubmenuBuilder::new(app, word("edit"))
+                .undo_with_text(word("undo"))
+                .redo_with_text(word("redo"))
+                .separator()
+                .cut_with_text(word("cut"))
+                .copy_with_text(word("copy"))
+                .paste_with_text(word("paste"))
+                .select_all_with_text(word("selectAll"))
+                .build()?,
+            &SubmenuBuilder::new(app, word("window")).minimize_with_text(word("minimize")).fullscreen_with_text(word("fullscreen")).build()?,
         ])
         .build()
+}
+
+/// Until the screen side runs: only the app's own menu, which the Mac shows by the name of the app.
+#[cfg(target_os = "macos")]
+fn first_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+    MenuBuilder::new(app).item(&SubmenuBuilder::new(app, "Pi Remote").build()?).build()
+}
+
+#[tauri::command]
+fn name_menu(handle: AppHandle, words: HashMap<String, String>) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    return menu(&handle, &words).and_then(|menu| handle.set_menu(menu)).map(drop).map_err(|e| e.to_string());
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (handle, words);
+        Ok(())
+    }
 }
 
 /// While developing, `PI_REMOTE_STORE` and `PI_REMOTE_STORE_KEY` name another Store, such as one on this computer.
@@ -1264,7 +1295,7 @@ pub fn run() {
     // macOS may end the process that draws the page, for example to free memory. Without this, the window stays empty.
     // The page opens the device and windows again that were open before.
     #[cfg(target_os = "macos")]
-    let builder = builder.menu(menu).on_web_content_process_terminate(|page| drop(page.reload()));
+    let builder = builder.menu(first_menu).on_web_content_process_terminate(|page| drop(page.reload()));
     #[cfg(not(target_os = "macos"))]
     let builder = builder.plugin(tauri_plugin_dialog::init());
     let mut context = tauri::generate_context!();
@@ -1327,7 +1358,7 @@ pub fn run() {
             set_unsaved, quit, trash, delete_forever, list_trash, put_back, empty_trash, upload, stop_upload,
             bluetooth, search_bluetooth, change_bluetooth, pair_bluetooth, show_bluetooth, tell_watch, watch, stop_watch, process_details, process_log, end_processes, wifi, wifi_details, wifi_password, edit_wifi, save_wifi, set_wifi_password, change_wifi, join_wifi,
             users, add_user, set_user_password, set_admin, delete_user, time_facts, set_time_zone, set_auto_time, set_clock, power, came_back, firewall, set_firewall, tool, watch_tool, find_name, mac_keys, save_text, home_trust, set_home_trust, speed, try_speed, test_speed, settle_speed, space, give_password, screen_started, save_wallpaper, load_wallpaper,
-            look, set_look, store_list, store_there, store_picture, store_get, store_remove, app_window, app_ask, app_follow, app_save, stoker_state, stoker_uninstall, stoker_call, stoker_watch, stoker_logs, flue_state, flue_uninstall, flue_call, flue_watch, flue_publish, flue_folder, flue_adopt, flue_websites, look_at_site, folder_size, open_web, look_at_files, choose_files, choose_folder, download, show_in_finder, drag_out, dragged_out, backups, set_backup_plan, back_up, backup_folder, save_from_backup, put_back_from_backup, delete_backup,
+            look, set_look, name_menu, store_list, store_there, store_picture, store_get, store_remove, app_window, app_ask, app_follow, app_save, stoker_state, stoker_uninstall, stoker_call, stoker_watch, stoker_logs, flue_state, flue_uninstall, flue_call, flue_watch, flue_publish, flue_folder, flue_adopt, flue_websites, look_at_site, folder_size, open_web, look_at_files, choose_files, choose_folder, download, show_in_finder, drag_out, dragged_out, backups, set_backup_plan, back_up, backup_folder, save_from_backup, put_back_from_backup, delete_backup,
             update::app_version, update::look_for_update, update::install_update, update::restart_app
         ])
         .build(context)

@@ -53,7 +53,7 @@ define_class!(
             let Promise { fetch, number, .. } = self.ivars();
             let result = match url.path() {
                 Some(path) => fetch(*number, PathBuf::from(path.to_string())),
-                None => Err("There is no such place on this Mac".into()),
+                None => Err(said!("said.thereNoSuchPlace").into()),
             };
             match result {
                 Ok(()) => done.call((std::ptr::null_mut(),)),

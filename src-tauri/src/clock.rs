@@ -77,16 +77,16 @@ impl Ssh {
         let stderr = String::from_utf8_lossy(&output.stderr);
         Err(match output.status.code() {
             Some(0) => return Ok(()),
-            Some(12) => SshError::missing("The device does not know this time zone"),
-            Some(45) => SshError::other("This device has no program that sets the time from the internet. On Raspberry Pi OS and Debian, systemd-timesyncd does that"),
-            Some(46) => SshError::other("The device sets its time from the internet. Turn that off first"),
+            Some(12) => SshError::missing(said!("said.deviceDoesNotKnow")),
+            Some(45) => SshError::other(said!("said.deviceHasNoProgram")),
+            Some(46) => SshError::other(said!("said.deviceSetsItsTime")),
             _ => SshError::other(stderr.trim()),
         })
     }
 
     pub fn set_time_zone(&self, device: &Device, zone: &str) -> Result<(), SshError> {
         if !is_zone(zone) {
-            return Err(SshError::other("This is not the name of a time zone"));
+            return Err(SshError::other(said!("said.notNameTimeZone")));
         }
         self.time_script(device, ZONE, zone)
     }
@@ -99,7 +99,7 @@ impl Ssh {
     /// `to` is a date and time in the device's own zone. Without it, the device gets the time of this Mac.
     pub fn set_clock(&self, device: &Device, to: Option<&str>) -> Result<(), SshError> {
         match to {
-            Some(to) if !is_time(to) => Err(SshError::other("Choose a date between 2000 and 2037")),
+            Some(to) if !is_time(to) => Err(SshError::other(said!("said.chooseDateBetween2000"))),
             Some(to) => self.time_script(device, SET, to),
             None => {
                 let now = now_ms();

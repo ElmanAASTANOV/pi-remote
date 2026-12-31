@@ -47,16 +47,36 @@ test('every text of the app has a name', () => {
   expect([...code].flatMap(([file, text]) => unnamed(file, text))).toEqual([])
 })
 
+/** The {values} of a text, and its <marks>. A form for one thing may leave out the number. */
+const holes = (text: string) => [...new Set(text.match(/\{\w+\}|<\w+>/g))].sort()
+const formsOf = (entry: unknown) => (typeof entry === 'string' ? [entry] : Object.values(entry as Record<string, string>))
+
+/** The Rust parts of both apps and the scripts of the device. */
+const rust = ['src-tauri/src', 'android/src'].flatMap((dir) => readdirSync(path.join(root, dir), { recursive: true, encoding: 'utf8' }).filter((f) => /\.(rs|sh)$/.test(f)).map((f) => readFileSync(path.join(root, dir, f), 'utf8'))).join('\n')
+
+/** The names of texts in there, and the values that come with each. See src-tauri/src/said.rs. */
+function* spoken(text: string): Generator<[string, string[]]> {
+  const all = (what: string, sign: RegExp) => [...what.matchAll(sign)].map((m) => m[1]!)
+  for (const [, name, rest] of text.matchAll(/said!\(\s*"(said\.\w+)"((?:[^()"]|"[^"]*"|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))*)\)/g)) yield [name!, all(rest!, /,\s*(\w+) = /g)]
+  for (const [, name, rest] of text.matchAll(/\\016(said\.\w+)((?:\\037\w+=%s)*)\\017/g)) yield [name!, all(rest!, /037(\w+)=/g)]
+  for (const [, name, rest] of text.matchAll(/\b(?:say |no |first=)(said\.\w+)((?: \w+ "(?:[^"\\$]|\\.|\$\((?:[^()"]|"[^"]*"|\([^()]*\))*\)|\$\{[^}]*\}|\$)*")*)/g)) yield [name!, all(rest!, / (\w+) "/g)]
+}
+
+test('the Rust part and the scripts name texts with their values', () => {
+  expect([...spoken('said!("said.a"), said!("said.b", port = l.port, why = f(e, "x")); say said.c says "$(line "$x")" n "$1"')]).toEqual([['said.a', []], ['said.b', ['port', 'why']], ['said.c', ['says', 'n']]])
+  const texts: Record<string, unknown> = en
+  const wrong = [...spoken(rust)].filter(([name, values]) => !(name in texts) || formsOf(texts[name]).flatMap(holes).some((h) => h !== '{computer}' && !values.includes(h.slice(1, -1))))
+  expect(wrong).toEqual([])
+  expect([...spoken(rust)].length).toBeGreaterThan(400)
+})
+
 test('every text is in use', () => {
   const all = [...code.values(), readFileSync(path.join(root, 'src/language.ts'), 'utf8')].join('\n')
-  const named = new Set(all.match(/(?<=['"`])[a-zA-Z0-9]+\.[a-zA-Z0-9]+(?=['"`])/g))
+  const named = new Set([...all.match(/(?<=['"`])[a-zA-Z0-9]+\.[a-zA-Z0-9]+(?=['"`])/g)!, ...[...spoken(rust)].map(([name]) => name)])
   const built = [...new Set(all.match(/(?<=`)[a-zA-Z0-9]+\.[a-zA-Z0-9]*(?=\$\{)/g))]
   expect(Object.keys(en).filter((name) => !named.has(name) && !built.some((b) => name.startsWith(b)))).toEqual([])
 })
 
-/** The {values} of a text, and its <marks>. A form for one thing may leave out the number. */
-const holes = (text: string) => [...new Set(text.match(/\{\w+\}|<\w+>/g))].sort()
-const formsOf = (entry: unknown) => (typeof entry === 'string' ? [entry] : Object.values(entry as Record<string, string>))
 
 test.each([['German', de]])('%s has the values and marks of the English texts', (_, texts: Record<string, unknown>) => {
   const wrong: string[] = []

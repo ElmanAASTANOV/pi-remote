@@ -52,13 +52,13 @@ impl Device {
         let target = target.trim();
         let user = user.map(str::trim).filter(|u| !u.is_empty());
         if !is_safe_word(target) {
-            return Err("Enter a host name or address, such as raspberrypi.local".into());
+            return Err(said!("said.enterHostNameOr").into());
         }
         if user.is_some_and(|u| !is_safe_word(u)) {
-            return Err("That user name has characters SSH can't use".into());
+            return Err(said!("said.userNameHasCharacters").into());
         }
         if port == Some(0) {
-            return Err("The port must be between 1 and 65535".into());
+            return Err(said!("said.portMustBeBetween").into());
         }
         let name = name.trim();
         Ok(Device {
@@ -233,16 +233,16 @@ fn expand_include(pattern: &str, ssh_dir: &Path) -> Vec<PathBuf> {
 pub fn load_saved(file: &Path) -> Result<Vec<Device>, String> {
     match fs::read_to_string(file) {
         Ok(text) => serde_json::from_str(&text)
-            .map_err(|e| format!("Can't read the device list at {}: {e}", file.display())),
+            .map_err(|e| said!("said.cantReadDeviceList", file = file.display(), why = e)),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(vec![]),
-        Err(e) => Err(format!("Can't open the device list at {}: {e}", file.display())),
+        Err(e) => Err(said!("said.cantOpenDeviceList", file = file.display(), why = e)),
     }
 }
 
 pub fn store_saved(file: &Path, devices: &[Device]) -> Result<(), String> {
     let text = serde_json::to_string_pretty(devices).map_err(|e| e.to_string())?;
     crate::private_write(file, text.as_bytes())
-        .map_err(|e| format!("Can't save the device list: {e}"))
+        .map_err(|e| said!("said.cantSaveDeviceList", why = e))
 }
 
 #[cfg(test)]

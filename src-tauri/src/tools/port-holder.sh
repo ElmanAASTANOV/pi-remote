@@ -24,24 +24,24 @@ who() {
 now=$(who)
 [ "$what" = stop ] || { [ -z "$now" ] || printf '%s\n' "$now"; exit 0; }
 [ -n "$now" ] || exit 0
-[ "$now" = "$seen" ] || say "Something else uses port $port by now. Look again"
+[ "$now" = "$seen" ] || say said.somethingElseUsesPortBy port "$port"
 case $now in
   unit*)
     systemd
     u=${now#unit }
-    says=$(systemctl stop "$u" 2>&1) || say "${says:-It did not stop.}"
+    says=$(systemctl stop "$u" 2>&1) || { [ -z "$says" ] || tell "$says"; say said.didNotStop; }
     # Otherwise it takes the port again with the next start of the device.
     systemctl disable -q "$u" 2>/dev/null ;;
   program*) kill $(holders) 2>/dev/null ;;
-  *) say "The app does not stop this one" ;;
+  *) say said.appDoesNotStop ;;
 esac
 i=0
 while [ -n "$(holders)" ]; do
   i=$((i + 1))
-  [ $i -lt 50 ] || say "${now#* } does not let go of port $port"
+  [ $i -lt 50 ] || say said.doesNotLetGo name "${now#* }" port "$port"
   sleep 0.2
 done
 # Some have a keeper that starts them again at once.
 sleep 1.5
-[ -z "$(holders)" ] || say "${now#* } started again by itself. Something looks after it, so stop it there"
+[ -z "$(holders)" ] || say said.startedAgainByItself name "${now#* }"
 exit 0

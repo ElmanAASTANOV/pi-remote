@@ -126,7 +126,7 @@ fn gets_through_a_network_that_loses_marked_packets() {
         sh("nft 'add table ip lossy; add chain ip lossy out { type filter hook output priority 0; }; add rule ip lossy out tcp sport 22 ip dscp { 2, 8 } drop'");
         let start = Instant::now();
         let lost = b.ssh.probe(&pi).unwrap_err();
-        assert!(lost.kind == ErrorKind::Unreachable && lost.message.contains("loses the answers"), "{lost:?}");
+        assert!(lost.kind == ErrorKind::Unreachable && lost.message.contains("said.networkLosesAnswers"), "{lost:?}");
         assert!(start.elapsed() < Duration::from_secs(20), "took {:?}", start.elapsed());
         if password.is_some() {
             assert_eq!(b.ssh.stop_marks(&root(None)).unwrap_err().kind, ErrorKind::NeedsPassword);
@@ -136,7 +136,7 @@ fn gets_through_a_network_that_loses_marked_packets() {
         }
         // Something in the way: the reason comes through, and nothing has changed.
         sh("mv /etc/ssh/sshd_config.d /etc/ssh/aside");
-        assert!(b.ssh.stop_marks(&root(password)).unwrap_err().message.contains("keeps its SSH settings"));
+        assert!(b.ssh.stop_marks(&root(password)).unwrap_err().message.contains("said.systemKeepsItsSsh"));
         sh("mv /etc/ssh/aside /etc/ssh/sshd_config.d");
         b.ssh.stop_marks(&root(password)).unwrap();
         assert_eq!(sh("sshd -T | grep ^ipqos"), "ipqos cs0 cs0");

@@ -51,10 +51,10 @@ pub struct Asked {
 impl Asked {
     fn args(&self) -> Result<[&str; 3], SshError> {
         if !is_id(&self.app) || !matches!(self.kind.as_str(), "tool" | "service") {
-            return Err(SshError::other("This app has no program"));
+            return Err(SshError::other(said!("said.appHasNoProgram")));
         }
         if self.question.len() > MOST_QUESTION || self.question.contains('\n') {
-            return Err(SshError::other("The app asked for something in a wrong way"));
+            return Err(SshError::other(said!("said.appAskedForSomething")));
         }
         self.file.as_deref().map_or(Ok(()), check_path)?;
         Ok([&self.app, &self.kind, self.file.as_deref().unwrap_or_default()])
@@ -66,7 +66,7 @@ impl Asked {
 }
 
 fn gone() -> SshError {
-    SshError::missing("The app is not on this device any more")
+    SshError::missing(said!("said.appNotOnDevice"))
 }
 
 /// What went wrong, in the words of the program if it found any.
@@ -81,7 +81,7 @@ fn why(says: &str) -> SshError {
         _ => ErrorKind::Other,
     };
     match part("message").unwrap_or(says).trim() {
-        "" => SshError::other("The program of the app ended without an answer"),
+        "" => SshError::other(said!("said.programAppEndedWithout")),
         words => SshError::new(kind, words),
     }
 }
@@ -99,7 +99,7 @@ impl Ssh {
         let output = self.script(device, RUN, &asked.args()?, &asked.input())?;
         match output.status.code() {
             Some(12) => Err(gone()),
-            Some(0) if output.stdout.len() > MOST_ANSWER => Err(SshError::other("That is too much to show at once")),
+            Some(0) if output.stdout.len() > MOST_ANSWER => Err(SshError::other(said!("said.tooMuchShowAt"))),
             Some(0) if !output.stdout.is_empty() => Ok(String::from_utf8_lossy(&output.stdout).trim_end().to_string()),
             _ => Err(why(&String::from_utf8_lossy(&output.stderr))),
         }
@@ -136,7 +136,7 @@ impl Ssh {
                 Err(e) => return Err(on_this_computer(e)),
             }
         }
-        Err(SshError::other("The folder holds too many files with this name"))
+        Err(SshError::other(said!("said.folderHoldsTooMany")))
     }
 
     fn app_receive(&self, device: &Device, job: &Job, args: &[&str], input: &[u8], file: &mut File, progress: &impl Fn(u64)) -> Result<(), SshError> {
@@ -210,7 +210,7 @@ mod tests {
         let e = why("{\"error\":{\"kind\":\"missing\",\"message\":\"The file is gone\"}}\n");
         assert_eq!((e.kind, e.message.as_str()), (ErrorKind::Missing, "The file is gone"));
         assert_eq!(why("Killed\n").message, "Killed");
-        assert!(why("").message.contains("without an answer"));
+        assert!(why("").message.contains("said.programAppEndedWithout"));
     }
 
     #[test]

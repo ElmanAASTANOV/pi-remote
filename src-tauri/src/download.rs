@@ -5,7 +5,7 @@
 use crate::devices::Device;
 use crate::files::{check_name, check_path, error_for, DENY};
 use crate::ssh::{fnv1a, now_ms, sudo_error, ErrorKind, Ssh, SshError, Use};
-use crate::system::{can_keep, mode_of, private_folder, set_mode, COMPUTER};
+use crate::system::{can_keep, mode_of, private_folder, set_mode};
 use crate::unpack::{Unpacked, Unpacking};
 use crate::upload::{read_all, Job};
 use serde::{Deserialize, Serialize};
@@ -143,12 +143,12 @@ impl Drop for Landing {
 
 pub(crate) fn on_this_computer(e: std::io::Error) -> SshError {
     match e.kind() {
-        Io::PermissionDenied if cfg!(target_os = "macos") => SshError::other("This Mac does not let the app write there. Choose another folder, or allow it in System Settings, Privacy & Security."),
-        Io::PermissionDenied => SshError::other("You may not write there. Choose another folder."),
-        Io::NotFound => SshError::other(format!("The folder on this {COMPUTER} is no longer there")),
-        Io::StorageFull => SshError::other(format!("There is not enough space on this {COMPUTER}")),
-        Io::ReadOnlyFilesystem => SshError::other("Nothing can be saved on that disk"),
-        _ => SshError::other(format!("Could not save it on this {COMPUTER}: {e}")),
+        Io::PermissionDenied if cfg!(target_os = "macos") => SshError::other(said!("said.macDoesNotLet")),
+        Io::PermissionDenied => SshError::other(said!("said.youMayNotWrite")),
+        Io::NotFound => SshError::other(said!("said.folderOnNoLonger")),
+        Io::StorageFull => SshError::other(said!("said.thereNotEnoughSpaceOn")),
+        Io::ReadOnlyFilesystem => SshError::other(said!("said.nothingCanBeSaved")),
+        _ => SshError::other(said!("said.couldNotSaveOn", why = e)),
     }
 }
 
@@ -158,7 +158,7 @@ impl Ssh {
         check_path(folder)?;
         names.iter().try_for_each(|n| check_name(n))?;
         if names.is_empty() || (*exact && names.len() != 1) {
-            return Err(SshError::other("There is nothing to save"));
+            return Err(SshError::other(said!("said.thereNothingSave")));
         }
         let into = if *exact { to.parent().unwrap_or(to) } else { to };
         let landing = Landing::new(into, *download).map_err(on_this_computer)?;
@@ -197,7 +197,7 @@ impl Ssh {
     /// Unpacks what the device sends and returns what this computer can't keep.
     #[allow(clippy::too_many_arguments)]
     fn receive(&self, device: &Device, job: &Job, folder: &str, names: &[String], small: bool, landing: &Path, progress: &impl Fn(u64, u64)) -> Result<Vec<String>, SshError> {
-        let failed = |e: std::io::Error| SshError::other(format!("Can't start the download: {e}"));
+        let failed = |e: std::io::Error| SshError::other(said!("said.cantStartDownload", why = e));
         let args: Vec<&str> = std::iter::once(folder).chain(names.iter().map(String::as_str)).collect();
         let line = Self::script_line(device, &format!("{DENY}{SEND}"), &args);
         job.check()?;
@@ -260,9 +260,9 @@ impl Ssh {
                 Some(0 | 1) if total.is_some() => {} // 1: a file changed while tar read it
                 Some(255) | None => return Err(SshError::from_stderr(&send_says)),
                 code if device.run_as.is_some() && sudo_error(code, &send_says).is_some() => return Err(sudo_error(code, &send_says).unwrap()),
-                Some(30) => return Err(SshError::other("The system makes this up as you look at it, so there is nothing to save")),
+                Some(30) => return Err(SshError::other(said!("said.systemMakesUpAsYou"))),
                 Some(2) if send_says.contains("Permission denied") => {
-                    return Err(SshError { helper: Some("root".into()), ..SshError::new(ErrorKind::Denied, "Your user on the device may not read all of it") });
+                    return Err(SshError { helper: Some("root".into()), ..SshError::new(ErrorKind::Denied, said!("said.yourUserOnDeviceMay")) });
                 }
                 Some(code) => return Err(error_for(code, &send_says).unwrap_or_else(|| SshError::other(send_says))),
             }

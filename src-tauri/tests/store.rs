@@ -56,7 +56,7 @@ fn whole_way(b: &Bench, pi: &Device, root: &Device) {
     // Somebody changed it on the device. Then it does not open.
     b.ssh.script(root, "\necho x >> /usr/local/lib/pi-remote/apps/tasks/window/main.js", &[], b"").unwrap();
     let third = Store::new(b.dir.join("third"), "x/", &Shelf::key(), Box::new(Shelf));
-    assert!(third.open(&b.ssh, pi, "tasks", sum).unwrap_err().message.contains("damaged"));
+    assert!(third.open(&b.ssh, pi, "tasks", sum).unwrap_err().message.contains("said.filesAppAreDamaged"));
 
     // Again puts everything right.
     store.get(&b.ssh, root, &Job::default(), "tasks", None, &|_| ()).unwrap();
@@ -64,7 +64,7 @@ fn whole_way(b: &Bench, pi: &Device, root: &Device) {
     assert_eq!(left(b, pi), "tasks");
 
     // Stoker and Flue are programs of the system, and Flue needs the other one.
-    assert!(store.get(&b.ssh, root, &Job::default(), "flue", None, &|_| ()).unwrap_err().message.contains("needs stoker"));
+    assert!(store.get(&b.ssh, root, &Job::default(), "flue", None, &|_| ()).unwrap_err().message.contains("said.needsWhichNotOn"));
     store.get(&b.ssh, root, &Job::default(), "stoker", None, &|_| ()).unwrap();
     let flue = |d: &Device, program: &Staged| b.ssh.flue_take(d, program, 80, 443, &[]);
     store.get(&b.ssh, root, &Job::default(), "flue", Some(&flue), &|_| ()).unwrap();
@@ -159,12 +159,12 @@ fn a_file_that_is_not_the_right_one_never_gets_in() {
         }
     }
     let store = Store::new(b.dir.join("swapped"), "x/", &Shelf::key(), Box::new(Swapped));
-    assert!(store.get(&b.ssh, &me, &Job::default(), "tasks", None, &|_| ()).unwrap_err().message.contains("not the file"));
+    assert!(store.get(&b.ssh, &me, &Job::default(), "tasks", None, &|_| ()).unwrap_err().message.contains("said.downloadNotFileStore"));
 
     // Somebody on the device swaps it after it arrived, before root takes it.
     let staged = b.ssh.stage(&pi, &Job::default(), b"good", &"0".repeat(64), |_| ()).unwrap();
     let refused: SshError = b.ssh.stoker_take(&me, &staged).unwrap_err();
-    assert!(refused.message.contains("did not arrive whole"), "{refused:?}");
+    assert!(refused.message.contains("said.didNotArriveWhole"), "{refused:?}");
     assert_eq!(left(&b, &pi), "");
     assert!(b.ssh.stoker_state(&pi).unwrap().version.is_none());
     assert!(b.ssh.stoker_install(&me).unwrap().running);
