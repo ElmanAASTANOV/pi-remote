@@ -47,9 +47,9 @@ It also works with other Linux machines you reach over SSH. Debian and systems m
   </tr>
   <tr>
     <td valign="top">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/storage-dark.webp"><img src="site/img/storage-light.webp" alt="The storage page with the memory card and a map of folders"></picture>
+      <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/storage-dark.webp"><img src="site/img/storage-light.webp" alt="The storage page with what fills the memory card, and all disks"></picture>
       <h3>Storage</h3>
-      What is on the memory card, its partitions, and a map of the largest folders, with the smaller ones in a list below.
+      What fills the memory card, and how much room each disk has left.
     </td>
     <td valign="top">
       <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/network-dark.webp"><img src="site/img/network-light.webp" alt="The network page"></picture>
@@ -143,14 +143,14 @@ It also works with other Linux machines you reach over SSH. Debian and systems m
   </tr>
   <tr>
     <td valign="top">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/disk-dark.webp"><img src="site/img/disk-light.webp" alt="A USB disk with its two parts and free space"></picture>
-      <h3>Disks and their parts</h3>
-      Open, format, divide, enlarge and eject disks. The disk that the system runs from is safe from all of this.
+      <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/disk-dark.webp"><img src="site/img/disk-light.webp" alt="The Disks window with a USB disk, its two parts and its health"></picture>
+      <h3>Disks</h3>
+      Set up a new disk in three steps, or open, format, divide, enlarge and eject one. See how warm and how worn it is. The disk that the system runs from is safe from all of this.
     </td>
     <td valign="top">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/storage-dark.webp"><img src="site/img/storage-light.webp" alt="The memory card and a map of the largest folders"></picture>
-      <h3>Storage</h3>
-      What fills the card, on a map you can click.
+      <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/shares-dark.webp"><img src="site/img/shares-light.webp" alt="A shared folder with its addresses for Mac, Windows and Android"></picture>
+      <h3>Shared folders</h3>
+      Share a folder at home with Samba, and choose who may open it. The Mac, Windows and phones find it under the address that the window shows.
     </td>
   </tr>
   <tr>
@@ -272,7 +272,7 @@ From version 0.9.0 on, each release has `Pi-Remote.apk` for phones with Android 
 3. To go without the password, open Settings, SSH, and tap "Set up" next to "With a key". The app then makes a key for this phone.
 
 - The app has everything the desktop has, except what a phone can't do, such as windows side by side, columns in Files or dragging files out.
-- The home screen has twelve apps: Files, Monitor, Services, Terminal, Store, Names, Logs, Settings, Web, Schedule, Backup and Trash. Those from the Store come next to them.
+- The home screen has thirteen apps: Files, Monitor, Services, Terminal, Store, Disks, Names, Logs, Settings, Web, Schedule, Backup and Trash. Those from the Store come next to them.
 - **Files** shows favourites, disks and what you opened last. A folder is a list, icons of any size or a gallery, in groups if you like. Photos show the small picture that the camera put into them, so the Pi sends only the first 96 KB of each. Hold a file to mark several.
 - **Monitor** has a page for each part of the Pi and for each program: what it uses, its log and its open files.
 - **Services** shows your apps and, next to them, what the system runs. Under "Access" you choose who may use the port of an app.
@@ -357,7 +357,7 @@ The page is [`site/index.html`](site/index.html), with its styles in [`site/styl
 | Change the name that other Bluetooth devices see | Settings, Bluetooth. The pen next to the name. Leave it empty to use the name of the device |
 | Make the processor up to 5% faster | Settings, About, "Speed up…". The button shows only if the device can do it safely |
 | Use the desktop as another user | Click your name in the menu bar and choose one |
-| See what takes up the space, and the disks and their parts | Settings, Storage |
+| See what takes up the space | Settings, Storage. For the map of the largest folders, open Disks and choose the disk of the system |
 | Open more shells | Cmd-T for a tab, Cmd-1 to 9 to choose one, Cmd-W to close it. Cmd-N for another window |
 | See CPU, memory, storage, network and temperature | Open System Monitor in the Dock, or click the temperature in the menu bar |
 | See the frequency of CPU, GPU and RAM | System Monitor, Overview. Click one for more, such as the GPU's cores, voltage, screens and video formats |
@@ -384,7 +384,10 @@ The page is [`site/index.html`](site/index.html), with its styles in [`site/styl
 | Get in from a phone or Wi-Fi that hangs after signing in | Settings, SSH, "Works on every Wi-Fi" |
 | Choose who may sign in over SSH, and manage their keys | Settings, SSH, People. The switch lets a user in or keeps them out. Click the user for keys, password and more |
 | Turn on I²C, SPI, 1-Wire or the serial port, or switch a pin | Settings, Hardware |
-| Format, divide, enlarge or eject a disk | Settings, Storage, "Manage…" on the disk |
+| Format, divide, enlarge or eject a disk | Disks in the Dock, then choose the disk |
+| Set up a new disk | Disks, "Set up new disk". Choose the disk, what it is for and a name. It then opens again at each start |
+| Share a folder at home | Disks, "Shared folders", then "Share a folder…". Choose who may open it, and give them a password for it |
+| See the health of a disk | Disks, then choose the disk. The first time, the app asks if it may install smartmontools |
 | Write down a task | Get Tasks from the Store and open it, then "New task". Give it a title, and a description, state and name if you like |
 | Look into an SQLite file | Get Database Viewer from the Store, then double-click the file in Files. Or drop it on the window |
 | Save a table as CSV | Database Viewer, the arrow at the top right |
@@ -587,7 +590,8 @@ System services, Scheduled, At startup, Certificates and Logs work without Stoke
 Some changes can break the Pi or lock you out: to turn off SSH or the firewall, stop a system service, format a disk, delete a user, and more. For these, a window says what will happen, and its button works only after 10 seconds. What nobody can bring back also wants a name typed in. Then the Pi asks for your password, if it has one for root.
 
 - **SSH:** the Pi tries a new port or a new way to sign in for 30 seconds. Pi Remote opens a new connection meanwhile. If it can't, the Pi takes the change back.
-- **Disks:** the Pi itself refuses to format, divide or erase the disk it runs from. Its last part can only grow.
+- **Disks:** the Pi itself refuses to format, divide or erase the disk it runs from. Its last part can only grow. Right before each change it looks once more if it is still the same disk. Disks that open at each start never keep the Pi from starting when they are not there.
+- **Shared folders:** the app keeps its shares in a file of its own, `/etc/samba/pi-remote.conf`, and leaves those alone that somebody wrote by hand. If Samba does not accept a change, the old settings come back. Only devices at home get in, and nobody gets in without a password unless you allow it.
 - **Pins:** the app switches a pin only after you allow it, and never one that an interface uses.
 
 ## Firewall
@@ -716,6 +720,7 @@ Their WireGuard, Tailscale and ZeroTier are made up as well. A WireGuard file wh
 - `src/language.ts` and `src/texts`: the languages, see [Texts and languages](#texts-and-languages)
 - `src-tauri/src/system.rs` and `src/system.ts`: what Mac, Linux and Windows do differently
 - `src-tauri/src/tools/`: the small scripts behind the pages of Service Manager, one file each
+- `src/disks.ts`, `src/shares.ts`, `src/probe/disks.ts`, `health.ts` and `shares.ts`, and `src/ui/disks/`: the Disks window. The pages of the phone are in `android/page/Disks.tsx`. `src-tauri/src/tools/disk*.sh` and `share*.sh` do the work on the device
 - `src-tauri/src/login.rs`: keeps the password to sign in with and hands it to `ssh`
 - `src-tauri/src/files.rs`: the file actions, one short script each
 - `src-tauri/src/copying.rs`: copies and moves on the device, also to another disk

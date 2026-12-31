@@ -90,7 +90,7 @@ test('there is room for all apps and no more than that', () => {
 test('apps from the Store come, go and find their place again', () => {
   const one = settle(FIRST, { tasks: 4 }, ['tasks', 'notes'])
   sound(one.layout)
-  expect([one.layout.at.tasks, one.layout.at.notes]).toEqual([4, 0])
+  expect([one.layout.at.tasks, one.layout.at.notes]).toEqual([0, 1])
   const moved = moveTo(one.layout, 'notes', 2)
   const other = settle(moved, one.away, [])
   expect(other.layout).toEqual(FIRST)

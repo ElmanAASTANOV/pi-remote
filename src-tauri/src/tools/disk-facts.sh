@@ -13,6 +13,16 @@ echo '@always'
 grep -v '^[[:space:]]*#' /etc/fstab 2>/dev/null
 echo '@df'
 df -PB1 2>/dev/null | grep '^/dev/'
+# What anybody may read. The rest takes the administrator, see disk-health.sh.
+echo '@heat'
+for d in $sys/*; do
+  n=${d##*/}
+  for f in "$d"/device/hwmon*/temp1_input "$d"/device/hwmon/hwmon*/temp1_input; do [ ! -r "$f" ] || { echo "$n $(cat "$f" 2>/dev/null)"; break; }; done
+done
+# Cards and chips of this kind say how much of their life is over, in steps of 10 percent.
+echo '@worn'
+for d in $sys/mmcblk*; do [ ! -r "$d/device/life_time" ] || echo "${d##*/} $(cat "$d/device/life_time" "$d/device/pre_eol_info" 2>/dev/null | tr '\n' ' ')"; done
 echo '@tools'
-for t in mkfs.ext4 mkfs.vfat mkfs.exfat sfdisk wipefs resize2fs udisksctl; do has $t && echo $t; done
+for t in smartctl apt-get sfdisk wipefs resize2fs udisksctl; do has $t && echo $t; done
+for t in ext4 vfat exfat; do has mkfs.$t && opens $t && echo mkfs.$t; done
 exit 0

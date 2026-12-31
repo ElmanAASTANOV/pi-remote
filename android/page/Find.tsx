@@ -28,6 +28,8 @@ const SETTINGS = [
   page('key', 'violet', 'SSH', say('find.whoMaySignHow'), { is: 'ssh' }, say('find.passwordPortLogin')),
   page('people', 'violet', say('userMenu.users'), say('find.peopleTheirRights'), { is: 'users' }, say('find.accountsAdministratorPassword')),
   page('storage', 'teal', say('find.storageDisks'), say('find.whatTakesUpRoom'), { is: 'storage' }, say('find.usbEjectFormatSpace')),
+  page('plus', 'green', say('setUp.setUpNewDisk'), say('find.inDisks'), { is: 'set-up-disk' }, say('find.usbEjectFormatSpace')),
+  page('network', 'blue', say('shares.sharedFolders'), say('find.inDisks'), { is: 'shares' }, 'nas samba smb'),
   page('cpu', 'brick', say('hardware.hardware'), say('find.speedInterfacesPins'), { is: 'hardware' }, say('find.gpioI2cSpiCamera')),
   page('clock', 'amber', say('clock.dateTime'), say('find.clockTimeZone'), { is: 'time' }, 'ntp'),
   page('picture', 'violet', say('looks.wallpaper'), say('find.pictureBehindApps'), { is: 'wallpaper' }, say('find.backgroundVolcanoHarbour')),

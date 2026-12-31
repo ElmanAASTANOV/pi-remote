@@ -9,6 +9,7 @@ const OURS = {
   monitor: say('monitor.monitor'),
   services: say('tasks.services'),
   terminal: say('apps.terminal'),
+  disks: say('apps.disks'),
   store: say('apps.store'),
   settings: say('apps.settings'),
   web: say('services.web'),
@@ -35,7 +36,7 @@ export function fromStore(there = useThere.getState()): string[] {
 }
 
 /** What a new group is called, by the kind of what is in it. */
-export const kindOf = (app: AppId) => (app === 'files' || app === 'backup' || app === 'trash' ? say('apps.files') : app === 'web' || app === 'names' ? say('bluetooth.network') : say('monitor.system'))
+export const kindOf = (app: AppId) => (app === 'files' || app === 'disks' || app === 'backup' || app === 'trash' ? say('apps.files') : app === 'web' || app === 'names' ? say('bluetooth.network') : say('monitor.system'))
 
 const SIGNS: Record<Ours, [top: string, low: string, drawing: ReactNode]> = {
   files: ['#e9a04a', '#c97a2a', <g strokeLinejoin="round"><path d="M13 22a4 4 0 0 1 4-4h9l5 5h16a4 4 0 0 1 4 4v3H13z" fill="#fbe3b8" /><rect x="13" y="26" width="38" height="22" rx="4" fill="#fff6e3" /></g>],
@@ -43,6 +44,7 @@ const SIGNS: Record<Ours, [top: string, low: string, drawing: ReactNode]> = {
   settings: ['#708893', '#4b606b', <g stroke="#fff" strokeWidth="4" strokeLinecap="round"><path d="M15 21h34M15 32h34M15 43h34" opacity=".55" /><g fill="#fff" stroke="none"><circle cx="40" cy="21" r="5.5" /><circle cx="23" cy="32" r="5.5" /><circle cx="35" cy="43" r="5.5" /></g></g>],
   services: ['#9a4032', '#66241c', <g strokeLinejoin="round"><path d="M34 11c2 8-5 11-9 17-4 5.5-5 9-5 12a12.5 12.5 0 0 0 25 0c0-5-2.5-8.5-4.5-12-1 3-2.5 4.5-4.5 5.5 1.5-8 1-16-2-22.5z" fill="#f2a65a" /><path d="M32.5 34c1 4-5 6-5 11a5.2 5.2 0 0 0 10.4 0c0-4-3.4-6-5.4-11z" fill="#fff1d6" /></g>],
   terminal: ['#22323e', '#0d161d', <g fill="none" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round"><path d="m17 22 10 9-10 9" stroke="#f2a65a" /><path d="M32 42h14" stroke="#e8eef2" /></g>],
+  disks: ['#6f97e6', '#3d64b8', <g><rect x="13" y="14" width="38" height="17" rx="5" fill="#fff" fillOpacity=".95" /><rect x="13" y="34" width="38" height="17" rx="5" fill="#fff" fillOpacity=".62" /><path d="M20 22.500h16M20 42.500h9" stroke="#3d64b8" strokeWidth="4" strokeLinecap="round" /><circle cx="44" cy="22.5" r="2.7" fill="#2fae84" /><circle cx="44" cy="42.5" r="2.7" fill="#2fae84" /></g>],
   store: ['#45a58e', '#22705e', <g fill="none" stroke="#fff" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round"><path d="M16 25h32l-2.600 21a4 4 0 0 1-4 3.500H22.600a4 4 0 0 1-4-3.500z" fill="#fff" fillOpacity=".22" /><path d="M24 30v-7a8 8 0 0 1 16 0v7" /><path d="M32 33v9M28 38.500l4 4 4-4" stroke="#ffe08a" /></g>],
   names: ['#c65b93', '#8a2f60', <g><path d="M15 19v12a5 5 0 0 0 1.5 3.5l15 15a4.600 4.600 0 0 0 6.500 0l10.500-10.500a4.600 4.600 0 0 0 0-6.500l-15-15A5 5 0 0 0 30 16H18a3 3 0 0 0-3 3z" fill="#fff" fillOpacity=".92" /><circle cx="23.5" cy="24.5" r="3.4" fill="#a33e72" /></g>],
   logs: ['#3a94a8', '#1c5f70', <g stroke="#fff" strokeWidth="4" strokeLinecap="round"><path d="M15 20h34" /><path d="M15 29h26" opacity=".6" /><path d="M15 38h31" opacity=".6" /><path d="M15 47h15" stroke="#ffc27a" /></g>],

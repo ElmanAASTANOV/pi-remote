@@ -6,6 +6,8 @@ id_of() {
   d=$(disk_of "$1")
   echo "$1 $(cat "$sys/$1/size") $(cat "$sys/$1/start" 2>/dev/null) $(cat "$sys/$d/size") $(cat "$sys/$d/diskseq" 2>/dev/null) $(cat "$sys/$d/device/cid" 2>/dev/null) $(lsblk -dno SERIAL,MODEL "/dev/$d" 2>/dev/null)" | cksum | cut -d' ' -f1
 }
+# A program that makes a kind of file system can be there on a system that can't open it.
+opens() { grep -qw "$1" /proc/filesystems || ! has modprobe || modprobe -nq "$1" 2>/dev/null || has "mount.$1"; }
 # All disks that carry something this system needs to run, also through LVM or encryption.
 system_disks() {
   {

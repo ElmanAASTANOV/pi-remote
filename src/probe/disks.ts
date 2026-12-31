@@ -49,8 +49,12 @@ export interface DiskDetails {
   gaps: Gap[]
   /** Why no part can be added. */
   full: string | null
+  /** In degrees, if anybody may read it. */
+  heat: number | null
+  /** How much of its life is over, from 0 to 1, and whether it says itself that the end is near. Only memory cards and chips of that kind. */
+  worn: { part: number | null; ending: boolean } | null
 }
-export interface DiskFacts { disks: DiskDetails[]; kinds: FileSystem[]; canGrow: boolean; canDivide: boolean }
+export interface DiskFacts { disks: DiskDetails[]; kinds: FileSystem[]; canGrow: boolean; canDivide: boolean; /** It has smartctl, which asks disks about their health. */ canAsk: boolean }
 
 type Json = any // what lsblk prints. Every use allows for missing fields.
 
@@ -62,6 +66,13 @@ export function readDiskFacts(text: string): DiskFacts {
   const always = lines('always').map((l) => l.trim().split(/\s+/)[0]!)
   const used = new Map(lines('df').map((l) => l.split(/\s+/)).map((w) => [w[0]!, Number(w[2])]))
   const tools = new Set(lines('tools'))
+  const heat = new Map(lines('heat').map((l) => l.split(' ')).map(([name, thousandths]) => [name!, Number(thousandths) / 1000]))
+  const worn = new Map(lines('worn').map((l) => l.trim().split(/\s+/)).map(([name, ...all]) => {
+    // Two kinds of cells, each with its age in steps of 10 percent: 1 is up to 10, 11 is more than all of it. Then how much is left in reserve: 1 is fine.
+    const [a = 0, b = 0, reserve = 0] = all.map((x) => Number(x) || 0)
+    const age = Math.max(a, b)
+    return [name!, age || reserve ? { part: age ? Math.min(1, age / 10) : null, ending: age > 10 || reserve > 1 } : null]
+  }))
   let raw: Json[] = []
   try {
     raw = JSON.parse(parts.disks ?? '').blockdevices ?? []
@@ -103,10 +114,11 @@ export function readDiskFacts(text: string): DiskFacts {
     return [{
       name: d.name, id: place.id, size: d.size, kind: d.kind, label: d.label, model: d.model, readOnly: d.readOnly, system: system.has(d.name), table,
       whole: !all.length && own.fstype ? (read(own, d.name)[0] ?? null) : null, parts: all, gaps: nested ? [] : gaps, full,
+      heat: heat.get(d.name) || null, worn: worn.get(d.name) ?? null,
     }]
   })
   return {
-    disks, kinds: (['ext4', 'exfat', 'vfat'] as const).filter((k) => tools.has(`mkfs.${k}`)), canGrow: tools.has('resize2fs') && tools.has('sfdisk'), canDivide: tools.has('sfdisk') && tools.has('wipefs') && system.size > 0,
+    disks, kinds: (['ext4', 'exfat', 'vfat'] as const).filter((k) => tools.has(`mkfs.${k}`)), canGrow: tools.has('resize2fs') && tools.has('sfdisk'), canDivide: tools.has('sfdisk') && tools.has('wipefs') && system.size > 0, canAsk: tools.has('smartctl'),
   }
 }
 

@@ -252,7 +252,7 @@ function Disks({ now }: { now: Observed }) {
           </section>
         )
       })}
-      <div className="card list"><Row lead={<Badge icon="folder" tint="amber" />} title={say('monitor.whatTakesUpSpace')} note={say('monitor.folderByFolder')} end={<Next />} onClick={() => open({ is: 'disk', name: '/' })} /></div>
+      <div className="card list"><Row lead={<Badge icon="folder" tint="amber" />} title={say('monitor.whatTakesUpSpace')} note={say('monitor.folderByFolder')} end={<Next />} onClick={() => open({ is: 'disk', name: '/' }, 'disks')} /></div>
       {now.disks.length > 0 && <Facts facts={now.disks.map((d): Fact => [d.name, <>{say('monitor.readWritten', { in: rate(d.in), out: rate(d.out) })}<small>{say('monitor.sinceStart', { totalIn: bytes(d.totalIn), totalOut: bytes(d.totalOut) })}</small></>])} />}
       <Limited />
       <Top title={say('monitor.useDisksMost')} now={now} of={diskUse} show={(p) => rate(diskUse(p))} tone={2} />
