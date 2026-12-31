@@ -1,6 +1,7 @@
 /** An app from the Store fills the whole page, in its closed box. The way to the home screen lies on top of it. */
 import { useEffect, useState } from 'react'
 import { create } from 'zustand'
+import { say } from '../../src/language'
 import { useThere } from '../../src/apps'
 import { pickFile } from '../../src/pick'
 import { takesFile } from '../../src/programs'
@@ -47,12 +48,12 @@ export function AppPage({ id, as, active, leaves, onSaved }: { id: string; as: s
     })
     if (!leaves) return
     if (!unsaved) return onSaved()
-    const late = setTimeout(() => tell({ bad: true, text: `Your last change in ${nameOf(id)} is not saved yet.`, action: { label: 'Show it', run: () => openApp(id) } }), SOON)
+    const late = setTimeout(() => tell({ bad: true, text: say('app.lastChangeNotSaved', { id: nameOf(id) }), action: { label: say('appWindow.showIt'), run: () => openApp(id) } }), SOON)
     return () => clearTimeout(late)
   }, [unsaved, leaves])
   useEffect(() => () => useApp.setState((s) => ({ leaving: s.leaving.filter((w) => w.id !== win) })), [win])
 
-  if (!app || !sum) return <><header className="bar"><HomeButton /><div className="bar-title"><h1>{nameOf(id)}</h1></div></header>{known ? <Empty icon="warning" title="Not on this device" text="The Store may have it."><button className="soft" onClick={() => openApp('store')}>Open the Store</button></Empty> : <Spinner text="One moment…" />}</>
+  if (!app || !sum) return <><header className="bar"><HomeButton /><div className="bar-title"><h1>{nameOf(id)}</h1></div></header>{known ? <Empty icon="warning" title={say('services.notDevice')} text={say('app.storeMayHave')}><button className="soft" onClick={() => openApp('store')}>{say('appWindow.openStore')}</button></Empty> : <Spinner text={say('certificateParts.oneMoment')} />}</>
   return <Frame key={sum} id={id} as={as} sum={sum} active={active} leaves={leaves} onUnsaved={setUnsaved} />
 }
 
@@ -97,7 +98,7 @@ function Frame({ id, as, sum, active, leaves, onUnsaved }: { id: string; as: str
     <>
       <div className="app-frame" ref={place}>{!problem && <Spinner />}</div>
       <span className={layers ? 'app-home under' : 'app-home'}><HomeButton /></span>
-      {problem && <Empty icon="warning" title="It does not open" text={problem}><button className="soft" onClick={again}>Try again</button></Empty>}
+      {problem && <Empty icon="warning" title={say('app.doesNotOpen')} text={problem}><button className="soft" onClick={again}>{say('appWindow.tryAgain')}</button></Empty>}
     </>
   )
 }

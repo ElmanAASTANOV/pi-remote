@@ -1,5 +1,6 @@
 /** Files of the device: favourites, disks and what you opened last, then one page for each folder. */
 import { useEffect, useMemo, useRef, useState, type PointerEvent as Touch, type ReactNode } from 'react'
+import { dates, say } from '../../src/language'
 import { openerOf } from '../../src/programs'
 import { createItem, openEntry, saveToMac, sendItems, startUpload, trashItems, type How } from '../../src/actions'
 import { arrange } from '../../src/arrange'
@@ -42,35 +43,37 @@ export function FilesHome() {
   useEffect(() => void readTrash(as).catch(() => {}), [as, version])
   return (
     <>
-      <Bar title="Files" note={as ? `as ${as}` : undefined} />
+      <Bar title={say('apps.files')} note={as ? say('editor.asUser', { user: as }) : undefined} />
       <Scroll>
-        <Group title="Favourites" action={<TextButton onClick={() => setEditing(!editing)}>{editing ? 'Done' : 'Edit'}</TextButton>}>
+        <Group title={say('favourites.favourites')} action={<TextButton onClick={() => setEditing(!editing)}>{editing ? say('bluetooth.done') : say('files.edit')}</TextButton>}>
           {editing ? <EditPins /> : (
             <div className="fav-tiles">
-              {pins.map((p) => <button key={p} className="card" onClick={() => goInto(p, as)}><FolderIcon path={p} home={home} /><b>{p === home ? 'Home' : pinName(p)}</b></button>)}
-              {!pins.length && <p className="hint">Tap Edit to choose folders for this place.</p>}
+              {pins.map((p) => <button key={p} className="card" onClick={() => goInto(p, as)}><FolderIcon path={p} home={home} /><b>{p === home ? say('files.home') : pinName(p)}</b></button>)}
+              {!pins.length && <p className="hint">{say('files.tapEditChooseFolders')}</p>}
             </div>
           )}
         </Group>
         <Disks as={as} />
         {!!lately?.length && (
-          <Group title="Lately">
+          <Group title={say('files.lately')}>
             <div className="card list">{lately.slice(0, 4).map((o) => (
               <Row key={o.path} lead={<span className="lately-icon"><ItemIcon name={fileName(o.path)} drawing={kindOfName(fileName(o.path)).drawing} /></span>} title={fileName(o.path)} note={`${pinName(parentOf(o.path))}, ${when(o.at)}`} onClick={() => void openAgain(o)} />
             ))}</div>
           </Group>
         )}
-        <div className="card list after-map"><Row lead={<Badge icon="trash" tint="slate" />} title="Trash" note={!trash ? undefined : trash.length ? `${trash.length} ${trash.length === 1 ? 'item' : 'items'}` : 'Empty'} end={<Next />} onClick={() => open({ is: 'trash' })} /></div>
+        <div className="card list after-map"><Row lead={<Badge icon="trash" tint="slate" />} title={say('desktop.trash')} note={!trash ? undefined : trash.length ? say('files.items', { n: trash.length }) : say('views.empty')} end={<Next />} onClick={() => open({ is: 'trash' })} /></div>
       </Scroll>
-      {load && <PutDown note="Choose a folder" />}
+      {load && <PutDown note={say('files.chooseFolder')} />}
     </>
   )
 }
 
+const CLOCK = dates({ hour: '2-digit', minute: '2-digit' })
+const DAY = dates({ day: 'numeric', month: 'short' })
 /** By the phone's clock, since it was this phone that opened it. */
 function when(at: number) {
   const days = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / 86_400_000 + 0.5)
-  return days < 1 ? new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' }).format(at) : days === 1 ? 'yesterday' : new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(at)
+  return days < 1 ? CLOCK.format(at) : days === 1 ? say('files.yesterday') : DAY.format(at)
 }
 
 const TINTS: Partial<Record<IconName, Tint>> = { board: 'amber', usb: 'violet', storage: 'teal' }
@@ -82,19 +85,19 @@ function Disks({ as }: { as: As }) {
     <div key={v.mount} className="disk-row">
       <button className="row" onClick={() => goInto(v.mount, as)}>
         <Badge icon={icon} tint={TINTS[icon] ?? 'teal'} />
-        <span className="disk-room"><span><b>{name}</b><small>{bytes(v.free)} free of {bytes(v.size)}</small></span><span className={v.used / v.size > 0.9 ? 'meter high' : 'meter'}><i style={{ width: `${Math.min(100, (v.used / v.size) * 100)}%` }} /></span></span>
+        <span className="disk-room"><span><b>{name}</b><small>{say('storage.freeOf', { free: bytes(v.free), size: bytes(v.size) })}</small></span><span className={v.used / v.size > 0.9 ? 'meter high' : 'meter'}><i style={{ width: `${Math.min(100, (v.used / v.size) * 100)}%` }} /></span></span>
       </button>
-      {eject && (busy?.name === eject ? <i className="spinner" /> : <IconButton icon="eject" label={`Eject ${name}`} className="round" onClick={() => void ejectByName(eject)} />)}
+      {eject && (busy?.name === eject ? <i className="spinner" /> : <IconButton icon="eject" label={say('sidebar.eject2', { name })} className="round" onClick={() => void ejectByName(eject)} />)}
     </div>
   )
   return (
-    <Group title="Disks">
+    <Group title={say('monitor.disks')}>
       <div className="card list">
         {main && disk(main, info.host, 'board', null)}
         {mounted(info).map((d) => disk(d.volume, d.name, d.icon, d.eject))}
         {closedParts(info).map((p) => (
-          <div key={p.name} className="row"><Badge icon="usb" tint="slate" /><span className="row-text"><b>{p.label || p.name}</b><small>Plugged in, but closed</small></span>
-            <button className="soft" disabled={!!busy} onClick={() => void openPart(p.name).then((path) => path && goInto(path, as))}>{busy?.name === p.name && <i className="spinner" />}Open</button></div>
+          <div key={p.name} className="row"><Badge icon="usb" tint="slate" /><span className="row-text"><b>{p.label || p.name}</b><small>{say('files.pluggedButClosed')}</small></span>
+            <button className="soft" disabled={!!busy} onClick={() => void openPart(p.name).then((path) => path && goInto(path, as))}>{busy?.name === p.name && <i className="spinner" />}{say('fileDetails.open')}</button></div>
         ))}
       </div>
     </Group>
@@ -107,7 +110,7 @@ function EditPins() {
   const { pins, own, home } = usePinsHere()
   const [drag, setDrag] = useState<{ from: number; to: number; y: number; high: number } | null>(null)
   const start = useRef(0)
-  const offers = [...new Set([...usualPins(home), ...(home ? ['Documents', 'Downloads', 'Pictures'].map((n) => joinPath(home, n)) : [])])].filter((p) => !pins.includes(p))
+  const offers = [...new Set([...usualPins(home), ...(home ? [say('files.documents'), say('files.downloads'), say('kinds.pictures')].map((n) => joinPath(home, n)) : [])])].filter((p) => !pins.includes(p))
   const grip = (from: number) => ({
     onPointerDown: (e: Touch<HTMLElement>) => {
       e.currentTarget.setPointerCapture(e.pointerId)
@@ -128,17 +131,17 @@ function EditPins() {
   const shift = (i: number) => (!drag ? 0 : i === drag.from ? drag.y : i > drag.from && i <= drag.to ? -drag.high : i < drag.from && i >= drag.to ? drag.high : 0)
   const row = (path: string, sign: ReactNode, end?: ReactNode, i = -1) => (
     <div key={path} className={i >= 0 && drag?.from === i ? 'pin-row held' : 'pin-row'} style={i >= 0 && shift(i) ? { transform: `translateY(${shift(i)}px)` } : undefined}>
-      {sign}<FolderIcon path={path} home={home} /><span className="row-text"><b>{path === home ? 'Home' : pinName(path)}</b><small>{path}</small></span>{end}
+      {sign}<FolderIcon path={path} home={home} /><span className="row-text"><b>{path === home ? say('files.home') : pinName(path)}</b><small>{path}</small></span>{end}
     </div>
   )
   return (
     <>
       <div className={drag ? 'card list pin-list moving' : 'card list pin-list'}>
-        {pins.map((p, i) => row(p, <button className="pin-less" aria-label={`Remove ${pinName(p)}`} onClick={() => removePin(p)}><i /></button>, <span className="pin-grip" aria-hidden="true" {...grip(i)}><Icon name="list" size={20} /></span>, i))}
+        {pins.map((p, i) => row(p, <button className="pin-less" aria-label={say('files.remove', { pinName: pinName(p) })} onClick={() => removePin(p)}><i /></button>, <span className="pin-grip" aria-hidden="true" {...grip(i)}><Icon name="list" size={20} /></span>, i))}
       </div>
-      {offers.length > 0 && <div className="card list pin-list">{offers.map((p) => row(p, <button className="pin-more" aria-label={`Add ${pinName(p)}`} onClick={() => addPins([p])}><Icon name="plus" size={16} /></button>))}</div>}
-      <p className="hint fav-hint">Any folder can go here: open its menu and tap Add to favourites.</p>
-      {own && <TextButton onClick={() => savePins(device, null)}>Back to the usual ones</TextButton>}
+      {offers.length > 0 && <div className="card list pin-list">{offers.map((p) => row(p, <button className="pin-more" aria-label={say('files.add', { pinName: pinName(p) })} onClick={() => addPins([p])}><Icon name="plus" size={16} /></button>))}</div>}
+      <p className="hint fav-hint">{say('files.anyFolderCanGo')}</p>
+      {own && <TextButton onClick={() => savePins(device, null)}>{say('files.backUsualOnes')}</TextButton>}
     </>
   )
 }
@@ -187,28 +190,28 @@ export function Folder({ path, as }: { path: string; as: As }) {
   const { menu, sheet: naming } = useItemMenu(path, as, { openIt, mark: toggle, details: true })
   const away = (how: How) => { carry(how, path, names, as); setMarked(null) }
   const add = () => showActions({
-    title: 'Add here', note: path,
+    title: say('files.addHere'), note: path,
     items: [
-      { label: 'New folder', icon: 'newFolder', run: () => setSheet('folder') },
-      { label: 'New file', icon: 'newFile', run: () => setSheet('file') },
-      { label: 'Upload files', icon: 'upload', note: 'From this phone', run: () => fromPhone(false, path, as) },
-      { label: 'Upload a folder', icon: 'upload', note: 'From this phone', run: () => fromPhone(true, path, as) },
+      { label: say('files.newFolder'), icon: 'newFolder', run: () => setSheet('folder') },
+      { label: say('files.newFile'), icon: 'newFile', run: () => setSheet('file') },
+      { label: say('files.uploadFiles'), icon: 'upload', note: say('files.fromPhone'), run: () => fromPhone(false, path, as) },
+      { label: say('files.uploadFolder'), icon: 'upload', note: say('files.fromPhone'), run: () => fromPhone(true, path, as) },
     ],
   })
   const isPin = pins.includes(path)
   const user = info?.user
   const more = () => showActions({
-    title: fileName(path) || 'Whole device', note: folder ? `${folder.entries.length} ${folder.entries.length === 1 ? 'item' : 'items'}` : undefined,
+    title: fileName(path) || say('files.wholeDevice'), note: folder ? say('files.items', { n: folder.entries.length }) : undefined,
     items: [
-      { label: 'Mark several', icon: 'check', disabled: !entries.length, run: () => setMarked(new Set()) },
-      { label: isPin ? 'Remove from favourites' : 'Add to favourites', icon: isPin ? 'close' : 'plus', run: () => (isPin ? removePin(path) : addPins([path])) },
-      { label: 'Copy its path', icon: 'link', run: () => copy(path, 'Path copied') },
-      { label: 'Read again', icon: 'refresh', run: () => void read() },
-      ...((as ?? user) !== 'root' ? [{ label: 'Act as root here', icon: 'shield' as const, note: 'You may change everything, so take care', run: () => open({ is: 'folder', path, as: 'root' }) }] : as ? [{ label: `Act as ${user} here`, icon: 'person' as const, run: () => open({ is: 'folder', path, as: null }) }] : []),
+      { label: say('fileDetails.markSeveral'), icon: 'check', disabled: !entries.length, run: () => setMarked(new Set()) },
+      { label: isPin ? say('fileDetails.removeFromFavourites') : say('fileDetails.addFavourites'), icon: isPin ? 'close' : 'plus', run: () => (isPin ? removePin(path) : addPins([path])) },
+      { label: say('fileDetails.copyPath'), icon: 'link', run: () => copy(path, say('fileDetails.pathCopied')) },
+      { label: say('files.readAgain'), icon: 'refresh', run: () => void read() },
+      ...((as ?? user) !== 'root' ? [{ label: say('files.actAsRootHere'), icon: 'shield' as const, note: say('files.mayChangeEverythingSo'), run: () => open({ is: 'folder', path, as: 'root' }) }] : as ? [{ label: say('files.actAsHere2', { user }), icon: 'person' as const, run: () => open({ is: 'folder', path, as: null }) }] : []),
     ],
   })
   const here = load && !(load.folder === path && load.how === 'move') && !load.names.some((n) => path === joinPath(load.folder, n) || path.startsWith(`${joinPath(load.folder, n)}/`))
-  const title = path === home ? 'Home' : pinName(path) === '/' ? 'Whole device' : pinName(path)
+  const title = path === home ? say('files.home') : pinName(path) === '/' ? say('files.wholeDevice') : pinName(path)
   const shelf: Shelf = { path, as, groups, waiting: folder?.waiting ?? new Set(), marked, tap, long: toggle, more: menu }
   const gallery = look.view === 'gallery' && !marked
 
@@ -216,51 +219,51 @@ export function Folder({ path, as }: { path: string; as: As }) {
     <>
       {marked ? (
         <header className="bar marking">
-          <IconButton icon="close" label="Stop marking" onClick={() => setMarked(null)} />
-          <div className="bar-title"><h1>{marked.size} marked</h1><small>{bytes(chosen.reduce((sum, e) => sum + (opensAs(e) === 'folder' ? 0 : e.size), 0))} in files</small></div>
-          <button className="text-button" onClick={() => setMarked(marked.size === entries.length ? new Set() : new Set(entries.map((e) => e.name)))}>{marked.size === entries.length ? 'None' : 'All'}</button>
+          <IconButton icon="close" label={say('files.stopMarking')} onClick={() => setMarked(null)} />
+          <div className="bar-title"><h1>{say('files.marked', { size: marked.size })}</h1><small>{say('details.inFiles', { size: bytes(chosen.reduce((sum, e) => sum + (opensAs(e) === 'folder' ? 0 : e.size), 0)) })}</small></div>
+          <button className="text-button" onClick={() => setMarked(marked.size === entries.length ? new Set() : new Set(entries.map((e) => e.name)))}>{marked.size === entries.length ? say('files.none') : say('processes.all')}</button>
         </header>
       ) : words !== null ? (
         <header className="bar">
-          <IconButton icon="back" label="Stop searching" onClick={() => setWords(null)} />
-          <input className="bar-search" autoFocus type="search" enterKeyHint="search" placeholder={`Search in ${title}`} aria-label={`Search in ${title}`} value={words} autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(e) => setWords(e.target.value)} />
+          <IconButton icon="back" label={say('files.stopSearching')} onClick={() => setWords(null)} />
+          <input className="bar-search" autoFocus type="search" enterKeyHint="search" placeholder={say('files.searchIn', { title })} aria-label={say('files.searchIn', { title })} value={words} autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(e) => setWords(e.target.value)} />
         </header>
       ) : (
-        <Bar title={title} note={as && as !== user ? `as ${as}` : undefined}>
-          <IconButton icon="search" label="Search" onClick={() => setWords('')} />
-          <IconButton icon={look.view === 'gallery' ? 'gallery' : look.view === 'icons' ? 'icons' : 'list'} label="Show it as" onClick={() => setSheet('view')} />
-          <IconButton icon="dots" label="More" onClick={more} />
+        <Bar title={title} note={as && as !== user ? say('editor.asUser', { user: as }) : undefined}>
+          <IconButton icon="search" label={say('bar.search')} onClick={() => setWords('')} />
+          <IconButton icon={look.view === 'gallery' ? 'gallery' : look.view === 'icons' ? 'icons' : 'list'} label={say('fileItems.showAs')} onClick={() => setSheet('view')} />
+          <IconButton icon="dots" label={say('files.more')} onClick={more} />
         </Bar>
       )}
-      <nav className="crumbs" aria-label="Where you are">
-        <button className="places-button" onClick={() => cutTo(0)} aria-label="Favourites and disks"><Icon name="home" size={18} /> Files</button>
+      <nav className="crumbs" aria-label={say('files.whereAre')}>
+        <button className="places-button" onClick={() => cutTo(0)} aria-label={say('files.favouritesDisks')}><Icon name="home" size={18} /> {say('apps.files')}</button>
         <Crumbs path={path} as={as} />
       </nav>
       <Scroll className={gallery ? 'files as-gallery' : 'files'} onRefresh={gallery ? undefined : read}>
         {problem && (
           <div className="problem" role="alert">
-            <b>{problem.kind === 'denied' ? 'You may not look in here' : "Can't read this folder"}</b><p>{problem.message}</p>
-            {problem.kind === 'denied' && as !== 'root' && <button className="soft" onClick={() => open({ is: 'folder', path, as: problem.helper ?? 'root' })}>Open as {problem.helper ?? 'root'}</button>}
+            <b>{problem.kind === 'denied' ? say('files.mayNotLookHere') : say('files.cantReadFolder')}</b><p>{problem.message}</p>
+            {problem.kind === 'denied' && as !== 'root' && <button className="soft" onClick={() => open({ is: 'folder', path, as: problem.helper ?? 'root' })}>{say('files.openAs', { helper: problem.helper ?? 'root' })}</button>}
           </div>
         )}
         {!folder && !problem && <Ghosts />}
-        {folder && !entries.length && !problem && <Empty icon={words ? 'search' : 'folder'} title={words ? 'Nothing matches' : 'Nothing in here'} text={words ? undefined : 'Tap + to add something.'} />}
+        {folder && !entries.length && !problem && <Empty icon={words ? 'search' : 'folder'} title={words ? say('files.nothingMatches') : say('files.nothingHere')} text={words ? undefined : say('files.tapAddSomething')} />}
         {entries.length > 0 && (gallery ? <Gallery {...shelf} /> : <Items shelf={shelf} icons={look.view === 'icons' || look.view === 'gallery'} />)}
-        {folder?.more && !gallery && <p className="footnote">This folder holds more than the app shows.</p>}
+        {folder?.more && !gallery && <p className="footnote">{say('files.folderHoldsMoreThan')}</p>}
       </Scroll>
-      {!marked && !load && !gallery && folder?.writable && <button className="fab" aria-label="Add here" onClick={add}><Icon name="plus" size={28} /></button>}
+      {!marked && !load && !gallery && folder?.writable && <button className="fab" aria-label={say('files.addHere')} onClick={add}><Icon name="plus" size={28} /></button>}
       {marked && (
-        <div className="tools" role="toolbar" aria-label="With the marked files">
-          <Tool icon="copy" name="Copy" off={!names.length} run={() => away('copy')} />
-          <Tool icon="cut" name="Move" off={!names.length} run={() => away('move')} />
-          <Tool icon="newFile" name="Duplicate" off={!names.length || !folder?.writable} run={() => { duplicate(path, names, as); setMarked(null) }} />
-          <Tool icon="download" name="Save" off={!names.length} run={() => { void saveToMac(path, chosen, as); setMarked(null) }} />
-          <Tool icon="trash" name="Trash" off={!names.length} bad run={() => { void trashItems(path, names, as); setMarked(null) }} />
+        <div className="tools" role="toolbar" aria-label={say('files.withMarkedFiles')}>
+          <Tool icon="copy" name={say('files.copy')} off={!names.length} run={() => away('copy')} />
+          <Tool icon="cut" name={say('fileDetails.move')} off={!names.length} run={() => away('move')} />
+          <Tool icon="newFile" name={say('files.duplicate')} off={!names.length || !folder?.writable} run={() => { duplicate(path, names, as); setMarked(null) }} />
+          <Tool icon="download" name={say('site.save')} off={!names.length} run={() => { void saveToMac(path, chosen, as); setMarked(null) }} />
+          <Tool icon="trash" name={say('desktop.trash')} off={!names.length} bad run={() => { void trashItems(path, names, as); setMarked(null) }} />
         </div>
       )}
-      {load && !marked && <PutDown note={here ? `Put ${load.names.length === 1 ? 'it' : 'them'} into ${title}` : 'Go to another folder'} off={!here || !folder?.writable} put={() => { void sendItems(load.how, load.folder, load.names, path, load.as); drop() }} />}
+      {load && !marked && <PutDown note={here ? say('files.putInto', { n: load.names.length, folder: title }) : say('files.goAnotherFolder')} off={!here || !folder?.writable} put={() => { void sendItems(load.how, load.folder, load.names, path, load.as); drop() }} />}
       {sheet === 'view' && <ViewSheet onClose={() => setSheet(null)} />}
-      {(sheet === 'file' || sheet === 'folder') && <NameSheet title={sheet === 'file' ? 'New file' : 'New folder'} button="Create" onClose={() => setSheet(null)} check={(n) => createItem(path, sheet, n, as)} />}
+      {(sheet === 'file' || sheet === 'folder') && <NameSheet title={sheet === 'file' ? say('files.newFile') : say('files.newFolder')} button={say('files.create')} onClose={() => setSheet(null)} check={(n) => createItem(path, sheet, n, as)} />}
       {naming}
     </>
   )
@@ -271,9 +274,9 @@ function PutDown({ note, off = true, put }: { note: string; off?: boolean; put?:
   const { load } = useCarry()
   return load && (
     <div className="putdown">
-      <span><b>{load.names.length === 1 ? load.names[0] : `${load.names.length} items`}</b><small>{note}</small></span>
-      <button className="soft" onClick={drop}>Cancel</button>
-      {put && <button className="strong" disabled={off} onClick={put}>{load.how === 'move' ? 'Move here' : 'Copy here'}</button>}
+      <span><b>{load.names.length === 1 ? load.names[0] : say('actions.items', { n: load.names.length })}</b><small>{note}</small></span>
+      <button className="soft" onClick={drop}>{say('actions.cancel')}</button>
+      {put && <button className="strong" disabled={off} onClick={put}>{load.how === 'move' ? say('files.moveHere') : say('files.copyHere')}</button>}
     </div>
   )
 }

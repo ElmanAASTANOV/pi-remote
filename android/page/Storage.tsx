@@ -1,5 +1,6 @@
 /** What fills the disks, and what can be done with each of them. */
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { rich, say } from '../../src/language'
 import { addPart, deletePart, ejectDisk, eraseDisk, formatPart, growPart, loadDisks, mountPart, nameOf, renamePart, setAlways, unmountPart, useDisks, type NewPart } from '../../src/disks'
 import { bytes, percent } from '../../src/format'
 import { cleanLabel, growsInto, SECTOR, type DiskDetails, type DiskFacts, type DiskPart, type FileSystem, type Gap } from '../../src/probe/disks'
@@ -12,7 +13,7 @@ import { Icon, type IconName } from '../../src/ui/icons'
 import { open, openMonitor } from './nav'
 import { Badge, Bar, Empty, Facts, Field, FormSheet, Group, IconButton, Next, Row, Scroll, Sheet, Spinner, SwitchRow, TextButton } from './parts'
 
-const placeName = (mount: string) => (mount === '/' ? 'System' : mount === '[SWAP]' ? 'Swap' : /^\/boot/.test(mount) ? 'Start files' : (mount.split('/').at(-1) ?? mount))
+const placeName = (mount: string) => (mount === '/' ? say('monitor.system') : mount === '[SWAP]' ? say('monitor.swap') : /^\/boot/.test(mount) ? say('diskView.startFiles') : (mount.split('/').at(-1) ?? mount))
 const SIGNS: Record<DiskKind, IconName> = { card: 'memory', usb: 'usb', nvme: 'storage', ssd: 'storage', hdd: 'storage', disk: 'storage' }
 const goTo = (path: string) => open({ is: 'folder', path, as: useApp.getState().as }, 'files')
 
@@ -27,32 +28,32 @@ export function StoragePage() {
   // Linux holds back about 5 percent for itself, so that it still runs when the disk is full.
   const kept = main ? main.size - main.used - main.free : 0
   const shares: { id: string; name: string; bytes: number }[] = main ? [
-    ...(measured?.space?.shares ?? [{ id: 'used', name: 'In use', bytes: main.used }]),
-    ...(kept > main.size * 0.01 ? [{ id: 'kept', name: 'Kept back for the system', bytes: kept }] : []), { id: 'free', name: 'Free', bytes: main.free },
+    ...(measured?.space?.shares ?? [{ id: 'used', name: say('storage.inUse'), bytes: main.used }]),
+    ...(kept > main.size * 0.01 ? [{ id: 'kept', name: say('storage.keptBackSystem'), bytes: kept }] : []), { id: 'free', name: say('storage.free2'), bytes: main.free },
   ] : []
   return (
     <>
-      <Bar title="Storage and disks"><IconButton icon="gauge" label="Show activity" onClick={() => openMonitor('storage')} /></Bar>
+      <Bar title={say('find.storageDisks')}><IconButton icon="gauge" label={say('storage.showActivity')} onClick={() => openMonitor('storage')} /></Bar>
       <Scroll onRefresh={again}>
         {main && (
           <section className="card room">
-            <p className="room-free"><b>{bytes(main.free)}</b> free<small>of {bytes(main.size)}, {percent(part * 100)} in use{part >= 0.9 && '. Almost full, which can stop programs from working.'}</small></p>
+            <p className="room-free">{rich('storage.free3', { free: bytes(main.free) })}<small>{say(part >= 0.9 ? 'storage.ofAlmostFull' : 'storage.ofInUse', { size: bytes(main.size), percent: percent(part * 100) })}</small></p>
             <div className="shares" aria-hidden="true">{shares.filter((s) => s.bytes > 0).map((s) => <i key={s.id} className={`share-${s.id}`} style={{ flexGrow: s.bytes / main.size }} />)}</div>
             <ul>{shares.map((s) => <li key={s.id}><i className={`share-${s.id}`} />{s.name}<b>{bytes(s.bytes)}</b></li>)}</ul>
-            {measured?.busy ? <Spinner text="Counting all files…" /> : measured?.problem ? <TextButton onClick={again}>Not counted. Try again</TextButton>
-              : measured?.partial ? <TextButton onClick={() => void measure(main.mount, main.used, true)}>Count files of others too</TextButton> : null}
+            {measured?.busy ? <Spinner text={say('storage.countingAllFiles')} /> : measured?.problem ? <TextButton onClick={again}>{say('storage.notCountedTryAgain2')}</TextButton>
+              : measured?.partial ? <TextButton onClick={() => void measure(main.mount, main.used, true)}>{say('storage.countFilesOthersToo')}</TextButton> : null}
           </section>
         )}
         {main && !!measured?.space?.folders.length && <FolderMap space={measured.space} used={main.used} />}
         {others.length > 0 && (
-          <Group title="Other places">
+          <Group title={say('storage.otherPlaces')}>
             <div className="card list">{others.map((v) => (
-              <Row key={v.mount} lead={<Badge icon="folder" tint="blue" />} title={placeName(v.mount)} note={`${bytes(v.free)} free of ${bytes(v.size)}`} end={<Next />} onClick={() => goTo(v.mount)} />
+              <Row key={v.mount} lead={<Badge icon="folder" tint="blue" />} title={placeName(v.mount)} note={say('storage.freeOf', { free: bytes(v.free), size: bytes(v.size) })} end={<Next />} onClick={() => goTo(v.mount)} />
             ))}</div>
           </Group>
         )}
         {disks.length > 0 && (
-          <Group title="Disks" note="Open, eject, format or divide them">
+          <Group title={say('monitor.disks')} note={say('storage.openEjectFormatOr')}>
             <div className="card list">{disks.map((d) => <Row key={d.name} lead={<Badge icon={SIGNS[d.kind]} tint="teal" />} title={d.label} note={[d.model, bytes(d.size)].filter(Boolean).join(', ')} end={<Next />} onClick={() => open({ is: 'disk', name: d.name })} />)}</div>
           </Group>
         )}
@@ -69,15 +70,15 @@ function FolderMap({ space, used }: { space: Space; used: number }) {
   const { tiles, small } = useMemo(() => {
     const rest = Math.max(0, used - space.folders.reduce((sum, f) => sum + f.bytes, 0))
     const together = (few: Space['folders']) => ({ path: '', bytes: rest + few.reduce((sum, f) => sum + f.bytes, 0), kind: 'rest' as const })
-    const wide = (path: string) => Math.min(124, Math.max(84, (path ? last(path) : 'Smaller').length * 9 + 24))
+    const wide = (path: string) => Math.min(124, Math.max(84, (path ? last(path) : say('storage.smaller')).length * 9 + 24))
     return readableTreemap(space.folders, (f) => f.bytes, together, WIDE, HIGH, (t) => t.width >= wide(t.item.path) && t.height >= 58)
   }, [space, used])
   return (
-    <Group title="Largest folders" note="Tap one to open it">
+    <Group title={say('storage.largestFolders')} note={say('storage.tapOneOpen')}>
       <div className="map" style={{ aspectRatio: `${WIDE} / ${HIGH}` }}>
         {tiles.map(({ item: f, x, y, width, height }) => {
           const place = { left: `${(x / WIDE) * 100}%`, top: `${(y / HIGH) * 100}%`, width: `${(width / WIDE) * 100}%`, height: `${(height / HIGH) * 100}%` }
-          const words = <span><b>{f.path ? last(f.path) : 'Smaller'}</b>{bytes(f.bytes)}</span>
+          const words = <span><b>{f.path ? last(f.path) : say('storage.smaller')}</b>{bytes(f.bytes)}</span>
           return f.path ? <button key={f.path} className={`share-${f.kind}`} style={place} aria-label={`${f.path}, ${bytes(f.bytes)}`} onClick={() => goTo(f.path)}>{words}</button> : <div key="rest" className="share-rest" style={place}>{words}</div>
         })}
       </div>
@@ -89,10 +90,10 @@ function FolderMap({ space, used }: { space: Space; used: number }) {
 // ---- one disk
 
 const KINDS: Record<FileSystem, [string, string]> = {
-  ext4: ['For this device', 'ext4, the safest for Linux'], exfat: ['For Mac, Windows and Linux', 'exFAT, takes files of any size'], vfat: ['For everything, also cameras', 'FAT32, files up to 4 GB'],
+  ext4: [say('diskView.forThisDevice'), say('storage.ext4SafestLinux')], exfat: [say('diskView.macWindowsLinux'), say('storage.exfatTakesFilesAny')], vfat: [say('diskView.everythingAlsoCameras'), say('storage.fat32FilesUp4')],
 }
-const PLACES: Record<string, string> = { '/': 'The system', '/boot': 'Start files', '/boot/firmware': 'Start files' }
-const titleOf = (p: DiskPart) => (p.mount && PLACES[p.mount]) || p.label || (p.mount ? placeName(p.mount) : p.type === 'swap' ? 'Extra memory' : `Part ${p.name}`)
+const PLACES: Record<string, string> = { '/': say('diskView.theSystem'), '/boot': say('diskView.startFiles'), '/boot/firmware': say('diskView.startFiles') }
+const titleOf = (p: DiskPart) => (p.mount && PLACES[p.mount]) || p.label || (p.mount ? placeName(p.mount) : p.type === 'swap' ? say('diskView.extraMemory') : say('diskView.part', { name: p.name }))
 
 export function DiskPage({ name }: { name: string }) {
   const { facts, problem, busy } = useDisks()
@@ -107,38 +108,38 @@ export function DiskPage({ name }: { name: string }) {
   const close = () => setSheet(null)
   return (
     <>
-      <Bar title={d?.label ?? 'Disk'} note={d && [d.model, bytes(d.size)].filter(Boolean).join(', ')} />
+      <Bar title={d?.label ?? say('read.disk')} note={d && [d.model, bytes(d.size)].filter(Boolean).join(', ')} />
       <Scroll onRefresh={loadDisks}>
         {problem && <p className="problem" role="alert">{problem}</p>}
-        {!facts && !problem && <Spinner text="Looking at the disk…" />}
-        {facts && !d && <Empty icon="storage" title="It is no longer there" text="If you did not eject it, plug it in again." />}
+        {!facts && !problem && <Spinner text={say('diskView.lookingDisk')} />}
+        {facts && !d && <Empty icon="storage" title={say('diskView.noLongerThere')} text={say('storage.ifDidNotEject')} />}
         {d && (
           <>
             {busy && <p className="strip" role="status"><i className="spinner" />{busy.text}</p>}
-            {d.system && <p className="strip"><Icon name="shield" size={22} />The device runs from this disk. So it can only grow here, and nothing on it can go.</p>}
-            {!facts!.canDivide && !d.system && <p className="strip"><Icon name="warning" size={22} />This device lacks sfdisk or wipefs, so the app can open and close disks, but not divide them.</p>}
+            {d.system && <p className="strip"><Icon name="shield" size={22} />{say('storage.deviceRunsFromDisk')}</p>}
+            {!facts!.canDivide && !d.system && <p className="strip"><Icon name="warning" size={22} />{say('diskView.deviceLacksSfdiskOr')}</p>}
             <div className={busy ? 'pieces busy' : 'pieces'}>
               {pieces.map((p) => 'part' in p ? (
                 <button key={p.part.name} className={`piece part-${(parts.indexOf(p.part) % 4) + 1}`} style={{ flexGrow: p.size / d.size } as CSSProperties} onClick={() => setSheet({ part: p.part.name })}>
                   {p.part.used !== null && <i style={{ width: `${Math.max(1, (p.part.used / p.size) * 100)}%` }} />}
-                  <span className="row-text"><b>{titleOf(p.part)}</b><small>{p.part.used !== null ? `${percent((p.part.used / p.size) * 100)} in use` : p.part.mount ? 'Open' : p.part.type ? 'Closed' : 'Not formatted'}</small></span><b>{bytes(p.size)}</b><Next />
+                  <span className="row-text"><b>{titleOf(p.part)}</b><small>{p.part.used !== null ? say('physicalDisk.inUse', { percent: percent((p.part.used / p.size) * 100) }) : p.part.mount ? say('storage.open') : p.part.type ? say('storage.closed') : say('diskView.notFormatted')}</small></span><b>{bytes(p.size)}</b><Next />
                 </button>
               ) : (
-                <button key={p.start} className="piece free" style={{ flexGrow: p.size / d.size }} disabled={!may || !!d.full} onClick={() => setSheet({ gap: p.gap })}><span className="row-text"><b>Free</b><small>{may && !d.full ? 'Tap to make a part' : 'Not used by any part'}</small></span><b>{bytes(p.size)}</b>{may && !d.full && <Icon name="plus" size={20} />}</button>
+                <button key={p.start} className="piece free" style={{ flexGrow: p.size / d.size }} disabled={!may || !!d.full} onClick={() => setSheet({ gap: p.gap })}><span className="row-text"><b>{say('storage.free2')}</b><small>{may && !d.full ? say('storage.tapMakePart') : say('storage.notUsedByAny')}</small></span><b>{bytes(p.size)}</b>{may && !d.full && <Icon name="plus" size={20} />}</button>
               ))}
-              {!pieces.length && <p className="strip">This disk has no parts yet. Erase it to use it.</p>}
+              {!pieces.length && <p className="strip">{say('storage.diskHasNoParts')}</p>}
             </div>
             {!d.system && <div className="card list after-map">
-              <Row lead={<Badge icon="eject" tint="blue" />} title="Eject" note="Before you unplug it, so that nothing gets lost" onClick={busy ? undefined : () => void ejectDisk(d)} />
-              {may && facts!.kinds.length > 0 && <Row lead={<Badge icon="trash" tint="brick" />} title="Erase the whole disk" note="It becomes one new part" bad onClick={busy ? undefined : () => setSheet('erase')} />}
+              <Row lead={<Badge icon="eject" tint="blue" />} title={say('sidebar.eject')} note={say('storage.beforeUnplugSoNothing')} onClick={busy ? undefined : () => void ejectDisk(d)} />
+              {may && facts!.kinds.length > 0 && <Row lead={<Badge icon="trash" tint="brick" />} title={say('storage.eraseWholeDisk')} note={say('diskView.becomesOneNewPart')} bad onClick={busy ? undefined : () => setSheet('erase')} />}
             </div>}
-            <Group title="About it"><Facts facts={[['Name on the device', d.name], ['Table of parts', d.table], ['Read only', d.readOnly && 'Yes']]} /></Group>
+            <Group title={say('storage.aboutIt')}><Facts facts={[[say('diskView.nameDevice'), d.name], [say('storage.tableParts'), d.table], [say('storage.readOnly'), d.readOnly && say('wifiFacts.yes')]]} /></Group>
           </>
         )}
       </Scroll>
       {d && chosen && <Part p={chosen} d={d} f={facts!} may={may} onClose={close} />}
       {d && sheet && sheet !== 'erase' && 'gap' in sheet && <NewPartSheet gap={sheet.gap} d={d} f={facts!} onClose={close} />}
-      {d && sheet === 'erase' && <KindSheet title={`Erase ${d.label}`} f={facts!} button="Erase" onClose={close} onDone={(to) => void eraseDisk(d, to)} />}
+      {d && sheet === 'erase' && <KindSheet title={say('storage.erase', { label: d.label })} f={facts!} button={say('storage.erase2')} onClose={close} onDone={(to) => void eraseDisk(d, to)} />}
     </>
   )
 }
@@ -149,34 +150,34 @@ function Part({ p, d, f, may, onClose }: { p: DiskPart; d: DiskDetails; f: DiskF
   const swap = p.type === 'swap' || p.mount === '[SWAP]'
   const grows = d.readOnly || p === d.whole ? 0 : growsInto(p, f)
   const mine = !d.system && !swap
-  if (form === 'format') return <KindSheet title={`Format ${nameOf(p)}`} f={f} label={p.label ?? ''} button="Format" onClose={onClose} onDone={(to) => void formatPart(p, to)} />
+  if (form === 'format') return <KindSheet title={say('storage.format', { nameOf: nameOf(p) })} f={f} label={p.label ?? ''} button={say('storage.format2')} onClose={onClose} onDone={(to) => void formatPart(p, to)} />
   if (form === 'rename') return <Rename p={p} onClose={onClose} />
   const then = (run: () => void) => () => { onClose(); run() }
   return (
     <Sheet label={titleOf(p)} onClose={onClose}>
-      <header className="sheet-head"><div><h2>{titleOf(p)}</h2><small>{p.mount && !swap ? `Open at ${p.mount}` : swap ? 'The system uses it when memory runs short' : p.type ? 'Closed. Open it to see its files' : 'Not formatted'}</small></div></header>
+      <header className="sheet-head"><div><h2>{titleOf(p)}</h2><small>{p.mount && !swap ? say('diskView.openAt', { mount: p.mount }) : swap ? say('diskView.systemUsesWhenMemory') : p.type ? say('storage.closedOpenSeeFiles') : say('diskView.notFormatted')}</small></div></header>
       <div className="sheet-form">
-        <Facts facts={[['Size', bytes(p.size)], ['In use', p.used !== null && `${bytes(p.used)}, ${percent((p.used / p.size) * 100)}`], ['Kind', p.type === 'vfat' ? 'FAT32' : p.type === 'exfat' ? 'exFAT' : (p.type ?? 'none')], ['Name on the device', p.name]]} />
+        <Facts facts={[[say('files.size'), bytes(p.size)], [say('storage.inUse'), p.used !== null && `${bytes(p.used)}, ${percent((p.used / p.size) * 100)}`], [say('files.kind'), p.type === 'vfat' ? 'FAT32' : p.type === 'exfat' ? 'exFAT' : (p.type ?? 'none')], [say('diskView.nameDevice'), p.name]]} />
         <div className="card list">
-          {p.mount?.startsWith('/') && <Row lead={<Badge icon="folder" tint="blue" />} title="Show its files" onClick={then(() => goTo(p.mount!))} />}
-          {mine && p.type && <Row lead={<Badge icon={p.mount ? 'leave' : 'enter'} tint="teal" />} title={p.mount ? 'Close it' : 'Open it'} onClick={busy ? undefined : () => void (p.mount ? unmountPart(p) : mountPart(p))} end={busy && <i className="spinner" />} />}
-          {mine && p.type && <SwitchRow lead={<Badge icon="power" tint="green" />} title="Open at each start" note="The device starts without it if it is not there" on={p.always} disabled={busy} onChange={(to) => void setAlways(p, to)} />}
-          {grows > 0 && <Row lead={<Badge icon="plus" tint="green" />} title={`Make it ${bytes(grows)} larger`} note="With the free space behind it" onClick={busy ? undefined : then(() => void growPart(p, d, grows))} />}
-          {may && !swap && p.type && <Row lead={<Badge icon="edit" tint="amber" />} title="Rename" onClick={busy ? undefined : () => setForm('rename')} />}
-          {may && !swap && f.kinds.length > 0 && <Row lead={<Badge icon="refresh" tint="brick" />} title="Format" note="Everything on it goes" bad onClick={busy ? undefined : () => setForm('format')} />}
-          {may && !swap && p !== d.whole && <Row lead={<Badge icon="trash" tint="brick" />} title="Delete this part" bad onClick={busy ? undefined : then(() => void deletePart(p))} />}
+          {p.mount?.startsWith('/') && <Row lead={<Badge icon="folder" tint="blue" />} title={say('storage.showFiles')} onClick={then(() => goTo(p.mount!))} />}
+          {mine && p.type && <Row lead={<Badge icon={p.mount ? 'leave' : 'enter'} tint="teal" />} title={p.mount ? say('firewall.closeIt') : say('https.openIt')} onClick={busy ? undefined : () => void (p.mount ? unmountPart(p) : mountPart(p))} end={busy && <i className="spinner" />} />}
+          {mine && p.type && <SwitchRow lead={<Badge icon="power" tint="green" />} title={say('diskView.openEachStart')} note={say('storage.deviceStartsWithoutIf')} on={p.always} disabled={busy} onChange={(to) => void setAlways(p, to)} />}
+          {grows > 0 && <Row lead={<Badge icon="plus" tint="green" />} title={say('storage.makeLarger', { grows: bytes(grows) })} note={say('storage.withFreeSpaceBehind')} onClick={busy ? undefined : then(() => void growPart(p, d, grows))} />}
+          {may && !swap && p.type && <Row lead={<Badge icon="edit" tint="amber" />} title={say('bluetooth.rename')} onClick={busy ? undefined : () => setForm('rename')} />}
+          {may && !swap && f.kinds.length > 0 && <Row lead={<Badge icon="refresh" tint="brick" />} title={say('storage.format2')} note={say('storage.everythingGoes')} bad onClick={busy ? undefined : () => setForm('format')} />}
+          {may && !swap && p !== d.whole && <Row lead={<Badge icon="trash" tint="brick" />} title={say('storage.deletePart')} bad onClick={busy ? undefined : then(() => void deletePart(p))} />}
         </div>
       </div>
     </Sheet>
   )
 }
 
-const Label = ({ value, set, focus }: { value: string; set: (value: string) => void; focus?: boolean }) => <Field label="Name" value={value} onChange={(v) => set(v.slice(0, 24))} focus={focus} problem={value && cleanLabel(value) !== value ? `The disk will be called ${cleanLabel(value) || '…'}` : null} />
+const Label = ({ value, set, focus }: { value: string; set: (value: string) => void; focus?: boolean }) => <Field label={say('bluetooth.name')} value={value} onChange={(v) => set(v.slice(0, 24))} focus={focus} problem={value && cleanLabel(value) !== value ? say('storage.diskWillBeCalled', { value: cleanLabel(value) || '…' }) : null} />
 
 function Rename({ p, onClose }: { p: DiskPart; onClose: () => void }) {
   const [name, setName] = useState(p.label ?? '')
   const label = cleanLabel(name)
-  return <FormSheet title={`Rename ${nameOf(p)}`} button="Rename" off={!label || label === p.label} onClose={onClose} run={() => renamePart(p, label).then((done) => (done ? null : 'Not renamed.'))}><Label value={name} set={setName} focus /></FormSheet>
+  return <FormSheet title={say('storage.rename', { nameOf: nameOf(p) })} button={say('bluetooth.rename')} off={!label || label === p.label} onClose={onClose} run={() => renamePart(p, label).then((done) => (done ? null : say('storage.notRenamed')))}><Label value={name} set={setName} focus /></FormSheet>
 }
 
 /** Asks for the kind and the name of a new file system. The question if you are sure comes after it. */
@@ -187,7 +188,7 @@ function KindSheet({ title, f, label: start = '', button, onClose, onDone, child
   return (
     <FormSheet title={title} button={button} off={!label} onClose={onClose} run={() => onDone({ kind, label })}>
       {children}
-      <div className="card list" role="radiogroup" aria-label="What it is for">{f.kinds.map((k) => (
+      <div className="card list" role="radiogroup" aria-label={say('diskView.whatItIsFor')}>{f.kinds.map((k) => (
         <button type="button" key={k} className="row" role="radio" aria-checked={k === kind} onClick={() => setKind(k)}><span className="row-text"><b>{KINDS[k][0]}</b><small>{KINDS[k][1]}</small></span><span className="radio" /></button>
       ))}</div>
       <Label value={name} set={setName} />
@@ -199,8 +200,8 @@ function NewPartSheet({ gap, d, f, onClose }: { gap: Gap; d: DiskDetails; f: Dis
   const [share, setShare] = useState(100)
   const length = share === 100 ? gap.length : Math.max(32, Math.round((gap.length * share) / 100 / 2048)) * 2048
   return (
-    <KindSheet title="New part" f={f} button="Make it" onClose={onClose} onDone={(to) => void addPart(d, { start: gap.start, length }, to)}>
-      <label className="slide stacked"><span><b>{bytes(length * SECTOR)}</b>{share < 100 && <small>{bytes(gap.size - length * SECTOR)} stay free</small>}</span><input type="range" min={1} max={100} value={share} aria-label="Size" aria-valuetext={bytes(length * SECTOR)} style={{ ['--part' as string]: `${share}%` }} onChange={(e) => setShare(Number(e.target.value))} /></label>
+    <KindSheet title={say('storage.newPart')} f={f} button={say('diskView.makeIt')} onClose={onClose} onDone={(to) => void addPart(d, { start: gap.start, length }, to)}>
+      <label className="slide stacked"><span><b>{bytes(length * SECTOR)}</b>{share < 100 && <small>{say('diskView.stayFree', { size: bytes(gap.size - length * SECTOR) })}</small>}</span><input type="range" min={1} max={100} value={share} aria-label={say('files.size')} aria-valuetext={bytes(length * SECTOR)} style={{ ['--part' as string]: `${share}%` }} onChange={(e) => setShare(Number(e.target.value))} /></label>
     </KindSheet>
   )
 }

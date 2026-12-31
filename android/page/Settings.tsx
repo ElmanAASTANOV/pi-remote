@@ -1,4 +1,5 @@
 /** The settings of the device and of this app, as on any phone: one list with groups. */
+import { LANGUAGE, LOCALE, say } from '../../src/language'
 import { useBluetooth } from '../../src/bluetooth'
 import { useFirewall } from '../../src/firewall'
 import { bytes } from '../../src/format'
@@ -37,38 +38,38 @@ export function SettingsHome() {
   const address = info.network?.cards.find((c) => c.up && c.ipv4.length && c.kind !== 'other')?.ipv4[0]?.replace(/\/.*/, '')
   const groups: Item[][] = [
     [
-      ['wifi', 'blue', 'Wi-Fi and network', wifi && !wifi.on ? 'Off' : (wifi?.active?.name ?? info.network?.wifi?.name ?? 'Networks in reach, addresses'), { is: 'network' }],
-      ['bluetooth', 'blue', 'Bluetooth', bluetooth?.adapter ? (!bluetooth.adapter.on ? 'Off' : used ? `${used} connected` : 'On') : 'Speakers, keyboards and more', { is: 'bluetooth' }],
+      ['wifi', 'blue', say('find.wiFiNetwork'), wifi && !wifi.on ? say('wifiMenu.off') : (wifi?.active?.name ?? info.network?.wifi?.name ?? say('find.networksReachAddresses')), { is: 'network' }],
+      ['bluetooth', 'blue', say('settings.bluetooth'), bluetooth?.adapter ? (!bluetooth.adapter.on ? say('wifiMenu.off') : used ? say('settings.connected', { used }) : say('wifiMenu.on')) : say('find.speakersKeyboardsMore'), { is: 'bluetooth' }],
       ['vpn', 'green', 'VPN', on || 'WireGuard, OpenVPN, Tailscale', { is: 'vpn' }],
     ],
     [
-      ['shield', 'berry', 'Firewall', wall ? (wall.on ? `On, ${doorsIn(wall).filter((d) => d.open.length > 0 || d.fixed.length > 0).length} ports open` : wall.other ? `By ${wall.other}` : 'Off') : 'Who may reach which port', { is: 'firewall' }],
-      ['key', 'slate', 'SSH', 'Who may sign in, and how', { is: 'ssh' }],
-      ['people', 'violet', 'Users', 'People and their rights', { is: 'users' }],
+      ['shield', 'berry', say('settings.firewall'), wall ? (wall.on ? say('settings.portsOpen', { n: doorsIn(wall).filter((d) => d.open.length > 0 || d.fixed.length > 0).length }) : wall.other ? say('quick.by', { other: wall.other }) : say('wifiMenu.off')) : say('find.whoMayReachWhich'), { is: 'firewall' }],
+      ['key', 'slate', 'SSH', say('find.whoMaySignHow'), { is: 'ssh' }],
+      ['people', 'violet', say('settings.users'), say('find.peopleTheirRights'), { is: 'users' }],
     ],
     [
-      ['storage', 'amber', 'Storage and disks', disk ? `${bytes(disk.used)} of ${bytes(disk.used + disk.free)} used` : 'What takes up the room', { is: 'storage' }],
-      ['cpu', 'brick', 'Hardware', 'Speed, interfaces and pins', { is: 'hardware' }],
-      ['clock', 'teal', 'Date and time', info.clock.zone?.replace(/^.*\//, '').replace(/_/g, ' ') ?? 'Clock and time zone', { is: 'time' }],
+      ['storage', 'amber', say('find.storageDisks'), disk ? say('settings.ofUsed', { used: bytes(disk.used), used2: bytes(disk.used + disk.free) }) : say('find.whatTakesUpRoom'), { is: 'storage' }],
+      ['cpu', 'brick', say('settings.hardware'), say('find.speedInterfacesPins'), { is: 'hardware' }],
+      ['clock', 'teal', say('clock.dateTime'), info.clock.zone?.replace(/^.*\//, '').replace(/_/g, ' ') ?? say('find.clockTimeZone'), { is: 'time' }],
     ],
     [
-      ['picture', 'violet', 'Wallpaper', [...LIVING, ...BUILT_IN].find((w) => w.id === picture)?.name ?? 'Your picture', { is: 'wallpaper' }],
-      ['halfMoon', 'slate', 'Look and safety', `${look === 'auto' ? 'As the phone' : dark ? 'Dark' : 'Light'}, and your fingerprint`, { is: 'look' }],
-      ['download', 'green', 'App updates', newer ? `${newer.version} is out` : version ? `You have ${version}` : 'New versions of Pi Remote', { is: 'updates' }],
+      ['picture', 'violet', say('looks.wallpaper'), [...LIVING, ...BUILT_IN].find((w) => w.id === picture)?.name ?? say('looks.yourPicture'), { is: 'wallpaper' }],
+      ['halfMoon', 'slate', say('find.lookSafety'), say(look === 'auto' ? 'settings.asPhoneFinger' : dark ? 'settings.darkFinger' : 'settings.lightFinger'), { is: 'look' }],
+      ['download', 'green', say('settings.appUpdates'), newer ? say('settings.isOut', { version: newer.version }) : version ? say('about.youHave', { version }) : say('find.newVersionsPiRemote'), { is: 'updates' }],
     ],
   ]
   return (
     <>
-      <Bar title="Settings"><IconButton icon="search" label="Search" className="round" onClick={() => showFind(true)} /></Bar>
+      <Bar title={say('apps.settings')}><IconButton icon="search" label={say('bar.search')} className="round" onClick={() => showFind(true)} /></Bar>
       <Scroll>
         <div className="stack">
           <button className="card device-card" onClick={() => open({ is: 'about' })}><div><BoardView model={info.model} /></div><p><b>{info.host}</b><small>{info.model?.replace(/ Rev [\d.]+$/, '') ?? info.os}</small><small>{address}</small></p><Next /></button>
-          <button className="card me" onClick={() => open({ is: 'users' })}><Avatar name={me.name} about={me.about} size={52} /><span className="row-text"><b>{me.about || me.name}</b><small>{me.name}@{info.host}, {me.role.toLowerCase()}</small></span><Next /></button>
+          <button className="card me" onClick={() => open({ is: 'users' })}><Avatar name={me.name} about={me.about} size={52} /><span className="row-text"><b>{me.about || me.name}</b><small>{me.name}@{info.host}, {LANGUAGE === 'de' ? me.role : me.role.toLocaleLowerCase(LOCALE)}</small></span><Next /></button>
           {groups.map((g, i) => <div key={i} className="card list">{g.map(([icon, tint, title, note, to]) => <Row key={title} lead={<Badge icon={icon} tint={tint} />} title={title} note={note} end={<Next />} onClick={() => open(to)} />)}</div>)}
           <div className="card list">
-            <Row lead={<Badge icon="refresh" tint="slate" />} title="Restart" onClick={askToRestart} />
-            <Row lead={<Badge icon="power" tint="brick" />} title="Shut down" onClick={askToShutDown} />
-            <Row lead={<Badge icon="leave" tint="slate" />} title="Other devices" note="Disconnects from this one" onClick={leaveDevice} />
+            <Row lead={<Badge icon="refresh" tint="slate" />} title={say('power.restart2')} onClick={askToRestart} />
+            <Row lead={<Badge icon="power" tint="brick" />} title={say('power.shutDown2')} onClick={askToShutDown} />
+            <Row lead={<Badge icon="leave" tint="slate" />} title={say('quick.otherDevices')} note={say('quick.disconnectsFromOne')} onClick={leaveDevice} />
           </div>
           <p className="footnote">{info.os}</p>
         </div>

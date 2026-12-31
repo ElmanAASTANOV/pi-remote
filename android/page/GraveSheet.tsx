@@ -1,5 +1,6 @@
 /** The sheet for what is hard to turn off: a ring that runs down around the sign, and a large button to leave all as it is. */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { LANGUAGE, say } from '../../src/language'
 import { THINK } from '../../src/guard'
 import { Icon, type IconName } from '../../src/ui/icons'
 import { buzz } from './buzz'
@@ -36,7 +37,7 @@ export function GraveSheet({ icon, title, costs, helps, keep, button, hold = fal
         <button type="button" className="strong grave-keep" onClick={() => onAnswer(false)}>{keep}</button>
         {/* A reader for the blind taps without a finger on the glass, so that counts at once. */}
         <button ref={risk} type="button" className={pressed ? 'harm grave-risk pressed' : 'harm grave-risk'} disabled={left > 0 || !ready} {...(hold && press)} onClick={(e) => { if (!hold || e.detail === 0) yes() }} onContextMenu={(e) => e.preventDefault()}>
-          <i /><span>{left ? `${button}, in ${left} s` : hold ? `Hold to ${button[0]!.toLowerCase()}${button.slice(1)}` : button}</span>
+          <i /><span>{left ? say('grave.inS', { button, left }) : hold ? say('grave.holdTo', { action: LANGUAGE === 'en' ? button[0]!.toLowerCase() + button.slice(1) : button }) : button}</span>
         </button>
       </form>
     </Sheet>

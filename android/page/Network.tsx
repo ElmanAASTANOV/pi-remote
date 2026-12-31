@@ -1,5 +1,6 @@
 /** The Wi-Fi of the device, and how it gets to the internet. */
 import { useEffect, useState } from 'react'
+import { dates, digits, say } from '../../src/language'
 import { toSshError } from '../../src/backend'
 import { maskOf, readAddress, type ByHand } from '../../src/probe/address'
 import type { NetworkCard } from '../../src/probe/read'
@@ -12,9 +13,10 @@ import { askToForgetWifi, askToTurnWifiOff, chooseNetwork, joinSaved } from './c
 import { openMonitor } from './nav'
 import { Badge, Bar, Chips, copy, Facts, Field, FormSheet, Group, IconButton, PasswordField, Row, Scroll, Sheet, showActions, Spinner, SwitchRow, TextButton, type Tint } from './parts'
 
-const day = (at: number) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(at)
-const word = (signal: number) => (signal >= 70 ? 'Very good' : signal >= 50 ? 'Good' : signal >= 30 ? 'Fair' : 'Weak')
-const CARDS: Record<NetworkCard['kind'], [string, IconName, Tint]> = { wifi: ['Wi-Fi', 'wifi', 'blue'], cable: ['Cable', 'cable', 'green'], other: ['Virtual', 'network', 'slate'] }
+const DAY = dates({ day: 'numeric', month: 'short', year: 'numeric' })
+const day = (at: number) => DAY.format(at)
+const word = (signal: number) => (signal >= 70 ? say('network.veryGood') : signal >= 50 ? say('network.good') : signal >= 30 ? say('network.fair') : say('network.weak'))
+const CARDS: Record<NetworkCard['kind'], [string, IconName, Tint]> = { wifi: [say('network.wiFi'), 'wifi', 'blue'], cable: [say('network.cable'), 'cable', 'green'], other: [say('network.virtual'), 'network', 'slate'] }
 
 export function NetworkPage() {
   const network = useApp((s) => s.info!.network)
@@ -22,7 +24,7 @@ export function NetworkPage() {
   const card = network?.cards.find((c) => c.kind === 'wifi')
   const hasWifi = !!network?.wifi || !!card
   useEffect(() => { if (hasWifi) void loadWifi() }, [hasWifi])
-  if (!network) return <><Bar title="Wi-Fi and network" /><p className="problem inset">The device says nothing about its network.</p></>
+  if (!network) return <><Bar title={say('find.wiFiNetwork')} /><p className="problem inset">{say('network.deviceSaysNothingAbout')}</p></>
   // Until the device answers, show what the app knew when it connected.
   const now = wifi ? wifi.active : network.wifi
   const active = wifi?.active
@@ -33,35 +35,35 @@ export function NetworkPage() {
   const saved = new Set(wifi?.saved.map((s) => s.name))
   return (
     <>
-      <Bar title="Wi-Fi and network"><IconButton icon="gauge" label="Show traffic" onClick={() => openMonitor('network')} /></Bar>
+      <Bar title={say('find.wiFiNetwork')}><IconButton icon="gauge" label={say('network.showTraffic')} onClick={() => openMonitor('network')} /></Bar>
       <Scroll onRefresh={() => (hasWifi ? loadWifi(true) : Promise.resolve())}>
         {problem && <p className="problem" role="alert">{problem}</p>}
         {hasWifi && (
           <section className={now ? 'hero blue' : 'hero none'}>
             <Waves signal={joining ? 0 : (now?.signal ?? 0)} busy={joining !== null} />
-            <h2>{joining ? `Joining ${joining}…` : (now?.name ?? (wifi && !wifi.on ? 'Wi-Fi is off' : 'Not connected'))}</h2>
-            {joining ? <p>The device may be out of reach for a moment. If this phone can't find it again, it goes back.</p>
-              : now ? <p>{word(now.signal)} signal, {now.signal}%</p>
-                : wifi && !wifi.on ? <button className="strong" onClick={() => void turnOn()}>Turn Wi-Fi on</button> : <p>Choose a network below.</p>}
-            {active && !joining && <p className="tags">{[active.security || 'Open, others can read along', active.band, active.channel > 0 && `Channel ${active.channel}`, active.rate].filter(Boolean).map((t) => <span key={String(t)}>{t}</span>)}</p>}
-            {inUse && !joining && <button className="soft" onClick={() => showNetwork('details', inUse)}><Icon name="lock" size={20} />Password and settings</button>}
+            <h2>{joining ? say('wifiMenu.joining', { joining }) : (now?.name ?? (wifi && !wifi.on ? say('wifi.wiFiOff') : say('network.notConnected')))}</h2>
+            {joining ? <p>{say('network.deviceMayBeOut')}</p>
+              : now ? <p>{say('network.signal', { signal: word(now.signal), signal2: now.signal })}</p>
+                : wifi && !wifi.on ? <button className="strong" onClick={() => void turnOn()}>{say('wifi.turnWiFi')}</button> : <p>{say('wifi.chooseNetworkBelow')}</p>}
+            {active && !joining && <p className="tags">{[active.security || say('network.openOthersCanRead'), active.band, active.channel > 0 && say('wifi.channel', { channel: active.channel }), active.rate].filter(Boolean).map((t) => <span key={String(t)}>{t}</span>)}</p>}
+            {inUse && !joining && <button className="soft" onClick={() => showNetwork('details', inUse)}><Icon name="lock" size={20} />{say('network.passwordSettings')}</button>}
           </section>
         )}
-        {wifi?.known && wifi.on && !joining && <div className="card list after-map"><SwitchRow title="Wi-Fi" note="On" on onChange={() => void askToTurnWifiOff()} /></div>}
-        {wifi && !wifi.known && <p className="strip"><Icon name="warning" size={20} />This device does not use NetworkManager, so the app can't list or change its networks.</p>}
-        {hasWifi && !wifi && busy && <Spinner text="Reading the networks around the device…" />}
+        {wifi?.known && wifi.on && !joining && <div className="card list after-map"><SwitchRow title={say('network.wiFi')} note={say('wifiMenu.on')} on onChange={() => void askToTurnWifiOff()} /></div>}
+        {wifi && !wifi.known && <p className="strip"><Icon name="warning" size={20} />{say('wifi.deviceDoesNotUse')}</p>}
+        {hasWifi && !wifi && busy && <Spinner text={say('wifi.readingNetworksAroundDevice')} />}
         {wifi?.known && (
           <>
-            <Group title="In reach" action={<TextButton busy={busy === 'scanning'} disabled={busy !== null} onClick={() => void loadWifi(true)}>Search</TextButton>}>
+            <Group title={say('network.inReach')} action={<TextButton busy={busy === 'scanning'} disabled={busy !== null} onClick={() => void loadWifi(true)}>{say('bar.search')}</TextButton>}>
               <div className="card list">
                 {wifi.nearby.map((n) => <Near key={n.name} network={n} saved={saved.has(n.name)} joining={joining === n.name} off={joining !== null} />)}
                 {about && <Row title={about.title} note={about.note} />}
               </div>
             </Group>
-            <Group title="Saved on the device" action={<TextButton onClick={() => otherNetwork(false)}>Add</TextButton>}>
+            <Group title={say('wifi.savedDevice')} action={<TextButton onClick={() => otherNetwork(false)}>{say('backup.add')}</TextButton>}>
               <div className="card list">
                 {wifi.saved.map((n) => <Saved key={n.id} network={n} active={n.id === wifi.activeId} off={joining !== null} />)}
-                {!wifi.saved.length && <Row title="None yet" note="You can add one before it is in reach." />}
+                {!wifi.saved.length && <Row title={say('https.noneYet')} note={say('network.canAddOneBefore')} />}
               </div>
             </Group>
           </>
@@ -71,15 +73,15 @@ export function NetworkPage() {
           const [name, icon, tint] = CARDS[c.kind]
           return (
             <Group key={c.name} title={name}>
-              <div className="card"><Row lead={<Badge icon={icon} tint={tint} />} title={c.name} note={c.up ? 'Connected' : 'Not connected'} /></div>
-              {(c.ipv4.length > 0 || c.mac) && <Facts facts={[...c.ipv4.map((a) => ['Address', a, true] as [string, string, boolean]), ...c.ipv6.map((a) => ['IPv6', a, true] as [string, string, boolean]), ['Hardware', c.mac, true]]} />}
+              <div className="card"><Row lead={<Badge icon={icon} tint={tint} />} title={c.name} note={c.up ? say('network.connected') : say('network.notConnected')} /></div>
+              {(c.ipv4.length > 0 || c.mac) && <Facts facts={[...c.ipv4.map((a) => [say('devicePicker.address'), a, true] as [string, string, boolean]), ...c.ipv6.map((a) => [say('network.ipv6'), a, true] as [string, string, boolean]), [say('hardware.hardware'), c.mac, true]]} />}
             </Group>
           )
         })}
-        <Group title="Addresses">
+        <Group title={say('web.addresses')}>
           <Facts facts={[
-            ...(card ? [['IP address', live?.address ?? card.ipv4[0], true], ...card.ipv6.map((a) => ['IPv6', a, true]), ['Hardware', card.mac, true]] as [string, string, boolean][] : []),
-            ['Router', network.router, true], ...network.dns.map((d, i) => [i ? 'Other DNS server' : 'DNS server', d, true] as [string, string, boolean]),
+            ...(card ? [[say('wifi.ipAddress'), live?.address ?? card.ipv4[0], true], ...card.ipv6.map((a) => [say('network.ipv6'), a, true]), [say('hardware.hardware'), card.mac, true]] as [string, string, boolean][] : []),
+            [say('network.router'), network.router, true], ...network.dns.map((d, i) => [i ? say('network.otherDnsServer') : say('network.dnsServer'), d, true] as [string, string, boolean]),
           ]} />
         </Group>
       </Scroll>
@@ -102,13 +104,13 @@ function Way({ router, by }: { router: string | null; by?: NetworkCard['kind'] }
   const host = useApp((s) => s.info!.host)
   const usual = usualTime(useWaiting((s) => s.answers))
   const nodes: [IconName, string, string, boolean][] = [
-    ['phone', 'Phone', '', true],
-    ['board', host, usual === null ? '' : usual < 1000 ? `${Math.max(1, Math.round(usual))} ms` : `${(usual / 1000).toFixed(1)} s`, true],
-    ['router', 'Router', by ? CARDS[by][0] : '', !!router],
-    ['network', 'Internet', '', !!router],
+    ['phone', say('bluetooth.phone'), '', true],
+    ['board', host, usual === null ? '' : usual < 1000 ? `${Math.max(1, Math.round(usual))} ms` : `${digits(usual / 1000, 1)} s`, true],
+    ['router', say('network.router'), by ? CARDS[by][0] : '', !!router],
+    ['network', say('network.internet'), '', !!router],
   ]
   return (
-    <Group title="The way to the internet">
+    <Group title={say('network.wayInternet')}>
       <ol className="way card">
         {nodes.map(([icon, name, wire, on], i) => (
           <li key={i} className={on ? 'on' : ''}>{i > 0 && <span className="wire" aria-hidden="true">{wire && <small>{wire}</small>}<i /></span>}<span className="way-sign"><Icon name={icon} size={24} /></span><b>{name}</b></li>
@@ -119,32 +121,32 @@ function Way({ router, by }: { router: string | null; by?: NetworkCard['kind'] }
 }
 
 function Near({ network: n, saved, joining, off }: { network: Network; saved: boolean; joining: boolean; off: boolean }) {
-  const ask = () => showActions({ title: n.name, note: [n.security || 'Open to all', n.band, `${n.signal}%`].filter(Boolean).join(', '), items: [
-    { label: 'Join it', icon: 'wifi', run: () => chooseNetwork(n.name, n.security) },
-    ...(saved ? [] : [{ label: 'Only save it', note: 'The device can join it later', icon: 'download' as const, run: () => chooseNetwork(n.name, n.security, false) }]),
+  const ask = () => showActions({ title: n.name, note: [n.security || say('network.openAll'), n.band, `${n.signal}%`].filter(Boolean).join(', '), items: [
+    { label: say('network.joinIt'), icon: 'wifi', run: () => chooseNetwork(n.name, n.security) },
+    ...(saved ? [] : [{ label: say('network.onlySave'), note: say('network.deviceCanJoinLater'), icon: 'download' as const, run: () => chooseNetwork(n.name, n.security, false) }]),
   ] })
   return (
     <button className="row" disabled={off && !joining} onClick={() => (saved ? chooseNetwork(n.name, n.security) : ask())}>
       <span className="row-sign"><WifiIcon signal={n.signal} size={22} /></span>
-      <span className="row-text"><b>{n.name}</b><small>{[n.security || 'Open to all', n.band].filter(Boolean).join(', ')}</small></span>
-      {joining ? <i className="spinner" /> : saved ? <span className="tag">Saved</span> : n.security ? <Icon name="lock" size={18} /> : null}
+      <span className="row-text"><b>{n.name}</b><small>{[n.security || say('network.openAll'), n.band].filter(Boolean).join(', ')}</small></span>
+      {joining ? <i className="spinner" /> : saved ? <span className="tag">{say('editor.saved')}</span> : n.security ? <Icon name="lock" size={18} /> : null}
     </button>
   )
 }
 
 function Saved({ network: n, active, off }: { network: SavedNetwork; active: boolean; off: boolean }) {
-  const more = () => showActions({ title: n.name, note: active ? 'In use' : n.lastUsed ? `Last used ${day(n.lastUsed)}` : 'Never used', items: [
-    ...(active ? [] : [{ label: 'Join it', icon: 'wifi' as const, disabled: off, run: () => joinSaved(n) }]),
-    { label: 'Password and settings', icon: 'lock', run: () => showNetwork('details', n) },
-    { label: 'Change', icon: 'edit', disabled: off, run: () => showNetwork('change', n) },
-    { label: n.auto ? 'Stop joining it by itself' : 'Join it by itself', icon: 'refresh', run: () => void changeSaved(n, n.auto ? 'manual' : 'auto') },
+  const more = () => showActions({ title: n.name, note: active ? say('network.inUse') : n.lastUsed ? say('network.lastUsed', { lastUsed: day(n.lastUsed) }) : say('network.neverUsed'), items: [
+    ...(active ? [] : [{ label: say('network.joinIt'), icon: 'wifi' as const, disabled: off, run: () => joinSaved(n) }]),
+    { label: say('network.passwordSettings'), icon: 'lock', run: () => showNetwork('details', n) },
+    { label: say('store.change'), icon: 'edit', disabled: off, run: () => showNetwork('change', n) },
+    { label: n.auto ? say('network.stopJoiningByItself') : say('network.joinByItself'), icon: 'refresh', run: () => void changeSaved(n, n.auto ? 'manual' : 'auto') },
     null,
-    { label: 'Forget', icon: 'trash', bad: true, disabled: off, run: () => askToForgetWifi(n) },
+    { label: say('bluetooth.forget2'), icon: 'trash', bad: true, disabled: off, run: () => askToForgetWifi(n) },
   ] })
   return (
     <button className="row" onClick={more}>
       <span className={active ? 'row-sign on' : 'row-sign'}><Icon name={active ? 'check' : 'wifi'} size={21} /></span>
-      <span className="row-text"><b>{n.name}</b><small>{[active ? 'In use' : n.lastUsed ? `Last used ${day(n.lastUsed)}` : 'Never used', !n.auto && 'not by itself'].filter(Boolean).join(', ')}</small></span>
+      <span className="row-text"><b>{n.name}</b><small>{[active ? say('network.inUse') : n.lastUsed ? say('network.lastUsed', { lastUsed: day(n.lastUsed) }) : say('network.neverUsed'), !n.auto && say('network.notByItself')].filter(Boolean).join(', ')}</small></span>
       <span className="next"><Icon name="dots" size={20} /></span>
     </button>
   )
@@ -152,7 +154,7 @@ function Saved({ network: n, active, off }: { network: SavedNetwork; active: boo
 
 // ---- its sheets. They lie over any page, since the device may ask for a password after you left this one.
 
-const LOCKS: Record<Lock, string> = { open: 'None, open to all', password: 'Password, WPA2 or WPA3', wpa3: 'Password, only WPA3', company: 'User name and password', wep: 'WEP, not safe' }
+const LOCKS: Record<Lock, string> = { open: say('wifiFacts.noneOpenAll'), password: say('wifiFacts.passwordWpa2OrWpa3'), wpa3: say('wifiFacts.passwordOnlyWpa3'), company: say('wifiFacts.userNamePassword'), wep: say('wifiFacts.wepNotSafe') }
 const close = () => useWifi.setState({ asking: null })
 type Of<W extends Asking['what']> = Extract<Asking, { what: W }>
 
@@ -162,16 +164,16 @@ export function WifiSheets() {
   if (!asking) return null
   if (asking.what === 'new') return <New key={asking.name} asking={asking} />
   if (asking.what === 'password') return <Again key={asking.id} asking={asking} />
-  if (!details) return <Sheet label={asking.name} onClose={close}><Spinner text="Reading its settings…" /></Sheet>
+  if (!details) return <Sheet label={asking.name} onClose={close}><Spinner text={say('wifi.readingSettings')} /></Sheet>
   return asking.what === 'details' ? <Details id={asking.id} details={details} /> : <Change key={asking.id} id={asking.id} details={details} />
 }
 
-const tooShort = (password: string) => (password.length < 8 ? 'A Wi-Fi password has at least 8 characters.' : null)
+const tooShort = (password: string) => (password.length < 8 ? say('network.wiFiPasswordHas') : null)
 
 function Again({ asking: { id, name, problem } }: { asking: Of<'password'> }) {
   const [text, setText] = useState('')
   return (
-    <FormSheet title={`Password for ${name}`} button="Join" other="Only save" start={problem} onClose={close} run={(b) => tooShort(text) ?? saveOnlyPassword(id, name, text, b === 'main')}>
+    <FormSheet title={say('wifi.passwordFor', { name })} button={say('network.join')} other={say('vpn.onlySave')} start={problem} onClose={close} run={(b) => tooShort(text) ?? saveOnlyPassword(id, name, text, b === 'main')}>
       <PasswordField value={text} onChange={setText} focus />
     </FormSheet>
   )
@@ -191,19 +193,19 @@ function MoreSettings({ v, set }: { v: Settings; set: (part: Partial<Settings>) 
   return (
     <>
       <div className="card list">
-        <SwitchRow title="Join by itself" note="Whenever it is in reach" on={v.auto} onChange={(auto) => set({ auto })} />
-        <SwitchRow title="Hidden network" note="It does not show its name" on={v.hidden} onChange={(hidden) => set({ hidden })} />
-        <SwitchRow title="Address by hand" note={v.manual ? 'You choose it below' : 'The router gives one'} on={v.manual} onChange={(manual) => set({ manual })} />
+        <SwitchRow title={say('wifi.joinByItself')} note={say('network.wheneverReach')} on={v.auto} onChange={(auto) => set({ auto })} />
+        <SwitchRow title={say('wifi.hiddenNetwork')} note={say('network.doesNotShowName')} on={v.hidden} onChange={(hidden) => set({ hidden })} />
+        <SwitchRow title={say('network.addressByHand')} note={v.manual ? say('network.chooseBelow') : say('network.routerGivesOne')} on={v.manual} onChange={(manual) => set({ manual })} />
       </div>
-      <div><p className="label">If several are in reach</p>
-        <Chips label="Order" value={String(v.priority)} onChange={(p) => set({ priority: Number(p) })} options={[{ value: '10', name: 'Before others' }, { value: '0', name: 'Normal' }, { value: '-10', name: 'After others' }, ...([10, 0, -10].includes(v.priority) ? [] : [{ value: String(v.priority), name: `Number ${v.priority}` }])]} />
+      <div><p className="label">{say('network.ifSeveralAreReach')}</p>
+        <Chips label={say('wifi.order')} value={String(v.priority)} onChange={(p) => set({ priority: Number(p) })} options={[{ value: '10', name: say('wifiFacts.beforeOthers') }, { value: '0', name: say('textSize.normal') }, { value: '-10', name: say('wifiFacts.afterOthers') }, ...([10, 0, -10].includes(v.priority) ? [] : [{ value: String(v.priority), name: say('network.number', { priority: v.priority }) }])]} />
       </div>
       {v.manual && (
         <>
-          <Field label="Address" value={v.address} onChange={(address) => set({ address })} hint="192.168.1.50" kind="decimal" />
-          <Field label="Subnet mask" value={v.mask} onChange={(mask) => set({ mask })} kind="decimal" />
-          <Field label="Router" value={v.router} onChange={(router) => set({ router })} hint="192.168.1.1" kind="decimal" />
-          <Field label="DNS servers" value={v.dns} onChange={(dns) => set({ dns })} hint="The router" />
+          <Field label={say('devicePicker.address')} value={v.address} onChange={(address) => set({ address })} hint="192.168.1.50" kind="decimal" />
+          <Field label={say('wifi.subnetMask')} value={v.mask} onChange={(mask) => set({ mask })} kind="decimal" />
+          <Field label={say('network.router')} value={v.router} onChange={(router) => set({ router })} hint="192.168.1.1" kind="decimal" />
+          <Field label={say('wifi.dnsServers')} value={v.dns} onChange={(dns) => set({ dns })} hint={say('wifi.theRouter')} />
         </>
       )}
     </>
@@ -219,18 +221,18 @@ function New({ asking }: { asking: Of<'new'> }) {
   const [v, setV] = useState(() => settingsOf({ hidden: !known && join }))
   const title = known ? asking.name : name.trim()
   return (
-    <FormSheet title={known ? `${join ? 'Join' : 'Set up'} ${asking.name}` : 'New network'} button={join ? 'Join' : 'Save'} other={join ? 'Only save' : 'Save and join'} onClose={close}
-      text={kind === 'open' ? 'Without a password, others in reach can read what the device sends.' : join ? "If this phone can't reach the device on the new network within a minute, the device goes back by itself." : 'The device keeps these settings and joins as soon as the network is in reach.'}
+    <FormSheet title={known ? `${join ? say('network.join') : say('shop.setUp')} ${asking.name}` : say('wifi.newNetwork')} button={join ? say('network.join') : say('site.save')} other={join ? say('vpn.onlySave') : say('wifi.saveJoin')} onClose={close}
+      text={kind === 'open' ? say('wifi.withoutPasswordOthersReach') : join ? say('network.ifPhoneCantReach') : say('network.deviceKeepsTheseSettings')}
       run={(b) => {
         const byHand = addressOf(v)
-        const wrong = !title ? 'Type the name of the network.' : new TextEncoder().encode(title).length > 32 ? 'The name of a network has 32 characters at most.' : kind === 'open' ? null : tooShort(password)
+        const wrong = !title ? say('network.typeNameNetwork') : new TextEncoder().encode(title).length > 32 ? say('network.nameNetworkHas32') : kind === 'open' ? null : tooShort(password)
         if (wrong || typeof byHand === 'string') return wrong ?? (byHand as string)
         return saveNetwork({ name: title, password: kind === 'open' ? '' : password, onlyWpa3: kind === 'wpa3', hidden: v.hidden, auto: v.auto, priority: v.priority, byHand }, (b === 'main') === join)
       }}>
-      {!known && <Field label="Name" value={name} onChange={setName} focus />}
-      {!known && <Chips label="Security" value={kind} onChange={setKind} options={[{ value: 'wpa2', name: 'WPA2 or WPA3' }, { value: 'wpa3', name: 'Only WPA3' }, { value: 'open', name: 'None' }]} />}
+      {!known && <Field label={say('bluetooth.name')} value={name} onChange={setName} focus />}
+      {!known && <Chips label={say('wifi.security')} value={kind} onChange={setKind} options={[{ value: 'wpa2', name: say('wifi.wpa2OrWpa3') }, { value: 'wpa3', name: say('wifi.onlyWpa3') }, { value: 'open', name: say('network.none2') }]} />}
       {kind !== 'open' && <PasswordField value={password} onChange={setPassword} focus={!!known} />}
-      <button type="button" className={more ? 'text-button unfold open' : 'text-button unfold'} aria-expanded={more} onClick={() => setMore(!more)}><Icon name="chevron" size={18} />More settings</button>
+      <button type="button" className={more ? 'text-button unfold open' : 'text-button unfold'} aria-expanded={more} onClick={() => setMore(!more)}><Icon name="chevron" size={18} />{say('wifi.moreSettings')}</button>
       {more && <MoreSettings v={v} set={(part) => setV({ ...v, ...part })} />}
     </FormSheet>
   )
@@ -243,10 +245,10 @@ function Change({ id, details }: { id: string; details: WifiDetails }) {
   const byHand = addressOf(v)
   const edit = typeof byHand === 'string' ? null : { password: password || null, auto: v.auto, hidden: v.hidden, priority: v.priority, byHand }
   return (
-    <FormSheet title={`Change ${details.name}`} button="Save" onClose={close} run={() => (password && tooShort(password)) || (edit ? changeNetwork(id, details, edit, !goBack) : (byHand as string))}>
-      {(details.lock === 'password' || details.lock === 'wpa3') && <PasswordField value={password} onChange={setPassword} hint="As it is" />}
+    <FormSheet title={say('serviceForm.change', { name: details.name })} button={say('site.save')} onClose={close} run={() => (password && tooShort(password)) || (edit ? changeNetwork(id, details, edit, !goBack) : (byHand as string))}>
+      {(details.lock === 'password' || details.lock === 'wpa3') && <PasswordField value={password} onChange={setPassword} hint={say('wifi.asItIs')} />}
       <MoreSettings v={v} set={(part) => setV({ ...v, ...part })} />
-      {edit && needsTry(details, edit) && <div className="card list"><SwitchRow title="Go back if it fails" note="The device joins anew and has a minute to answer" on={goBack} onChange={setGoBack} /></div>}
+      {edit && needsTry(details, edit) && <div className="card list"><SwitchRow title={say('network.goBackIfFails')} note={say('network.deviceJoinsAnewHas')} on={goBack} onChange={setGoBack} /></div>}
     </FormSheet>
   )
 }
@@ -262,12 +264,12 @@ function Details({ id, details: d }: { id: string; details: WifiDetails }) {
         <h2>{d.name}</h2>
         {d.lock !== 'open' && <Secret id={id} />}
         <Facts facts={[
-          ['Security', LOCKS[d.lock]], ['User name', d.user, true], ['Joins by itself', d.auto ? 'Yes' : 'No'], ['Hidden', d.hidden && 'Yes'], ['Last used', live ? 'Now' : d.lastUsed ? day(d.lastUsed) : 'Never'], ['Saved as', d.label !== d.name && d.label],
-          ...(radio ? [['Signal', `${radio.signal}%`], ['Band', `${radio.band}${radio.channel > 0 ? `, channel ${radio.channel}` : ''}`], ['Top speed', radio.rate], ["Router's radio", radio.station, true]] as [string, string, boolean?][] : []),
-          ['Address', byHand ? 'Set by hand' : 'From the router'], ['IP address', live?.address ?? byHand?.address.split('/')[0], true], ['Subnet mask', live?.mask ?? (byHand && maskOf(Number(byHand.address.split('/')[1]))), true],
-          ['Router', live?.router ?? byHand?.router, true], ...(live?.dns ?? byHand?.dns ?? []).map((a, i) => [i ? 'Other DNS server' : 'DNS server', a, true] as [string, string, boolean]), ['Hardware', live?.hardware, true],
+          [say('wifi.security'), LOCKS[d.lock]], [say('vpn.userName'), d.user, true], [say('wifiFacts.joinsByItself'), d.auto ? say('wifiFacts.yes') : say('bluetooth.no')], [say('wifiFacts.hidden'), d.hidden && say('wifiFacts.yes')], [say('wifiFacts.lastUsed'), live ? say('wifiFacts.now') : d.lastUsed ? day(d.lastUsed) : say('ssh.never')], [say('wifiFacts.savedAs'), d.label !== d.name && d.label],
+          ...(radio ? [[say('bluetooth.signal'), `${radio.signal}%`], [say('wifiFacts.band'), radio.channel > 0 ? say('network.bandChannel', { band: radio.band, channel: radio.channel }) : radio.band], [say('wifiFacts.topSpeed'), radio.rate], [say('wifiFacts.routersRadio'), radio.station, true]] as [string, string, boolean?][] : []),
+          [say('devicePicker.address'), byHand ? say('network.setByHand') : say('wifi.fromRouter')], [say('wifi.ipAddress'), live?.address ?? byHand?.address.split('/')[0], true], [say('wifi.subnetMask'), live?.mask ?? (byHand && maskOf(Number(byHand.address.split('/')[1]))), true],
+          [say('network.router'), live?.router ?? byHand?.router, true], ...(live?.dns ?? byHand?.dns ?? []).map((a, i) => [i ? say('network.otherDnsServer') : say('network.dnsServer'), a, true] as [string, string, boolean]), [say('hardware.hardware'), live?.hardware, true],
         ]} />
-        <div className="answers"><button className="harm" onClick={() => { close(); askToForgetWifi(saved) }}>Forget</button><button className="strong" onClick={() => showNetwork('change', saved)}>Change</button></div>
+        <div className="answers"><button className="harm" onClick={() => { close(); askToForgetWifi(saved) }}>{say('bluetooth.forget2')}</button><button className="strong" onClick={() => showNetwork('change', saved)}>{say('store.change')}</button></div>
       </div>
     </Sheet>
   )
@@ -289,7 +291,7 @@ function Secret({ id }: { id: string }) {
     try {
       const text = await readPassword(id)
       setPassword(text || null)
-      setNote(!text ? 'The device has no password saved for it.' : /^[0-9a-f]{64}$/i.test(text) ? 'The device keeps only this key, made from the password. The key works in its place.' : null)
+      setNote(!text ? say('network.deviceHasNoPassword') : /^[0-9a-f]{64}$/i.test(text) ? say('network.deviceKeepsOnlyKey') : null)
     } catch (e) {
       const { kind, message } = toSshError(e)
       if (kind !== 'stopped') setNote(message)
@@ -298,8 +300,8 @@ function Secret({ id }: { id: string }) {
   }
   return (
     <div className="card secret">
-      <Icon name="lock" size={22} /><span><small>Password</small><code>{password ?? '••••••••••'}</code></span>
-      {busy ? <i className="spinner" /> : password === null ? <TextButton onClick={() => void show()}>Show</TextButton> : <><IconButton icon="copy" label="Copy the password" onClick={() => copy(password, 'Password copied')} /><TextButton onClick={() => setPassword(null)}>Hide</TextButton></>}
+      <Icon name="lock" size={22} /><span><small>{say('devicePicker.password')}</small><code>{password ?? '••••••••••'}</code></span>
+      {busy ? <i className="spinner" /> : password === null ? <TextButton onClick={() => void show()}>{say('dockApps.show')}</TextButton> : <><IconButton icon="copy" label={say('network.copyPassword')} onClick={() => copy(password, say('network.passwordCopied'))} /><TextButton onClick={() => setPassword(null)}>{say('network.hide')}</TextButton></>}
       {note && <small role="status">{note}</small>}
     </div>
   )

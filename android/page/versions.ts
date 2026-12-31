@@ -1,5 +1,6 @@
 /** New versions of this app: looks for them on GitHub as the app starts and twice a day, gets them, and hands them to Android. */
 import { create } from 'zustand'
+import { say } from '../../src/language'
 import { backend, toSshError } from '../../src/backend'
 import { bytes } from '../../src/format'
 import { isActive, tell, useApp, whenSafe } from '../../src/store'
@@ -72,7 +73,7 @@ export async function startUpdates() {
   const { ran, wanted } = read()
   set({ version })
   save({ ran: version, wanted: 0 })
-  if (ran && ran !== version) tell({ text: `Pi Remote is now ${version}.` })
+  if (ran && ran !== version) tell({ text: say('versions.piRemoteNow', { version }) })
   document.addEventListener('visibilitychange', leftOrBack)
   setInterval(() => { if (!document.hidden) lookIfDue() }, 60 * 60 * 1000)
   if (get().look) await lookNow(false)
@@ -138,9 +139,9 @@ export async function update() {
   const facts = await updateFacts().catch(() => null)
   if (facts) set({ facts })
   if (!facts?.costsData || !wifiOnly) return go()
-  showActions({ title: 'You are not on your Wi-Fi', note: newer.size ? `The download has ${bytes(newer.size)}` : undefined, items: [
-    { label: 'Download it anyway', icon: 'download', note: 'It counts as mobile data', run: () => void go() },
-    { label: 'Wait for Wi-Fi', icon: 'wifi', run: () => {} },
+  showActions({ title: say('versions.areNotWiFi'), note: newer.size ? say('versions.downloadHas', { size: bytes(newer.size) }) : undefined, items: [
+    { label: say('versions.downloadAnyway'), icon: 'download', note: say('versions.countsAsMobileData'), run: () => void go() },
+    { label: say('versions.waitWiFi'), icon: 'wifi', run: () => {} },
   ] })
 }
 

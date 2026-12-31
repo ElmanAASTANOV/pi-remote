@@ -1,5 +1,6 @@
 /** One address: its name, what it opens, and its lock. Also puts a new website online. */
 import { useEffect, useRef, type ReactNode } from 'react'
+import { say } from '../../src/language'
 import { askToDropSite, chooseWebsite, closeSite, nameOf, useFlue, type SiteAsk } from '../../src/flue'
 import { bytes } from '../../src/format'
 import { useFree } from '../../src/freeName'
@@ -43,7 +44,7 @@ function Site({ f, asked, apps }: { f: FlueSettings; asked: SiteAsk; apps: Servi
   const ours = useApp((s) => s.info?.network?.cards.flatMap((c) => c.ipv4).join() ?? '').split(',')
   const free = useFree(name, !home || !name || !!site || !!holds || idle || !!hostTrouble(name), ours)
   const says = useRef<HTMLParagraphElement>(null)
-  useBack(true, () => (busy ? tell({ text: 'One moment, it is still at work.' }) : closeSite()))
+  useBack(true, () => (busy ? tell({ text: say('newService.oneMomentStillWork') }) : closeSite()))
   useEffect(() => {
     if (!wrong) return
     buzz(40)
@@ -54,94 +55,94 @@ function Site({ f, asked, apps }: { f: FlueSettings; asked: SiteAsk; apps: Servi
 
   const files = web && (
     <div className="stack">
-      {chosen === null && !busy && <Chips label="Where are the files?" value={onPi ? 'pi' : 'here'} options={[{ value: 'here', name: 'On this phone', icon: 'phone' }, { value: 'pi', name: 'On the device', icon: 'board' }]} onChange={(v) => fromPi(v === 'pi')} />}
-      {busy?.part != null ? <div className="card work-list one" role="status"><span>Sending your website…<small>{Math.round(busy.part * 100)}%</small></span><span className="meter"><i style={{ width: `${busy.part * 100}%` }} /></span></div>
-        : looking ? <Spinner text="Looking through the files…" />
-          : pages ? <div className="card list"><Row lead={<SiteBadge />} title={`${pages.name}${pages.inside ? `/${pages.inside}` : ''}`} note={`${pages.files} ${pages.files === 1 ? 'file' : 'files'}, ${bytes(pages.size)}`} end={<TextButton onClick={() => newer(chosen === null)}>Others</TextButton>} /></div>
-            : onPi ? (folder ? <div className="card list"><Row lead={<SiteBadge />} title={last(folder)} note={folder} end={<TextButton onClick={() => setFolder('')}>Others</TextButton>} /></div> : <PiFolder start={useApp.getState().home ?? ''} use={(path) => void usePi(path)} />)
+      {chosen === null && !busy && <Chips label={say('site.whereAreFiles')} value={onPi ? 'pi' : 'here'} options={[{ value: 'here', name: say('newService.onThisPhone'), icon: 'phone' }, { value: 'pi', name: say('site.onTheDevice'), icon: 'board' }]} onChange={(v) => fromPi(v === 'pi')} />}
+      {busy?.part != null ? <div className="card work-list one" role="status"><span>{say('site.sendingWebsite2')}<small>{Math.round(busy.part * 100)}%</small></span><span className="meter"><i style={{ width: `${busy.part * 100}%` }} /></span></div>
+        : looking ? <Spinner text={say('site.lookingThroughFiles')} />
+          : pages ? <div className="card list"><Row lead={<SiteBadge />} title={`${pages.name}${pages.inside ? `/${pages.inside}` : ''}`} note={say('files.filesSize', { n: pages.files, size: bytes(pages.size) })} end={<TextButton onClick={() => newer(chosen === null)}>{say('site.others')}</TextButton>} /></div>
+            : onPi ? (folder ? <div className="card list"><Row lead={<SiteBadge />} title={last(folder)} note={folder} end={<TextButton onClick={() => setFolder('')}>{say('site.others')}</TextButton>} /></div> : <PiFolder start={useApp.getState().home ?? ''} use={(path) => void usePi(path)} />)
               : chosen ? <div className="card list">
                 {!moving && <Row lead={<SiteBadge />} title={last(chosen)} note={links[chosen] ?? chosen} />}
-                {!links[chosen] && <Row lead={<Badge icon="upload" tint="blue" />} title="Send a new version" note={`Takes the place of the files in ${last(chosen)}`} end={<Next />} onClick={() => newer(false)} />}
-                <Row lead={<Badge icon="folder" tint="amber" />} title="Show the files" end={<Next />} onClick={() => { closeSite(); openApp('files', true, links[chosen] ?? chosen) }} />
+                {!links[chosen] && <Row lead={<Badge icon="upload" tint="blue" />} title={say('site.sendNewVersion')} note={say('site.takesPlaceFiles', { chosen: last(chosen) })} end={<Next />} onClick={() => newer(false)} />}
+                <Row lead={<Badge icon="folder" tint="amber" />} title={say('web.showFiles')} end={<Next />} onClick={() => { closeSite(); openApp('files', true, links[chosen] ?? chosen) }} />
               </div>
-                : <button type="button" className="pick-files" onClick={() => newer(true)}><span><Icon name="upload" size={30} /></span><b>Choose your website</b><small>A folder with an index.html, or a single page</small></button>}
+                : <button type="button" className="pick-files" onClick={() => newer(true)}><span><Icon name="upload" size={30} /></span><b>{say('site.chooseWebsite')}</b><small>{say('site.folderWithIndexHtmlOr')}</small></button>}
       {bad('files')}
       {!busy && chosen === null && <p className="hint">{onPi
-        ? !folder ? 'The files stay in the folder you choose.' : copy ? `Flue may not read this folder, so it gets a copy in ${spot(last(folder).replace(/[^a-zA-Z0-9]/g, '-'))}, without hidden files.` : 'The files stay there. What you change in that folder shows at once.'
-        : `Your files go to the device, into ${pages ? spot(pages.name) : `${WEBSITES}/ and a folder with their name`}.`}</p>}
-      {pages && chosen && websiteName(chosen) && <p className="hint">They take the place of the files in {last(chosen)}.</p>}
-      {!busy && !pages && !moving && site?.files && <TextButton onClick={otherFolder}>{chosen ? 'Use another folder' : 'Keep the folder it has'}</TextButton>}
-      {(pages || at) && (name || !spare) && <div className="card list"><SwitchRow title="One page for all addresses" note="For sites made with React, Vue and the like" on={single} onChange={setSingle} /></div>}
-      {key && <p className="problem">So far this address asked for a key. Everybody who opens it sees a website.</p>}
+        ? !folder ? say('site.filesStayFolderChoose') : copy ? say('site.flueMayNotReadFolder', { spot: spot(last(folder).replace(/[^a-zA-Z0-9]/g, '-')) }) : say('site.filesStayThereWhat')
+        : pages ? say('site.filesGoInto', { folder: spot(pages.name) }) : say('site.filesGoNew', { folder: WEBSITES })}</p>}
+      {pages && chosen && websiteName(chosen) && <p className="hint">{say('site.theyTakePlaceFiles', { chosen: last(chosen) })}</p>}
+      {!busy && !pages && !moving && site?.files && <TextButton onClick={otherFolder}>{chosen ? say('site.useAnotherFolder') : say('site.keepFolderHas')}</TextButton>}
+      {(pages || at) && (name || !spare) && <div className="card list"><SwitchRow title={say('site.onePageAllAddresses')} note={say('site.sitesMadeWithReact')} on={single} onChange={setSingle} /></div>}
+      {key && <p className="problem">{say('site.soFarAddressAskedKey')}</p>}
     </div>
   )
   const what = (
-    <Group key="what" title={moving ? 'What should it open?' : spare ? 'Your website' : 'People see'} note={first ? 'Not needed now. You can connect it later.' : undefined}>
+    <Group key="what" title={moving ? say('site.whatShouldOpen') : spare ? say('site.yourWebsite') : say('site.peopleSee')} note={first ? say('site.notNeededNowCanConnectLater') : undefined}>
       {moving && (
-        <div className="stack" role="radiogroup" aria-label="What should it open?">
-          <div><p className="label">My apps</p><div className="card list">
-            {leads.map((x) => <Choose key={x.id} lead={<AppBadge runner={x.s.runner} />} title={titleOf(x.s)} note={names(x).join(', ') || (x.ports.length > 1 ? `${x.ports.length} copies` : `Port ${x.port}`)} on={to === x.id} disabled={!!busy} onClick={() => pick(x.id)} />)}
-            <Row lead={<Badge icon="plus" tint="teal" />} title="New app" note="Set it up in Services" end={<Next />} onClick={() => openNewApp(typed && name && name !== '*' ? name : undefined)} />
+        <div className="stack" role="radiogroup" aria-label={say('site.whatShouldOpen')}>
+          <div><p className="label">{say('site.myApps')}</p><div className="card list">
+            {leads.map((x) => <Choose key={x.id} lead={<AppBadge runner={x.s.runner} />} title={titleOf(x.s)} note={names(x).join(', ') || (x.ports.length > 1 ? say('site.copies', { n: x.ports.length }) : say('certificates.port3', { port: x.port }))} on={to === x.id} disabled={!!busy} onClick={() => pick(x.id)} />)}
+            <Row lead={<Badge icon="plus" tint="teal" />} title={say('site.newApp')} note={say('site.setUpServices')} end={<Next />} onClick={() => openNewApp(typed && name && name !== '*' ? name : undefined)} />
           </div></div>
-          <div><p className="label">My websites</p><div className="card list">
-            {websites.map((w) => <Choose key={w} lead={<SiteBadge />} title={last(w)} note={online(w).join(', ') || 'Offline'} on={to === `web:${w}`} disabled={!!busy} onClick={() => pick(`web:${w}`)} />)}
-            <Choose lead={<Badge icon="plus" tint="teal" />} title="New website" note="From this phone or the device" on={to === FRESH} disabled={!!busy} onClick={() => pick(FRESH)} />
+          <div><p className="label">{say('site.myWebsites')}</p><div className="card list">
+            {websites.map((w) => <Choose key={w} lead={<SiteBadge />} title={last(w)} note={online(w).join(', ') || say('site.offline2')} on={to === `web:${w}`} disabled={!!busy} onClick={() => pick(`web:${w}`)} />)}
+            <Choose lead={<Badge icon="plus" tint="teal" />} title={say('site.newWebsite')} note={say('site.fromPhoneOrDevice')} on={to === FRESH} disabled={!!busy} onClick={() => pick(FRESH)} />
           </div></div>
         </div>
       )}
-      {!moving && !web && <div className="card list"><Row lead={lead ? <AppBadge runner={lead.s.runner} /> : <Badge icon="program" tint="slate" />} title={lead ? titleOf(lead.s) : 'Something else'} note={lead ? (lead.ports.length > 1 ? `${lead.ports.length} copies` : `Port ${lead.port}`) : root?.to[0]} /></div>}
+      {!moving && !web && <div className="card list"><Row lead={lead ? <AppBadge runner={lead.s.runner} /> : <Badge icon="program" tint="slate" />} title={lead ? titleOf(lead.s) : say('site.somethingElse')} note={lead ? (lead.ports.length > 1 ? say('site.copies', { n: lead.ports.length }) : say('certificates.port3', { port: lead.port })) : root?.to[0]} /></div>}
       {moving && web ? <div className="inset">{files}</div> : files}
       {!web && bad('files')}
-      {!moving && site && !busy && <TextButton onClick={() => setMoving(true)}>Connect it to something else</TextButton>}
+      {!moving && site && !busy && <TextButton onClick={() => setMoving(true)}>{say('site.connectSomethingElse')}</TextButton>}
     </Group>
   )
   const full = name || !spare
   const naming = (
-    <Group key="name" title={first ? 'Name' : 'Its address'} note={spare ? 'Not needed now. You can connect one later.' : undefined}>
+    <Group key="name" title={first ? say('site.name') : say('site.itsAddress')} note={spare ? say('site.notNeededNowCanConnectOne') : undefined}>
       <Where real={real && name !== '*'} set={where} disabled={!!busy} />
-      {name === '*' ? <div className="card list"><Row lead={<Badge icon="board" tint="teal" />} title={webHost()} note="The name of the device itself" end={<TextButton onClick={() => type(lead?.s.name ?? pages?.name ?? '')}>Change</TextButton>} /></div>
-        : <div className={real || host.trim().includes('.') ? '' : 'with-ending'}><Field label={real ? 'Your domain' : 'Name'} kind="url" value={host} onChange={type} hint={real ? 'photos.example.com' : web ? 'my-site' : 'weather'} end={!real && !host.trim().includes('.') && <span className="ending">.local</span>} /></div>}
-      {spare && (pages || folder) && !name && <TextButton onClick={() => type(offered)}>Use {fullHost(offered)}</TextButton>}
-      {bad('name') || (idle ? <p className="hint">{nameOf(name)} is there already and opens nothing yet.</p>
-        : holds ? <p className="strip caution"><Icon name="warning" size={22} /><span>{same ? `${nameOf(name)} opens this already. Choose another name.` : `${nameOf(name)} opens ${holds.name} now. Move it here, or type another name.`}</span></p>
+      {name === '*' ? <div className="card list"><Row lead={<Badge icon="board" tint="teal" />} title={webHost()} note={say('site.nameDeviceItself')} end={<TextButton onClick={() => type(lead?.s.name ?? pages?.name ?? '')}>{say('store.change')}</TextButton>} /></div>
+        : <div className={real || host.trim().includes('.') ? '' : 'with-ending'}><Field label={real ? say('site.yourDomain') : say('site.name')} kind="url" value={host} onChange={type} hint={real ? 'photos.example.com' : web ? 'my-site' : 'weather'} end={!real && !host.trim().includes('.') && <span className="ending">{'.local'}</span>} /></div>}
+      {spare && (pages || folder) && !name && <TextButton onClick={() => type(offered)}>{say('site.use', { offered: fullHost(offered) })}</TextButton>}
+      {bad('name') || (idle ? <p className="hint">{say('site.thereAlreadyOpensNothingYet', { name: nameOf(name) })}</p>
+        : holds ? <p className="strip caution"><Icon name="warning" size={22} /><span>{same ? say('site.opensAlreadyChooseAnother', { name: nameOf(name) }) : say('site.opensNowMoveHereOr', { name: nameOf(name), name2: holds.name })}</span></p>
           : home && free.is !== 'nothing' && free.is !== 'unknown' ? <Says free={free} name={name} wrong={null} /> : full && <p className="hint under">{hint}</p>)}
       {real && name !== '*' && <DomainCheck f={f} name={hostTrouble(name) ? '' : name} safe={!!safe} fit={!!fit} />}
-      {!real && name !== '*' && mayBeAll && full && <TextButton onClick={() => type('*')}>Use the device's own name, {webHost()}</TextButton>}
+      {!real && name !== '*' && mayBeAll && full && <TextButton onClick={() => type('*')}>{say('site.useDevicesOwnName', { webHost: webHost() })}</TextButton>}
       {f.https > 0 && name !== '*' && full && (!real || certificates.length > 0) && (
         <div className="card list">
-          <SwitchRow lead={<Badge icon="lock" tint={safe ? 'green' : 'slate'} />} title="Encrypt it with https" note={home ? 'Also called TLS. Each device has to trust it once' : fit ? 'With a certificate of yours' : 'None of your certificates is for this domain'} on={!!safe} disabled={!home && !fit && !safe} onChange={(on) => setCertificate(on ? (home ? 'home' : fit!) : '')} />
+          <SwitchRow lead={<Badge icon="lock" tint={safe ? 'green' : 'slate'} />} title={say('site.encryptWithHttps')} note={home ? say('site.alsoCalledTlsEach') : fit ? say('site.withCertificateYours') : say('site.noneCertificatesDomain')} on={!!safe} disabled={!home && !fit && !safe} onChange={(on) => setCertificate(on ? (home ? 'home' : fit!) : '')} />
         </div>
       )}
-      {safe && certificates.length > 0 && <><p className="label inset">Certificate</p><Chips label="Certificate" value={safe} options={[...(home ? [{ value: 'home', name: 'Made by Flue' }] : []), ...certificates.map((c) => ({ value: c.name, name: c.hosts[0] ? `${c.name}, for ${c.hosts[0]}` : c.name }))]} onChange={setCertificate} /></>}
+      {safe && certificates.length > 0 && <><p className="label inset">{say('site.certificate')}</p><Chips label={say('site.certificate')} value={safe} options={[...(home ? [{ value: 'home', name: say('site.madeByFlue') }] : []), ...certificates.map((c) => ({ value: c.name, name: c.hosts[0] ? say('site.for', { name: c.name, hosts: c.hosts[0] }) : c.name }))]} onChange={setCertificate} /></>}
     </Group>
   )
-  const target = web ? { lead: <SiteBadge />, title: chosen ? last(chosen) : (pages?.name ?? (last(at) || 'New website')), note: pages ? `${pages.files} ${pages.files === 1 ? 'file' : 'files'}` : at ? 'Website' : 'No files yet' }
-    : lead ? { lead: <AppBadge runner={lead.s.runner} />, title: titleOf(lead.s), note: lead.ports.length > 1 ? `${lead.ports.length} copies` : `Port ${lead.port}` }
-      : { lead: <span className="leads-sign none"><Icon name={root ? 'program' : 'link'} size={20} /></span>, title: root ? 'Something else' : 'Nothing yet', note: root?.to[0] ?? 'Connect it at any time' }
+  const target = web ? { lead: <SiteBadge />, title: chosen ? last(chosen) : (pages?.name ?? (last(at) || say('site.newWebsite'))), note: pages ? `${pages.files} ${pages.files === 1 ? 'file' : 'files'}` : at ? say('ruleForm.website') : say('site.noFilesYet2') }
+    : lead ? { lead: <AppBadge runner={lead.s.runner} />, title: titleOf(lead.s), note: lead.ports.length > 1 ? say('site.copies', { n: lead.ports.length }) : say('certificates.port3', { port: lead.port }) }
+      : { lead: <span className="leads-sign none"><Icon name={root ? 'program' : 'link'} size={20} /></span>, title: root ? say('site.somethingElse') : say('site.nothingYet'), note: root?.to[0] ?? say('site.connectAnyTime2') }
   const ready = !!(web ? pages || at : lead || root)
   return (
     <form className="contents" onSubmit={(e) => { e.preventDefault(); void save() }}>
-      <Bar title={site ? 'Change address' : spare || web ? 'New website' : 'New address'}>{site && <IconButton icon="trash" label="Take it away" disabled={!!busy} onClick={() => askToDropSite(site, closeSite)} />}</Bar>
+      <Bar title={site ? say('site.changeAddress') : spare || web ? say('site.newWebsite') : say('site.newAddress')}>{site && <IconButton icon="trash" label={say('site.takeAway')} disabled={!!busy} onClick={() => askToDropSite(site, closeSite)} />}</Bar>
       <Scroll>
-        <Linked loose={!ready || !name} ways={name ? [{ key: 'name', name: <><Scheme on={!!safe} />{url.replace(/^https?:\/\//, '')}</>, note: safe ? 'Encrypted' : 'Not encrypted', safe: !!safe, icon: safe ? 'lock' : 'network', pace: undefined }] : []} blank={{ text: spare ? 'No address yet' : 'Your address', note: spare ? 'Connect one at any time' : 'Type a name' }}><Target {...target} /></Linked>
+        <Linked loose={!ready || !name} ways={name ? [{ key: 'name', name: <><Scheme on={!!safe} />{url.replace(/^https?:\/\//, '')}</>, note: safe ? say('certificateParts.encrypted') : say('certificateParts.notEncrypted'), safe: !!safe, icon: safe ? 'lock' : 'network', pace: undefined }] : []} blank={{ text: spare ? say('site.noAddressYet') : say('site.yourAddress'), note: spare ? say('site.connectOneAnyTime2') : say('site.typeName2') }}><Target {...target} /></Linked>
         {first ? <>{naming}{what}</> : <>{what}{naming}</>}
         {!web && (lead || root) && (
           <section className="group">
-            <div className="card list"><Row title="Limits, keys and speed" note={more ? undefined : 'Nothing of it is needed'} end={<span className={more ? 'unfold on' : 'unfold'}><Next /></span>} onClick={() => setMore(!more)} />
-              {more && <><SwitchRow title="Ask for an API key" note="Only programs with a key get answers" on={key} onChange={setKey} /><SwitchRow title="Keep answers in memory" note="Only those the app marks as fit for it" on={cache} onChange={setCache} /></>}</div>
+            <div className="card list"><Row title={say('site.limitsKeysSpeed')} note={more ? undefined : say('site.nothingNeeded')} end={<span className={more ? 'unfold on' : 'unfold'}><Next /></span>} onClick={() => setMore(!more)} />
+              {more && <><SwitchRow title={say('site.askApiKey')} note={say('site.onlyProgramsWithKey')} on={key} onChange={setKey} /><SwitchRow title={say('site.keepAnswersMemory')} note={say('site.onlyThoseAppMarks')} on={cache} onChange={setCache} /></>}</div>
             {more && (
               <div className="stack inset">
-                {(lead?.ports.length ?? 0) > 1 && <div><p className="label">Share visitors</p><Chips label="Share visitors" value={balance} options={(Object.keys(BALANCES) as Balance[]).map((b) => ({ value: b, name: BALANCES[b].name }))} onChange={setBalance} /><p className="hint">{BALANCES[balance].about}</p></div>}
-                <Field label={`Requests a minute, for each visitor${key ? ' or key' : ''}`} kind="numeric" value={limit} hint="No limit" onChange={setLimit} />
-                <Field label="Largest upload in MB" kind="numeric" value={size} hint="No limit" onChange={setSize} />
-                <Field label="Page that says the app is fine" kind="url" value={health} hint="/health" onChange={setHealth} />
+                {(lead?.ports.length ?? 0) > 1 && <div><p className="label">{say('site.shareVisitors')}</p><Chips label={say('site.shareVisitors')} value={balance} options={(Object.keys(BALANCES) as Balance[]).map((b) => ({ value: b, name: BALANCES[b].name }))} onChange={setBalance} /><p className="hint">{BALANCES[balance].about}</p></div>}
+                <Field label={say(key ? 'site.requestsVisitorKey' : 'site.requestsVisitor')} kind="numeric" value={limit} hint={say('site.noLimit2')} onChange={setLimit} />
+                <Field label={say('site.largestUploadMb')} kind="numeric" value={size} hint={say('site.noLimit2')} onChange={setSize} />
+                <Field label={say('site.pageSaysAppFine2')} kind="url" value={health} hint="/health" onChange={setHealth} />
                 {bad('more')}
               </div>
             )}
           </section>
         )}
       </Scroll>
-      <footer className="thumb">{busy?.part != null ? <button type="button" className="soft wide" onClick={stopSending}>Stop</button> : <button className="strong wide" disabled={!!busy || looking}>{busy && <i className="spinner" />}{busy ? 'Saving…' : button}</button>}</footer>
+      <footer className="thumb">{busy?.part != null ? <button type="button" className="soft wide" onClick={stopSending}>{say('site.stop')}</button> : <button className="strong wide" disabled={!!busy || looking}>{busy && <i className="spinner" />}{busy ? say('site.saving') : button}</button>}</footer>
     </form>
   )
 }
@@ -149,16 +150,16 @@ function Site({ f, asked, apps }: { f: FlueSettings; asked: SiteAsk; apps: Servi
 /** Walks through the folders of the Pi until one has an index.html. */
 function PiFolder({ start, use }: { start: string; use: (path: string) => void }) {
   const { wrong, setPath, folder } = useWalk(start)
-  if (!folder) return wrong ? <p className="problem">{wrong}</p> : <Spinner text="Looking at the folders of the device…" />
+  if (!folder) return wrong ? <p className="problem">{wrong}</p> : <Spinner text={say('piFolder.lookingFoldersDevice')} />
   const { here, parts, folders, ready } = folder
   return (
     <div className="card list walk">
-      <div className="walk-head"><b>{parts.at(-1) ?? 'The whole device'}</b><small>{here}</small></div>
+      <div className="walk-head"><b>{parts.at(-1) ?? say('piFolder.wholeDevice')}</b><small>{here}</small></div>
       {wrong && <p className="problem inset">{wrong}</p>}
-      {ready && parts.length > 0 && <button type="button" className="row ready" onClick={() => use(here)}><Badge icon="check" tint="green" /><span className="row-text"><b>Use this folder</b><small>It has an index.html</small></span></button>}
-      {parts.length > 0 && <Row lead={<Badge icon="up" tint="slate" />} title="One folder up" onClick={() => setPath(`/${parts.slice(0, -1).join('/')}`)} />}
-      {folders.map((e) => e.usable ? <Row key={e.name} lead={<Badge icon="folder" tint="amber" />} title={e.name} end={<Next />} onClick={() => setPath(`${here === '/' ? '' : here}/${e.name}`)} /> : <Row key={e.name} lead={<Badge icon="lock" tint="slate" />} title={e.name} note="You may not open it" />)}
-      {!folders.length && !ready && <Row title="No folders in here" />}
+      {ready && parts.length > 0 && <button type="button" className="row ready" onClick={() => use(here)}><Badge icon="check" tint="green" /><span className="row-text"><b>{say('piFolder.useFolder')}</b><small>{say('site.hasIndexHtml')}</small></span></button>}
+      {parts.length > 0 && <Row lead={<Badge icon="up" tint="slate" />} title={say('site.oneFolderUp')} onClick={() => setPath(`/${parts.slice(0, -1).join('/')}`)} />}
+      {folders.map((e) => e.usable ? <Row key={e.name} lead={<Badge icon="folder" tint="amber" />} title={e.name} end={<Next />} onClick={() => setPath(`${here === '/' ? '' : here}/${e.name}`)} /> : <Row key={e.name} lead={<Badge icon="lock" tint="slate" />} title={e.name} note={say('site.mayNotOpen')} />)}
+      {!folders.length && !ready && <Row title={say('piFolder.noFoldersHere')} />}
     </div>
   )
 }

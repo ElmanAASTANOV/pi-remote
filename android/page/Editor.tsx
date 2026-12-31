@@ -1,5 +1,6 @@
 /** Edits a text file of the device. */
 import { useEffect, useRef, useState } from 'react'
+import { say } from '../../src/language'
 import { changeMode } from '../../src/actions'
 import { backend, toSshError, type Entry } from '../../src/backend'
 import { flipRight, fromBox, hasRight, lineEndsOf, modeText, toBox, type LineEnds, type Right, type Who } from '../../src/files'
@@ -49,7 +50,7 @@ export function EditorPage({ path, as: first }: { path: string; as: string | nul
       await settledAt(path)
       const got = await onDevice(as, (on) => backend.readText(on, path))
       const ends = lineEndsOf(got.text)
-      const locked = !got.writable ? `${as ?? user} may read this file but not change it.` : ends === 'mixed' ? 'This file mixes different line ends. Saving from here would change them all, so it is read only.' : null
+      const locked = !got.writable ? say('editor.mayReadFileBut', { as: as ?? user }) : ends === 'mixed' ? say('editor.fileMixesDifferentLine') : null
       const shown = toBox(got.text)
       setFile({ text: shown, version: got.version, ends, locked, helper: got.helper })
       setText(shown)
@@ -73,8 +74,8 @@ export function EditorPage({ path, as: first }: { path: string; as: string | nul
   }, [as])
 
   const sure = () => new Promise<boolean>((done) => ask({
-    title: `Save ${fileName(path)} as root?`, text: 'A wrong change in a system file can stop the device from working. The app keeps the old version on the device.',
-    answers: [{ label: 'Cancel', run: () => done(false) }, { label: 'Save as root', run: () => done(true) }],
+    title: say('editor.saveAsRoot', { path: fileName(path) }), text: say('editor.wrongChangeSystemFile'),
+    answers: [{ label: say('editor.cancel'), run: () => done(false) }, { label: say('editor.saveAsRoot2'), run: () => done(true) }],
   }))
   async function save(force = false): Promise<boolean> {
     if (!file || file.locked || saving) return false
@@ -88,43 +89,43 @@ export function EditorPage({ path, as: first }: { path: string; as: string | nul
       const { version, backup } = await onDevice(as, (on) => backend.writeText(on, path, fromBox(sent, file.ends), file.version, force))
       setFile({ ...file, text: sent, version })
       buzz()
-      tell({ text: backup ? `Saved. The old version is in ${backup}` : 'Saved.' })
+      tell({ text: backup ? say('editor.savedOldVersion', { backup }) : say('services.saved') })
       filesChanged()
       return true
     } catch (e) {
       const error = toSshError(e)
       if (error.kind === 'changed') ask({
-        title: `${fileName(path)} changed on the device`, text: 'Someone or some program changed it after you opened it. Your text has not been saved. Keep mine replaces their version, Load theirs drops yours.',
-        answers: [{ label: 'Go back' }, { label: 'Load theirs', run: () => void load() }, { label: 'Keep mine', run: () => void save(true) }],
+        title: say('editor.changedDevice', { path: fileName(path) }), text: say('editor.someoneOrSomeProgram'),
+        answers: [{ label: say('editor.goBack') }, { label: say('editor.loadTheirs'), run: () => void load() }, { label: say('editor.keepMine'), run: () => void save(true) }],
       })
-      else { buzz(40); setProblem(`Not saved. ${error.message}`) }
+      else { buzz(40); setProblem(say('editor.notSaved', { message: error.message })) }
       return false
     } finally {
       setSaving(false)
     }
   }
   useBack(unsaved, () => ask({
-    title: `Save ${fileName(path)}?`, text: 'You changed it. What you do not save is gone.',
-    answers: [{ label: "Don't save", run: leavePage }, { label: 'Go back' }, { label: 'Save', run: () => void save().then((done) => done && leavePage()) }],
+    title: say('editor.save3', { path: fileName(path) }), text: say('editor.changedWhatDoNot'),
+    answers: [{ label: say('store.dontSave'), run: leavePage }, { label: say('editor.goBack') }, { label: say('editor.save2'), run: () => void save().then((done) => done && leavePage()) }],
   }))
 
   return (
     <>
-      <Bar title={fileName(path)} note={[as && `as ${as}`, file && lines(text), unsaved && 'not saved'].filter(Boolean).join(', ')}>
-        <button className="text-button" aria-pressed={wrap} onClick={() => setWrap(!wrap)}>{wrap ? 'Long lines' : 'Wrap'}</button>
-        {file && !file.locked && <button className="strong save" disabled={!unsaved || saving} onClick={() => void save()}>{saving && <i className="spinner" />}Save</button>}
+      <Bar title={fileName(path)} note={[as && say('editor.asUser', { user: as }), file && lines(text), unsaved && say('editor.unsaved')].filter(Boolean).join(', ')}>
+        <button className="text-button" aria-pressed={wrap} onClick={() => setWrap(!wrap)}>{wrap ? say('editor.longLines') : say('editor.wrap')}</button>
+        {file && !file.locked && <button className="strong save" disabled={!unsaved || saving} onClick={() => void save()}>{saving && <i className="spinner" />}{say('editor.save2')}</button>}
       </Bar>
-      {file?.locked && <div className="strip edit-note"><span>{file.locked}</span>{file.helper && <button className="soft" onClick={() => setAs(file.helper)}>Edit as {file.helper}</button>}</div>}
-      {problem && <div className="problem edit-note" role="alert">{problem}{!file && (helper ? <button className="soft" onClick={() => setAs(helper)}>Open as {helper}</button> : <button className="soft" onClick={() => void load()}>Try again</button>)}</div>}
-      {file ? <textarea className="edit-box" value={text} readOnly={!!file.locked} wrap={wrap ? 'soft' : 'off'} aria-label={`Text of ${fileName(path)}`} spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off" onChange={(e) => setText(e.target.value)} />
-        : <Scroll>{!problem && <Spinner text={`Reading ${fileName(path)}…`} />}</Scroll>}
+      {file?.locked && <div className="strip edit-note"><span>{file.locked}</span>{file.helper && <button className="soft" onClick={() => setAs(file.helper)}>{say('editor.editAs', { helper: file.helper })}</button>}</div>}
+      {problem && <div className="problem edit-note" role="alert">{problem}{!file && (helper ? <button className="soft" onClick={() => setAs(helper)}>{say('editor.openAs', { helper })}</button> : <button className="soft" onClick={() => void load()}>{say('editor.tryAgain')}</button>)}</div>}
+      {file ? <textarea className="edit-box" value={text} readOnly={!!file.locked} wrap={wrap ? 'soft' : 'off'} aria-label={say('editor.textOf', { path: fileName(path) })} spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off" onChange={(e) => setText(e.target.value)} />
+        : <Scroll>{!problem && <Spinner text={say('editor.reading', { path: fileName(path) })} />}</Scroll>}
     </>
   )
 }
 
-const lines = (text: string) => { const n = text.split('\n').length; return n === 1 ? '1 line' : `${n} lines` }
+const lines = (text: string) => { const n = text.split('\n').length; return say('editor.lines', { n }) }
 
-const WHO: { id: Who; name: (e: Entry) => string }[] = [{ id: 'owner', name: (e) => `${e.owner}, the owner` }, { id: 'group', name: (e) => `Group ${e.group}` }, { id: 'others', name: () => 'Everyone else' }]
+const WHO: { id: Who; name: (e: Entry) => string }[] = [{ id: 'owner', name: (e) => say('editor.theOwner', { owner: e.owner }) }, { id: 'group', name: (e) => say('permissions.group', { group: e.group }) }, { id: 'others', name: () => say('permissions.everyoneElse') }]
 
 /** Who may do what with a file or folder. */
 export function RightsSheet({ entry, path, as, onClose }: { entry: Entry; path: string; as: string | null; onClose: () => void }) {
@@ -135,17 +136,17 @@ export function RightsSheet({ entry, path, as, onClose }: { entry: Entry; path: 
   // An owner without a name shows as a number, and sudo can't act as that.
   const helper = mine ? as : /^\d+$|^UNKNOWN$/.test(entry.owner) ? 'root' : entry.owner
   const folder = entry.kind === 'folder'
-  const name = (r: Right) => (r === 'read' ? 'Read' : r === 'write' ? 'Write' : folder ? 'Enter' : 'Run')
+  const name = (r: Right) => (r === 'read' ? say('editor.read') : r === 'write' ? say('monitor.write') : folder ? say('permissions.enter') : say('permissions.run'))
   return (
-    <FormSheet title={`Rights of ${entry.name}`} text={mine ? <code>{modeText(mode)} ({mode})</code> : `They belong to ${entry.owner}, so the app changes them as ${helper}.`} button={mine ? 'Save' : `Save as ${helper}`} off={mode === entry.mode} onClose={onClose}
+    <FormSheet title={say('editor.rightsOf', { name: entry.name })} text={mine ? <code>{modeText(mode)} ({mode})</code> : say('editor.theyBelongSoApp', { owner: entry.owner, helper })} button={mine ? say('editor.save2') : say('actions.saveAs', { helper })} off={mode === entry.mode} onClose={onClose}
       run={() => changeMode(path, mode, helper).then(() => null, (e) => toSshError(e).message)}>
       {WHO.map((w) => (
         <div key={w.id}><p className="label">{w.name(entry)}</p>
           <div className="days three" role="group" aria-label={w.name(entry)}>{(['read', 'write', 'run'] as const).map((r) => <button key={r} type="button" aria-pressed={hasRight(mode, w.id, r)} onClick={() => { buzz(6); setMode(flipRight(mode, w.id, r)) }}>{name(r)}</button>)}</div>
         </div>
       ))}
-      {hasRight(mode, 'others', 'write') && <p className="problem">Everyone on the device can change this.</p>}
-      {!hasRight(mode, 'owner', folder ? 'run' : 'read') && <p className="problem">The owner can't open it any more.</p>}
+      {hasRight(mode, 'others', 'write') && <p className="problem">{say('permissions.everyoneDeviceCanChange')}</p>}
+      {!hasRight(mode, 'owner', folder ? 'run' : 'read') && <p className="problem">{say('editor.ownerCantOpenAny')}</p>}
     </FormSheet>
   )
 }

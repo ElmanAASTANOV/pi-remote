@@ -1,5 +1,6 @@
 /** One file or folder: what is in it, where it lies, and who may do what with it. */
 import { useEffect, useState } from 'react'
+import { say } from '../../src/language'
 import { renameItem, saveToMac, sendItems, trashItems } from '../../src/actions'
 import type { Entry } from '../../src/backend'
 import { hasRight, joinPath, modeText, mountOf, opensAs, type Who } from '../../src/files'
@@ -39,23 +40,23 @@ export function useItemMenu(folder: string, as: As, { openIt, mark, gone, detail
     showActions({
       title: e.name, note: noteOf(e), lead: <span className="sheet-icon"><Thumb folder={folder} entry={e} as={as} /></span>,
       items: [
-        ...(openIt ? [item('Open', 'open', () => openIt(e))] : []),
-        ...(openIt && !isFolder && openerOf(e.name) ? [item('Open as text', 'edit', () => open({ is: 'editor', path, as }))] : []),
-        item('Copy', 'copy', () => carry('copy', folder, [e.name], as)),
-        item('Move', 'cut', () => carry('move', folder, [e.name], as)),
-        item('Duplicate', 'newFile', () => duplicate(folder, [e.name], as)),
-        item('Rename', 'edit', () => setRenames(e)),
-        item('Save to this phone', 'download', () => void saveToMac(folder, [e], as)),
-        ...(isFolder ? [pins.includes(path) ? item('Remove from favourites', 'close', () => removePin(path)) : item('Add to favourites', 'plus', () => addPins([path]))] : []),
-        item('Copy its path', 'link', () => copy(path, 'Path copied')),
-        ...(details ? [item('Details', 'panel', () => open({ is: 'details', folder, entry: e, as }))] : []),
-        ...(mark ? [item('Mark several', 'check', () => mark(e))] : []),
+        ...(openIt ? [item(say('fileDetails.open'), 'open', () => openIt(e))] : []),
+        ...(openIt && !isFolder && openerOf(e.name) ? [item(say('programs.openAsText'), 'edit', () => open({ is: 'editor', path, as }))] : []),
+        item(say('desktopItems.copy'), 'copy', () => carry('copy', folder, [e.name], as)),
+        item(say('fileDetails.move'), 'cut', () => carry('move', folder, [e.name], as)),
+        item(say('desktopItems.duplicate'), 'newFile', () => duplicate(folder, [e.name], as)),
+        item(say('bluetooth.rename'), 'edit', () => setRenames(e)),
+        item(say('backup.savePhone'), 'download', () => void saveToMac(folder, [e], as)),
+        ...(isFolder ? [pins.includes(path) ? item(say('fileDetails.removeFromFavourites'), 'close', () => removePin(path)) : item(say('fileDetails.addFavourites'), 'plus', () => addPins([path]))] : []),
+        item(say('fileDetails.copyPath'), 'link', () => copy(path, say('fileDetails.pathCopied'))),
+        ...(details ? [item(say('fileDetails.details'), 'panel', () => open({ is: 'details', folder, entry: e, as }))] : []),
+        ...(mark ? [item(say('fileDetails.markSeveral'), 'check', () => mark(e))] : []),
         null,
-        { ...item('Move to Trash', 'trash', () => { void trashItems(folder, [e.name], as); gone?.() }), bad: true },
+        { ...item(say('carry.moveTrash'), 'trash', () => { void trashItems(folder, [e.name], as); gone?.() }), bad: true },
       ],
     })
   }
-  const sheet = renames && <NameSheet title={`Rename ${opensAs(renames) === 'folder' ? 'the folder' : 'the file'}`} start={renames.name} button="Rename" onClose={() => setRenames(null)} check={(n) => {
+  const sheet = renames && <NameSheet title={say(opensAs(renames) === 'folder' ? 'fileDetails.renameFolder' : 'fileDetails.renameFile')} start={renames.name} button={say('bluetooth.rename')} onClose={() => setRenames(null)} check={(n) => {
     const wrong = renameItem(folder, renames.name, n, as)
     if (!wrong && n !== renames.name) gone?.()
     return wrong
@@ -71,18 +72,20 @@ function useNow(folder: string, entry: Entry, as: As) {
   return known?.find((x) => x.name === entry.name) ?? entry
 }
 
-const WHO: { id: Who; name: (e: Entry) => string }[] = [{ id: 'owner', name: (e) => e.owner }, { id: 'group', name: (e) => `Group ${e.group}` }, { id: 'others', name: () => 'All others' }]
+const WHO: { id: Who; name: (e: Entry) => string }[] = [{ id: 'owner', name: (e) => e.owner }, { id: 'group', name: (e) => say('permissions.group', { group: e.group }) }, { id: 'others', name: () => say('fileDetails.allOthers') }]
 const sayRights = (e: Entry, who: Who) => {
   const [look, change, run] = (['read', 'write', 'run'] as const).map((r) => hasRight(e.mode, who, r))
-  const words = [look && 'look', change && 'change', run && !look && (opensAs(e) === 'folder' ? 'enter' : 'run')].filter(Boolean).join(' and ')
-  return words ? words[0]!.toUpperCase() + words.slice(1) : 'Nothing'
+  if (look) return say(change ? 'fileDetails.lookChange' : 'fileDetails.look')
+  const folder = opensAs(e) === 'folder'
+  if (run) return say(change ? (folder ? 'fileDetails.changeEnter' : 'fileDetails.changeRun') : folder ? 'fileDetails.enter' : 'fileDetails.run')
+  return say(change ? 'fileDetails.change' : 'fileDetails.nothing')
 }
 
 function Rights({ e, path, as }: { e: Entry; path: string; as: As }) {
   const [sheet, setSheet] = useState(false)
   if (e.kind === 'link') return null
   return (
-    <Group title="Who may do what" note={modeText(e.mode)}>
+    <Group title={say('fileDetails.whoMayDoWhat')} note={modeText(e.mode)}>
       <button className="card list rights" onClick={() => setSheet(true)}>
         {WHO.map((w) => <div key={w.id} className="row"><span className="row-text"><b>{w.name(e)}</b></span><span className={hasRight(e.mode, w.id, 'write') ? 'pill good' : 'pill'}>{sayRights(e, w.id)}</span></div>)}
       </button>
@@ -96,10 +99,10 @@ const useFacts = (e: Entry, folder: string): Parameters<typeof Facts>[0]['facts'
   const path = joinPath(folder, e.name)
   const disk = info.volumes.find((v) => v.mount === mountOf(path, info.volumes.map((v) => v.mount)))
   return [
-    ['Where', folder, true],
-    ['Points to', e.kind === 'link' && (e.target ?? 'nothing')],
-    ['Changed', deviceTime(e.modified, info.clock, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })],
-    ['Free on this disk', disk && `${bytes(disk.free)} of ${bytes(disk.size)}`],
+    [say('fileDetails.where'), folder, true],
+    [say('details.pointsTo'), e.kind === 'link' && (e.target ?? 'nothing')],
+    [say('details.changed'), deviceTime(e.modified, info.clock, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })],
+    [say('fileDetails.freeDisk'), disk && say('details.of', { free: bytes(disk.free), size: bytes(disk.size) })],
   ]
 }
 
@@ -116,16 +119,16 @@ export function DetailsPage({ folder, entry, as }: { folder: string; entry: Entr
   const isPin = pins.includes(path)
   return (
     <>
-      <Bar title="Details"><IconButton icon="dots" label="More" onClick={() => menu(e)} /></Bar>
+      <Bar title={say('fileDetails.details')}><IconButton icon="dots" label={say('files.more')} onClick={() => menu(e)} /></Bar>
       <Scroll>
         <header className="file-head"><Thumb folder={folder} entry={e} as={as} /><h2>{e.name}</h2>
-          <p>{isFolder ? (inside ? [`${inside.entries.length} ${inside.entries.length === 1 ? 'item' : 'items'}`, files.length > 0 && `${bytes(files.reduce((sum, x) => sum + x.size, 0))} in files`].filter(Boolean).join(', ') : kindOf(e).name) : `${kindOf(e).name}, ${bytes(e.size)}`}</p>
+          <p>{isFolder ? (inside ? [say('files.items', { n: inside.entries.length }), files.length > 0 && say('details.inFiles', { size: bytes(files.reduce((sum, x) => sum + x.size, 0)) })].filter(Boolean).join(', ') : kindOf(e).name) : `${kindOf(e).name}, ${bytes(e.size)}`}</p>
         </header>
         <Facts facts={facts} />
         <Rights e={e} path={path} as={as} />
         <div className="card list after-map">
-          {isFolder && <Row lead={<Icon name={isPin ? 'close' : 'plus'} size={20} />} title={isPin ? 'Remove from favourites' : 'Add to favourites'} onClick={() => (isPin ? removePin(path) : addPins([path]))} />}
-          <Row lead={<Icon name="newFile" size={20} />} title="Duplicate" onClick={() => duplicate(folder, [e.name], as)} />
+          {isFolder && <Row lead={<Icon name={isPin ? 'close' : 'plus'} size={20} />} title={isPin ? say('fileDetails.removeFromFavourites') : say('fileDetails.addFavourites')} onClick={() => (isPin ? removePin(path) : addPins([path]))} />}
+          <Row lead={<Icon name="newFile" size={20} />} title={say('desktopItems.duplicate')} onClick={() => duplicate(folder, [e.name], as)} />
         </div>
       </Scroll>
       {sheet}
@@ -145,19 +148,19 @@ export function FilePage({ folder, entry, as }: { folder: string; entry: Entry; 
   return (
     <>
       <Bar title={e.name} note={`${kindOf(e).name}, ${bytes(e.size)}`}>
-        {(peek.is === 'text' || e.size === 0) && <IconButton icon="edit" label="Edit" onClick={() => open({ is: 'editor', path, as })} />}
-        <IconButton icon="download" label="Save to this phone" onClick={() => void saveToMac(folder, [e], as)} />
-        <IconButton icon="dots" label="More" onClick={() => menu(e)} />
+        {(peek.is === 'text' || e.size === 0) && <IconButton icon="edit" label={say('fileDetails.edit')} onClick={() => open({ is: 'editor', path, as })} />}
+        <IconButton icon="download" label={say('backup.savePhone')} onClick={() => void saveToMac(folder, [e], as)} />
+        <IconButton icon="dots" label={say('files.more')} onClick={() => menu(e)} />
       </Bar>
       <Scroll className="file-page">
         {shows && <img className="shown-picture" src={peek.url} alt={e.name} decoding="async" onError={() => setBroken(true)} />}
         {peek.is === 'text' && <pre className="shown-text">{peek.text}{peek.more && '\n…'}</pre>}
-        {peek.is === 'loading' && <div className="shown-wait"><Spinner text="Fetching it…" /></div>}
+        {peek.is === 'loading' && <div className="shown-wait"><Spinner text={say('fileDetails.fetchingIt')} /></div>}
         {peek.is === 'failed' && <p className="problem">{peek.why}</p>}
-        {(peek.is === 'none' || broken || !canPeek(e)) && <div className="shown-icon"><EntryIcon entry={e} /><p>The app can't show this kind of file. Save it to your phone to open it there.</p></div>}
+        {(peek.is === 'none' || broken || !canPeek(e)) && <div className="shown-icon"><EntryIcon entry={e} /><p>{say('fileDetails.appCantShowKind')}</p></div>}
         <Facts facts={facts} />
         <Rights e={e} path={path} as={as} />
-        {!shows && !peek.is.match(/text|loading/) && e.size < 1_000_000 && <button className="text-button" onClick={() => open({ is: 'editor', path, as })}>Open as text</button>}
+        {!shows && !peek.is.match(/text|loading/) && e.size < 1_000_000 && <button className="text-button" onClick={() => open({ is: 'editor', path, as })}>{say('programs.openAsText')}</button>}
       </Scroll>
       {sheet}
     </>

@@ -4,6 +4,7 @@ import { FitAddon } from '@xterm/addon-fit'
 import { Terminal as Xterm } from '@xterm/xterm'
 import { useEffect, useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react'
 import { create } from 'zustand'
+import { say } from '../../src/language'
 import { backend, toSshError, type Shell as Line } from '../../src/backend'
 import { tell, useApp } from '../../src/store'
 import { Icon } from '../../src/ui/icons'
@@ -52,31 +53,31 @@ export function TerminalPage({ active }: { active: boolean }) {
     if (active) terms.get(shown!)?.xterm.focus()
     else typing.blur()
   }, [active, shown])
-  const more = () => showActions({ title: 'Terminal', items: [
-    { label: 'Copy what is marked', icon: 'copy', run: () => { const text = terms.get(shown!)?.xterm.getSelection(); text ? copy(text) : tell({ text: 'Nothing is marked. Double-tap a word first.' }) } },
-    { label: 'Copy all of the screen', icon: 'log', run: () => { const x = terms.get(shown!)?.xterm; if (!x) return; x.selectAll(); copy(x.getSelection().trimEnd()); x.clearSelection() } },
-    { label: 'Paste', icon: 'paste', run: () => void pasted().then((t) => terms.get(shown!)?.xterm.paste(t), () => tell({ bad: true, text: 'The phone did not let the app paste.' })) },
+  const more = () => showActions({ title: say('apps.terminal'), items: [
+    { label: say('terminal.copyWhatMarked'), icon: 'copy', run: () => { const text = terms.get(shown!)?.xterm.getSelection(); text ? copy(text) : tell({ text: say('terminal.nothingMarkedDoubleTap') }) } },
+    { label: say('terminal.copyAllScreen'), icon: 'log', run: () => { const x = terms.get(shown!)?.xterm; if (!x) return; x.selectAll(); copy(x.getSelection().trimEnd()); x.clearSelection() } },
+    { label: say('clipboard.paste'), icon: 'paste', run: () => void pasted().then((t) => terms.get(shown!)?.xterm.paste(t), () => tell({ bad: true, text: say('terminal.phoneDidNotLet') })) },
     null,
-    { label: 'Larger text', icon: 'plus', disabled: get().font >= 22, run: () => setFont(get().font + 1) },
-    { label: 'Smaller text', icon: 'list', disabled: get().font <= 9, run: () => setFont(get().font - 1) },
-    { label: 'New shell as root', icon: 'key', run: () => addShell('root') },
+    { label: say('terminal.largerText'), icon: 'plus', disabled: get().font >= 22, run: () => setFont(get().font + 1) },
+    { label: say('terminal.smallerText'), icon: 'list', disabled: get().font <= 9, run: () => setFont(get().font - 1) },
+    { label: say('homeMenus.newShellAsRoot'), icon: 'key', run: () => addShell('root') },
   ] })
   return (
     <div className="terminal">
       <header className="shell-bar">
-        <div role="tablist" aria-label="Shells" {...keepKeyboard}>
+        <div role="tablist" aria-label={say('terminal.shells')} {...keepKeyboard}>
           {all.map((t, i) => (
             <span key={t.id} className={t.id === shown ? 'shell-tab on' : 'shell-tab'}>
               <button role="tab" aria-selected={t.id === shown} onClick={() => set({ shown: t.id })}><i className={(t.as ?? user) === 'root' ? 'root' : ''} />{t.as ?? user} {i + 1}</button>
-              {t.id === shown && <button aria-label="Close this shell" onClick={() => closeShell(t.id)}><Icon name="close" size={16} /></button>}
+              {t.id === shown && <button aria-label={say('terminal.closeShell')} onClick={() => closeShell(t.id)}><Icon name="close" size={16} /></button>}
             </span>
           ))}
         </div>
-        <IconButton icon="plus" label="New shell" onClick={() => addShell()} />
-        <IconButton icon="dots" label="More" onClick={more} />
+        <IconButton icon="plus" label={say('homeMenus.newShell')} onClick={() => addShell()} />
+        <IconButton icon="dots" label={say('files.more')} onClick={more} />
       </header>
       {all.map((t) => <Shell key={t.id} tab={t} shown={t.id === shown} />)}
-      {!all.length && <Empty icon="keyboard" title="No shell is open"><button className="strong" onClick={() => addShell()}>Open a shell</button></Empty>}
+      {!all.length && <Empty icon="keyboard" title={say('terminal.noShellOpen')}><button className="strong" onClick={() => addShell()}>{say('terminal.openShell')}</button></Empty>}
       {!!all.length && <Keys />}
     </div>
   )
@@ -88,16 +89,16 @@ function Keys() {
   const { ctrl, alt } = useShells()
   const arrow = (letter: string) => press(terms.get(get().shown!)?.xterm.modes.applicationCursorKeysMode ? `\x1bO${letter}` : `\x1b[${letter}`)
   return (
-    <div className="keys-row" role="toolbar" aria-label="More keys" {...keepKeyboard}>
-      <button onClick={() => press('\x1b')}>Esc</button>
-      <button onClick={() => press('\t')}>Tab</button>
-      <button aria-pressed={ctrl} onClick={() => { buzz(6); set({ ctrl: !ctrl }) }}>Ctrl</button>
-      <button aria-pressed={alt} onClick={() => { buzz(6); set({ alt: !alt }) }}>Alt</button>
-      {Object.entries(ARROWS).map(([sign, letter]) => <button key={sign} aria-label={{ A: 'Up', B: 'Down', C: 'Right', D: 'Left' }[letter]} onClick={() => arrow(letter)}>{sign}</button>)}
+    <div className="keys-row" role="toolbar" aria-label={say('terminal.moreKeys')} {...keepKeyboard}>
+      <button onClick={() => press('\x1b')}>{say('terminal.esc')}</button>
+      <button onClick={() => press('\t')}>{say('terminal.tab')}</button>
+      <button aria-pressed={ctrl} onClick={() => { buzz(6); set({ ctrl: !ctrl }) }}>{say('terminal.ctrl')}</button>
+      <button aria-pressed={alt} onClick={() => { buzz(6); set({ alt: !alt }) }}>{say('terminal.alt')}</button>
+      {Object.entries(ARROWS).map(([sign, letter]) => <button key={sign} aria-label={{ A: say('monitor.up'), B: say('terminal.down'), C: say('terminal.right'), D: say('terminal.left') }[letter]} onClick={() => arrow(letter)}>{sign}</button>)}
       <button onClick={() => press('\x03')}>^C</button>
       {['/', '-', '|', '~', '*', '$', '&', '"', "'"].map((k) => <button key={k} onClick={() => press(k)}>{k}</button>)}
-      <button onClick={() => press('\x1b[H')}>Home</button><button onClick={() => press('\x1b[F')}>End</button>
-      <button onClick={() => press('\x1b[5~')}>PgUp</button><button onClick={() => press('\x1b[6~')}>PgDn</button>
+      <button onClick={() => press('\x1b[H')}>{say('terminal.home')}</button><button onClick={() => press('\x1b[F')}>{say('terminal.end')}</button>
+      <button onClick={() => press('\x1b[5~')}>{say('terminal.pgup')}</button><button onClick={() => press('\x1b[6~')}>{say('terminal.pgdn')}</button>
     </div>
   )
 }
@@ -134,10 +135,10 @@ function Shell({ tab: { id, as }, shown }: { tab: Tab; shown: boolean }) {
         line = null
         if (gone) return
         setOpening(false)
-        xterm.write(`\r\n\x1b[2m${text} Press Enter to start a new shell.\x1b[0m\r\n`)
+        xterm.write(`\r\n\x1b[2m${say('terminal.pressEnter', { text })}\x1b[0m\r\n`)
       }
       try {
-        const next = await backend.openShell({ id: device, as }, xterm.cols, xterm.rows, (d) => { if (!gone) setOpening(false); xterm.write(d) }, () => end('The shell ended.'))
+        const next = await backend.openShell({ id: device, as }, xterm.cols, xterm.rows, (d) => { if (!gone) setOpening(false); xterm.write(d) }, () => end(say('terminal.shellEnded')))
         if (gone) next.close()
         else if (!ended) {
           line = next
@@ -179,7 +180,7 @@ function Shell({ tab: { id, as }, shown }: { tab: Tab; shown: boolean }) {
 
   return (
     <div className="shell" hidden={!shown} role="tabpanel">
-      {opening && <p className="shell-wait"><i className="spinner" /> Opening a shell…</p>}
+      {opening && <p className="shell-wait"><i className="spinner" /> {say('terminal.openingShell')}</p>}
       <div ref={place} onClick={() => term.current?.focus()} />
     </div>
   )

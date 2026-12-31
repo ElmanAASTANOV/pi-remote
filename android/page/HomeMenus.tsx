@@ -1,5 +1,6 @@
 /** What lies over the home screen: the menu of an app you hold, and an open group. */
 import { useLayoutEffect, useRef, useState } from 'react'
+import { say } from '../../src/language'
 import { useApp } from '../../src/store'
 import { change, useServices } from '../../src/services'
 import type { MonitorPage } from '../../src/monitor'
@@ -21,25 +22,25 @@ const monitor = (icon: IconName, label: string, page: MonitorPage): Entry => ({ 
 /** What people do most with an app, without opening it first. */
 function quickOf(app: AppId): Entry[] {
   switch (app) {
-    case 'files': return [{ icon: 'home', label: 'Home folder', run: () => openApp('files') }, { icon: 'trash', label: 'Trash', run: () => openApp('trash') }]
-    case 'monitor': return [monitor('cpu', 'Processor', 'cpu'), monitor('memory', 'Memory', 'memory'), monitor('list', 'Processes', 'processes')]
+    case 'files': return [{ icon: 'home', label: say('homeMenus.homeFolder'), run: () => openApp('files') }, { icon: 'trash', label: say('desktop.trash'), run: () => openApp('trash') }]
+    case 'monitor': return [monitor('cpu', say('about.processor'), 'cpu'), monitor('memory', say('homeMenus.memory'), 'memory'), monitor('list', say('monitor.processes'), 'processes')]
     case 'services': {
       const bad = useServices.getState().list?.services.find((s) => (s.phase === 'failed' || s.phase === 'waiting') && s.mine)
-      return [{ icon: 'plus', label: 'New service', run: () => open({ is: 'new-service' }) }, ...(bad ? [{ icon: 'refresh' as const, label: `Restart ${titleOf(bad)}`, run: () => void change(bad, 'restart') }] : []), { icon: 'gear', label: 'System services', run: () => open({ is: 'units' }) }]
+      return [{ icon: 'plus', label: say('serviceForm.newService'), run: () => open({ is: 'new-service' }) }, ...(bad ? [{ icon: 'refresh' as const, label: say('homeMenus.restart', { bad: titleOf(bad) }), run: () => void change(bad, 'restart') }] : []), { icon: 'gear', label: say('services.systemServices'), run: () => open({ is: 'units' }) }]
     }
-    case 'terminal': return [{ icon: 'plus', label: 'New shell', run: () => { addShell(); openApp('terminal') } }, ...(useApp.getState().info?.user === 'root' ? [] : [{ icon: 'key' as const, label: 'New shell as root', run: () => { addShell('root'); openApp('terminal') } }])]
-    case 'settings': return [{ icon: 'wifi', label: 'Wi-Fi', run: () => open({ is: 'network' }) }, { icon: 'bluetooth', label: 'Bluetooth', run: () => open({ is: 'bluetooth' }) }, { icon: 'picture', label: 'Wallpaper', run: () => open({ is: 'wallpaper' }) }]
+    case 'terminal': return [{ icon: 'plus', label: say('homeMenus.newShell'), run: () => { addShell(); openApp('terminal') } }, ...(useApp.getState().info?.user === 'root' ? [] : [{ icon: 'key' as const, label: say('homeMenus.newShellAsRoot'), run: () => { addShell('root'); openApp('terminal') } }])]
+    case 'settings': return [{ icon: 'wifi', label: say('names.wiFi'), run: () => open({ is: 'network' }) }, { icon: 'bluetooth', label: say('bluetooth.bluetooth'), run: () => open({ is: 'bluetooth' }) }, { icon: 'picture', label: say('looks.wallpaper'), run: () => open({ is: 'wallpaper' }) }]
     case 'store': return []
-    case 'web': return [{ icon: 'lock', label: 'Secure addresses', run: () => open({ is: 'https' }) }]
-    case 'names': return [{ icon: 'network', label: 'Web addresses', run: () => open({ is: 'web' }) }]
+    case 'web': return [{ icon: 'lock', label: say('find.secureAddresses'), run: () => open({ is: 'https' }) }]
+    case 'names': return [{ icon: 'network', label: say('homeMenus.webAddresses'), run: () => open({ is: 'web' }) }]
     case 'logs': return []
-    case 'schedule': return [{ icon: 'plus', label: 'New job', run: () => open({ is: 'job', kind: 'job', id: null }) }]
-    case 'backup': return [{ icon: 'backup', label: 'Back up now', run: () => { void backUp(); openApp('backup') } }]
+    case 'schedule': return [{ icon: 'plus', label: say('jobForm.newJob'), run: () => open({ is: 'job', kind: 'job', id: null }) }]
+    case 'backup': return [{ icon: 'backup', label: say('backup.backUpNow'), run: () => { void backUp(); openApp('backup') } }]
     case 'trash': return []
     default: {
       const [coming, newer] = [useThere.getState().coming[app], updateOf(app)]
-      if (coming) return coming.state === 'failed' ? [{ icon: 'refresh', label: 'Try again', run: () => void getApp(app) }, { icon: 'close', label: 'Forget it', run: () => stopApp(app) }] : [{ icon: 'close', label: 'Stop', run: () => stopApp(app) }]
-      return [{ icon: newer ? 'download' : 'store', label: newer ? `Update to ${newer.version} in the Store` : 'Show in the Store', run: () => open({ is: 'store-app', id: app }, 'store') }]
+      if (coming) return coming.state === 'failed' ? [{ icon: 'refresh', label: say('appWindow.tryAgain'), run: () => void getApp(app) }, { icon: 'close', label: say('dockApps.forgetIt'), run: () => stopApp(app) }] : [{ icon: 'close', label: say('devicePicker.stop'), run: () => stopApp(app) }]
+      return [{ icon: newer ? 'download' : 'store', label: newer ? say('dockApps.updateStore', { version: newer.version }) : say('dockApps.showStore'), run: () => open({ is: 'store-app', id: app }, 'store') }]
     }
   }
 }
@@ -68,12 +69,12 @@ function Menu({ item }: { item: Item }) {
     void move(sign, [{ transform: 'scale(.88)' }, { transform: 'scale(1.14)' }, { transform: 'none' }], 460, SPRING)
   }, [item])
   const entries: (Entry | null)[] = isGroup(item)
-    ? [{ icon: 'open', label: 'Open the group', run: () => useLayers.setState({ group: item }) }, { icon: 'leave', label: 'Take all apps out', run: () => arrange(split(usePlaces.getState(), item)) }]
-    : isApp(item) ? [...quickOf(item), null, { icon: 'icons', label: 'Put in a group', run: () => useLayers.setState({ joining: item }) }, ...(isOpen ? [{ icon: 'close' as const, label: 'Close the app', run: () => endApp(item) }] : [])] : []
+    ? [{ icon: 'open', label: say('homeMenus.openGroup'), run: () => useLayers.setState({ group: item }) }, { icon: 'leave', label: say('homeMenus.takeAllAppsOut'), run: () => arrange(split(usePlaces.getState(), item)) }]
+    : isApp(item) ? [...quickOf(item), null, { icon: 'icons', label: say('homeMenus.putGroup'), run: () => useLayers.setState({ joining: item }) }, ...(isOpen ? [{ icon: 'close' as const, label: say('homeMenus.closeApp'), run: () => endApp(item) }] : [])] : []
   return (
     <div className="hold">
-      <button ref={shade} className="hold-shade" aria-label="Close" onClick={close} />
-      <div ref={box} className="hold-menu" role="menu" aria-label={isApp(item) ? nameOf(item) : 'Group'}>
+      <button ref={shade} className="hold-shade" aria-label={say('homeMenus.close')} onClick={close} />
+      <div ref={box} className="hold-menu" role="menu" aria-label={isApp(item) ? nameOf(item) : say('homeMenus.group')}>
         {entries.filter((e, i) => e || i > 0).map((e, i) => (e ? <button key={e.label} role="menuitem" onClick={() => { buzz(6); close(); e.run() }}><Icon name={e.icon} size={21} />{e.label}</button> : <hr key={i} />))}
       </div>
     </div>
@@ -120,15 +121,15 @@ function Group({ id, open: on, onGone }: { id: GroupId; open: boolean; onGone: (
   }, [on, id])
   return (
     <div className={on ? 'group-layer' : 'group-layer is-off'}>
-      <button ref={shade} className="hold-shade" aria-label="Close" onClick={leave} />
-      <div ref={panel} className="group-panel" role="dialog" aria-label={`Group ${name}`}>
+      <button ref={shade} className="hold-shade" aria-label={say('homeMenus.close')} onClick={leave} />
+      <div ref={panel} className="group-panel" role="dialog" aria-label={say('homeMenus.group2', { name })}>
         <header>
-          <label><input value={text} maxLength={16} aria-label="Name of the group" autoComplete="off" spellCheck={false} enterKeyHint="done" onChange={(e) => setText(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} /><Icon name="edit" size={18} /></label>
-          <button className="soft" onClick={() => setTaking(!taking)}>{taking ? 'Done' : 'Take out'}</button>
+          <label><input value={text} maxLength={16} aria-label={say('homeMenus.nameGroup')} autoComplete="off" spellCheck={false} enterKeyHint="done" onChange={(e) => setText(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} /><Icon name="edit" size={18} /></label>
+          <button className="soft" onClick={() => setTaking(!taking)}>{taking ? say('bluetooth.done') : say('homeMenus.takeOut')}</button>
         </header>
         <div className={taking ? 'group-apps taking' : 'group-apps'}>
           {apps.map((app) => (
-            <button key={app} data-inside={app} aria-label={taking ? `Take ${nameOf(app)} out` : nameOf(app)} onClick={(e) => {
+            <button key={app} data-inside={app} aria-label={taking ? say('homeMenus.takeOut2', { app: nameOf(app) }) : nameOf(app)} onClick={(e) => {
               const { x, y, width: w, height: h } = e.currentTarget.querySelector('.sign')!.getBoundingClientRect()
               if (!taking) return openApp(app, { x, y, w, h })
               buzz(8)
@@ -137,7 +138,7 @@ function Group({ id, open: on, onGone }: { id: GroupId; open: boolean; onGone: (
             }}><span className="sign"><AppSign app={app} />{taking && <i className="out-sign"><Icon name="leave" size={15} /></i>}</span>{nameOf(app)}</button>
           ))}
         </div>
-        <p>{taking ? 'Tap an app to put it on the home screen' : 'Hold an app and drag it out'}</p>
+        <p>{taking ? say('homeMenus.tapAppPutHome') : say('homeMenus.holdAppDragOut')}</p>
       </div>
     </div>
   )
