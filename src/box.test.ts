@@ -34,7 +34,7 @@ vi.mock('./backend', () => ({
     stopWatch: (watch: number) => void asked.push(streams.delete(watch) ? 'no follow' : 'no pulse'),
     appAsk: (_: object, { app, kind, file, question }: { app: string; kind: string; file: string | null; question: string }) => work(`ask ${app} ${kind} ${file} ${question}`, question.includes('bad') ? '{"error":{"kind":"missing","message":"gone"}}' : question.includes('odd') ? 'Segmentation fault' : '{"ok":[1]}\n'),
     appFollow: (_: object, watch: number, { question }: { question: string }, say: (text: string) => void) => { asked.push(`follow ${question}`); return new Promise((_, cut) => streams.set(watch, { say, cut })) },
-    chooseFolder: async () => folder,
+    chooseFolder: async () => { chooses(); return folder },
     appSave: (_: object, { to, name, asked: { question } }: { to: string; name: string; asked: { question: string } }) => work(`save ${to}/${name} ${question}`, `${to}/${name}`),
     stokerCall: (on: { as: string | null }, request: { do: string }) => {
       if (request.do === 'start') phase = 'running'
@@ -47,6 +47,7 @@ vi.mock('./backend', () => ({
 }))
 let folder: string | null = '/Users/me/Desktop'
 let phase = 'stopped'
+let chooses = () => {}
 const { Box } = await import('./box')
 const { opensFile } = await import('./apps')
 const { give } = await import('./appFiles')
@@ -227,6 +228,11 @@ test('a program saves where the user says, or not at all', async () => {
   expect(await save()).toBe(true)
   folder = null
   expect(await save()).toBe(false)
+  // Another device while the window for the folder is open: nothing runs there.
+  folder = '/Users/me/Desktop'
+  chooses = () => useApp.setState({ device: { id: 'other', name: 'o', target: 'o', user: null, port: null, source: 'saved' } })
+  expect(await save()).toBe(false)
+  chooses = () => {}
   expect(asked).toEqual(['save /Users/me/Desktop/orders.csv {"do":"export"}'])
 })
 
