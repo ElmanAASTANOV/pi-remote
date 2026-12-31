@@ -7,6 +7,7 @@ import { goToPage, useManager } from '../../src/manager'
 import { useMonitor, type MonitorPage } from '../../src/monitor'
 import type { Job } from '../../src/probe/read'
 import { useServices } from '../../src/services'
+import { useShop } from '../../src/shop'
 import { useApp, type SettingsPage } from '../../src/store'
 import { isBuiltIn } from '../../src/apps'
 import type { AppId } from './apps'
@@ -263,13 +264,25 @@ useManager.subscribe(({ page }) => {
   if ((app && stackOf(app).at(-1)?.is) !== is) open({ is })
 })
 
+/** Gives a file to an app from the Store. Its page sets it, see AppPage.tsx. */
+let handTo: (app: AppId, path: string) => void = () => {}
+export const handWith = (run: typeof handTo) => { handTo = run }
+
 const SETTINGS: Partial<Record<SettingsPage, Page>> = { network: { is: 'network' }, bluetooth: { is: 'bluetooth' }, vpn: { is: 'vpn' }, firewall: { is: 'firewall' }, ssh: { is: 'ssh' }, hardware: { is: 'hardware' }, storage: { is: 'storage' }, backup: { is: 'backup' }, users: { is: 'users' }, time: { is: 'time' }, look: { is: 'look' } }
 openWindows((app, path, as) => {
   const { place } = useServices.getState()
+  const { page } = useShop.getState()
+  if (app === 'store' && page) {
+    useShop.setState({ page: null })
+    return open({ is: 'store-app', id: page }, 'store')
+  }
   if (app === 'services') place.at === 'service' ? open({ is: 'service', name: place.name }, 'services') : openApp('services')
   if (app === 'settings') open(SETTINGS[useApp.getState().settingsPage] ?? { is: 'look' }, 'settings')
   if (app === 'editor' && path) open({ is: 'editor', path, as })
   if (app === 'monitor') openMonitor(useMonitor.getState().page)
-  if (app === 'terminal' || app === 'store' || !isBuiltIn(app)) openApp(app)
+  if (app === 'terminal' || app === 'store' || !isBuiltIn(app)) {
+    if (path && !isBuiltIn(app)) handTo(app, path)
+    openApp(app)
+  }
   if (app === 'files' && path) open({ is: 'folder', path, as }, 'files')
 })

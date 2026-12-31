@@ -11,6 +11,8 @@ interface Wish {
   as: string | null
   sum: string
   phone: boolean
+  /** The file it opens with. */
+  opened?: string | null
   /** It loads once somebody sees it. */
   seen: boolean
   /** It lies in front of all others. */
@@ -22,7 +24,7 @@ interface Wish {
   room: (frame: HTMLIFrameElement) => Room
 }
 
-export function useBox({ id, as, sum, phone, seen, active, leaves, vars, room }: Wish) {
+export function useBox({ id, as, sum, phone, opened, seen, active, leaves, vars, room }: Wish) {
   const place = useRef<HTMLDivElement>(null)
   const box = useRef<Box | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
@@ -46,7 +48,7 @@ export function useBox({ id, as, sum, phone, seen, active, leaves, vars, room }:
       if (over) return
       const frame = document.createElement('iframe')
       frame.title = app.name
-      box.current = new Box(frame, { app, device: device.id, as, user: as ?? info.user, home: at, phone, vars, room: room(frame) })
+      box.current = new Box(frame, { app, device: device.id, as, user: as ?? info.user, home: at, phone, vars, room: room(frame), opened: opened ?? null })
       frame.onload = () => frame.classList.add('ready')
       frame.src = address
       place.current!.replaceChildren(frame)

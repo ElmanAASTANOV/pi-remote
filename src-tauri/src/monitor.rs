@@ -181,15 +181,20 @@ impl Ssh {
 
     /// Runs a script that keeps talking, and hands on what it says as it comes. Ends when `job` is stopped, the script
     /// ends or the connection breaks. All of them are errors, since a stream is meant to go on.
-    pub(crate) fn stream(&self, device: &Device, job: &Job, script: &str, args: &[&str], mut on_bytes: impl FnMut(&[u8])) -> Result<(), SshError> {
+    pub(crate) fn stream(&self, device: &Device, job: &Job, script: &str, args: &[&str], on_bytes: impl FnMut(&[u8])) -> Result<(), SshError> {
+        self.stream_with(device, job, script, args, b"", on_bytes)
+    }
+
+    /// The same for a script that wants to read something first.
+    pub(crate) fn stream_with(&self, device: &Device, job: &Job, script: &str, args: &[&str], first: &[u8], mut on_bytes: impl FnMut(&[u8])) -> Result<(), SshError> {
         // Whether sudo wants the password has to be known before. If there is none, the script itself will tell.
         let settled = match &device.run_as {
             Some(RunAs { password: Some(_), .. }) => self.known_access(device)?,
             _ => device.clone(),
         };
         let line = Self::script_line(&settled, script, args);
-        let end = match self.stream_once(&settled, job, &line, &mut on_bytes) {
-            Err(e) if e.kind == ErrorKind::Full => self.stream_once(&settled, job, &line, &mut on_bytes),
+        let end = match self.stream_once(&settled, job, &line, first, &mut on_bytes) {
+            Err(e) if e.kind == ErrorKind::Full => self.stream_once(&settled, job, &line, first, &mut on_bytes),
             result => result,
         };
         if end.as_ref().is_err_and(|e| e.kind != ErrorKind::Stopped) {
@@ -198,14 +203,14 @@ impl Ssh {
         end
     }
 
-    fn stream_once(&self, device: &Device, job: &Job, line: &str, on_bytes: &mut impl FnMut(&[u8])) -> Result<(), SshError> {
+    fn stream_once(&self, device: &Device, job: &Job, line: &str, first: &[u8], on_bytes: &mut impl FnMut(&[u8])) -> Result<(), SshError> {
         job.check()?;
         let (child, start) = self.start(device, line, Use::Stay)?;
         let child = job.add(child);
         // The input stays open as long as we read. Its end tells the script that nobody does any more.
         let (mut from, mut says, input) = job.with(child, |c| {
             let mut input = c.stdin.take().unwrap();
-            let _ = input.write_all(&[start, Self::input_start(device)].concat());
+            let _ = input.write_all(&[&start[..], &Self::input_start(device)[..], first].concat());
             (c.stdout.take().unwrap(), c.stderr.take().unwrap(), input)
         });
         *job.input.lock().unwrap() = Some(input);

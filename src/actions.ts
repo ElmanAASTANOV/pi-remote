@@ -3,6 +3,7 @@ import { backend, toSshError, type Entry, type SshError, type Trashed } from './
 import { freeName, isWithin, joinPath, mountOf, nameProblem, opensAs, parentOf } from './files'
 import { edit, folderNow, knowNew, leaveTrash, moveKnown, newEntry, settledAt } from './folders'
 import { placeRenamed } from './places'
+import { openInApp } from './programs'
 import { explain } from './ui/errors'
 import { ask, BAD_NEWS_STAYS, desktopFolder, fileName, filesChanged, onDevice, openApp, pathRenamed, tell, trustAgain, useApp, type Upload } from './store'
 import { CANT_KEEP, COMPUTER, localName } from './system'
@@ -17,7 +18,7 @@ export function openEntry(folder: string, e: Entry, as: As, goInto?: (path: stri
   const kind = opensAs(e)
   if (!e.usable) tell({ bad: true, text: "This name is not valid text, so the app can't open it." })
   else if (kind === 'folder') goInto ? goInto(path) : openApp('files', true, path, as)
-  else if (kind === 'file') openApp('editor', false, path, as)
+  else if (kind === 'file') openInApp(path, e, as) || openApp('editor', false, path, as)
   else tell({ bad: true, text: e.kind === 'link' ? `This link points to ${e.target}, which is not there.` : 'This is not a file you can open.' })
 }
 

@@ -1,7 +1,8 @@
 /** The window of an app from the Store: a frame in the closed box, and box.ts on this side of it. */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useThere } from '../apps'
 import { pickFile } from '../pick'
+import { takesFile } from '../programs'
 import { pressFromFrame } from '../shortcuts'
 import { changeWindow, closeWindow, openApp, showMenu, tell, useApp, type MenuItem, type Win } from '../store'
 import { useTextSize } from '../textSize'
@@ -42,8 +43,9 @@ export function AppWindow({ win, active }: { win: Win; active: boolean }) {
 
 function Frame({ win, sum, active, leaves }: { win: Win; sum: string; active: boolean; leaves: boolean }) {
   const scale = useTextSize((s) => s.scale)
-  const { place, problem, again } = useBox({
-    id: win.app, as: win.as, sum, phone: false, seen: !win.minimized, active, leaves, vars: { '--px': `${scale}px` },
+  const opens = useThere((s) => s.apps.find((a) => a.id === win.app)?.opens?.join(' '))
+  const { place, box, problem, again } = useBox({
+    id: win.app, as: win.as, sum, phone: false, opened: win.path, seen: !win.minimized, active, leaves, vars: { '--px': `${scale}px` },
     room: (frame) => {
       const move = (type: string, x: number, y: number, buttons: number) => {
         const r = frame.getBoundingClientRect()
@@ -68,9 +70,23 @@ function Frame({ win, sum, active, leaves }: { win: Win; sum: string; active: bo
     },
   })
   useEffect(() => () => changeWindow(win.id, { unsaved: false }), [win.id])
+  /** Also after somebody renamed or moved the file in Files. */
+  const shown = useRef(win.path)
+  useEffect(() => {
+    if (win.path && win.path !== shown.current) box.current?.file(win.path)
+    shown.current = win.path
+  }, [win.path])
+  useEffect(() => {
+    if (!opens) return
+    takesFile.set(win.id, (path) => { if (path === shown.current) box.current?.file(path); else changeWindow(win.id, { path }) })
+    const held = (e: Event) => box.current?.hover((e as CustomEvent<boolean>).detail)
+    const el = place.current!
+    el.addEventListener('held', held)
+    return () => { takesFile.delete(win.id); el.removeEventListener('held', held) }
+  }, [opens, win.id])
   return (
     <>
-      <div className="st-frame" ref={place}>{!problem && <span className="spinner" />}</div>
+      <div className="st-frame" ref={place} {...(opens && { 'data-takes': opens, 'data-app': win.app, 'data-win': win.id, 'data-as': win.as ?? '' })}>{!problem && <span className="spinner" />}</div>
       {problem && <div className="st-gone" role="alert"><p>{problem}</p><button className="pill" onClick={again}>Try again</button></div>}
     </>
   )

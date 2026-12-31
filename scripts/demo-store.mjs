@@ -12,8 +12,8 @@ function files() {
   const all = new Map([['store/list.json', list]])
   const { apps } = JSON.parse(list)
   for (const { name } of apps.flatMap((a) => Object.values(a.pictures ?? {}))) all.set(`store/${name}`, fs.readFileSync(path.join(from, name)))
-  for (const app of apps.filter((a) => a.type === 'window')) {
-    const packed = path.join(from, app.files.all.name)
+  for (const app of apps.filter((a) => a.sum)) {
+    const packed = path.join(from, (app.files.all ?? app.files.arm64).name)
     for (const name of execFileSync('tar', ['-tzf', packed], { encoding: 'utf8' }).split('\n')) {
       if (name.startsWith('window/') && !name.endsWith('/')) all.set(`store/${app.sum}/${name.slice(7)}`, execFileSync('tar', ['-xzOf', packed, name]))
     }

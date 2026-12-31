@@ -1,6 +1,6 @@
 /**
  * Dragging files inside the app, from the desktop and from Files windows. Places that take them carry data-drop with a
- * folder path, as for files from Finder, or data-trash, or data-pin for the sidebar. A picture of the items follows the pointer.
+ * folder path, as for files from Finder, or data-trash, or data-pin for the sidebar, or data-takes for an app that opens files. A picture of the items follows the pointer.
  */
 import { create } from 'zustand'
 import { addDownload, knownSize, sameDisk, sendItems, trashItems, type How } from './actions'
@@ -9,6 +9,8 @@ import { together } from './clipboard'
 import { mark, ours } from './drag'
 import { isWithin, joinPath, opensAs, parentOf } from './files'
 import { addPins } from './pins'
+import { fits, handOver } from './programs'
+import { titleOfApp } from './apps'
 import { fileName, useApp } from './store'
 import { isMac } from './system'
 
@@ -49,8 +51,9 @@ const howTo = (load: Load, to: string, at: At): How => (copies(at) ? 'copy' : mo
 
 function target({ clientX: x, clientY: y, ...keys }: At, load: Load): HTMLElement | null {
   const top = document.elementsFromPoint(x, y).find((el) => !el.closest('.dragged'))
-  const place = top?.closest<HTMLElement>('[data-drop], [data-trash], [data-pin]')
+  const place = top?.closest<HTMLElement>('[data-drop], [data-trash], [data-pin], [data-takes]')
   if (!place) return null
+  if (place.dataset.takes !== undefined) return load.entries.length === 1 && load.entries[0]!.usable && opensAs(load.entries[0]!) === 'file' && fits(place.dataset.takes, load.entries[0]!.name) ? place : null
   const sidebar = load.entries.every((e) => opensAs(e) === 'folder') ? place.closest<HTMLElement>('[data-pin]') : null
   if (place.dataset.pin !== undefined) return sidebar
   const to = place.dataset.drop
@@ -76,7 +79,7 @@ export function hover(load: Load, at: At, always: boolean) {
   mark(place)
   wait(place)
   const to = place?.dataset.drop
-  set({ load, x, y, shown: always || away(x, y), ends: null, says: !place ? null : place.dataset.pin !== undefined ? 'Add to the sidebar' : to === undefined ? 'Move to Trash' : `${howTo(load, to, at) === 'copy' ? 'Copy' : 'Move'} to ${fileName(to) || 'the top folder'}` })
+  set({ load, x, y, shown: always || away(x, y), ends: null, says: !place ? null : place.dataset.takes !== undefined ? `Open in ${titleOfApp(place.dataset.app!)}` : place.dataset.pin !== undefined ? 'Add to the sidebar' : to === undefined ? 'Move to Trash' : `${howTo(load, to, at) === 'copy' ? 'Copy' : 'Move'} to ${fileName(to) || 'the top folder'}` })
 }
 
 function end(how: 'in' | 'back' | null, x: number, y: number) {
@@ -102,6 +105,7 @@ export function drop(load: Load, at: At): boolean {
   // A row or an icon swallows them. On a whole list or the desktop they land where they are.
   const small = box.height < 160
   end('in', small ? box.left + Math.min(box.width / 2, 60) : x, small ? box.top + box.height / 2 : y)
+  if (place.dataset.takes !== undefined) return handOver(place.dataset.app!, Number(place.dataset.win), joinPath(load.folder, names[0]!), place.dataset.as || null), true
   if (place.dataset.pin !== undefined) return addPins(load.entries.map((e) => joinPath(load.folder, e.name))), true
   if (to === undefined) return void trashItems(load.folder, names, load.as), true
   const onDesktop = place.classList.contains('backdrop')

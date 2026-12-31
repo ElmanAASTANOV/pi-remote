@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { BackupPlan, BackupRun } from './backend'
-import { cleanPath, DAY, extras, flip, folderProblem, holds, isDue, PARTS } from './backup'
+
+for (const name of ['localStorage', 'sessionStorage']) vi.stubGlobal(name, { getItem: () => null, setItem: () => {}, removeItem: () => {} })
+vi.stubGlobal('document', { documentElement: { style: { setProperty() {} } } })
+const { cleanPath, DAY, extras, flip, folderProblem, holds, isDue, PARTS } = await import('./backup')
 
 const plan: BackupPlan = { to: null, folders: ['/home', '/root', '/etc', '/var/www'], leaveOut: [], daily: true, days: 7, weeks: 4 }
 const run = { at: 1000 } as BackupRun

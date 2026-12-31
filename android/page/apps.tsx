@@ -1,6 +1,6 @@
 /** The apps on the home screen, each with its sign. What the desktop puts into one window can be several apps here. */
 import type { ReactNode } from 'react'
-import { isThere, titleOfApp, useThere, windowsOf } from '../../src/apps'
+import { hasWindow, isThere, titleOfApp, useThere, windowsOf } from '../../src/apps'
 import { StoreIcon } from '../../src/ui/icons'
 
 const OURS = {
@@ -30,7 +30,7 @@ export const isReady = (id: AppId) => isOurs(id) || isThere(id)
 /** Apps from the Store that have a sign here: those of the device, and those on their way to it. */
 export function fromStore(there = useThere.getState()): string[] {
   const own = windowsOf(there).map((a) => a.id)
-  return [...own, ...Object.values(there.coming).filter((c) => c.app.type === 'window' && !own.includes(c.app.id)).map((c) => c.app.id)]
+  return [...own, ...Object.values(there.coming).filter((c) => hasWindow(c.app) && !own.includes(c.app.id)).map((c) => c.app.id)]
 }
 
 /** What a new group is called, by the kind of what is in it. */

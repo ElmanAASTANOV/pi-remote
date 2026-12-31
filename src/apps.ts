@@ -22,12 +22,15 @@ export interface StoreApp {
   name: string
   about: string
   version: string
-  /** `window` is an app with a window. `system` is a program that Pi Remote itself knows, such as Stoker. */
+  /** All but `system` have a window. A `tool` brings a program that runs for each question, a `service` one that Stoker runs. `system` is a program that Pi Remote itself knows, such as Stoker. */
   type: string
   'pi-remote': string
   needs: string[]
   may: string[]
   window?: { size: [number, number] }
+  /** Endings of files that it opens, such as db. */
+  opens?: string[]
+  service?: { port: number; memory_limit_mb: number }
   /** An SVG. */
   icon: string
   /** Belongs to exactly the files of its window. */
@@ -63,7 +66,10 @@ export const NOTHING_THERE: There = { machine: '', apps: [], programs: {} }
 /** `known` once this device told. Until then it may be what it had the last time. */
 export const useThere = create<There & { known: boolean; coming: Record<string, Coming> }>(() => ({ ...NOTHING_THERE, known: false, coming: {} }))
 
-export const windowsOf = (there: Pick<There, 'apps'>) => there.apps.filter((a) => a.type === 'window' && a.sum)
+export const hasProgram = (app: Pick<StoreApp, 'type'>) => app.type === 'tool' || app.type === 'service'
+export const hasWindow = (app: Pick<StoreApp, 'type'>) => app.type === 'window' || hasProgram(app)
+export const opensFile = (app: Pick<StoreApp, 'opens'>, name: string) => !!app.opens?.some((end) => name.toLowerCase().endsWith(`.${end}`) && name.length > end.length + 1)
+export const windowsOf = (there: Pick<There, 'apps'>) => there.apps.filter((a) => hasWindow(a) && a.sum)
 export const appOf = (app: AppName) => useThere.getState().apps.find((a) => a.id === app)
 const known = (app: AppName) => appOf(app) ?? useThere.getState().coming[app]?.app
 export const titleOfApp = (app: AppName) => (isBuiltIn(app) ? BUILT_IN[app].title : (known(app)?.name ?? app))
@@ -75,7 +81,7 @@ export const pictureOf = (svg = BLANK) => `data:image/svg+xml,${encodeURICompone
 export function useApps(): AppName[] {
   const there = useThere()
   const own = windowsOf(there).map((a) => a.id)
-  const coming = Object.values(there.coming).filter((c) => c.app.type === 'window' && !own.includes(c.app.id)).map((c) => c.app.id)
+  const coming = Object.values(there.coming).filter((c) => hasWindow(c.app) && !own.includes(c.app.id)).map((c) => c.app.id)
   return [...(Object.keys(BUILT_IN) as BuiltIn[]), ...own, ...coming]
 }
 export const isThere = (app: AppName) => isBuiltIn(app) || !!appOf(app)

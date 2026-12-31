@@ -3,12 +3,14 @@ import { useEffect, useState } from 'react'
 import { create } from 'zustand'
 import { useThere } from '../../src/apps'
 import { pickFile } from '../../src/pick'
+import { takesFile } from '../../src/programs'
 import { openApp as openWindow, tell, useApp } from '../../src/store'
 import type { IconName } from '../../src/ui/icons'
 import { useBox } from '../../src/useBox'
 import { isOurs, nameOf } from './apps'
 import { buzz } from './buzz'
-import { openApp, useBack, useNav } from './nav'
+import { handWith, openApp, useBack, useNav } from './nav'
+import { give } from '../../src/appFiles'
 import { Empty, HomeButton, showActions, Spinner } from './parts'
 import { useLook } from './theme'
 
@@ -54,11 +56,24 @@ export function AppPage({ id, as, active, leaves, onSaved }: { id: string; as: s
   return <Frame key={sum} id={id} as={as} sum={sum} active={active} leaves={leaves} onUnsaved={setUnsaved} />
 }
 
+/** Files for apps that are not on the screen yet. */
+const waiting = new Map<string, string>()
+/** Shows a file in an app, which opens or comes to the front. */
+handWith((id, path) => {
+  // The app has one page, for the one whose home screen this is.
+  const { device, as } = useApp.getState()
+  give(device!.id, as, id, path)
+  const take = takesFile.get(id)
+  if (take) take(path)
+  else waiting.set(id, path)
+})
+
 function Frame({ id, as, sum, active, leaves, onUnsaved }: { id: string; as: string | null; sum: string; active: boolean; leaves: boolean; onUnsaved: (on: boolean) => void }) {
   const [layers, setLayers] = useState(0)
   const vars = useVars()
+  const [opened, setOpened] = useState(() => waiting.get(id) ?? null)
   const { place, box, problem, again } = useBox({
-    id, as, sum, phone: true, seen: active, active, leaves, vars,
+    id, as, sum, phone: true, opened, seen: active, active, leaves, vars,
     room: () => ({
       menu: (items, { title, note }) => new Promise((done) => {
         showActions({ title: title ?? nameOf(id), note, onClose: () => done(null), items: items.map((i, n) => i && { label: i.label, note: i.note, bad: i.bad, disabled: i.disabled, icon: i.on ? 'check' : ((i.icon ?? 'chevron') as IconName), run: () => done(n) }) })
@@ -72,6 +87,12 @@ function Frame({ id, as, sum, active, leaves, onUnsaved }: { id: string; as: str
   })
   useBack(active && layers > 0, () => box.current?.back())
   useEffect(() => () => onUnsaved(false), [])
+  useEffect(() => {
+    waiting.delete(id)
+    const take = (path: string) => { if (box.current) box.current.file(path); else setOpened(path) }
+    takesFile.set(id, take)
+    return () => { if (takesFile.get(id) === take) takesFile.delete(id) }
+  }, [id])
   return (
     <>
       <div className="app-frame" ref={place}>{!problem && <Spinner />}</div>

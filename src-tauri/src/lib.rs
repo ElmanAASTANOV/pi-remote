@@ -22,6 +22,7 @@ pub mod pack;
 pub mod parcel;
 pub mod power;
 pub mod process;
+pub mod program;
 mod seats;
 pub mod shells;
 pub mod speed;
@@ -495,6 +496,29 @@ async fn store_remove(app: State<'_, App>, id: String, run_as: Option<String>, n
 async fn app_window(app: State<'_, App>, id: String, name: String, sum: String) -> Result<(), SshError> {
     let store = Arc::clone(&app.store);
     on_device(app, id, None, move |ssh, d| store.open(ssh, d, &name, &sum)).await
+}
+
+/// Asks the program of an app from the Store. Gives the line it answers with.
+#[tauri::command]
+async fn app_ask(app: State<'_, App>, id: String, run_as: Option<String>, asked: program::Asked) -> Result<String, SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.app_ask(d, &asked)).await
+}
+
+/// The same for one that goes on.
+#[tauri::command]
+async fn app_follow(app: State<'_, App>, id: String, run_as: Option<String>, watch: u32, asked: program::Asked, lines: Channel<String>) -> Result<(), SshError> {
+    on_and_on(app, id, run_as, watch, move |ssh, d, job| ssh.app_follow(d, job, &asked, |text| drop(lines.send(text)))).await
+}
+
+/// Saves what the program of an app writes, into a folder of this computer. Counts as an upload, so that stop_upload ends it.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+async fn app_save(app: State<'_, App>, id: String, run_as: Option<String>, upload: u32, asked: program::Asked, to: PathBuf, name: String, progress: Channel<u64>) -> Result<PathBuf, SshError> {
+    let job = Arc::new(Job::default());
+    app.uploads.lock().unwrap().insert(upload, Arc::clone(&job));
+    let result = on_device(app.clone(), id, run_as, move |ssh, d| ssh.app_save(d, &job, upload, &asked, &to, &name, |got| drop(progress.send(got)))).await;
+    app.uploads.lock().unwrap().remove(&upload);
+    result
 }
 
 #[tauri::command]
@@ -1303,7 +1327,7 @@ pub fn run() {
             set_unsaved, quit, trash, delete_forever, list_trash, put_back, empty_trash, upload, stop_upload,
             bluetooth, search_bluetooth, change_bluetooth, pair_bluetooth, show_bluetooth, tell_watch, watch, stop_watch, process_details, process_log, end_processes, wifi, wifi_details, wifi_password, edit_wifi, save_wifi, set_wifi_password, change_wifi, join_wifi,
             users, add_user, set_user_password, set_admin, delete_user, time_facts, set_time_zone, set_auto_time, set_clock, power, came_back, firewall, set_firewall, tool, watch_tool, find_name, mac_keys, save_text, home_trust, set_home_trust, speed, try_speed, test_speed, settle_speed, space, give_password, screen_started, save_wallpaper, load_wallpaper,
-            look, set_look, store_list, store_there, store_picture, store_get, store_remove, app_window, stoker_state, stoker_uninstall, stoker_call, stoker_watch, stoker_logs, flue_state, flue_uninstall, flue_call, flue_watch, flue_publish, flue_folder, flue_adopt, flue_websites, look_at_site, folder_size, open_web, look_at_files, choose_files, choose_folder, download, show_in_finder, drag_out, dragged_out, backups, set_backup_plan, back_up, backup_folder, save_from_backup, put_back_from_backup, delete_backup,
+            look, set_look, store_list, store_there, store_picture, store_get, store_remove, app_window, app_ask, app_follow, app_save, stoker_state, stoker_uninstall, stoker_call, stoker_watch, stoker_logs, flue_state, flue_uninstall, flue_call, flue_watch, flue_publish, flue_folder, flue_adopt, flue_websites, look_at_site, folder_size, open_web, look_at_files, choose_files, choose_folder, download, show_in_finder, drag_out, dragged_out, backups, set_backup_plan, back_up, backup_folder, save_from_backup, put_back_from_backup, delete_backup,
             update::app_version, update::look_for_update, update::install_update, update::restart_app
         ])
         .build(context)

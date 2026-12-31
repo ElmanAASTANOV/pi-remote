@@ -300,6 +300,10 @@ export interface FlueState {
   addresses?: FlueSettings | null
 }
 
+/** A question for the program of an app. `question` is one line of JSON, and `file` what it is about. */
+export interface Asked { app: string; kind: string; file: string | null; question: string }
+export interface AppSave { upload: number; asked: Asked; /** A folder on this computer. */ to: string; name: string }
+
 export interface StoreRequest {
   upload: number
   name: string
@@ -465,6 +469,12 @@ export interface Backend {
   storeRemove(on: Target, name: string): Promise<void>
   /** Gets the window of an app ready. Gives back the address of its page. */
   appWindow(id: string, name: string, sum: string): Promise<string>
+  /** Runs the program of an app for one answer, which is a line of JSON with `ok` or `error`. */
+  appAsk(on: Target, asked: Asked): Promise<string>
+  /** Sends whole lines until stopWatch, as watchTool does. The last one says `end` if the program ended by itself. */
+  appFollow(on: Target, watch: number, asked: Asked, onText: (text: string) => void): Promise<void>
+  /** Puts what the program writes into a new file on this computer. stopUpload stops it. Gives back its full path. */
+  appSave(on: Target, request: AppSave, onProgress: (got: number) => void): Promise<string>
   stokerUninstall(on: Target, everything: boolean): Promise<void>
   /** One request, as in apps/stoker/pi/src/protocol.rs of pi-remote-apps. */
   stokerCall(on: Target, request: object): Promise<unknown>
@@ -695,6 +705,17 @@ async function tauri(): Promise<Backend> {
     async appWindow(id, name, sum) {
       await invoke('app_window', { id, name, sum })
       return `${BOX}/${sum}/index.html`
+    },
+    appAsk: (on, asked) => invoke('app_ask', { ...at(on), asked }),
+    appFollow(on, watch, asked, onText) {
+      const lines = new Channel<string>()
+      lines.onmessage = onText
+      return invoke('app_follow', { ...at(on), watch, asked, lines })
+    },
+    appSave(on, request, onProgress) {
+      const progress = new Channel<number>()
+      progress.onmessage = onProgress
+      return invoke('app_save', { ...at(on), ...request, progress })
     },
     stokerUninstall: (on, everything) => invoke('stoker_uninstall', { ...at(on), everything }),
     stokerCall: (on, request) => invoke('stoker_call', { ...at(on), request }),

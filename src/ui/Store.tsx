@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type PointerEvent } from 'react'
 import { useThere, type StoreApp } from '../apps'
 import { bytes } from '../format'
-import { askToRemove, colorOf, getApp, heedOf, lookAtStore, openStoreApp, percent, rightsOf, sizeOf, starOf, stopApp, updateAll, updateOf, usePicture, useShop, useStoreList, useSteps, useUpdateOf, useUpdates, tiesOf, versionThere, wantApp, whyNot } from '../shop'
+import { askToRemove, boxOf, colorOf, getApp, heedOf, lookAtStore, openStoreApp, percent, rightsOf, sizeOf, starOf, stopApp, updateAll, updateOf, usePicture, useShop, useStoreList, useSteps, useUpdateOf, useUpdates, tiesOf, versionThere, wantApp, whyNot } from '../shop'
 import { showMenu } from '../store'
 import { Icon, StoreIcon } from './icons'
 
@@ -181,7 +181,7 @@ function Page({ app, back, show }: { app: StoreApp; back: (sign?: Element | null
       <Ties app={app} show={show} />
       {!!app.points?.length && <ul className="st-points">{app.points.map((p) => <li key={p}><i><Icon name="check" size={16} /></i>{p}</li>)}</ul>}
       <div className="st-cards">
-        <section><h3>What it may do</h3><ul>{rightsOf(app).map((r) => <li key={r}><Icon name="check" size={14} />{r}</li>)}</ul>{app.type === 'window' && <p>It has no network of its own and reaches nothing else on your device.</p>}</section>
+        <section><h3>What it may do</h3><ul>{rightsOf(app).map((r) => <li key={r}><Icon name="check" size={14} />{r}</li>)}</ul>{boxOf(app) && <p>{boxOf(app)}</p>}</section>
         <section><h3>New in {app.version}</h3><ul>{app.changes?.map((c) => <li key={c}>{c}</li>)}</ul></section>
       </div>
     </div>
