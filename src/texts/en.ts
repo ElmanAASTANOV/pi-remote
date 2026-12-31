@@ -3210,6 +3210,7 @@ export const en = {
 
   // phone
   'phone.stopAsking': 'To stop asking before dangerous changes',
+  'phone.isItYou': 'Is it you?',
 
   // physicalDisk
   'physicalDisk.system': 'System',
@@ -4052,6 +4053,19 @@ export const en = {
   'said.notPhone': 'This is not a phone',
   'said.githubSentSomethingOdd': "GitHub sent something this app can't read. Try again later.",
   'said.noSuchVersion': 'There is no such version.',
+  'said.phoneCouldNotKeepDownload': 'The phone could not keep the download.',
+  'said.downloadDamaged': 'The download is damaged. Try again.',
+  'said.githubSentAnotherVersion': 'GitHub sent another version than it named. Try again later.',
+  'said.downloadGone': 'The download is gone. Get it again.',
+  'said.phoneTooLittleRoom': 'Your phone has too little room for the update.',
+  'said.needsNewerAndroid': 'This version needs a newer Android.',
+  'said.phoneDoesNotLetUpdate': 'Your phone does not let this app be updated.',
+  'said.phoneRefusedUpdate': 'Your phone refused the update: {why}',
+  'said.noAppOpensWeb': 'No app on this phone opens web pages',
+  'said.noSuchPhonePage': 'This phone has no such page. Look for “Install unknown apps” in its settings.',
+  'said.noAppChoosesFiles': 'This phone has no app to choose files with',
+  'said.phoneDidNotHandOver': 'The phone did not hand over {name}',
+  'said.phoneDidNotTake': 'The phone did not take {name}',
 
   // scheduled
   'scheduled.nextJob': 'Next job in <mark>{span}</mark>',

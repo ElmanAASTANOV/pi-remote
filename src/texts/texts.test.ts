@@ -52,13 +52,14 @@ test('every text of the app has a name', () => {
 const holes = (text: string) => [...new Set(text.match(/\{\w+\}|<\w+>/g))].sort()
 const formsOf = (entry: unknown) => (typeof entry === 'string' ? [entry] : Object.values(entry as Record<string, string>))
 
-/** The Rust parts of both apps and the scripts of the device. */
-const rust = ['src-tauri/src', 'android/src'].flatMap((dir) => readdirSync(path.join(root, dir), { recursive: true, encoding: 'utf8' }).filter((f) => /\.(rs|sh)$/.test(f)).map((f) => readFileSync(path.join(root, dir, f), 'utf8'))).join('\n')
+/** The Rust parts of both apps, the Android part and the scripts of the device. */
+const rust = ['src-tauri/src', 'android/src', 'android/gen/android/app/src/main/java/dev/piremote/android'].flatMap((dir) => readdirSync(path.join(root, dir), { recursive: true, encoding: 'utf8' }).filter((f) => /\.(rs|sh|kt)$/.test(f)).map((f) => readFileSync(path.join(root, dir, f), 'utf8'))).join('\n')
 
 /** The names of texts in there, and the values that come with each. See src-tauri/src/said.rs. */
 function* spoken(text: string): Generator<[string, string[]]> {
   const all = (what: string, sign: RegExp) => [...what.matchAll(sign)].map((m) => m[1]!)
   for (const [, name, rest] of text.matchAll(/said!\(\s*"(said\.\w+)"((?:[^()"]|"[^"]*"|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))*)\)/g)) yield [name!, all(rest!, /,\s*(\w+) = /g)]
+  for (const [, name, rest] of text.matchAll(/said\("(said\.\w+)"((?:, "\w+" to (?:\((?:[^()]|\([^()]*\))*\)|[\w.]+))*)\)/g)) yield [name!, all(rest!, /, "(\w+)" to /g)]
   for (const [, name, rest] of text.matchAll(/\\016(said\.\w+)((?:\\037\w+=%s)*)\\017/g)) yield [name!, all(rest!, /037(\w+)=/g)]
   for (const [, name, rest] of text.matchAll(/\b(?:say |no |first=)(said\.\w+)((?: \w+ "(?:[^"\\$]|\\.|\$\((?:[^()"]|"[^"]*"|\([^()]*\))*\)|\$\{[^}]*\}|\$)*")*)/g)) yield [name!, all(rest!, / (\w+) "/g)]
 }

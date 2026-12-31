@@ -37,8 +37,8 @@ type Given<H extends string, V, M extends string = never> = [H | M] extends [nev
 const LOCALES: Record<Language, string> = { en: 'en-GB', de: 'de-DE', az: 'az-Latn-AZ', test: 'de-DE' }
 const KEY = 'language'
 
-/** The languages one can choose, each by its own name. The page of the phone still has texts of its own in English only. */
-export const LANGUAGES: { id: Language; name: string }[] = HERE === 'phone' ? [{ id: 'en', name: 'English' }] : [{ id: 'en', name: 'English' }, { id: 'de', name: 'Deutsch' }, { id: 'az', name: 'Azərbaycanca' }]
+/** The languages one can choose, each by its own name. */
+export const LANGUAGES: { id: Language; name: string }[] = [{ id: 'en', name: 'English' }, { id: 'de', name: 'Deutsch' }, { id: 'az', name: 'Azərbaycanca' }]
 /** What somebody chose. "auto" is the language of the computer. */
 export type LanguageChoice = 'auto' | Language
 

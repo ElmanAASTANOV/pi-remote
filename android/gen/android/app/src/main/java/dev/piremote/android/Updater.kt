@@ -49,7 +49,7 @@ class Updater(private val activity: Activity) {
   private fun <T> open(address: String, how: String, use: (HttpURLConnection) -> T): T {
     val line = reach(address, how)
     try {
-      if (line.responseCode != 200) throw IOException("GitHub answered with ${line.responseCode}. Try again later.")
+      if (line.responseCode != 200) throw IOException(said("said.githubAnsweredWithTry", "code" to line.responseCode))
       return use(line)
     } finally {
       line.disconnect()
@@ -94,11 +94,11 @@ class Updater(private val activity: Activity) {
             val n = from.read(some)
             if (n < 0) break
             got += n
-            if (stopped) throw IOException("You stopped it")
-            if (got > size) throw IOException("The download is larger than the Store says, so it was not used.")
+            if (stopped) throw IOException(said("said.youStopped"))
+            if (got > size) throw IOException(said("said.downloadLargerThanStore"))
             out.write(some, 0, n)
           }
-          if (got < size) throw IOException("The download broke off. Try again.")
+          if (got < size) throw IOException(said("said.downloadBrokeOffTry"))
         }
       }
     }
@@ -125,11 +125,11 @@ class Updater(private val activity: Activity) {
             }
           }
         }
-        if (all > 0 && got != all) throw IOException("The download broke off. Try again.")
+        if (all > 0 && got != all) throw IOException(said("said.downloadBrokeOffTry"))
       }
       part(1.0)
       check(half, version)
-      if (!half.renameTo(file)) throw IOException("The phone could not keep the download.")
+      if (!half.renameTo(file)) throw IOException(said("said.phoneCouldNotKeepDownload"))
     } finally {
       half.delete()
     }
@@ -141,11 +141,11 @@ class Updater(private val activity: Activity) {
   private fun signers(app: PackageInfo) = app.signingInfo?.apkContentsSigners?.map { it.toCharsString() }?.toSet()
 
   private fun check(apk: File, version: String) {
-    val new = packages.getPackageArchiveInfo(apk.path, PackageManager.GET_SIGNING_CERTIFICATES) ?: throw IOException("The download is damaged. Try again.")
+    val new = packages.getPackageArchiveInfo(apk.path, PackageManager.GET_SIGNING_CERTIFICATES) ?: throw IOException(said("said.downloadDamaged"))
     val old = own()
     val from = signers(new)
-    if (new.packageName != old.packageName || (from != null && from != signers(old))) throw IOException("The download is not signed with the key of this app, so it was not installed.")
-    if (new.versionName != version || new.longVersionCode <= old.longVersionCode) throw IOException("GitHub sent another version than it named. Try again later.")
+    if (new.packageName != old.packageName || (from != null && from != signers(old))) throw IOException(said("said.downloadNotSignedWith"))
+    if (new.versionName != version || new.longVersionCode <= old.longVersionCode) throw IOException(said("said.githubSentAnotherVersion"))
   }
 
   /** The version that waits to be installed. */
@@ -179,7 +179,7 @@ class Updater(private val activity: Activity) {
     this.tell = null
     val installer = packages.packageInstaller
     installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } }
-    if (here() == null) throw IOException("The download is gone. Get it again.")
+    if (here() == null) throw IOException(said("said.downloadGone"))
     asks = mayAsk
     val how = SessionParams(SessionParams.MODE_FULL_INSTALL).apply {
       setAppPackageName(activity.packageName)
@@ -214,10 +214,10 @@ class Updater(private val activity: Activity) {
     when (status) {
       PackageInstaller.STATUS_SUCCESS -> done("done", false)
       PackageInstaller.STATUS_FAILURE_ABORTED -> done("no", false)
-      PackageInstaller.STATUS_FAILURE_STORAGE -> done("Your phone has too little room for the update.", true)
-      PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> done("This version needs a newer Android.", true)
-      PackageInstaller.STATUS_FAILURE_BLOCKED -> done("Your phone does not let this app be updated.", true)
-      else -> done("Your phone refused the update: ${answer.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: status}", true)
+      PackageInstaller.STATUS_FAILURE_STORAGE -> done(said("said.phoneTooLittleRoom"), true)
+      PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> done(said("said.needsNewerAndroid"), true)
+      PackageInstaller.STATUS_FAILURE_BLOCKED -> done(said("said.phoneDoesNotLetUpdate"), true)
+      else -> done(said("said.phoneRefusedUpdate", "why" to (answer.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: status)), true)
     }
   }
 

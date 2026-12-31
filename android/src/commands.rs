@@ -949,9 +949,9 @@ pub async fn awake(app: State<'_, App>, on: bool) -> Result<(), SshError> {
 }
 
 #[tauri::command]
-pub async fn owner(app: State<'_, App>, why: String) -> Result<String, SshError> {
+pub async fn owner(app: State<'_, App>, title: String, why: String) -> Result<String, SshError> {
     let phone = app.phone.clone();
-    blocking(move || phone.owner(&why)).await?.map_err(SshError::other)
+    blocking(move || phone.owner(&title, &why)).await?.map_err(SshError::other)
 }
 
 #[tauri::command]
