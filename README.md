@@ -402,7 +402,7 @@ The Store has apps that you can add to your Pi: Tasks, Database Viewer, Webhook 
 - Click an app to see its page: a picture, what it is good for, what it may do, its size and what is new. "Open" and "Remove" are at the top.
 - If an app needs another one, both pages say so. Flue needs Stoker: "Get" on Flue brings both, and removing Stoker removes Flue too. The app asks before it does either.
 - You remove every app there, and in the same way. What you made with it stays. For Stoker and Flue you can choose to delete that too, and then the app asks once more. In all other places, "Show in the Store" leads to that page.
-- The window of an app runs in a closed box on your computer. It has no network, and reaches neither your computer nor the Pi. It can only ask Pi Remote for what its page in the Store lists, such as one file.
+- The window of an app runs in a closed box on your computer. It has no network, and reaches neither your computer nor the Pi. It can only ask Pi Remote for what its page in the Store lists, such as one file. A click in it may copy text to the clipboard, but it can never read what is there.
 - Some apps bring a program for the Pi, which is not in that box. That of Database Viewer runs only while it answers, as you. That of Webhook Catcher runs in Stoker while you let it, as a user of its own. The page in the Store says so.
 - An app can open a kind of file. A double-click in Files then opens it there, and "Open as text" in its menu still leads to the Text Editor. If you don't have the app yet, Files offers it.
 - Apps share the one connection to the Pi. Each asks one thing at a time, at most 30 in a minute, and reads nothing while you don't see it.
@@ -445,14 +445,14 @@ Database Viewer comes from the [Store](#store). It opens files with `.db`, `.db3
 - It shows 20 rows at a time, or up to 1,000 if you choose so. Click the head of a column to sort by it or to filter by its values. Drag its edge to make it wider.
 - "Query" takes SQL that reads, with joins. It offers the names of your tables and columns while you type.
 - The arrow at the top right saves the table, or what a filter or query leaves, as CSV on your computer or phone.
-- It starts with the files you had open before. You can also drop a file on it, from Files or from your computer. One from your computer is copied to the Pi first, and the app asks before that.
+- "Open a database" shows the places and folders as Files does, with only the databases in them. It starts with the files you had open before. You can also drop a file on it, from Files or from your computer. One from your computer is copied to the Pi first, and the app asks before that.
 
 ## Webhook Catcher
 
 Webhook Catcher comes from the [Store](#store) and needs Stoker. It helps you to see what GitHub, a shop or a sensor sends, before you write the app for it.
 
 - "Start" gives you an address with a secret part. What comes there shows at once, with its headers and its body.
-- "Send it again" passes a request on to an app of yours on the Pi, as often as you like.
+- "Send it again" sends the same request to any address, such as `http://localhost:3000/hook` for an app of yours on the Pi, or a server elsewhere. It goes out from the Pi, with all its headers.
 - You choose what it answers, such as 200 or 500, to see what the other side does then.
 - It keeps what it caught in memory only, and stops by itself after 8 hours. It uses about 3 MB.
 - At home the address works as it is. If the firewall of the Pi is on, the app offers to open the port. For services on the internet, "Give it a web address" leads to [Flue](#web-addresses-and-flue), and your own domain has to lead to your Pi.

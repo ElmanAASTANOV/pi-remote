@@ -57,7 +57,8 @@
   gone(window, 'Sanitizer')
   for (const on of [Element.prototype, ShadowRoot.prototype, Document.prototype, Document, Range.prototype, DocumentFragment.prototype])
     for (const name of ownKeys(on)) if (typeof name === 'string' && /HTML/.test(name) && !['innerHTML', 'outerHTML', 'getHTML'].includes(name)) gone(on, name)
-  gone(Document.prototype, 'execCommand')
+  // It could insert HTML. Only copying what is marked is left, and the system wants a click for that.
+  wrap(Document.prototype, 'execCommand', (old) => function execCommand(name) { return apply(lower, text(name), []) === 'copy' && apply(old, this, ['copy']) })
   gone(Document.prototype, 'write')
   gone(Document.prototype, 'writeln')
   gone(Range.prototype, 'createContextualFragment')

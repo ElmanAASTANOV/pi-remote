@@ -57,7 +57,7 @@ export function Favourites({ here, home, place }: { here: string; home: string |
         {offered ? <><Icon name="plus" size={13} />Drop here to add</> : (
           <>
             <span>Favourites</span>
-            <button aria-pressed={editing} aria-label={editing ? 'Done with the favourites' : 'Edit the favourites'} title={editing ? 'Done' : 'Edit the favourites'} onClick={() => setEditing(!editing)}><Icon name={editing ? 'check' : 'edit'} size={13} /></button>
+            <button type="button" aria-pressed={editing} aria-label={editing ? 'Done with the favourites' : 'Edit the favourites'} title={editing ? 'Done' : 'Edit the favourites'} onClick={() => setEditing(!editing)}><Icon name={editing ? 'check' : 'edit'} size={13} /></button>
           </>
         )}
       </h4>
@@ -66,7 +66,7 @@ export function Favourites({ here, home, place }: { here: string; home: string |
         const shift = !drag ? 0 : held ? drag.y : drag.out ? (i > drag.from ? -drag.high : 0) : i > drag.from && i <= drag.to ? -drag.high : i < drag.from && i >= drag.to ? drag.high : 0
         return (
           <div key={path} className={held ? (drag.out ? 'held out' : 'held') : undefined} style={shift ? { transform: `translateY(${shift}px)` } : undefined} onPointerDown={(e) => press(e, i)}>
-            {editing && <button className="fs-minus" aria-label={`Remove ${nameOf(path)}`} title="Remove from the sidebar" onPointerDown={(e) => e.stopPropagation()} onClick={() => removePin(path)}><i /></button>}
+            {editing && <button type="button" className="fs-minus" aria-label={`Remove ${nameOf(path)}`} title="Remove from the sidebar" onPointerDown={(e) => e.stopPropagation()} onClick={() => removePin(path)}><i /></button>}
             {place(nameOf(path), signOf(path), path, held && drag.out ? <small>Remove</small> : editing ? <span className="fs-grip" title="Drag up or down"><Icon name="list" size={14} /></span> : null, [
               null,
               { label: 'Move up', disabled: i === 0, run: () => savePins(device, reorder(pins, i, i - 1)) },
@@ -82,10 +82,10 @@ export function Favourites({ here, home, place }: { here: string; home: string |
         <div className="fs-fav-more">
           {more.length > 0 && <small>You can add</small>}
           {more.map((path) => (
-            <button key={path} title={path} aria-label={`Add ${nameOf(path)}`} onClick={() => addPins([path])}><b><Icon name="plus" size={11} /></b><span>{nameOf(path)}</span>{path === here && <small>open now</small>}</button>
+            <button type="button" key={path} title={path} aria-label={`Add ${nameOf(path)}`} onClick={() => addPins([path])}><b><Icon name="plus" size={11} /></b><span>{nameOf(path)}</span>{path === here && <small>open now</small>}</button>
           ))}
           <p>Open any folder and it shows up here. You can also drag folders to the list.</p>
-          {own && <button className="fs-usual" title="Back to the list that a new device starts with" onClick={() => savePins(device, null)}><Icon name="putBack" size={14} /><span>Usual places</span></button>}
+          {own && <button type="button" className="fs-usual" title="Back to the list that a new device starts with" onClick={() => savePins(device, null)}><Icon name="putBack" size={14} /><span>Usual places</span></button>}
         </div>
       )}
     </div>
