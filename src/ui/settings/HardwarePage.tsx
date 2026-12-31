@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react'
-import { rich, say, sentences } from '../../language'
+import { digits, rich, say, sentences } from '../../language'
 import { allowSwitching, followPins, loadHardware, setPin, setWay, useHardware, WAYS } from '../../hardware'
 import { askToRestart } from '../../power'
 import { HEADER, isFree, meaningOf, pinCount, WAY_PINS, type Hardware, type PinState, type WayName } from '../../probe/hardware'
@@ -105,7 +105,7 @@ function Detail({ place, pins, free, mayswitch }: { place: number | null; pins: 
     const on = free.filter((p) => p.way === 'out' && p.high).length
     return (
       <div className="hw-detail">
-        <ul className="hw-key"><li className="volt">5 V</li><li className="low-volt">3.3 V</li><li className="ground">{say('hardware.ground')}</li><li className="i2c">I²C</li><li className="spi">{'SPI'}</li><li className="serial">{say('hardware.serial')}</li><li className="onewire">{say('hardware.n1Wire')}</li><li className="free">{say('hardware.free')}</li></ul>
+        <ul className="hw-key"><li className="volt">5 V</li><li className="low-volt">{digits(3.3, 1)} V</li><li className="ground">{say('hardware.ground')}</li><li className="i2c">I²C</li><li className="spi">{'SPI'}</li><li className="serial">{say('hardware.serial')}</li><li className="onewire">{say('hardware.n1Wire')}</li><li className="free">{say('hardware.free')}</li></ul>
         <small>{sentences(on > 0 && say('hardware.outputsOn', { n: on }), say('hardware.glows'))}</small>
       </div>
     )

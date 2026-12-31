@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { say } from '../../language'
+import { LANGUAGE, languageChoice, LANGUAGES, say } from '../../language'
 import { backend, toSshError, type Look } from '../../backend'
 import { chooseDock, DOCK_MODES, useDockMode, type DockMode } from '../../dock'
-import { useApp } from '../../store'
+import { chooseLanguage, useApp } from '../../store'
+import { en } from '../../texts/en'
 import { chooseTextSize, TEXT_SIZES, useTextSize } from '../../textSize'
 import { BUILT_IN, chooseWallpaper, LIVING, useOwnPicture, useWallpaper, type LivingId } from '../../wallpaper'
 import { Icon } from '../icons'
+import { Choice } from '../Monitor'
 import { Picture } from '../Picture'
 import { ALIVE } from '../Wallpaper'
 import { Page } from './parts'
@@ -40,6 +42,7 @@ export function LookPage() {
   return (
     <Page icon="picture" tint="orange" title={say('looks.appearance')} about={say('looks.howAppLooksAll')}>
       <LightOrDark />
+      <LanguageOfApp />
       <TextSize />
       <DockChoice />
       <Wallpapers />
@@ -63,6 +66,19 @@ function LightOrDark() {
         {LOOKS.map((l) => <button key={l.id} role="radio" aria-checked={look === l.id} onClick={() => choose(l.id)}><LookPicture look={l.id} />{l.name}</button>)}
       </div>
       {problem && <p className="problem" role="alert">{problem}</p>}
+    </>
+  )
+}
+
+/** Each language stands here by its own name, and the English word beside the other one, so nobody gets lost in a language they can't read. */
+function LanguageOfApp() {
+  const [choice, setChoice] = useState(languageChoice)
+  const title = say('looks.language')
+  return (
+    <>
+      <h3 className="over">{title}{LANGUAGE !== 'en' && ` / ${en['looks.language']}`} <small>{say('looks.automaticUsesLanguage')}</small></h3>
+      <Choice label={title} value={choice} options={[{ value: 'auto', name: say('looks.automatic') }, ...LANGUAGES.map((l) => ({ value: l.id, name: l.name }))]}
+        onChange={(to) => chooseLanguage(to, () => setChoice(to))} />
     </>
   )
 }

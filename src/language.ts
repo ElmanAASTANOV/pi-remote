@@ -13,9 +13,10 @@
  */
 import { createElement, Fragment, type ReactNode } from 'react'
 import { HERE } from './system'
+import { de } from './texts/de'
 import { en } from './texts/en'
 
-export type Language = 'en' | 'test'
+export type Language = 'en' | 'de' | 'test'
 type Form = 'zero' | 'one' | 'two' | 'few' | 'many' | 'mac' | 'linux' | 'windows' | 'phone'
 export type Text = string | ({ other: string } & { [F in Form]?: string })
 export type Name = keyof typeof en
@@ -31,8 +32,13 @@ type Said<N extends Name> = (typeof en)[N] extends infer T ? (T extends string ?
 type Counted<N extends Name> = (typeof en)[N] extends { one: string } ? 'n' : never
 type Given<H extends string, V, M extends string = never> = [H | M] extends [never] ? [] : [{ [K in H]: K extends 'n' ? number : V } & { [K in M]: (words: ReactNode) => ReactNode }]
 
-const LOCALES: Record<Language, string> = { en: 'en-GB', test: 'de-DE' }
+const LOCALES: Record<Language, string> = { en: 'en-GB', de: 'de-DE', test: 'de-DE' }
 const KEY = 'language'
+
+/** The languages one can choose, each by its own name. The page of the phone still has texts of its own in English only. */
+export const LANGUAGES: { id: Language; name: string }[] = HERE === 'phone' ? [{ id: 'en', name: 'English' }] : [{ id: 'en', name: 'English' }, { id: 'de', name: 'Deutsch' }]
+/** What somebody chose. "auto" is the language of the computer. */
+export type LanguageChoice = 'auto' | Language
 
 /** A made-up language: each text is a third longer and marked, so one sees at once what is still in the code and what has no room. */
 const stretch = (text: string) => {
@@ -43,15 +49,28 @@ const stretch = (text: string) => {
 const testTexts = () => Object.fromEntries(Object.entries<Text>(en).map(([name, text]) =>
   [name, typeof text === 'string' ? stretch(text) : Object.fromEntries(Object.entries(text).map(([form, words]) => [form, stretch(words)]))])) as Texts
 
-function read(): Language {
-  const saved = typeof localStorage === 'undefined' ? null : localStorage.getItem(KEY)
-  return saved === 'test' ? saved : 'en'
+const has = (id: string | null | undefined): id is Language => id === 'test' || LANGUAGES.some((l) => l.id === id)
+export function languageChoice(): LanguageChoice {
+  const saved = localStorage.getItem(KEY)
+  return has(saved) ? saved : 'auto'
+}
+/** The first of these languages, such as "de-AT", that the app speaks. */
+export const languageOf = (wanted: readonly string[]) => wanted.map((w) => w.split('-')[0]!.toLowerCase()).find((w) => w !== 'test' && has(w)) as Language | undefined ?? 'en'
+export const languageFor = (choice: LanguageChoice) => (choice === 'auto' ? languageOf(navigator.languages) : choice)
+
+/** Tests run without a page, and in English. */
+export const LANGUAGE: Language = typeof document === 'undefined' ? 'en' : languageFor(languageChoice())
+if (typeof document !== 'undefined') document.documentElement.lang = LANGUAGE === 'test' ? 'en' : LANGUAGE
+
+/** Keeps the choice. True if the page has to load again to show it. */
+export function keepLanguage(choice: LanguageChoice): boolean {
+  localStorage.setItem(KEY, choice)
+  return languageFor(choice) !== LANGUAGE
 }
 
-export const LANGUAGE = read()
 /** For dates and numbers. */
 export const LOCALE = LOCALES[LANGUAGE]
-const texts: Texts = LANGUAGE === 'test' ? testTexts() : en
+const texts: Texts = { en, de, get test() { return testTexts() } }[LANGUAGE]
 const forms = new Intl.PluralRules(LOCALE)
 const whole = new Intl.NumberFormat(LOCALE)
 

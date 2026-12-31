@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import { digits, say } from '../../language'
-import { bytes, deviceTime } from '../../format'
+import { bytes, deviceTime, whole } from '../../format'
 import { openMonitor } from '../../monitor'
 import { loadInWords, readKernel, sshCommand } from '../../probe/about'
 import type { DeviceInfo } from '../../probe/read'
@@ -87,7 +87,7 @@ function SwapCard({ total, free }: { total: number; free: number }) {
           <circle className="track" cx="46" cy="46" r="38" />
           {used > 0 && <circle className="fill" cx="46" cy="46" r="38" strokeDasharray={LENGTH} strokeDashoffset={LENGTH * (1 - part)} />}
         </svg>
-        <b>{part > 0 && part < 0.01 ? '<1' : Math.round(part * 100)}%</b>
+        <b>{part > 0 && part < 0.01 && '<'}{whole(part > 0 && part < 0.01 ? 1 : part * 100)}</b>
       </span>
       <small>{say('aboutCards.swap')}</small>
       <b>{bytes(used, 1024)}</b>

@@ -727,13 +727,14 @@ export const en = {
   'cron.cantReadSchedule': "Can't read this schedule",
   'cron.dayMonth': 'day {days} of the month',
   'cron.onIfItIs': 'on {day}, if it is {weekday}',
-  'cron.onAndOn': 'on {day} and on {weekday}',
+  'cron.onAndOn': 'on {day} and {weekday}',
   'cron.onDay': 'on {day}',
   'cron.onWeekday': 'on {weekday}',
   'cron.everyDay': 'every day',
   'cron.timeWhen': '{time} {when}',
   'cron.timeThenWhen': '{time}, {when}',
   'cron.inMonths': '{words} in {months}',
+  'cron.onWeekdays': 'on {from} to {to}',
 
   // desktop
   'desktop.desktop': 'Desktop',
@@ -1473,8 +1474,10 @@ export const en = {
   'format.hours': '{hours} h',
   'format.justNow': 'just now',
   'format.days': { one: '{n} day', other: '{n} days' },
-  'format.daysHours': { one: '{n} day {hours} h', other: '{n} days {hours} h' },
   'format.percent': '{value}%',
+  'format.sinceDays': { one: '{n} day', other: '{n} days' },
+  'format.daysHours': { one: '{n} day {hours} h', other: '{n} days {hours} h' },
+  'format.sinceDaysHours': { one: '{n} day {hours} h', other: '{n} days {hours} h' },
 
   // gates
   'gates.addressDevice': 'the address of the device',
@@ -1952,6 +1955,8 @@ export const en = {
   'looks.bothStopWhileUse': 'Both stop while you use another app or a window fills the screen.',
   'looks.picture': 'Picture',
   'looks.appKeepsOwnCopy': 'The app keeps its own copy of a picture you choose on this {computer}.',
+  'looks.language': 'Language',
+  'looks.automaticUsesLanguage': 'Automatic uses the language of your {computer}',
 
   // manager
   'manager.nowStartsWithDevice': '{name} now starts with the device.',
@@ -2159,6 +2164,7 @@ export const en = {
   'monitor.sharedCounts': 'Memory that processes share counts for each of them, so the sum can be larger than what is in use.',
   'monitor.usesNoSwap': 'This device uses no swap.',
   'monitor.oneCore': 'one core',
+  'monitor.readSoFar': 'Read',
 
   // name
   'name.askingHomeWhoHas': 'Asking at home who has {name}…',
@@ -3651,6 +3657,14 @@ export const en = {
   'store.updateCopies': 'If you update now, what is being copied stops, and nothing of it is kept.',
   'store.updateBoth': 'If you update now, you lose the changes in {files}, and what is being copied stops, and nothing of it is kept.',
   'store.needsApps': 'needs {names}',
+  'store.languageFiles': 'If you change the language now, you lose the changes in {files}.',
+  'store.languageCopies': 'If you change the language now, what is being copied stops, and nothing of it is kept.',
+  'store.languageBoth': 'If you change the language now, you lose the changes in {files}, and what is being copied stops, and nothing of it is kept.',
+  'store.discardLanguage': 'Discard and change',
+  'store.stopLanguage': 'Stop and change',
+  'store.changeLanguage': 'Change the language?',
+  'store.languageTerminal': 'The app loads again. Programs you started in the Terminal stop.',
+  'store.change': 'Change',
 
   // systemServices
   'systemServices.running': 'Running',
@@ -3843,6 +3857,16 @@ export const en = {
   'time.behind': '{time} behind',
   'time.noClock': 'The device has no clock that goes on without power. After a power cut it starts with an old time, until you or the internet set it.',
   'time.wrongDate': 'With a wrong date, secure connections fail, such as https and updates.',
+  'time.regionAfrica': 'Africa',
+  'time.regionAmerica': 'America',
+  'time.regionAntarctica': 'Antarctica',
+  'time.regionArctic': 'Arctic',
+  'time.regionAsia': 'Asia',
+  'time.regionAtlantic': 'Atlantic',
+  'time.regionAustralia': 'Australia',
+  'time.regionEurope': 'Europe',
+  'time.regionIndian': 'Indian',
+  'time.regionPacific': 'Pacific',
 
   // trash
   'trash.cantReadTrash': "Can't read the Trash. {message}",

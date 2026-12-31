@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { digits, rich, say, sentences } from '../language'
-import { age, bytes, percent, rate, span } from '../format'
+import { age, bytes, percent, rate, since } from '../format'
 import { RATES, setEvery, showPage, showProcess, startWatching, stopWatching, useMonitor, type MonitorPage } from '../monitor'
 import { gpuOf } from '../probe/graphics'
 import type { Observed, Process, Rate, Sample } from '../probe/monitor'
@@ -256,7 +256,7 @@ function DeviceCard({ now }: { now: Observed }) {
     <section className="card machine">
       <BoardView model={info.model} />
       <h3>{info.model ? shortModel(info.model) : info.host}</h3>
-      <p>{[info.os, cores && say('monitor.cores', { n: cores }), say('monitor.onFor', { uptime: span(now.uptime * 1000) })].filter(Boolean).join(', ')}</p>
+      <p>{[info.os, cores && say('monitor.cores', { n: cores }), say('monitor.onFor', { uptime: since(now.uptime * 1000) })].filter(Boolean).join(', ')}</p>
       <Speeds now={now} />
     </section>
   )
@@ -330,7 +330,7 @@ function Cpu({ now }: { now: Observed }) {
         {range?.governor && <Fact name={say('monitor.chosenBy')} title={say('monitor.partLinuxDecidesHow')}>{range.governor}</Fact>}
         <Fact name={say('monitor.processes')}>{now.processes.length}</Fact>
         <Fact name={say('monitor.threads')}>{now.threads}</Fact>
-        {!range && <Fact name={say('monitor.runningFor')}>{span(now.uptime * 1000)}</Fact>}
+        {!range && <Fact name={say('monitor.runningFor')}>{since(now.uptime * 1000)}</Fact>}
       </dl>
       <div className="cards two">
         {last?.clock != null && (
@@ -464,7 +464,7 @@ function Storage({ now }: { now: Observed }) {
       </Card>
       <div className="cards two">
         <Top title={say('monitor.mostReadingWriting')} now={now} of={diskUse} show={(p) => rate(diskUse(p))} count={6} note={limited ? say('monitor.onlyOwnProcessesChoose') : undefined} />
-        <Card title={say('monitor.disks')}>{now.disks.length ? <RateRows rows={now.disks} words={[say('monitor.read2'), say('monitor.written')]} /> : <p className="none">{say('monitor.deviceNamesNoDisks')}</p>}</Card>
+        <Card title={say('monitor.disks')}>{now.disks.length ? <RateRows rows={now.disks} words={[say('monitor.readSoFar'), say('monitor.written')]} /> : <p className="none">{say('monitor.deviceNamesNoDisks')}</p>}</Card>
       </div>
     </>
   )

@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { rich, say } from '../../language'
-import { age, deviceTime, span } from '../../format'
+import { age, deviceTime, since } from '../../format'
 import { changeCron, changeTask, changeTimer, pauseCron, readAllTasks, showLog, useManager } from '../../manager'
 import { jobsAt, type Job } from '../../probe/read'
 import { fromCalendar, runsWithin, sayWhen, toCron, type SystemTimer, type Task } from '../../probe/tasks'
@@ -50,7 +50,7 @@ export function Scheduled() {
       <div className="sm-page mg-jobs" ref={page} onScroll={(e) => (scrolled.current = e.currentTarget.scrollTop)}>
         <div className="mg-stay">
           <Trouble />
-          <Hero tone="indigo" icon="clock" title={first ? <>{rich('scheduled.nextJob', { span: span(Math.max(0, first.next! - now)), mark: (words) => <b className="mg-count">{words}</b> })}</> : say('scheduled.letDeviceDo')}
+          <Hero tone="indigo" icon="clock" title={first ? <>{rich('scheduled.nextJob', { span: since(Math.max(0, first.next! - now)), mark: (words) => <b className="mg-count">{words}</b> })}</> : say('scheduled.letDeviceDo')}
             about={first ? say('scheduled.at', { title: first.title, next: deviceTime(first.next!, info.clock, { hour: '2-digit', minute: '2-digit' }) }) : say('scheduled.jobRunsByItself')}
             below={<Day mine={mine} cron={cron} now={now} />}>
             <button className="sm-go mg-light" onClick={() => setForm({})}><Icon name="plus" size={15} /> {say('scheduled.newJob')}</button>
@@ -158,7 +158,7 @@ function JobRow({ task: t, line: j, now, edit }: { task?: Task; line?: Job; now:
         <button className="mg-name" disabled={!own} title={j?.command} onClick={edit}><b>{job.title}{j?.group === 'system' && <span className="mg-tag own">{say('scheduled.system')}</span>}</b><small>{about}{job.user ? `, ${say('scheduled.as', { user: job.user })}` : ''}</small></button>
         {t && (t.running ? <span className="mg-badge run"><span className="spinner" />{say('scheduled.runsNow')}</span>
           : t.last && <span className={t.last.ok ? 'mg-badge good' : 'mg-badge bad'} title={t.last.ok ? undefined : say('scheduled.failedWithError', { code: t.last.code })}><Icon name={t.last.ok ? 'check' : 'warning'} size={13} />{t.last.ok ? say('scheduled.worked') : say('scheduled.failed')}{t.last.at !== null && `, ${age(now - t.last.at)}`}</span>)}
-        <span className="mg-word" title={on && job.next ? deviceTime(job.next, clock, { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : undefined}>{!on ? say('scheduled.paused') : job.next ? say('scheduled.inSpan', { span: span(Math.max(0, job.next - now)) }) : ''}</span>
+        <span className="mg-word" title={on && job.next ? deviceTime(job.next, clock, { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : undefined}>{!on ? say('scheduled.paused') : job.next ? say('scheduled.inSpan', { span: since(Math.max(0, job.next - now)) }) : ''}</span>
         <span className="mg-acts" aria-busy={busy}>
           {busy ? <span className="spinner" /> : own && <>
             {t && <>
@@ -182,7 +182,7 @@ export function CronRow({ job: j, now, edit }: { job: Job; now: number; edit: ()
     <li className={`mg-row${j.paused ? ' paused' : ''}`}>
       <div className="mg-line cron">
         <button className="mg-name" disabled={!own} onClick={edit}><b>{j.title}</b><small>{j.when}{j.user ? `, ${say('scheduled.as', { user: j.user })}` : ''} · {j.source}</small></button>
-        <span className="mg-word">{j.paused ? say('scheduled.paused') : j.next ? say('scheduled.inSpan', { span: span(Math.max(0, j.next - now)) }) : ''}</span>
+        <span className="mg-word">{j.paused ? say('scheduled.paused') : j.next ? say('scheduled.inSpan', { span: since(Math.max(0, j.next - now)) }) : ''}</span>
         <span className="mg-acts" aria-busy={busy}>
           {busy ? <span className="spinner" /> : own && <>
             <button title={j.paused ? say('scheduled.goOn') : say('scheduled.pause')} aria-label={say(j.paused ? 'scheduled.goWith' : 'scheduled.pause2', { title: j.title })} onClick={() => void pauseCron(j)}><Icon name={j.paused ? 'play' : 'pause'} size={15} /></button>
@@ -208,7 +208,7 @@ function Timers({ timers, now }: { timers: SystemTimer[]; now: number }) {
             <li key={t.id} className={`mg-row${t.on ? '' : ' paused'}`}>
               <div className="mg-line cron">
                 <span className="mg-name"><b>{t.title}</b><small>{calendar.every === 'own' ? t.when : sayWhen(calendar)}</small></span>
-                <span className="mg-word">{t.on && t.next ? say('scheduled.inSpan', { span: span(Math.max(0, t.next - now)) }) : t.on ? '' : say('scheduled.off')}</span>
+                <span className="mg-word">{t.on && t.next ? say('scheduled.inSpan', { span: since(Math.max(0, t.next - now)) }) : t.on ? '' : say('scheduled.off')}</span>
                 <span className="mg-acts">{busy.has(t.id) ? <span className="spinner" /> : <button title={say('scheduled.runNow')} aria-label={say('scheduled.runNow2', { title: t.title })} onClick={() => void changeTimer(t, 'run')}><Icon name="play" size={15} /></button>}</span>
                 <Switch on={t.on} label={t.title} disabled={busy.has(t.id)} onChange={(on) => void changeTimer(t, on ? 'on' : 'off')} />
               </div>

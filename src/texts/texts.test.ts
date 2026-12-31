@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { parseSync } from 'vite'
 import { expect, test } from 'vitest'
+import { de } from './de'
 import { en } from './en'
 
 const root = path.join(import.meta.dirname, '../..')
@@ -10,7 +11,7 @@ const files = readdirSync(path.join(root, 'src'), { recursive: true, encoding: '
 const code = new Map(files.map((f) => [f, readFileSync(path.join(root, f), 'utf8')]))
 
 /** Names of things, which are the same in every language. */
-const NAMES = /^(Wi-Fi|Bluetooth|SSH|VPN|GPU|CPU|RAM|DNS|IP|IPv6|PID|UDP|TCP|SPI|SSID|Stoker|Flue|Tailscale|WireGuard|OpenVPN|ZeroTier|Pi Remote|GitHub|FAT32|exFAT|NAME|Berlin|Minecraft|MQTT|Home Assistant|Pi-hole DNS|[\w.-]+\.(local|com)|my-domain|pi|Raspberry Pi .*)$/
+const NAMES = /^(Bluetooth|SSH|VPN|GPU|CPU|RAM|DNS|IP|IPv6|PID|UDP|TCP|SPI|SSID|Stoker|Flue|Tailscale|WireGuard|OpenVPN|ZeroTier|Pi Remote|GitHub|FAT32|exFAT|NAME|Berlin|Minecraft|MQTT|Home Assistant|Pi-hole DNS|[\w.-]+\.(local|com)|my-domain|pi|Raspberry Pi .*)$/
 /** Attributes and properties with words that somebody reads. */
 const READ = /^(aria-label|title|placeholder|label|alt|about|note|text|name|button|hint|says|points)$/
 /** A sentence that nobody sees in the app, but the programs of the device, the log or another part of the code. */
@@ -51,4 +52,22 @@ test('every text is in use', () => {
   const named = new Set(all.match(/(?<=['"`])[a-zA-Z0-9]+\.[a-zA-Z0-9]+(?=['"`])/g))
   const built = [...new Set(all.match(/(?<=`)[a-zA-Z0-9]+\.[a-zA-Z0-9]*(?=\$\{)/g))]
   expect(Object.keys(en).filter((name) => !named.has(name) && !built.some((b) => name.startsWith(b)))).toEqual([])
+})
+
+/** The {values} of a text, and its <marks>. A form for one thing may leave out the number. */
+const holes = (text: string) => [...new Set(text.match(/\{\w+\}|<\w+>/g))].sort()
+const formsOf = (entry: unknown) => (typeof entry === 'string' ? [entry] : Object.values(entry as Record<string, string>))
+
+test.each([['German', de]])('%s has the values and marks of the English texts', (_, texts: Record<string, unknown>) => {
+  const wrong: string[] = []
+  for (const [name, entry] of Object.entries(texts)) {
+    const english = (en as Record<string, unknown>)[name]
+    if (english === undefined) { wrong.push(`${name} has no English text`); continue }
+    const wanted = new Set(formsOf(english).flatMap(holes))
+    const found = new Set(formsOf(entry).flatMap(holes))
+    for (const x of wanted) if (x !== '{computer}' && !found.has(x)) wrong.push(`${name} lost ${x}`)
+    for (const x of found) if (x !== '{computer}' && !wanted.has(x)) wrong.push(`${name} does not know ${x}`)
+    for (const text of formsOf(entry)) for (const mark of text.match(/<\w+>/g) ?? []) if (formsOf(english).some((x) => x.includes(mark.replace('<', '</'))) && !text.includes(mark.replace('<', '</'))) wrong.push(`${name} does not close ${mark}`)
+  }
+  expect(wrong).toEqual([])
 })

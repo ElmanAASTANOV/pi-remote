@@ -1,4 +1,4 @@
-import { digits, say } from '../language'
+import { digits, LOCALE, say } from '../language'
 import { percent, bytes } from '../format'
 import { gpuOf, type Gpu, type GpuModel } from '../probe/graphics'
 import type { Observed } from '../probe/monitor'
@@ -9,6 +9,12 @@ import { Legend } from './Chart'
 import { Card, Fact, Head, Lines, mhz } from './Monitor'
 
 const speed = (n: number | undefined) => (n === undefined ? null : n > 0 ? mhz(n) : say('gpu.asleep'))
+
+/** The firmware writes its day as "Nov 18 2025". */
+function dayOf(text: string): string {
+  const at = Date.parse(text)
+  return isNaN(at) ? text : new Intl.DateTimeFormat(LOCALE, { dateStyle: 'medium' }).format(at)
+}
 
 export function GpuPage({ now }: { now: Observed }) {
   const { model: board, user } = useApp((s) => s.info!)
@@ -51,7 +57,7 @@ export function GpuPage({ now }: { now: Observed }) {
         {chip?.reserved && <Fact name={say('gpu.onlyGpu')} title={say('gpu.partRamBelongsGpu')}>{bytes(chip.reserved, 1024)}</Fact>}
         {now.sharedMemory > 0 && <Fact name={say('gpu.canTakeFromRam')} title={say('gpu.linuxClearsPartRam')}>{bytes(now.sharedMemory, 1024)}</Fact>}
         {gpu.used !== null && <Fact name={say('gpu.picturesRam')}>{bytes(gpu.used, 1024)}</Fact>}
-        {chip?.firmware && <Fact name={say('gpu.firmwareFrom')}>{chip.firmware}</Fact>}
+        {chip?.firmware && <Fact name={say('gpu.firmwareFrom')}>{dayOf(chip.firmware)}</Fact>}
       </dl>
       <div className="cards two">
         <Card title={say('gpu.screens')}>

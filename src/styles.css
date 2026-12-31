@@ -477,6 +477,7 @@ input[type=checkbox] { accent-color: var(--accent); margin: 0; }
 .tone1 { --c: var(--chart1); } .tone2 { --c: var(--chart2); } .tone3 { --c: var(--chart3); } .tone4 { --c: var(--chart4); } .tone5 { --c: var(--chart5); } .tone6 { --c: var(--chart6); } .tone7 { --c: var(--chart7); } .tone8 { --c: var(--chart8); }
 .split.monitor { container-type: inline-size; }
 .monitor .sidebar { width: calc(186 * var(--px)); gap: 3px; }
+.monitor:lang(de) .sidebar { width: calc(210 * var(--px)); }
 .monitor .sidebar button { min-height: calc(38 * var(--px)); }
 .monitor .place { flex: 1; min-width: 0; display: grid; line-height: 1.25; }
 .monitor .place small { margin: 0; white-space: nowrap; }
@@ -488,6 +489,7 @@ input[type=checkbox] { accent-color: var(--accent); margin: 0; }
 .empty.big { flex: 1; display: flex; align-items: center; justify-content: center; gap: 10px; }
 .page-head .round, .process-bar .round { flex: none; width: 27px; height: 26px; padding: 0; display: grid; place-items: center; border-radius: 7px; background: var(--card); box-shadow: 0 0 0 .5px var(--edge); }
 .choice { flex: none; display: flex; padding: 2px; border-radius: 8px; background: var(--rule); }
+.over + .choice { width: fit-content; }
 .choice button, .page-head .choice button { padding: 3px 11px; border-radius: 6px; background: none; box-shadow: none; white-space: nowrap; }
 .choice [aria-checked=true], .page-head .choice [aria-checked=true] { background: var(--card); box-shadow: 0 0 0 .5px var(--edge), 0 1px 2px #0002; font-weight: 600; }
 @media (prefers-color-scheme: dark) { .choice [aria-checked=true], .page-head .choice [aria-checked=true] { background: #56636d; } }
@@ -659,7 +661,7 @@ input[type=checkbox] { accent-color: var(--accent); margin: 0; }
 .card.volume { flex: 1 1 230px; flex-direction: row; align-items: center; gap: 20px; padding: 16px 20px; }
 .card.volume .medium:not(.small) { width: 132px; }
 .card.volume:has(.medium:not(.small)) { flex: 1.5 1 350px; gap: 26px; }
-.card.volume .big span { white-space: nowrap; }
+.card.volume .big :is(b, span) { white-space: nowrap; }
 .card.volume h3 { margin: 0; font-size: calc(14 * var(--px)); }
 .card.volume > div { min-width: 0; display: grid; justify-items: start; gap: 5px; }
 .card.volume .big b { font-size: calc(30 * var(--px)); font-weight: 700; letter-spacing: -.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }

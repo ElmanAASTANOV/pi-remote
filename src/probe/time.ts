@@ -1,6 +1,7 @@
 /** The device's date and time: what it says about them, and the sums for a calendar. */
 import { say } from '../language'
 import { deviceTime } from '../format'
+import { en } from '../texts/en'
 import type { DeviceInfo } from './read'
 
 export type Clock = DeviceInfo['clock']
@@ -93,11 +94,13 @@ export function findZones(zones: string[], search: string): string[] {
   const words = text.split(/[\s/,]+/).filter(Boolean)
   if (words.length === 0) return []
   const starts = (z: string) => (plain(placeOf(z).place).startsWith(text) ? 0 : 1)
-  return zones.filter((z) => words.every((w) => plain(z).includes(w))).sort((a, b) => starts(a) - starts(b) || a.localeCompare(b))
+  return zones.filter((z) => words.every((w) => plain(`${z} ${placeOf(z).region}`).includes(w))).sort((a, b) => starts(a) - starts(b) || a.localeCompare(b))
 }
 
 /** America/Argentina/Buenos_Aires is Buenos Aires in America, Argentina. */
 export function placeOf(zone: string): { place: string; region: string } {
   const parts = zone.replaceAll('_', ' ').split('/')
-  return { place: parts.pop()!, region: parts.join(', ') }
+  const place = parts.pop()!
+  const region = `time.region${parts[0]}`
+  return { place, region: [region in en ? say(region as 'time.regionEurope') : parts[0], ...parts.slice(1)].filter(Boolean).join(', ') }
 }

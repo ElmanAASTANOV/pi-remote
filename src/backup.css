@@ -29,7 +29,7 @@
 .bk-open { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(calc(110 * var(--px)), 1.1fr) minmax(0, 1.6fr) auto auto; align-items: center; gap: 14px; min-height: calc(54 * var(--px)); padding: 8px 0 8px 15px; text-align: left; } .bk-open > svg { color: var(--dim); }
 .bk-open span { min-width: 0; display: grid; line-height: 1.35; } .bk-open b { font-weight: 600; } .bk-open small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; } .bk-all { text-align: right; font-variant-numeric: tabular-nums; }
 .bk-new { gap: 4px; } .bk-new i { display: block; height: 6px; border-radius: 3px; transform-origin: left; background: linear-gradient(90deg, var(--t2), var(--t1)); }
-.bk-open .bk-missed { color: #b0741a; } .bk-missed svg { vertical-align: -1px; } @media (prefers-color-scheme: dark) { .bk-open .bk-missed { color: #eeb35c; } } .bk-runs .round:hover { color: var(--bad); }
+.bk-open .bk-missed { color: #b0741a; white-space: normal; } .bk-missed svg { vertical-align: -1px; } @media (prefers-color-scheme: dark) { .bk-open .bk-missed { color: #eeb35c; } } .bk-runs .round:hover { color: var(--bad); }
 .bk-more { justify-self: center; margin-top: -4px; }
 
 .bk-parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(220 * var(--px)), 1fr)); gap: 10px; }

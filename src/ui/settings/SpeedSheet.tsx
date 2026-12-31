@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { whole } from '../../format'
 import { rich, say, sentences } from '../../language'
 import type { Speed } from '../../backend'
 import { backToNormal, faster, onTrial, TEST_SECONDS, test, trySpeed, useSpeed } from '../../speed'
@@ -57,7 +58,7 @@ function Choose({ speed: s }: { speed: Speed }) {
       <label className="speed-slide">
         <span>{say('speed.normal')}</span>
         <input type="range" min={0} max={s.mostPercent} step={1} value={percent} aria-label={say('speed.speed')} aria-valuetext={`${faster(s, percent)} MHz`} style={{ '--part': `${(percent / s.mostPercent) * 100}%` } as object} onChange={(e) => setPercent(Number(e.target.value))} />
-        <span>+{s.mostPercent}%</span>
+        <span>+{whole(s.mostPercent)}</span>
       </label>
       <ul className="speed-care">
         <Care icon="heat" title={say('speed.getsWarmer')}>{sentences(s.heat !== null && say('speed.nowHeat', { heat: Math.round(s.heat) }), say('speed.giveHeatsink'))}</Care>

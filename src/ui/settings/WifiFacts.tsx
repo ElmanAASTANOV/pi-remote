@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { whole } from '../../format'
 import { list, LOCALE, say } from '../../language'
 import { toSshError } from '../../backend'
 import type { Lock, Network, WifiDetails } from '../../probe/wifi'
@@ -35,7 +36,7 @@ export function WifiFacts({ id, details: d, network }: { id: string; details: Wi
       </Facts>
       {network && (
         <Facts title={say('wifiFacts.radio')}>
-          <Fact name={say('wifiFacts.signal')}>{network.signal}%</Fact>
+          <Fact name={say('wifiFacts.signal')}>{whole(network.signal)}</Fact>
           <Fact name={say('wifiFacts.band')}>{network.channel > 0 ? say('wifiFacts.channel', { band: network.band, channel: network.channel }) : network.band}</Fact>
           <Fact name={say('wifiFacts.topSpeed')}>{network.rate}</Fact>
           <Fact name={say('wifiFacts.routersRadio')} copy>{network.station}</Fact>

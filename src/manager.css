@@ -99,7 +99,7 @@
 .mg-badge { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 9px; font-size: calc(11.5 * var(--px)); font-weight: 550; color: var(--dim); background: var(--hover); }
 .mg-badge.good { color: var(--good); background: color-mix(in srgb, var(--good) 14%, transparent); } .mg-badge.bad { color: var(--bad); background: var(--bad-back); } .mg-badge.run { color: var(--accent); }
 .mg-badge .spinner { width: 11px; height: 11px; border-width: 1.6px; }
-.mg-card footer { display: flex; gap: 6px; } .mg-card footer .bad { margin-left: auto; }
+.mg-card footer { display: flex; flex-wrap: wrap; gap: 6px; } .mg-card footer button { white-space: nowrap; } .mg-card footer .bad { margin-left: auto; }
 .mg-fold { display: flex; align-items: center; gap: 8px; padding: 6px 4px; text-align: left; } .mg-fold svg { transition: transform .2s; } .mg-fold[aria-expanded=true] svg { transform: rotate(90deg); }
 
 /* nothing here, or not yet */
@@ -145,7 +145,7 @@
 @container (max-height: 430px) { .mg-stay .mg-day { display: none; } .mg-stay .mg-hero { padding: 11px 14px; } .mg-jobs .mg-list button { scroll-margin-top: 100px; } }
 
 /* a job in one row, with its parts below each other */
-.mg-job .mg-badge { flex: none; } .mg-job .mg-word { width: 11ch; text-align: right; font-variant-numeric: tabular-nums; }
+.mg-job .mg-badge { flex: none; } .mg-job .mg-word { min-width: 11ch; text-align: right; font-variant-numeric: tabular-nums; }
 .mg-job .mg-acts { min-width: 121px; } .mg-turn { flex: none; width: 36px; display: flex; }
 .mg-system { display: flex; align-items: center; gap: 9px; color: var(--dim); }
 

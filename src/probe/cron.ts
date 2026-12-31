@@ -99,10 +99,13 @@ function describeTime({ minutes, hours }: Schedule): { text: string; fixed: bool
   return { text: say('cron.inTheHours', { every, hours: list(h.map((x) => `${two(x)}:00`)) }), fixed: false }
 }
 
-function describeWeekdays(values: number[]): string {
+/** "Monday to Friday", and with "on" before it. */
+function describeWeekdays(values: number[]): { weekday: string; on: string } {
   const monday = values.map((d) => (d === 0 ? 7 : d)).sort((a, b) => a - b)
   const name = (d: number) => WEEKDAYS[d % 7]!
-  return isRun(monday) ? say('cron.to', { from: name(monday[0]!), to: name(monday.at(-1)!) }) : list(monday.map(name))
+  const run = { from: name(monday[0]!), to: name(monday.at(-1)!) }
+  const weekday = isRun(monday) ? say('cron.to', run) : list(monday.map(name))
+  return { weekday, on: isRun(monday) ? say('cron.onWeekdays', run) : say('cron.onWeekday', { weekday }) }
 }
 
 export function describeSchedule(text: string): string {
@@ -113,13 +116,13 @@ export function describeSchedule(text: string): string {
   const anyDay = s.days.values.length === 31
   const anyWeekday = s.weekdays.values.length === 7
   const day = say('cron.dayMonth', { days: list(s.days.values) })
-  const weekday = describeWeekdays(s.weekdays.values)
+  const { weekday, on } = describeWeekdays(s.weekdays.values)
 
   let when = ''
   if (!anyDay && !anyWeekday) {
-    when = s.days.star || s.weekdays.star ? say('cron.onIfItIs', { day, weekday }) : say('cron.onAndOn', { day, weekday })
+    when = s.days.star || s.weekdays.star ? say('cron.onIfItIs', { day, weekday }) : say('cron.onAndOn', { day, weekday: on })
   } else if (!anyDay) when = say('cron.onDay', { day })
-  else if (!anyWeekday) when = say('cron.onWeekday', { weekday })
+  else if (!anyWeekday) when = on
   else if (time.fixed && s.months.values.length === 12) when = say('cron.everyDay')
   const months = s.months.values.length === 12 ? '' : list(s.months.values.map((m) => MONTHS[m - 1]!))
   const words = when ? say(time.fixed ? 'cron.timeWhen' : 'cron.timeThenWhen', { time: time.text, when }) : time.text
