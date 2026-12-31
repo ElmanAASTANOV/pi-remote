@@ -57,7 +57,11 @@ Take care when you act as root in a folder that belongs to somebody you don't tr
 - Only root can add or change an app on the device. If somebody changes the files of a window there, it no longer opens.
 - A window runs in a closed box on your computer or phone. It has no network at all, no access to your computer, and no way into Pi Remote. A test tries to break out of it for each change, on Mac, Linux and Windows.
 - A window can only ask Pi Remote for something. It gets the files that its page in the Store names, those you choose for it, and nothing else.
-- Stoker and Flue are programs that run on the device, so they are not in such a box.
+- **Some apps bring a program for the device, which is not in such a box.** Its page in the Store says so before you get it.
+  - A tool, such as Database Viewer, runs only while it answers its window. It runs as you, so it could do what you can do there. Its window can ask it only about files that you chose, dropped or opened with it.
+  - A service, such as Webhook Catcher, runs in Stoker as a user of its own, `app-` and its name, and never as root. It starts only when you say so, with your `sudo`. It has one folder, `/var/lib/pi-remote/` and its name. The program, its user and that folder go when you remove it.
+  - What a program saves on your computer goes only into the folder you choose, under a name that is free.
+- Stoker and Flue are programs that run on the device too.
 - An app can keep the processor of your computer busy, and Pi Remote with it. Every app in the Store was looked at before it got there.
 
 ## Stoker
@@ -89,5 +93,4 @@ It is off until you turn it on. The [README](README.md#firewall) says how it wor
 
 - The app installs a new version only if it is signed with the project's own update key.
 - It is not signed with an Apple Developer account or checked by Apple, and the one for Windows has no certificate either. For the first download you rely on GitHub.
-- Stoker and Flue come inside the app and reach the device over SSH. The device downloads nothing for them.
-- The build takes Flue from its release on GitHub, and stops if a checksum kept in this repository does not fit.
+- Apps come from the [Store](#apps-from-the-store), and so do Stoker and Flue. They reach the device over SSH, and it downloads nothing for them.

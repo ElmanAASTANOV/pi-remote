@@ -11,7 +11,7 @@
 .la-sign { position: relative; display: block; } .la-sign > svg { display: block; } .la-sign .st-count { right: 4px; top: 4px; }
 
 /* the frame of an app */
-.st-frame { flex: 1; min-width: 0; display: grid; place-items: center; border-radius: 0 0 12px 12px; overflow: hidden; } .st-frame iframe { grid-area: 1 / 1; width: 100%; height: 100%; border: 0; opacity: 0; } .st-frame iframe.ready { opacity: 1; transition: opacity .12s; }
+.st-frame { flex: 1; min-width: 0; display: grid; place-items: center; border-radius: 0 0 12px 12px; overflow: hidden; } .st-frame[data-over] { box-shadow: none !important; } .st-frame iframe { grid-area: 1 / 1; width: 100%; height: 100%; border: 0; opacity: 0; } .st-frame iframe.ready { opacity: 1; transition: opacity .12s; }
 .st-gone { flex: 1; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 24px; text-align: center; color: var(--dim); }
 
 /* the Store itself */

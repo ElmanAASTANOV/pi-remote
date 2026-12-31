@@ -11,6 +11,9 @@ vi.stubGlobal('document', { documentElement: { style: { setProperty() {} } }, ac
 
 /** What the device was asked, how much of it at once, and how long it takes. */
 const asked: string[] = []
+let watches = 0
+/** What runs until it is stopped: how to let it say something, and how to break it off. */
+const streams = new Map<number, { say: (text: string) => void; cut: (e: unknown) => void }>()
 let now = 0, most = 0
 async function work<T>(what: string, result: T): Promise<T> {
   asked.push(what)
@@ -21,31 +24,44 @@ async function work<T>(what: string, result: T): Promise<T> {
 }
 vi.mock('./backend', () => ({
   toSshError: (e: unknown) => (typeof e === 'object' && e && 'kind' in e ? e : { kind: 'other', message: String(e) }),
-  newWatch: () => 1,
+  newWatch: () => ++watches,
   backend: {
     readText: (_: object, path: string) => work(`read ${path}`, { text: 'text', version: '1', writable: true }),
     writeText: (_: object, path: string) => work(`write ${path}`, { version: '2' }),
     newFile: (_: object, folder: string, name: string) => work(`new ${folder}/${name}`, null),
     trash: (_: object, folder: string, names: string[]) => work(`trash ${folder}/${names}`, { moved: [], failed: [] }),
     watchTool: () => { asked.push('pulse'); return new Promise(() => {}) },
-    stopWatch: () => void asked.push('no pulse'),
+    stopWatch: (watch: number) => void asked.push(streams.delete(watch) ? 'no follow' : 'no pulse'),
+    appAsk: (_: object, { app, kind, file, question }: { app: string; kind: string; file: string | null; question: string }) => work(`ask ${app} ${kind} ${file} ${question}`, question.includes('bad') ? '{"error":{"kind":"missing","message":"gone"}}' : question.includes('odd') ? 'Segmentation fault' : '{"ok":[1]}\n'),
+    appFollow: (_: object, watch: number, { question }: { question: string }, say: (text: string) => void) => { asked.push(`follow ${question}`); return new Promise((_, cut) => streams.set(watch, { say, cut })) },
+    chooseFolder: async () => folder,
+    appSave: (_: object, { to, name, asked: { question } }: { to: string; name: string; asked: { question: string } }) => work(`save ${to}/${name} ${question}`, `${to}/${name}`),
+    stokerCall: (on: { as: string | null }, request: { do: string }) => {
+      if (request.do === 'start') phase = 'running'
+      if (request.do === 'stop') phase = 'stopped'
+      const mine = { name: 'bell', phase, message: null, ports: [8095], forward: [] }
+      return work(`stoker ${request.do} as ${on.as}`, request.do === 'list' ? { services: [mine], broken: [] } : mine)
+    },
     setUnsaved() {}, listFolder: () => new Promise(() => {}), listTrash: () => new Promise(() => {}),
   },
 }))
+let folder: string | null = '/Users/me/Desktop'
+let phase = 'stopped'
 const { Box } = await import('./box')
+const { opensFile } = await import('./apps')
 const { give } = await import('./appFiles')
 const { useApp } = await import('./store')
 type Guest = ConstructorParameters<typeof Box>[1]
 
-const app = (id: string, may: string[]) => ({ id, name: id, about: '', version: '1.0.0', type: 'window', 'pi-remote': '0.20.0', needs: [], may, icon: '' })
+const app = (id: string, may: string[], type = 'window') => ({ id, name: id, about: '', version: '1.0.0', type, 'pi-remote': '0.20.0', needs: [], may, icon: '' })
 const boxes: InstanceType<typeof Box>[] = []
 /** Opens the window of an app and speaks as the page in it. */
-function open(id: string, may: string[], room: Partial<Guest['room']> = {}) {
-  const got: { id?: number; ok?: unknown; error?: { kind: string }; is?: string }[] = []
+function open(id: string, may: string[], room: Partial<Guest['room']> = {}, type?: string, opened?: string) {
+  const got: { id?: number; ok?: unknown; error?: { kind: string }; is?: string; path?: string }[] = []
   let port: MessagePort | undefined
   const page = { postMessage: (_: string, __: string, [p]: MessagePort[]) => { port = p; p!.onmessage = (e) => got.push(e.data) } }
   const frame = { setAttribute() {}, contentWindow: page, name: '', blur() {} } as unknown as HTMLIFrameElement
-  const box = new Box(frame, { app: app(id, may), device: 'pi', as: null, user: 'pi', home: '/home/pi', phone: false, vars: {}, room: { menu: async () => null, pick: async () => null, open() {}, unsaved() {}, ...room } })
+  const box = new Box(frame, { app: app(id, may, type), ...(opened && { opened }), device: 'pi', as: null, user: 'pi', home: '/home/pi', phone: false, vars: {}, room: { menu: async () => null, pick: async () => null, open() {}, unsaved() {}, ...room } })
   boxes.push(box)
   listeners.forEach((run) => run({ source: page, data: 'kit' }))
   let next = 0
@@ -58,7 +74,10 @@ const pass = async (ms: number) => { for (let left = ms; left > 0; left -= 50) {
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
-  useApp.setState({ device: { id: 'pi', name: 'pi', target: 'pi', user: null, port: null, source: 'saved' }, live: false, as: null, home: '/home/pi' })
+  streams.clear()
+  folder = '/Users/me/Desktop'
+  phase = 'stopped'
+  useApp.setState({ device: { id: 'pi', name: 'pi', target: 'pi', user: null, port: null, source: 'saved' }, info: { user: 'pi', host: 'pi' } as never, uploads: [], live: false, as: null, home: '/home/pi' })
   asked.length = 0
   most = 0
 })
@@ -144,4 +163,101 @@ test('what waited never reaches another device', async () => {
   await pass(300)
   expect(asked).toEqual(['write /home/pi/n/a'])
   expect((await all[1]!).error?.kind).toBe('stopped')
+})
+
+test('a program is asked only about files that the user gave', async () => {
+  const { ask, frame } = open('peek', [], {}, 'tool', '/srv/a.db')
+  expect(JSON.parse(frame.name).opened).toBe('/srv/a.db')
+  const say = async (more: object) => { const a = ask('ask', more); await pass(300); return a }
+  expect((await say({ name: 'tables', file: '/etc/shadow' })).error?.kind).toBe('denied')
+  give('pi', null, 'peek', '/srv/a.db')
+  // What the app sends can't take the place of the name.
+  expect((await say({ name: 'tables', data: { do: 'other', page: 2 }, file: '/srv/a.db' })).ok).toEqual([1])
+  expect((await say({ name: 'bad' })).error).toEqual({ kind: 'missing', message: 'gone' })
+  expect((await say({ name: 'odd' })).error?.kind).toBe('other')
+  expect((await say({ name: 'x', data: { text: 'a'.repeat(70_000) } })).error?.kind).toBe('invalid')
+  expect(asked).toEqual(['ask peek tool /srv/a.db {"do":"tables","page":2}', 'ask peek tool null {"do":"bad"}', 'ask peek tool null {"do":"odd"}'])
+  // An app without a program has none to ask, and only a service can start.
+  const plain = open('plain', [])
+  for (const what of ['ask', 'follow', 'save']) { const a = plain.ask(what, { name: 'x', title: 'x' }); await pass(200); expect((await a).error?.kind).toBe('invalid') }
+  const start = ask('service', { to: 'start' })
+  await pass(200)
+  expect((await start).error?.kind).toBe('invalid')
+})
+
+test('it follows only while somebody looks, one thing at a time, and comes back after a break', async () => {
+  const { box, got, ask } = open('bell', [], {}, 'service')
+  const parts = () => got.filter((m) => m.is === 'part').map((m) => m.ok ?? m.error?.kind)
+  void ask('follow', { name: 'all' })
+  await pass(200)
+  const say = (text: string) => [...streams.values()].at(-1)!.say(text)
+  say('{"ok":1}\n{"ok":2}\n')
+  await pass(50)
+  expect(parts()).toEqual([1, 2])
+  // It holds up nothing else.
+  const other = ask('ask', { name: 'one' })
+  await pass(300)
+  expect((await other).ok).toEqual([1])
+  box.seen(false)
+  expect([asked.at(-1), streams.size]).toEqual(['no follow', 0])
+  await pass(10_000)
+  expect(asked.filter((a) => a.startsWith('follow'))).toHaveLength(1)
+  box.seen(true)
+  await pass(200)
+  expect(streams.size).toBe(1)
+  // The connection breaks. It tries again by itself, and says nothing of it.
+  streams.values().next().value!.cut({ kind: 'dropped', message: 'gone' })
+  streams.clear()
+  await pass(5000)
+  expect(asked.filter((a) => a.startsWith('follow'))).toHaveLength(3)
+  // Another one takes its place.
+  void ask('follow', { name: 'more' })
+  await pass(200)
+  expect([streams.size, asked.at(-1)]).toEqual([1, 'follow {"do":"more"}'])
+  say('{"end":true}\n')
+  await pass(6000)
+  expect(parts()).toEqual([1, 2, 'stopped'])
+  expect(asked.filter((a) => a.startsWith('follow'))).toHaveLength(4)
+  box.end()
+})
+
+test('a program saves where the user says, or not at all', async () => {
+  const { ask } = open('peek', [], {}, 'tool')
+  const save = async () => { const a = ask('save', { title: 'orders.csv', name: 'export' }); await pass(400); return (await a).ok }
+  expect(await save()).toBe(true)
+  folder = null
+  expect(await save()).toBe(false)
+  expect(asked).toEqual(['save /Users/me/Desktop/orders.csv {"do":"export"}'])
+})
+
+test('a service says how it is, and only root starts it', async () => {
+  const { ask } = open('bell', [], {}, 'service')
+  const to = async (what: string) => { const a = ask('service', { to: what }); await pass(1500); return (await a).ok }
+  expect(await to('state')).toEqual({ running: false, problem: null, addresses: ['http://pi.local:8095'] })
+  expect(await to('start')).toMatchObject({ running: true })
+  expect(await to('stop')).toMatchObject({ running: false })
+  expect(asked).toEqual(['stoker list as null', 'stoker start as root', 'stoker list as null', 'stoker stop as root'])
+})
+
+test('a file that comes early waits for the page, and several endings can be chosen from', async () => {
+  const wishes: object[] = []
+  const { box, got, ask } = open('peek', [], { pick: async (wish) => (wishes.push(wish), { path: '/srv/b.db', exists: true }) }, 'tool')
+  box.file('/srv/a.db')
+  box.hover(true)
+  await pass(50)
+  expect(got).toEqual([{ is: 'file', path: '/srv/a.db' }, { is: 'hover', over: true }])
+  const picked = ask('pick', { title: 'Open', path: '~', ending: ['.db', '.sqlite', '/../x', 5] })
+  await pass(50)
+  expect((await picked).ok).toEqual({ path: '/srv/b.db', exists: true })
+  expect(wishes).toEqual([{ title: 'Open', path: '/home/pi', endings: ['.db', '.sqlite'], as: null }])
+  // What the user picked can be asked about.
+  const a = ask('ask', { name: 'tables', file: '/srv/b.db' })
+  await pass(200)
+  expect((await a).ok).toEqual([1])
+})
+
+test('an app opens the endings it names, and no others', () => {
+  const peek = { opens: ['db', 'sqlite3'] }
+  expect(['a.db', 'A.DB', 'x.y.sqlite3', 'db', '.db', 'a.dbx', 'adb', 'a.db.bak'].filter((n) => opensFile(peek, n))).toEqual(['a.db', 'A.DB', 'x.y.sqlite3'])
+  expect(opensFile({}, 'a.db')).toBe(false)
 })

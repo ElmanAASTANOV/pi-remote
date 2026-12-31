@@ -8,6 +8,7 @@ import { bytes, deviceTime } from '../../src/format'
 import { kindOf } from '../../src/kinds'
 import { addPins, removePin, usePins, usualPins } from '../../src/pins'
 import { canPeek, usePeek } from '../../src/preview'
+import { openerOf } from '../../src/programs'
 import { useApp } from '../../src/store'
 import { EntryIcon, Icon } from '../../src/ui/icons'
 import { RightsSheet } from './Editor'
@@ -39,6 +40,7 @@ export function useItemMenu(folder: string, as: As, { openIt, mark, gone, detail
       title: e.name, note: noteOf(e), lead: <span className="sheet-icon"><Thumb folder={folder} entry={e} as={as} /></span>,
       items: [
         ...(openIt ? [item('Open', 'open', () => openIt(e))] : []),
+        ...(openIt && !isFolder && openerOf(e.name) ? [item('Open as text', 'edit', () => open({ is: 'editor', path, as }))] : []),
         item('Copy', 'copy', () => carry('copy', folder, [e.name], as)),
         item('Move', 'cut', () => carry('move', folder, [e.name], as)),
         item('Duplicate', 'newFile', () => duplicate(folder, [e.name], as)),

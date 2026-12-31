@@ -189,6 +189,18 @@ It also works with other Linux machines you reach over SSH. Debian and systems m
       See all apps at once and choose which stay in the Dock, and in which order. Drag them in, along and out, as on a Mac.
     </td>
   </tr>
+  <tr>
+    <td valign="top">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/database-dark.webp"><img src="site/img/database-light.webp" alt="A table of a database with 24,000 rows, and all tables of the file at the left"></picture>
+      <h3>Database Viewer</h3>
+      Double-click an SQLite file to see its tables. Sort, filter, ask in SQL and save a table as CSV. <a href="#database-viewer">The file stays on the Pi</a>. It comes from the <a href="#store">Store</a>.
+    </td>
+    <td valign="top">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="site/img/hooks-dark.webp"><img src="site/img/hooks-light.webp" alt="The address that catches, the requests that came, and one of them in full"></picture>
+      <h3>Webhook Catcher</h3>
+      Get an address, and see each request that another service sends to it, as it arrives. <a href="#webhook-catcher">It stops by itself</a>. It comes from the <a href="#store">Store</a>.
+    </td>
+  </tr>
 </table>
 
 There is more: a calendar and the date and time of the Pi, restart and shut down from the menu at the top left, a processor that runs up to 5% faster, a terminal with tabs, windows side by side, a Dock that hides, and your own wallpaper. [Use it](#use-it) says where to find each.
@@ -372,13 +384,16 @@ The page is [`site/index.html`](site/index.html), with its styles in [`site/styl
 | Turn on I²C, SPI, 1-Wire or the serial port, or switch a pin | Settings, Hardware |
 | Format, divide, enlarge or eject a disk | Settings, Storage, "Manage…" on the disk |
 | Write down a task | Get Tasks from the Store and open it, then "New task". Give it a title, and a description, state and name if you like |
+| Look into an SQLite file | Get Database Viewer from the Store, then double-click the file in Files. Or drop it on the window |
+| Save a table as CSV | Database Viewer, the arrow at the top right |
+| See what a service sends to a webhook | Get Webhook Catcher from the Store, start it, and give the service the address it shows |
 | Change, move or delete a task | Click it. Or drag it to another column, click its ring when it is done, or right-click it |
 | Start a new task file, or keep it in another place | Tasks, the path at the bottom left. It asks if your tasks should come along |
 | Move around in the process list | Arrow keys. Left and Right close and open a branch, Cmd-Backspace asks to end it |
 
 ## Store
 
-The Store has apps that you can add to your Pi: Tasks, Stoker and Flue so far. It lists what is in [pi-remote-apps](https://github.com/ElmanAASTANOV/pi-remote-apps), where a [guide](https://github.com/ElmanAASTANOV/pi-remote-apps/blob/main/GUIDE.md) says how to make one of your own.
+The Store has apps that you can add to your Pi: Tasks, Database Viewer, Webhook Catcher, Stoker and Flue so far. It lists what is in [pi-remote-apps](https://github.com/ElmanAASTANOV/pi-remote-apps), where a [guide](https://github.com/ElmanAASTANOV/pi-remote-apps/blob/main/GUIDE.md) says how to make one of your own.
 
 - Your computer or phone gets an app from GitHub, checks that it is signed, and brings it to the Pi. The Pi needs no internet for that.
 - Its page shows the three steps: the download, the way to the Pi, and setting it up there. Its sign shows at once too, pale and with a ring that says how far it is. If the connection breaks, the app waits and tries again. If it does not get through, a click tries once more.
@@ -386,8 +401,10 @@ The Store has apps that you can add to your Pi: Tasks, Stoker and Flue so far. I
 - A number on the sign of the Store says how many have a newer version. "Update all" gets them.
 - Click an app to see its page: a picture, what it is good for, what it may do, its size and what is new. "Open" and "Remove" are at the top.
 - If an app needs another one, both pages say so. Flue needs Stoker: "Get" on Flue brings both, and removing Stoker removes Flue too. The app asks before it does either.
-- You remove every app there, and in the same way. Its data stays. For Stoker and Flue you can choose to delete that too, and then the app asks once more. In all other places, "Show in the Store" leads to that page.
+- You remove every app there, and in the same way. What you made with it stays. For Stoker and Flue you can choose to delete that too, and then the app asks once more. In all other places, "Show in the Store" leads to that page.
 - The window of an app runs in a closed box on your computer. It has no network, and reaches neither your computer nor the Pi. It can only ask Pi Remote for what its page in the Store lists, such as one file.
+- Some apps bring a program for the Pi, which is not in that box. That of Database Viewer runs only while it answers, as you. That of Webhook Catcher runs in Stoker while you let it, as a user of its own. The page in the Store says so.
+- An app can open a kind of file. A double-click in Files then opens it there, and "Open as text" in its menu still leads to the Text Editor. If you don't have the app yet, Files offers it.
 - Apps share the one connection to the Pi. Each asks one thing at a time, at most 30 in a minute, and reads nothing while you don't see it.
 - Tasks was a part of Pi Remote until version 0.20. If you have tasks on a Pi, the app gets Tasks from the Store once by itself.
 
@@ -418,6 +435,27 @@ Tasks comes from the [Store](#store). It keeps everything in one Markdown file o
 - Your computer remembers which file you chose, for each user of each Pi. If you rename or move the file in Files, Tasks follows.
 - On the phone, the three columns lie side by side: swipe, or tap a tab. A tap on the ring moves a task one on. Hold a card for its menu, or carry it to another place or onto a tab.
 - The phone remembers its own choice of file. If you keep your tasks in another place than usual, choose it there too.
+
+## Database Viewer
+
+Database Viewer comes from the [Store](#store). It opens files with `.db`, `.db3`, `.sqlite` or `.sqlite3` at the end of their name.
+
+- The file stays on the Pi. A small program there reads it, and only the rows you see come over. It runs only while it answers, with 2 to 5 MB of memory, also for large files.
+- It only reads, and never holds up the app that writes.
+- It shows 20 rows at a time, or up to 1,000 if you choose so. Click the head of a column to sort by it or to filter by its values. Drag its edge to make it wider.
+- "Query" takes SQL that reads, with joins. It offers the names of your tables and columns while you type.
+- The arrow at the top right saves the table, or what a filter or query leaves, as CSV on your computer or phone.
+- It starts with the files you had open before. You can also drop a file on it, from Files or from your computer. One from your computer is copied to the Pi first, and the app asks before that.
+
+## Webhook Catcher
+
+Webhook Catcher comes from the [Store](#store) and needs Stoker. It helps you to see what GitHub, a shop or a sensor sends, before you write the app for it.
+
+- "Start" gives you an address with a secret part. What comes there shows at once, with its headers and its body.
+- "Send it again" passes a request on to an app of yours on the Pi, as often as you like.
+- You choose what it answers, such as 200 or 500, to see what the other side does then.
+- It keeps what it caught in memory only, and stops by itself after 8 hours. It uses about 3 MB.
+- At home the address works as it is. If the firewall of the Pi is on, the app offers to open the port. For services on the internet, "Give it a web address" leads to [Flue](#web-addresses-and-flue), and your own domain has to lead to your Pi.
 
 ## Service Manager and Stoker
 
@@ -680,6 +718,7 @@ Their WireGuard, Tailscale and ZeroTier are made up as well. A WireGuard file wh
 - `src/shop.ts`, `src/apps.ts` and `src/ui/Store.tsx`: the Store and the list of apps. `android/page/Store.tsx` is that of the phone
 - `src/box.ts` and `src/useBox.ts`: what a window in the box may ask for, and the rules for connections. `src/appFiles.ts` remembers which files the user gave to an app
 - `src/pulse.ts`: the one small reading that wallpapers and apps share
+- `src-tauri/src/program.rs` and `src/programs.ts`: run the programs that apps bring along, pass on what they and their windows say to each other, and save what they write
 - `src-tauri/src/stoker.rs`: puts Stoker on the device, updates and removes it, and passes requests on
 - `src-tauri/src/parcel.rs`: looks through files before they go to the Pi, and warns about parts made for another system
 - `src-tauri/src/flue.rs`: puts Flue on the device, updates and removes it, and sends websites

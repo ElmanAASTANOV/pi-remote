@@ -13,7 +13,7 @@ use crate::terminal::{Event, Terminals};
 use crate::trash::{self, Failure, TrashItem, TrashResult, Trashed};
 use crate::upload::Job;
 use crate::wifi::{JoinEnd, NewNetwork, WifiEdit};
-use crate::{backup, bluetooth, copying, download, firewall, flue, keys, private_write, speed, stoker};
+use crate::{backup, bluetooth, copying, download, firewall, flue, keys, private_write, program, speed, stoker};
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -433,6 +433,36 @@ pub async fn store_remove(app: State<'_, App>, id: String, run_as: Option<String
 pub async fn app_window(app: State<'_, App>, id: String, name: String, sum: String) -> Result<(), SshError> {
     let store = Arc::clone(&app.store);
     on_device(app, id, None, move |ssh, d| store.open(ssh, d, &name, &sum)).await
+}
+
+/// Asks the program of an app from the Store. Gives the line it answers with.
+#[tauri::command]
+pub async fn app_ask(app: State<'_, App>, id: String, run_as: Option<String>, asked: program::Asked) -> Result<String, SshError> {
+    on_device(app, id, run_as, move |ssh, d| ssh.app_ask(d, &asked)).await
+}
+
+/// The same for one that goes on.
+#[tauri::command]
+pub async fn app_follow(app: State<'_, App>, id: String, run_as: Option<String>, watch: u32, asked: program::Asked, lines: Channel<String>) -> Result<(), SshError> {
+    on_and_on(app, id, run_as, watch, move |ssh, d, job| ssh.app_follow(d, job, &asked, |text| drop(lines.send(text)))).await
+}
+
+/// Saves what the program of an app writes into Downloads. Counts as an upload, so that stop_upload ends it.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn app_save(app: State<'_, App>, id: String, run_as: Option<String>, upload: u32, asked: program::Asked, to: PathBuf, name: String, progress: Channel<u64>) -> Result<PathBuf, SshError> {
+    let job = Arc::new(Job::default());
+    let place = to.clone();
+    app.uploads.lock().unwrap().insert(upload, Arc::clone(&job));
+    let result = on_device(app.clone(), id, run_as, move |ssh, d| ssh.app_save(d, &job, upload, &asked, &to, &name, |got| drop(progress.send(got)))).await;
+    app.uploads.lock().unwrap().remove(&upload);
+    let (phone, file) = (app.phone.clone(), result?);
+    blocking(move || {
+        phone.keep(std::slice::from_ref(&file)).map_err(SshError::other)?;
+        let _ = fs::remove_dir_all(place);
+        Ok(file)
+    })
+    .await?
 }
 
 #[tauri::command]

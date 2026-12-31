@@ -1,5 +1,6 @@
 /** Files of the device: favourites, disks and what you opened last, then one page for each folder. */
 import { useEffect, useMemo, useRef, useState, type PointerEvent as Touch, type ReactNode } from 'react'
+import { openerOf } from '../../src/programs'
 import { createItem, openEntry, saveToMac, sendItems, startUpload, trashItems, type How } from '../../src/actions'
 import { arrange } from '../../src/arrange'
 import { backend, toSshError, type Entry, type SshError } from '../../src/backend'
@@ -179,7 +180,7 @@ export function Folder({ path, as }: { path: string; as: As }) {
     return next.size ? next : null
   }) }
   const openIt = (e: Entry) => {
-    if (e.usable && opensAs(e) === 'file') return open({ is: 'file', folder: path, entry: e, as })
+    if (e.usable && opensAs(e) === 'file' && !openerOf(e.name)) return open({ is: 'file', folder: path, entry: e, as })
     openEntry(path, e, as, (to) => goInto(to, as))
   }
   const tap = (e: Entry) => (marked ? toggle(e) : openIt(e))

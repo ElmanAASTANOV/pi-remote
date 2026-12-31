@@ -10,7 +10,7 @@ export function PickSheet() {
 }
 
 function Pick({ asked }: { asked: Parameters<typeof usePick>[0] }) {
-  const { folder, setFolder, file, name, setName, bare, now, off, bad, shown, unread, says, does, save, close } = usePick(asked)
+  const { folder, setFolder, file, name, setName, bare, now, off, bad, shown, unread, says, does, only, ending, save, close } = usePick(asked)
   // A click gives a button no focus in Safari's engine, so the sheet takes it, and hears the keys.
   const sheet = useRef<HTMLFormElement>(null)
   useEffect(() => sheet.current?.focus(), [])
@@ -22,12 +22,12 @@ function Pick({ asked }: { asked: Parameters<typeof usePick>[0] }) {
           {crumbs(folder).map((c, i, all) => <span key={c.path}>{i > 1 && <i>/</i>}<button type="button" disabled={i === all.length - 1} onClick={() => setFolder(c.path)}>{c.name}</button></span>)}
         </nav>
         <div className="pk-list">
-          {unread ? <p>{unread}</p> : !now ? <p><span className="spinner" />Reading…</p> : !shown.length ? <p>No folders in here</p> : shown.map((e) => {
+          {unread ? <p>{unread}</p> : !now ? <p><span className="spinner" />Reading…</p> : !shown.length ? <p>{only ? 'No such file in here' : 'No folders in here'}</p> : shown.map((e) => {
             const isFolder = opensAs(e) === 'folder'
             return <button key={e.name} type="button" aria-pressed={isFolder ? undefined : e.name === file} onClick={() => (isFolder ? setFolder(joinPath(folder, e.name)) : setName(bare(e.name)))}><EntryIcon entry={e} /><span>{e.name}</span>{isFolder && <Icon name="chevron" size={13} />}</button>
           })}
         </div>
-        <label className="pk-name">File name<input value={name} onChange={(e) => setName(e.target.value)} aria-label="File name" spellCheck={false} autoComplete="off" /><span>{asked.ending}</span></label>
+        {!only && <label className="pk-name">File name<input value={name} onChange={(e) => setName(e.target.value)} aria-label="File name" spellCheck={false} autoComplete="off" /><span>{ending}</span></label>}
         <p className={bad ? 'hint bad' : 'hint'} role="status">{says}</p>
         <div className="buttons"><button type="button" onClick={close}>Cancel</button><button className="primary" disabled={off}>{does}</button></div>
       </form>

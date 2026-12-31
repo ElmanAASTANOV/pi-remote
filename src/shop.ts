@@ -3,15 +3,16 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { create } from 'zustand'
 import { newUpload } from './actions'
 import { forgetFiles } from './appFiles'
-import { appOf, isNewer, isThere, NOTHING_THERE, titleOfApp, useThere, type Coming, type StoreApp, type There } from './apps'
+import { appOf, hasProgram, hasWindow, isNewer, isThere, NOTHING_THERE, titleOfApp, useThere, type Coming, type StoreApp, type There } from './apps'
 import { backend, toSshError, type StoreRequest } from './backend'
 import { forgetKept } from './box'
 import { bytes } from './format'
-import { addFlue, askToRemoveFlue, updateFlue, useFlue } from './flue'
+import { addFlue, askToRemoveFlue, forgetApp, loadFlue, updateFlue, useFlue } from './flue'
 import { askToRemoveApp, refused } from './guard'
 import { goToPage } from './manager'
 import { readThere } from './probe/there'
-import { askToRemoveStoker, installStoker, useServices } from './services'
+import { askToRemoveStoker, callStoker, installStoker, useServices } from './services'
+import { copyPorts, type ServiceList } from './probe/services'
 import { COMPUTER } from './system'
 import { ask, closeWindow, onDevice, openApp, openFromDock, tell, useApp } from './store'
 
@@ -92,7 +93,7 @@ export const versionThere = (id: string, there: There = useThere.getState()) => 
 export const missingFor = (app: StoreApp, there: There = useThere.getState()) => app.needs.filter((n) => !versionThere(n, there))
 export const neededBy = (id: string) => get().list?.filter((a) => a.needs.includes(id)) ?? []
 /** What an update means for the user, if there is one. */
-export const heedOf = (app: StoreApp, there: There) => (!updateOf(app.id, there) ? null : app.id === 'stoker' ? 'Your services start again, one after the other. Their settings and files stay.' : app.id === 'flue' ? 'Your addresses keep working. Settings and certificates stay.' : 'What you made with it stays.')
+export const heedOf = (app: StoreApp, there: There) => (!updateOf(app.id, there) ? null : app.id === 'stoker' ? 'Your services start again, one after the other. Their settings and files stay.' : app.id === 'flue' ? 'Your addresses keep working. Settings and certificates stay.' : app.type === 'service' ? 'If it runs now, it starts again. Its settings stay.' : 'What you made with it stays.')
 /** What the page of an app says about those it needs and those that need it. */
 export function tiesOf(app: StoreApp, list: StoreApp[], there: There) {
   const has = (a: StoreApp) => versionThere(a.id, there) !== null
@@ -107,7 +108,7 @@ const chip = (machine: string) => (machine === 'aarch64' ? 'arm64' : /^armv[678]
 /** Why an app can't run here, or null. */
 export function whyNot(app: StoreApp, machine = useThere.getState().machine, version = get().version): string | null {
   if (version && isNewer(app['pi-remote'], version)) return `Needs Pi Remote ${app['pi-remote']}`
-  if (app.type !== 'window' && app.type !== 'system') return 'Needs a newer Pi Remote'
+  if (!hasWindow(app) && app.type !== 'system') return 'Needs a newer Pi Remote'
   if (machine && !app.files?.all && !app.files?.[chip(machine) ?? '']) return 'Does not run on this device'
   return null
 }
@@ -162,7 +163,7 @@ export function usePicture(app: StoreApp | undefined, dark: boolean): string | n
 }
 /** The one that gets the large place: something new, or else the first. */
 export function starOf(list: StoreApp[], there: There = useThere.getState()): StoreApp | undefined {
-  return list.find((a) => updateOf(a.id, there)) ?? list.find((a) => !versionThere(a.id, there) && !whyNot(a, there.machine)) ?? list.find((a) => a.type === 'window') ?? list[0]
+  return list.find((a) => updateOf(a.id, there)) ?? list.find((a) => !versionThere(a.id, there) && !whyNot(a, there.machine)) ?? list.find(hasWindow) ?? list[0]
 }
 
 /** How far the step is, to be put behind its name. */
@@ -257,7 +258,7 @@ export function bring(id: string, flue: StoreRequest['flue'] = null, quiet = fal
           await new Promise<void>((done) => { wake = done; setTimeout(done, PAUSES[n]! * 1000) })
         }
       }
-      await lookAgain(device.id).catch(() => learn({ ...useThere.getState(), apps: [...useThere.getState().apps.filter((a) => a.id !== id), ...(app.type === 'window' ? [app] : [])] }, true))
+      await lookAgain(device.id).catch(() => learn({ ...useThere.getState(), apps: [...useThere.getState().apps.filter((a) => a.id !== id), ...(hasWindow(app) ? [app] : [])] }, true))
     } finally {
       stops.delete(id)
       if (here()?.id === device.id) put(id, null)
@@ -320,9 +321,12 @@ export function askToRemove(id: string) {
   if (id === 'flue') return askToRemoveFlue()
   const device = here()!.id
   const files = (appOf(id)?.may ?? []).filter((m) => m.startsWith('change:')).map((m) => m.slice(7))
+  const isService = appOf(id)?.type === 'service'
   const go = async () => {
     const { windows, leaving } = useApp.getState()
+    let ports: number[] = []
     try {
+      if (isService && versionThere('stoker')) ports = await callStoker<ServiceList>({ do: 'list' }).then((l) => l.services.filter((s) => s.name === id).flatMap(copyPorts), () => [])
       await onDevice(admin(), (on) => backend.storeRemove(on, id))
     } catch (e) {
       return refused(e)
@@ -333,8 +337,12 @@ export function askToRemove(id: string) {
     forgetKept(device, id)
     if (here()?.id === device) learn({ ...useThere.getState(), apps: useThere.getState().apps.filter((a) => a.id !== id) }, true)
     tell({ text: `${name} is gone from the device.` })
+    if (!isService) return
+    useServices.setState((s) => ({ list: s.list && { ...s.list, services: s.list.services.filter((o) => o.name !== id) } }))
+    // No web address may lead to where it was.
+    if (ports.length && versionThere('flue') && (await loadFlue())) void forgetApp(ports)
   }
-  askToRemoveApp(titleOfApp(id), files.length ? `What you made with it stays in ${files.join(' and ')}.` : 'It keeps nothing on the device.', go)
+  askToRemoveApp(titleOfApp(id), files.length ? `What you made with it stays in ${files.join(' and ')}.` : isService ? 'It stops, and what it keeps on the device goes too.' : 'It keeps nothing on the device.', go)
 }
 
 // ---- Tasks was a part of Pi Remote until version 0.20
@@ -379,12 +387,19 @@ export function openStoreApp(id: string) {
   openApp(id)
 }
 
+/** How far the closed box reaches, or null for a program of the system. */
+export const boxOf = (app: Pick<StoreApp, 'type'>) =>
+  app.type === 'window' ? 'It has no network of its own and reaches nothing else on your device.'
+    : hasProgram(app) ? `Its window has no network of its own. Its program is not shut in like that${app.type === 'tool' ? ': it could do on the device what you can do' : ''}. So the Store has only programs whose code everybody can read.` : null
 /** What `may` in app.toml means, in words. */
-export function rightsOf(app: Pick<StoreApp, 'may' | 'type'>): string[] {
+export function rightsOf(app: Pick<StoreApp, 'may' | 'type' | 'service'>): string[] {
   if (app.type === 'system') return ['It is a program that runs on the device']
   const places = (how: string) => app.may.filter((m) => m.startsWith(`${how}:`)).map((m) => m.slice(how.length + 1))
   const [change, read] = [places('change'), places('read')]
   return [
+    ...(app.type === 'tool' ? ['Run its program on the device, with your rights, for as long as an answer takes'] : []),
+    ...(app.type === 'service' ? ['Run its program on the device as a user of its own, while you let it'] : []),
+    ...(app.service ? [`Take visitors at port ${app.service.port}, or the next free one`] : []),
     ...(change.length ? [`Read and change ${change.join(', ')}`] : []),
     ...(read.length ? [`Read ${read.join(', ')}`] : []),
     'Use files that you choose for it',

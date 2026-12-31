@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
+import { openAsText, openerOf } from '../programs'
 import { createItem, openEntry, renameItem, saveToMac, sendItems, startUpload, trashItems } from '../actions'
 import type { Entry } from '../backend'
 import { desktopSpot, drop, handOut, hover, letGo, useCarried } from '../carry'
@@ -195,7 +196,7 @@ export function DesktopItems() {
       const one = all.length === 1 ? all[0]! : null
       const into = one && folder && opensAs(one) === 'folder' && one.usable ? joinPath(folder, one.name) : null
       return showMenu(e, [
-        ...(one ? [{ label: 'Open', run: () => open(one) }, { label: 'Quick look', icon: 'eye' as const, keys: 'space', run: () => setQuick(true) }, { label: 'Show in Files', run: () => openApp('files', false, folder) }, null] : []),
+        ...(one ? [{ label: 'Open', run: () => open(one) }, { label: 'Quick look', icon: 'eye' as const, keys: 'space', run: () => setQuick(true) }, ...(folder && opensAs(one) === 'file' && one.usable && openerOf(one.name) ? [{ label: 'Open as text', run: () => openAsText(joinPath(folder, one.name), as) }] : []), { label: 'Show in Files', run: () => openApp('files', false, folder) }, null] : []),
         { label: one ? 'Copy' : `Copy ${all.length} items`, icon: 'copy', keys: '⌘C', run: () => keep(all, false) },
         { label: 'Cut', icon: 'cut', keys: '⌘X', run: () => keep(all, true) },
         ...(into && clip ? [{ label: `Paste into “${one!.name}”`, icon: 'paste' as const, run: () => paste(into, as) }] : []),

@@ -198,6 +198,7 @@ const store = demoStore({
   stopped: (upload) => stopped.has(upload),
   programs: async () => ({ stoker: (await services.stokerState('')).version, flue: (await services.flueState('')).version }),
   take: services.take,
+  stoker: (request) => services.stokerCall({ id: '', as: 'root' }, request),
 })
 /** The device tells of its apps in the same breath as of all else. */
 const withApps = async (s: Snapshot): Promise<Snapshot> => ({ ...s, text: `${s.text}\n${s.text.slice(0, s.text.indexOf(' '))} apps\n${await store.storeThere('')}` })
@@ -547,7 +548,7 @@ const answers: Backend = {
   },
   onMenu: () => {},
   onMacButtons: (handler) => handler(query.has('macbuttons')),
-  appVersion: async () => '0.20.0',
+  appVersion: async () => '0.21.0',
   async lookForUpdate() {
     await wait(700)
     if (update === 'offline') throw 'GitHub did not answer. Check if this Mac is online, then try again.'

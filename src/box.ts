@@ -7,13 +7,14 @@
  * - Nothing is read while nobody sees the window. Saving always goes through.
  * - What several apps want to know at the same moment is read once.
  */
-import { backend, toSshError, type SshError, type Target } from './backend'
+import { backend, newWatch, toSshError, type Asked, type SshError, type Target } from './backend'
 import { chooseFile, give, givenTo, mayUse, wholePath } from './appFiles'
 import { useThere, type StoreApp } from './apps'
 import { parentOf } from './files'
 import { settledAt } from './folders'
 import { useMonitor } from './monitor'
 import { loadPeople, usePeople } from './people'
+import { askedOf, saveAnswer, service } from './programs'
 import type { Observed } from './probe/monitor'
 import { followPulse } from './pulse'
 import { ask, fileName, filesChanged, onDevice, tell, useApp } from './store'
@@ -24,11 +25,15 @@ const MINUTE = 60_000
 const MOST_WAIT = 200
 const MOST_TEXT = 2 * 1024 * 1024
 const MOST_KEPT = 64 * 1024
+const MOST_ASKED = 64 * 1024
+/** Before it asks a device again that went away. */
+const TRY_AGAIN = 4000
 
 type Kind = 'missing' | 'exists' | 'changed' | 'denied' | 'invalid' | 'stopped' | 'other'
 const refusal = (kind: Kind, message: string) => ({ kind, message })
 export interface Picked { path: string; exists: boolean }
-export interface PickWish { title: string; path: string; ending: string; as: string | null }
+/** With one ending the user may also name a new file. */
+export interface PickWish { title: string; path: string; endings: string[]; as: string | null }
 export interface BoxItem { label: string; on?: boolean; icon?: string; note?: string; bad?: boolean; disabled?: boolean }
 export interface Press { key: string; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; metaKey: boolean }
 
@@ -45,7 +50,7 @@ export interface Room {
   layers?(count: number): void
   buzz?(ms: number): void
 }
-export interface Guest { app: StoreApp; device: string; as: string | null; user: string; home: string; phone: boolean; vars: Record<string, string>; room: Room }
+export interface Guest { app: StoreApp; device: string; as: string | null; user: string; home: string; phone: boolean; vars: Record<string, string>; room: Room; /** The file it was opened with. */ opened?: string | null }
 
 // ---- the line of each app, however many windows it has
 
@@ -126,6 +131,12 @@ export class Box {
   private port: MessagePort | null = null
   private stopStatus: (() => void) | null = null
   private wantsStatus = false
+  /** A file that came before the page was there. */
+  private early: string | null = null
+  /** What the app follows, and the stream that does it while somebody looks. */
+  private followed: Asked | null = null
+  private watch: number | null = null
+  private retry: ReturnType<typeof setTimeout> | undefined
   private ended = false
   /** The files it made or deleted itself are no news to it. */
   private filesVersion = useApp.getState().filesVersion
@@ -135,7 +146,7 @@ export class Box {
     const device = { name: useApp.getState().info?.host ?? '', model: model ?? null, chip: useThere.getState().machine, memory: memory?.total ?? 0, user: guest.user, home: guest.home, phone: guest.phone }
     frame.setAttribute('sandbox', 'allow-scripts allow-forms')
     // It has to be there before the frame is, or the page inside never gets it.
-    frame.name = JSON.stringify({ kit: 1, device, vars: guest.vars, kept: keptOf(this.keptKey) })
+    frame.name = JSON.stringify({ kit: 1, device, vars: guest.vars, kept: keptOf(this.keptKey), ...(guest.opened && { opened: guest.opened }) })
     addEventListener('message', this.greet)
   }
 
@@ -151,6 +162,8 @@ export class Box {
     this.port.onmessage = ({ data }) => { if (data && typeof data === 'object') this.hear(data as Request) }
     ;(e.source as Window).postMessage('kit', '*', [line.port2]) // the box has no origin of its own to name here
     if (!this.isSeen) this.say({ is: 'seen', seen: false })
+    if (this.early) this.file(this.early)
+    this.early = null
   }
 
   private say(event: object) { this.port?.postMessage(event) }
@@ -170,6 +183,7 @@ export class Box {
     this.isSeen = seen
     this.say({ is: 'seen', seen })
     this.followStatus()
+    this.followProgram()
     if (seen) next(lineOf(this.guest.app.id))
   }
   /** The window is closed, and only what is not saved yet keeps it alive. */
@@ -179,12 +193,18 @@ export class Box {
     next(lineOf(this.guest.app.id))
   }
   back() { this.say({ is: 'back' }) }
+  /** Another file to show. The user gave it to the app already. */
+  file(path: string) { if (this.port) this.say({ is: 'file', path }); else this.early = path }
+  /** Somebody holds a file over the window that it could open. */
+  hover(over: boolean) { this.say({ is: 'hover', over }) }
   wear(vars: Record<string, string>) { this.say({ is: 'vars', vars }) }
   end() {
     this.ended = true
     removeEventListener('message', this.greet)
     this.port?.close()
     this.stopStatus?.()
+    this.followed = null
+    this.followProgram()
     const line = lineOf(this.guest.app.id)
     line.waiting = line.waiting.filter((w) => w.box !== this)
   }
@@ -251,7 +271,8 @@ export class Box {
         this.wantsStatus = !!r.on
         return this.followStatus()
       case 'pick': {
-        const picked = await room.pick({ title: text(r.title, 200), path: wholePath(text(r.path), this.guest.home) ?? this.guest.home, ending: /^\.[\w.-]{1,20}$/.test(String(r.ending)) ? String(r.ending) : '', as })
+        const endings = (Array.isArray(r.ending) ? r.ending : [r.ending]).slice(0, 20).map(String).filter((e) => /^\.[\w.-]{1,20}$/.test(e))
+        const picked = await room.pick({ title: text(r.title, 200), path: wholePath(text(r.path), this.guest.home) ?? this.guest.home, endings, as })
         if (picked) give(device, as, app.id, picked.path)
         return picked
       }
@@ -259,6 +280,30 @@ export class Box {
         return chooseFile(device, as, app.id, r.path === null ? null : this.path(r.path, false))
       case 'used': return given().used ?? null
       case 'open': return room.open(this.path(r.path, false))
+      case 'ask': {
+        const asked = this.asked(r)
+        return this.line(false, async () => {
+          const said = this.said(await this.on((to) => backend.appAsk(to, asked)))
+          if (said.error) throw said.error
+          return said.ok
+        })
+      }
+      case 'follow':
+        this.followed = null
+        this.followProgram()
+        if (r.name === null) return
+        this.followed = this.asked(r)
+        return this.followProgram()
+      // The user chooses the place, and then it goes like any other file that is saved.
+      case 'save': return saveAnswer(this.asked(r), text(r.title, 200), as)
+      case 'service': {
+        if (app.type !== 'service') throw refusal('invalid', `${app.name} is no service`)
+        const to = text(r.to, 20)
+        if (to === 'address') return service.address(app, this.guest.phone)
+        if (to !== 'state' && to !== 'start' && to !== 'stop') throw refusal('invalid', 'A service can only start and stop')
+        // It acts as the one who signed in, or as root, whoever this window belongs to.
+        return this.line(to !== 'state', () => this.away() ?? service[to](app))
+      }
       case 'keep': {
         const [key, all] = [text(r.key, 100), keptOf(this.keptKey)]
         if (r.value === undefined) delete all[key]
@@ -282,10 +327,62 @@ export class Box {
       next(line)
     })
   }
+  /** A question for the program of the app, about nothing but a file that the app may read. */
+  private asked(r: Request): Asked {
+    const file = r.file === undefined || r.file === null ? null : this.path(r.file, false)
+    const asked = askedOf(this.guest.app, text(r.name, 60), r.data, file)
+    text(asked.question, MOST_ASKED)
+    return asked
+  }
+  private said(line: string): { ok?: unknown; error?: { kind: string; message: string }; end?: boolean } {
+    try {
+      const said = JSON.parse(line)
+      if (said && typeof said === 'object') return said
+    } catch { /* said below */ }
+    throw refusal('other', `The program of ${this.guest.app.name} gave no answer that Pi Remote understands`)
+  }
+  /** Runs the stream while somebody sees the window. When they come back it begins anew. */
+  private followProgram() {
+    clearTimeout(this.retry)
+    if (this.watch !== null) backend.stopWatch(this.watch)
+    this.watch = null
+    const asked = this.followed
+    if (!asked || !this.isSeen || this.ended) return
+    const watch = (this.watch = newWatch())
+    const mine = () => this.watch === watch
+    const fail = (error: { kind: string; message: string }) => {
+      if (!mine()) return
+      this.watch = null
+      this.followed = null
+      this.say({ is: 'part', error })
+    }
+    const run = () => this.on((to) => backend.appFollow(to, watch, asked, (some) => {
+      for (const line of some.split('\n')) {
+        if (!line || !mine()) continue
+        try {
+          const { ok, error, end } = this.said(line)
+          if (end) fail(refusal('stopped', 'It ended'))
+          else if (error) fail(error)
+          else this.say({ is: 'part', ok })
+        } catch (e) { fail(e as ReturnType<typeof refusal>) }
+      }
+    })).catch((e) => {
+      if (!mine()) return
+      const error = toSshError(e)
+      if (!['dropped', 'unreachable', 'full'].includes(error.kind)) return fail(error)
+      this.watch = null
+      this.retry = setTimeout(() => this.followProgram(), TRY_AGAIN)
+    })
+    // It counts as one request, and then holds up no other one.
+    void this.line(false, async () => { if (mine()) void run() }).catch(fail)
+  }
+
   /** Work that waited must not reach another device. */
   private on<T>(run: (on: Target) => Promise<T>): Promise<T> {
-    if (this.ended || useApp.getState().device?.id !== this.guest.device) return Promise.reject({ kind: 'stopped', message: 'You left the device.' } satisfies SshError)
-    return onDevice(this.guest.as, run)
+    return this.away() ?? onDevice(this.guest.as, run)
+  }
+  private away(): Promise<never> | null {
+    return this.ended || useApp.getState().device?.id !== this.guest.device ? Promise.reject({ kind: 'stopped', message: 'You left the device.' } satisfies SshError) : null
   }
   private path(value: unknown, change: boolean): string {
     const { app, device, as, home } = this.guest

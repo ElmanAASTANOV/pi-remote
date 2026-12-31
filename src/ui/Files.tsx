@@ -12,6 +12,7 @@ import { bytes } from '../format'
 import { keyName } from '../keys'
 import { lasso } from '../lasso'
 import { canPeek } from '../preview'
+import { openAsText, openerOf } from '../programs'
 import { changeWindow, fileName, showMenu, tell, useApp, type MenuItem, type Win } from '../store'
 import { Details } from './files/Details'
 import { mounted } from '../disks'
@@ -340,7 +341,7 @@ export function Files({ win, active }: { win: Win; active: boolean }) {
     const one = all.length === 1 ? all[0]! : null
     const into = one && opensAs(one) === 'folder' && one.usable ? joinPath(here, one.name) : null
     return [
-      ...(one ? [{ label: 'Open', run: () => open(one) }, { label: 'Quick look', icon: 'eye' as const, keys: 'space', run: () => setQuick(true) }, null] : []),
+      ...(one ? [{ label: 'Open', run: () => open(one) }, { label: 'Quick look', icon: 'eye' as const, keys: 'space', run: () => setQuick(true) }, ...(opensAs(one) === 'file' && one.usable && openerOf(one.name) ? [{ label: 'Open as text', run: () => openAsText(joinPath(here, one.name), as) }] : []), null] : []),
       { label: all.length > 1 ? `Copy ${all.length} items` : 'Copy', icon: 'copy', keys: '⌘C', run: () => keep(all, false) },
       { label: 'Cut', icon: 'cut', keys: '⌘X', disabled: !canWrite, run: () => keep(all, true) },
       ...(into && clip ? [{ label: `Paste into “${one!.name}”`, icon: 'paste' as const, run: () => paste(into, as) }] : []),

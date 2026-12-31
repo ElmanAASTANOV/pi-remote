@@ -2,7 +2,7 @@
 import { useRef, useState } from 'react'
 import { useThere, type StoreApp } from '../../src/apps'
 import { bytes } from '../../src/format'
-import { askToRemove, colorOf, heedOf, lookAtStore, percent, rightsOf, sizeOf, starOf, stopApp, updateAll, usePicture, useShop, useStoreList, useSteps, useUpdateOf, useUpdates, tiesOf, versionThere, wantApp, whyNot } from '../../src/shop'
+import { askToRemove, boxOf, colorOf, heedOf, lookAtStore, percent, rightsOf, sizeOf, starOf, stopApp, updateAll, usePicture, useShop, useStoreList, useSteps, useUpdateOf, useUpdates, tiesOf, versionThere, wantApp, whyNot } from '../../src/shop'
 import { Icon, StoreIcon } from '../../src/ui/icons'
 import { buzz } from './buzz'
 import { open, openApp } from './nav'
@@ -126,7 +126,7 @@ function AppInStore({ app }: { app: StoreApp }) {
         </dl>}
         <Ties app={app} />
         {!!app.points?.length && <ul className="shop-points" style={colorOf(app)}>{app.points.map((p) => <li key={p} className="card"><i><Icon name="check" size={18} /></i>{p}</li>)}</ul>}
-        <Group title="What it may do"><ul className="card shop-list">{rightsOf(app).map((r) => <li key={r}>{r}</li>)}</ul>{app.type === 'window' && <p className="footnote">It has no network of its own and reaches nothing else on your device.</p>}</Group>
+        <Group title="What it may do"><ul className="card shop-list">{rightsOf(app).map((r) => <li key={r}>{r}</li>)}</ul>{boxOf(app) && <p className="footnote">{boxOf(app)}</p>}</Group>
         {!!app.changes?.length && <Group title={`New in ${app.version}`}><ul className="card shop-list">{app.changes.map((c) => <li key={c}>{c}</li>)}</ul></Group>}
       </Scroll>
     </>

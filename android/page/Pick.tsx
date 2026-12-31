@@ -22,7 +22,7 @@ function Pick({ asked }: { asked: Parameters<typeof usePick>[0] }) {
       <Bar title={asked.title} onBack={f.close} />
       <nav className="crumbs" aria-label="Folder"><ol ref={way}>{all.map((c, i) => <li key={c.path}>{i > 1 && <i>/</i>}<button type="button" aria-current={i === all.length - 1 ? 'page' : undefined} onClick={() => f.setFolder(c.path)}>{c.name}</button></li>)}</ol></nav>
       <Scroll>
-        {f.unread ? <p className="problem">{f.unread}</p> : !f.now ? <Spinner text="Reading…" /> : !f.shown.length ? <p className="footnote">No folders in here</p> : (
+        {f.unread ? <p className="problem">{f.unread}</p> : !f.now ? <Spinner text="Reading…" /> : !f.shown.length ? <p className="footnote">{f.only ? 'No such file in here' : 'No folders in here'}</p> : (
           <div className="card list">{f.shown.map((e) => {
             const folder = opensAs(e) === 'folder'
             return <Row key={e.name} lead={<span className="sheet-icon"><EntryIcon entry={e} /></span>} title={e.name} note={!folder && e.name === f.file ? 'Chosen' : undefined} end={folder ? <Next /> : e.name === f.file && <Icon name="check" size={20} />}
@@ -31,7 +31,7 @@ function Pick({ asked }: { asked: Parameters<typeof usePick>[0] }) {
         )}
       </Scroll>
       <footer className="thumb pick-name">
-        <Field label="Name of the file" value={f.name} onChange={f.setName} end={<span className="peek">{asked.ending}</span>} />
+        {!f.only && <Field label="Name of the file" value={f.name} onChange={f.setName} end={<span className="peek">{f.ending}</span>} />}
         <p className={f.bad ? 'bad' : ''} role="status">{f.says}</p>
         <button className="strong wide" disabled={f.off} onClick={f.save}>{f.does}</button>
       </footer>

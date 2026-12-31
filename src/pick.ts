@@ -19,11 +19,15 @@ export function pickFile(wish: PickWish): Promise<Picked | null> {
   })
 }
 
-/** `path` is where the file is now, or would be. */
-export function usePick({ path, ending, as, answer }: Asked) {
+/** `path` is where the file is now, or would be. With several endings it may also be a folder to begin in, and only files that are there count. */
+export function usePick({ path, endings, as, answer }: Asked) {
+  const ending = endings.length === 1 ? endings[0]! : ''
+  const only = endings.length > 1
+  const ends = (name: string) => endings.some((e) => name.toLowerCase().endsWith(e.toLowerCase()) && name.length > e.length)
   const bare = (name: string) => (ending && name.toLowerCase().endsWith(ending.toLowerCase()) ? name.slice(0, -ending.length) : name)
-  const [folder, setFolder] = useState(parentOf(path))
-  const [name, setName] = useState(bare(fileName(path)))
+  const isFile = !only || ends(fileName(path))
+  const [folder, setFolder] = useState(isFile ? parentOf(path) : path)
+  const [name, setName] = useState(isFile ? bare(fileName(path)) : '')
   const [problem, setProblem] = useState<{ folder: string; text: string } | null>(null)
   const now = useFolder(as, folder)
 
@@ -36,17 +40,17 @@ export function usePick({ path, ending, as, answer }: Asked) {
 
   const file = `${name.trim()}${ending}`
   const there = now?.entries.find((e) => e.name === file)
-  const wrong = name.trim() ? nameProblem(file) : 'Give the file a name'
+  const wrong = only && !there ? 'Choose a file' : name.trim() ? nameProblem(file) : 'Give the file a name'
   const why = wrong ?? (there && opensAs(there) !== 'file' ? `${file} is a folder.` : now && !now.writable && !there ? 'You may not write in this folder.' : null)
   const off = !!why || !now || !!problem
   const to = joinPath(folder, file)
   return {
-    folder, setFolder, file, name, setName, bare, now, off, bad: !!why,
-    shown: now ? sortEntries(now.entries.filter((e) => e.usable && !e.name.startsWith('.') && (opensAs(e) === 'folder' || (opensAs(e) === 'file' && bare(e.name) !== e.name))), 'name', false) : [],
+    folder, setFolder, file, name, setName, bare, now, off, only, ending, bad: !!why && !(only && !there),
+    shown: now ? sortEntries(now.entries.filter((e) => e.usable && !e.name.startsWith('.') && (opensAs(e) === 'folder' || (opensAs(e) === 'file' && (only ? ends(e.name) : bare(e.name) !== e.name)))), 'name', false) : [],
     /** Why the folder can't be read. */
     unread: problem?.folder === folder ? problem.text : null,
-    says: why ?? (there ? `${file} is there. The app will use it as it is.` : `A new file at ${to}.`),
-    does: there ? 'Use this file' : 'Create file',
+    says: why ?? (only ? joinPath(folder, file) : there ? `${file} is there. The app will use it as it is.` : `A new file at ${to}.`),
+    does: only ? 'Open' : there ? 'Use this file' : 'Create file',
     save: () => { if (!off) answer({ path: to, exists: !!there }) },
     close: () => answer(null),
   }

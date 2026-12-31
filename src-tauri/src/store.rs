@@ -72,9 +72,58 @@ take() {
 }
 "#;
 
+// What an app of the type "service" needs beside its files: a user of its own, a folder for its data, and a place in Stoker.
+// It never runs as a person or as root. $3 is its id, $5 the port it would like, and $6 what to tell Stoker.
+const SERVICE: &str = r#"
+PATH=$PATH:/usr/sbin:/sbin
+S=/usr/local/bin/stoker u=app-$3 D=/var/lib/pi-remote/$3
+ask() {
+  a=$(printf '%s\n' "$1" | $S call 2>&1)
+  case $a in '{"ok"'*) ;; *) printf '%s\n' "$a" | sed 's/.*"message":"\([^"]*\)".*/\1/' >&2; return 1 ;; esac
+}
+known= user= data= saved=
+# Before anything changes: is there a service with this name that is not ours, or a person with the name of the user?
+look() {
+  [ -x $S ] || { echo 'It needs Stoker, which is not on this device' >&2; return 1; }
+  a=$(printf '{"do":"get","name":"%s"}\n' "$3" | $S call 2>&1)
+  case $a in
+    '{"ok"'*'"dir":"/usr/local/lib/pi-remote/apps/'"$3"'"'*) known=yes ;;
+    '{"ok"'*) echo "You have a service called $3 already. Delete it in the Service Manager first." >&2; return 1 ;;
+    *'"missing"'*) ;;
+    *) printf 'Stoker does not answer: %s\n' "$a" >&2; return 1 ;;
+  esac
+  uid=$(id -u "$u" 2>/dev/null)
+  [ "${uid:-0}" -lt 1000 ] || { echo "There is a person called $u on this device, so the app can not use that name" >&2; return 1; }
+}
+undo() {
+  [ -z "$saved" ] || ask "{\"do\":\"remove\",\"name\":\"$3\",\"files\":false}" 2>/dev/null
+  [ -z "$user" ] || userdel "$u" 2>/dev/null
+  [ -z "$data" ] || rm -rf -- "/var/lib/pi-remote/${3:?}"
+}
+settle() {
+  if [ -z "$uid" ]; then useradd --system --user-group --no-create-home --home-dir "$D" --shell /usr/sbin/nologin "$u" >&2 || return 1; user=yes; fi
+  [ -d "$D" ] || data=yes
+  mkdir -p "$D" && chown "$u:$u" "$D" && chmod 711 "$D" || return 1
+  if [ -n "$known" ]; then
+    # Your own settings in the Service Manager stay. Only one that runs has to begin again.
+    ask '{"do":"list"}' || return 1
+    case $(printf '%s\n' "$a" | sed -n 's/.*"name":"'"$3"'"[^}]*"phase":"\([a-z]*\)".*/\1/p') in
+      running | waiting) ask "{\"do\":\"restart\",\"name\":\"$3\"}" || return 1 ;;
+    esac
+    return 0
+  fi
+  ask "{\"do\":\"ports\",\"ports\":[$5],\"name\":\"$3\"}" || return 1
+  port=$(printf '%s\n' "$a" | sed -n 's/.*"free":\([0-9][0-9]*\).*/\1/p')
+  ask "$(printf '%s\n' "$6" | sed 's/"@PORT@"/'"${port:-$5}"'/; s/@OWNER@/'"${SUDO_UID:-0}"'/')" || return 1
+  saved=yes
+}
+"#;
+
 // All of it is unpacked and looked at before it takes the place of the old one, and that comes back if the move fails.
+// $4 is the type of the app.
 const PUT: &str = r#"
 [ "$(id -u)" = 0 ] || { echo 'Only root may add apps' >&2; exit 1; }
+[ "$4" != service ] || look "$@" || exit 1
 umask 022
 mkdir -p /usr/local/lib/pi-remote/apps && cd /usr/local/lib/pi-remote/apps && t=$(mktemp -d .new-XXXXXX) || exit
 n=${t#.new-}
@@ -83,16 +132,43 @@ take "$1" "$2" "$t/all" || exit 1
 mkdir "$t/app" && tar -xzf "$t/all" --no-same-owner --no-same-permissions -C "$t/app" || exit
 [ -z "$(find "$t/app" ! -type f ! -type d)" ] && [ -f "$t/app/app.json" ] && [ -f "$t/app/window/index.html" ] || { echo 'This is no app' >&2; exit 1; }
 chown -R root:root "$t/app" && chmod -R u=rwX,go=rX "$t/app" || exit
+if [ "$4" != window ]; then
+  [ -f "$t/app/program" ] || { echo 'This is no app' >&2; exit 1; }
+  chmod 755 "$t/app/program" && "$t/app/program" version >/dev/null 2>&1 || { echo 'Its program does not run on this device' >&2; exit 1; }
+fi
 [ ! -e "$3" ] || mv -T -- "$3" "$t/old" || exit
-mv -T -- "$t/app" "$3" && exit
+if mv -T -- "$t/app" "$3"; then
+  [ "$4" = service ] || exit 0
+  settle "$@" && exit
+  undo "$@"
+  rm -rf -- "/usr/local/lib/pi-remote/apps/${3:?}"
+fi
 [ ! -e "$t/old" ] || mv -T -- "$t/old" "$3"
 exit 1
 "#;
 
+// A service leaves Stoker first, and then its user and its data go. One of the user with the same name stays.
 const REMOVE: &str = r#"
+PATH=$PATH:/usr/sbin:/sbin
 [ "$(id -u)" = 0 ] || { echo 'Only root may remove apps' >&2; exit 1; }
-rm -rf -- "/usr/local/lib/pi-remote/apps/${1:?}" || exit
-rmdir -- /usr/local/lib/pi-remote/apps /usr/local/lib/pi-remote 2>/dev/null
+S=/usr/local/bin/stoker D=/var/lib/pi-remote/${1:?}
+if [ -x $S ] && [ -e "/etc/stoker/services/$1.toml" ]; then
+  a=$(printf '{"do":"get","name":"%s"}\n' "$1" | $S call 2>&1)
+  case $a in
+    '{"ok"'*'"dir":"/usr/local/lib/pi-remote/apps/'"$1"'"'*)
+      a=$(printf '{"do":"remove","name":"%s","files":false}\n' "$1" | $S call 2>&1)
+      case $a in '{"ok"'*) ;; *) echo "$a" >&2; exit 1 ;; esac ;;
+    '{"ok"'* | *'"missing"'*) ;;
+    *) echo "Stoker does not answer: $a" >&2; exit 1 ;;
+  esac
+fi
+if [ "$(getent passwd "app-$1" | cut -d: -f6)" = "$D" ]; then
+  i=0; while [ $i -lt 50 ] && [ -n "$(ps -o pid= -u "app-$1" 2>/dev/null)" ]; do sleep 0.2; i=$((i + 1)); done
+  userdel "app-$1" >&2 || exit
+  ! getent group "app-$1" >/dev/null || groupdel "app-$1" >&2
+fi
+rm -rf -- "/var/lib/pi-remote/${1:?}" "/usr/local/lib/pi-remote/apps/${1:?}" || exit
+rmdir -- /usr/local/lib/pi-remote/apps /usr/local/lib/pi-remote /var/lib/pi-remote 2>/dev/null
 exit 0
 "#;
 
@@ -103,6 +179,14 @@ pub struct AppFile {
     pub name: String,
     pub size: u64,
     pub sha256: String,
+}
+
+/// How Stoker runs the program of a service.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Service {
+    /// The one it would like. If somebody has it, it gets another one.
+    pub port: u16,
+    pub memory_limit_mb: u32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -120,6 +204,11 @@ pub struct Entry {
     pub may: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub window: Option<Value>,
+    /// Endings of files that it opens, such as db.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub opens: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub service: Option<Service>,
     pub icon: String,
     /// Belongs to exactly the files of its window.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -240,13 +329,29 @@ impl Entry {
         let plain = |name: &str| !name.starts_with('.') && name.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b));
         let sound = |f: &AppFile, most: u64| is_sum(&f.sha256) && f.size <= most && plain(&f.name);
         let files = !self.files.is_empty() && self.files.values().all(|f| sound(f, MOST_BYTES)) && self.pictures.values().all(|f| sound(f, MOST_PICTURE));
+        let sum = self.sum.as_deref().is_some_and(is_sum);
+        let programs = sum && self.files.contains_key("arm") && self.files.contains_key("arm64");
         let kind = match self.kind.as_str() {
-            "window" => self.files.contains_key("all") && self.sum.as_deref().is_some_and(is_sum),
+            "window" => sum && self.files.contains_key("all"),
+            "tool" => programs,
+            // Its user is called app-<id>, and Linux takes no more than 32 letters.
+            "service" => programs && self.id.len() <= 28 && self.service.as_ref().is_some_and(|s| s.port >= 1024 && (4..=256).contains(&s.memory_limit_mb)),
             "system" => matches!(self.id.as_str(), "stoker" | "flue"),
             // A kind that only a newer version of this app knows. The page says so.
             _ => true,
         };
         is_id(&self.id) && is_version(&self.version) && is_version(&self.pi_remote) && self.needs.iter().all(|n| is_id(n)) && files && kind
+    }
+
+    /// What Stoker shall know of a service. The device fills in the port and who may ask it.
+    fn service_config(&self) -> String {
+        let Some(service) = &self.service else { return String::new() };
+        serde_json::json!({ "do": "save", "new": true, "config": {
+            "name": self.id, "title": self.name, "runner": "program", "entry": "program", "user": format!("app-{}", self.id),
+            "dir": format!("/usr/local/lib/pi-remote/apps/{}", self.id), "ports": ["@PORT@"], "restart": "on-failure", "autostart": false,
+            "memory_limit_mb": service.memory_limit_mb, "env": { "DATA": format!("/var/lib/pi-remote/{}", self.id), "OWNER": "@OWNER@" },
+        } })
+        .to_string()
     }
 
     fn file(&self, machine: &str) -> Result<&AppFile, SshError> {
@@ -453,7 +558,10 @@ impl Store {
             (_, Some(finish)) => finish(device, &staged),
             ("stoker", _) => ssh.stoker_take(device, &staged),
             ("flue", _) => Err(SshError::other("Flue is set up on the page Web of the Service Manager")),
-            _ if entry.kind == "window" => ssh.store_script(device, &format!("{TAKE}{PUT}"), &[&staged.mark, &staged.sha256, id]).map(drop),
+            _ if matches!(entry.kind.as_str(), "window" | "tool" | "service") => {
+                let port = entry.service.as_ref().map_or(0, |s| s.port).to_string();
+                ssh.store_script(device, &format!("{TAKE}{SERVICE}{PUT}"), &[&staged.mark, &staged.sha256, id, &entry.kind, &port, &entry.service_config()]).map(drop)
+            }
             _ => Err(SshError::other(format!("{} needs a newer version of Pi Remote", entry.name))),
         });
         if done.is_err() {
@@ -477,7 +585,7 @@ impl Ssh {
         self.store_script(device, THERE, &[])
     }
 
-    /// Takes an app without a program off the device. Files of the user stay.
+    /// Takes an app off the device, and what it keeps for itself. Files of the user stay.
     pub fn store_remove(&self, device: &Device, id: &str) -> Result<(), SshError> {
         if !is_id(id) {
             return Err(SshError::other("There is no such app"));
@@ -602,6 +710,11 @@ mod tests {
     fn leaves_out_what_it_can_not_trust() {
         for bad in ["../x", "Tasks", "", "-a", "a b"] {
             let (text, key) = signed(&list(1, bad));
+            assert!(open_list(&text, &key).unwrap().apps.is_empty(), "{bad}");
+        }
+        // A program has to be there for both kinds of processor, and a service has to say how it runs.
+        for bad in ["tool", "service"] {
+            let (text, key) = signed(&list(1, "x").replace("\"window\"", &format!("\"{bad}\"")));
             assert!(open_list(&text, &key).unwrap().apps.is_empty(), "{bad}");
         }
         // Only our own two may be programs of the system.

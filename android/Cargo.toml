@@ -1,6 +1,6 @@
 [package]
 name = "pi-remote"
-version = "0.20.0"
+version = "0.21.0"
 edition = "2021"
 autotests = false
 
@@ -60,6 +60,10 @@ path = "../src-tauri/tests/stoker.rs"
 [[test]]
 name = "store"
 path = "../src-tauri/tests/store.rs"
+
+[[test]]
+name = "programs"
+path = "../src-tauri/tests/programs.rs"
 [[test]]
 name = "tools"
 path = "../src-tauri/tests/tools.rs"
