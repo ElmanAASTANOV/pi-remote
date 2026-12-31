@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { say } from '../language'
 import { bytes, percent, rate, span } from '../format'
 import { askToEnd, cannotEnd, idOf, useMonitor } from '../monitor'
 import type { Observed, Process } from '../probe/monitor'
@@ -10,16 +11,16 @@ import { ProcessPanel } from './ProcessPanel'
 import { plainKey } from '../system'
 
 const COLUMNS: { id: Column; name: string; title?: string; down: boolean }[] = [
-  { id: 'name', name: 'Name', down: false },
-  { id: 'cpu', name: 'CPU', title: '100% means one full core', down: true },
-  { id: 'memory', name: 'Memory', down: true },
-  { id: 'disk', name: 'Disk', title: 'Read and written per second', down: true },
-  { id: 'network', name: 'Network', title: 'Sent and received per second, over TCP', down: true },
-  { id: 'ports', name: 'Ports', title: 'Ports it listens on', down: false },
-  { id: 'folder', name: 'Folder', title: 'The folder it runs in', down: false },
-  { id: 'user', name: 'User', down: false },
+  { id: 'name', name: say('processes.name'), down: false },
+  { id: 'cpu', name: 'CPU', title: say('processes.n100MeansOneFull'), down: true },
+  { id: 'memory', name: say('processes.memory'), down: true },
+  { id: 'disk', name: say('processes.disk'), title: say('processes.readWrittenPerSecond'), down: true },
+  { id: 'network', name: say('processes.network'), title: say('processes.sentReceivedPerSecond'), down: true },
+  { id: 'ports', name: say('processes.ports'), title: say('processes.portsListens'), down: false },
+  { id: 'folder', name: say('processes.folder'), title: say('processes.folderRuns'), down: false },
+  { id: 'user', name: say('processes.user'), down: false },
   { id: 'pid', name: 'PID', down: false },
-  { id: 'age', name: 'Runs for', down: true },
+  { id: 'age', name: say('processes.runsFor'), down: true },
 ]
 type Which = 'all' | 'mine' | 'ports'
 
@@ -82,12 +83,12 @@ export function Processes({ now, active }: { now: Observed; active: boolean }) {
     select(p.pid)
     const below = branch(now.processes, p.pid).length - 1
     showMenu(e, [
-      { label: 'Show log', disabled: p.kind === 'kernel', run: () => useMonitor.setState({ log: p }) },
-      { label: 'Open its folder', disabled: !p.folder, run: () => openApp('files', true, p.folder) },
-      { label: 'Copy command', run: () => void navigator.clipboard.writeText(p.command) },
+      { label: say('processes.showLog'), disabled: p.kind === 'kernel', run: () => useMonitor.setState({ log: p }) },
+      { label: say('processes.openFolder'), disabled: !p.folder, run: () => openApp('files', true, p.folder) },
+      { label: say('processes.copyCommand'), run: () => void navigator.clipboard.writeText(p.command) },
       null,
-      { label: 'Quit…', disabled: !!cannotEnd(p), run: () => askToEnd(p) },
-      ...(below > 0 ? [{ label: `Quit with ${below} ${below === 1 ? 'subprocess' : 'subprocesses'}…`, disabled: !!cannotEnd(p), run: () => askToEnd(p, true) }] : []),
+      { label: say('processes.quit'), disabled: !!cannotEnd(p), run: () => askToEnd(p) },
+      ...(below > 0 ? [{ label: say('processes.quitWith', { n: below }), disabled: !!cannotEnd(p), run: () => askToEnd(p, true) }] : []),
     ])
   }
 
@@ -96,32 +97,32 @@ export function Processes({ now, active }: { now: Observed; active: boolean }) {
   return (
     <div className="processes">
       <div className="process-bar">
-        <label className="search"><Icon name="search" size={15} /><input type="search" placeholder="Name, port, folder…" title="Finds names, ports, folders, users and PIDs" value={words} onChange={(e) => setWords(e.target.value)} /></label>
-        <Choice label="Show as" value={tree ? 'tree' : 'list'} options={[{ value: 'tree', name: 'Tree' }, { value: 'list', name: 'List' }]} onChange={(v) => setTree(v === 'tree')} />
-        <Choice label="Which" value={which} options={[{ value: 'all', name: 'All' }, { value: 'mine', name: 'Mine' }, { value: 'ports', name: 'With ports' }]} onChange={setWhich} />
-        {tree && canClose.length > 0 && <button className="round" title={allClosed ? 'Open all' : 'Close all'} aria-label={allClosed ? 'Open all' : 'Close all'} onClick={() => setClosed(allClosed ? new Set() : new Set(canClose.map((r) => r.process.pid)))}><Icon name={allClosed ? 'tree' : 'list'} size={15} /></button>}
+        <label className="search"><Icon name="search" size={15} /><input type="search" placeholder={say('processes.namePortFolder')} title={say('processes.findsNamesPortsFolders')} value={words} onChange={(e) => setWords(e.target.value)} /></label>
+        <Choice label={say('processes.showAs')} value={tree ? 'tree' : 'list'} options={[{ value: 'tree', name: say('processes.tree') }, { value: 'list', name: say('processes.list') }]} onChange={(v) => setTree(v === 'tree')} />
+        <Choice label={say('processes.which')} value={which} options={[{ value: 'all', name: say('processes.all') }, { value: 'mine', name: say('processes.mine') }, { value: 'ports', name: say('processes.withPorts') }]} onChange={setWhich} />
+        {tree && canClose.length > 0 && <button className="round" title={allClosed ? say('processes.openAll') : say('processes.closeAll')} aria-label={allClosed ? say('processes.openAll') : say('processes.closeAll')} onClick={() => setClosed(allClosed ? new Set() : new Set(canClose.map((r) => r.process.pid)))}><Icon name={allClosed ? 'tree' : 'list'} size={15} /></button>}
       </div>
       <div className={shown ? 'process-body with-panel' : 'process-body'}>
         <div className="process-list">
           <div className="process-scroll">
             <div className="process-head">
               {COLUMNS.map((c) => (
-                <button key={c.id} className={c.id} title={c.title} aria-label={`Sort by ${c.name}`} aria-pressed={sort.column === c.id}
+                <button key={c.id} className={c.id} title={c.title} aria-label={say('processes.sortBy', { name: c.name })} aria-pressed={sort.column === c.id}
                   onClick={() => { setHold(undefined); setSort((s) => ({ column: c.id, down: s.column === c.id ? !s.down : c.down })) }}>
                   {c.name}{sort.column === c.id && (sort.down ? ' ↓' : ' ↑')}
                 </button>
               ))}
             </div>
             {/* Rows keep their place while the pointer is on them, so a click never hits another one. */}
-            <div className="process-rows" role="tree" aria-label="Processes" tabIndex={0} ref={list} onKeyDown={onKey}
+            <div className="process-rows" role="tree" aria-label={say('processes.processes')} tabIndex={0} ref={list} onKeyDown={onKey}
               onPointerEnter={() => setHold(new Map(rows.map((r, i) => [r.process.pid, i])))} onPointerLeave={() => setHold(undefined)}>
               {rows.map((r) => <ProcessRow key={`${r.process.pid}:${r.process.start}`} row={r} selected={r.process.pid === selected} select={select} toggle={toggle} onMenu={onMenu} total={now.memory.total} ending={ending.has(idOf(r.process))} />)}
-              {rows.length === 0 && <p className="empty">No process matches.</p>}
+              {rows.length === 0 && <p className="empty">{say('processes.noProcessMatches')}</p>}
             </div>
           </div>
           <footer className="status">
-            <span>{rows.length} {rows.length === 1 ? 'process' : 'processes'}</span>
-            <label><input type="checkbox" checked={kernel} onChange={(e) => setKernel(e.target.checked)} /> Kernel threads</label>
+            <span>{say('processes.count', { n: rows.length })}</span>
+            <label><input type="checkbox" checked={kernel} onChange={(e) => setKernel(e.target.checked)} /> {say('processes.kernelThreads')}</label>
           </footer>
         </div>
         {shown && <ProcessPanel key={`${shown.pid}:${shown.start}`} process={shown} ended={!current || current.start !== shown.start} now={now} select={select} />}
@@ -140,19 +141,19 @@ function ProcessRow({ row, selected, select, toggle, onMenu, total, ending }: { 
       <span className="name" title={p.command}>
         <i className="guides" style={{ width: depth * 15 }} />
         {below > 0 ? (
-          <button className={open ? 'twist open' : 'twist'} tabIndex={-1} aria-label={open ? 'Close' : 'Open'} onClick={(e) => { e.stopPropagation(); toggle(p.pid) }}><Icon name="chevron" size={11} /></button>
+          <button className={open ? 'twist open' : 'twist'} tabIndex={-1} aria-label={open ? say('processes.close') : say('processes.open')} onClick={(e) => { e.stopPropagation(); toggle(p.pid) }}><Icon name="chevron" size={11} /></button>
         ) : <i className="twist" />}
         {/* The service name wraps out of sight when it does not fit. */}
         <span className="called"><b>{p.name}</b>{p.service && !p.name.startsWith(p.service.name.replace('.service', '')) && <small>{p.service.name.replace('.service', '')}</small>}</span>
         {below > 0 && !open && <small className="count">+{below}</small>}
-        {ending && <small className="tag"><span className="spinner" /> ending</small>}
-        {p.kind === 'link' && <small className="tag" title="The app reaches the device through this">SSH</small>}
+        {ending && <small className="tag"><span className="spinner" /> {say('processes.ending')}</small>}
+        {p.kind === 'link' && <small className="tag" title={say('processes.appReachesDeviceThrough')}>{'SSH'}</small>}
       </span>
       <span className="cpu"><i style={{ width: `${Math.min(100, use.cpu)}%` }} />{quiet(use.cpu >= 0.05 ? 1 : 0, percent(use.cpu))}</span>
       <span className="memory"><i style={{ width: `${Math.min(100, (use.memory / total) * 100)}%` }} />{quiet(use.memory, bytes(use.memory, 1024))}</span>
       <span className="disk">{quiet(Math.round(use.disk), rate(use.disk))}</span>
       <span className="network">{quiet(Math.round(use.network), rate(use.network))}</span>
-      <span className="ports">{p.ports.slice(0, 3).map((x) => <em key={`${x.protocol}${x.number}`} className={x.open ? '' : 'local'} title={`${x.protocol} ${x.number}, ${x.open ? 'open to the network' : 'this device only'}`}>{x.number}</em>)}{p.ports.length > 3 && <small>+{p.ports.length - 3}</small>}</span>
+      <span className="ports">{p.ports.slice(0, 3).map((x) => <em key={`${x.protocol}${x.number}`} className={x.open ? '' : 'local'} title={`${x.protocol} ${x.number}, ${x.open ? say('processes.openNetwork') : say('processes.deviceOnly')}`}>{x.number}</em>)}{p.ports.length > 3 && <small>+{p.ports.length - 3}</small>}</span>
       <span className="folder" title={p.folder ?? undefined}>{p.folder}</span>
       <span className="user">{p.user}</span>
       <span className="pid">{p.pid}</span>

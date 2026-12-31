@@ -3,6 +3,7 @@
  * and data-as with the user to act as, if that is not the one who signed in. Places that do something else with them
  * carry data-take with a name from `takers`. The window of an app from the Store carries data-takes with the endings it opens.
  */
+import { say } from './language'
 import { startUpload } from './actions'
 import { backend, type DragEvent } from './backend'
 import { fits, handOverFromHere } from './programs'
@@ -43,10 +44,10 @@ export function watchDrags() {
       const [file] = e.paths
       const { app, win, as } = place.dataset
       if (e.paths.length === 1 && fits(place.dataset.takes, localName(file!))) return handOverFromHere(app!, titleOfApp(app!), Number(win), file!, as || null)
-      return tell({ bad: true, text: `${titleOfApp(app!)} opens one file at a time, with ${place.dataset.takes.split(' ').map((x) => `.${x}`).join(', ')} at the end of its name.` })
+      return tell({ bad: true, text: say('drag.opensOneFileTime', { app: titleOfApp(app!), value: place.dataset.takes.split(' ').map((x) => `.${x}`).join(', ') }) })
     }
     if (take) take(e.paths)
-    else if (!place?.dataset.drop) tell({ bad: true, text: 'Drop files on the desktop or on a Files window.' })
+    else if (!place?.dataset.drop) tell({ bad: true, text: say('drag.dropFilesDesktopOr') })
     else void startUpload(e.paths, place.dataset.drop, place.dataset.as ?? null)
   })
 }

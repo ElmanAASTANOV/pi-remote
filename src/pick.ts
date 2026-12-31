@@ -1,6 +1,7 @@
 /** Lets the user choose a file on the device for an app, or a place and a name for a new one. Both apps show it in their own way. */
 import { useEffect, useMemo, useState } from 'react'
 import { create } from 'zustand'
+import { say } from './language'
 import { toSshError, type Entry } from './backend'
 import type { Picked, PickWish } from './box'
 import { joinPath, nameProblem, opensAs, parentOf, sortEntries } from './files'
@@ -49,8 +50,8 @@ export function usePick({ path, endings, as, answer }: Asked) {
 
   const file = `${name.trim()}${ending}`
   const there = now?.entries.find((e) => e.name === file)
-  const wrong = only && !there ? 'Choose a file' : name.trim() ? nameProblem(file) : 'Give the file a name'
-  const why = wrong ?? (there && opensAs(there) !== 'file' ? `${file} is a folder.` : now && !now.writable && !there ? 'You may not write in this folder.' : null)
+  const wrong = only && !there ? say('pick.chooseFile') : name.trim() ? nameProblem(file) : say('pick.giveFileName')
+  const why = wrong ?? (there && opensAs(there) !== 'file' ? say('pick.isAFolder', { file }) : now && !now.writable && !there ? say('pick.mayNotWriteFolder') : null)
   const off = !!why || !now || !!problem
   const to = joinPath(folder, file)
   return {
@@ -61,8 +62,8 @@ export function usePick({ path, endings, as, answer }: Asked) {
     others: (entries ?? []).filter((e) => (hidden || !e.name.startsWith('.')) && opensAs(e) === 'file' && !endsIn(e.name, endings)).length,
     /** Why the folder can't be read. */
     unread: problem?.folder === folder ? problem.text : null,
-    says: why ?? (only ? joinPath(folder, file) : there ? `${file} is there. The app will use it as it is.` : `A new file at ${to}.`),
-    does: only ? 'Open' : there ? 'Use this file' : 'Create file',
+    says: why ?? (only ? joinPath(folder, file) : there ? say('pick.thereAppWillUse', { file }) : say('pick.newFile', { to })),
+    does: only ? say('pick.open') : there ? say('pick.useFile') : say('pick.createFile'),
     save: () => { if (!off) answer({ path: to, exists: !!there }) },
     close: () => answer(null),
   }

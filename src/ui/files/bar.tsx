@@ -1,5 +1,6 @@
 /** Parts that Files and the sheet that picks a file for an app have in common. */
 import { useEffect, useRef, type CSSProperties, type RefObject } from 'react'
+import { say } from '../../language'
 import { mounted } from '../../disks'
 import { crumbs } from '../../files'
 import type { View } from '../../filesView'
@@ -8,16 +9,16 @@ import { keysHere } from '../../system'
 import { Icon, ItemIcon, type IconName } from '../icons'
 
 const VIEWS: { id: View; name: string; icon: IconName }[] = [
-  { id: 'icons', name: 'Icons', icon: 'icons' },
-  { id: 'list', name: 'List', icon: 'list' },
-  { id: 'columns', name: 'Columns', icon: 'columns' },
-  { id: 'gallery', name: 'Gallery', icon: 'gallery' },
+  { id: 'icons', name: say('bar.icons'), icon: 'icons' },
+  { id: 'list', name: say('bar.list'), icon: 'list' },
+  { id: 'columns', name: say('bar.columns'), icon: 'columns' },
+  { id: 'gallery', name: say('bar.gallery'), icon: 'gallery' },
 ]
 
 /** `most` leaves out the last ones. */
 export function ViewSwitch({ view, setView, most = VIEWS.length }: { view: View; setView: (view: View) => void; most?: number }) {
   return (
-    <div className="fs-views" role="radiogroup" aria-label="View" style={{ '--at': VIEWS.findIndex((v) => v.id === view) } as CSSProperties}>
+    <div className="fs-views" role="radiogroup" aria-label={say('bar.view')} style={{ '--at': VIEWS.findIndex((v) => v.id === view) } as CSSProperties}>
       {VIEWS.slice(0, most).map((v, i) => <button key={v.id} type="button" role="radio" aria-checked={view === v.id} aria-label={v.name} title={`${v.name} (${keysHere(`⌘${i + 1}`)})`} onClick={() => setView(v.id)}><Icon name={v.icon} /></button>)}
     </div>
   )
@@ -27,9 +28,9 @@ export function SearchBox({ box, needle, setNeedle, leave }: { box: RefObject<HT
   return (
     <label className={needle ? 'fs-search on' : 'fs-search'}>
       <Icon name="search" size={15} />
-      <input ref={box} placeholder="Search" aria-label="Search in this folder" value={needle} spellCheck={false} autoCorrect="off" autoCapitalize="off" onChange={(e) => setNeedle(e.target.value)}
+      <input ref={box} placeholder={say('bar.search')} aria-label={say('bar.searchFolder')} value={needle} spellCheck={false} autoCorrect="off" autoCapitalize="off" onChange={(e) => setNeedle(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Escape') setNeedle(''); if (e.key === 'Escape' || e.key === 'Enter' || e.key === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); leave() } }} />
-      {needle && <button type="button" aria-label="Clear the search" onClick={() => setNeedle('')}><Icon name="close" size={11} /></button>}
+      {needle && <button type="button" aria-label={say('bar.clearSearch')} onClick={() => setNeedle('')}><Icon name="close" size={11} /></button>}
     </label>
   )
 }
@@ -40,7 +41,7 @@ export function PathBar({ here, home, as, go }: { here: string; home: string | n
   const disks = mounted(info)
   const nameFor = (path: string) => (path === '/' ? info.host : (disks.find((d) => d.volume.mount === path)?.name ?? fileName(path)))
   return (
-    <nav className="fs-path" aria-label="Path">
+    <nav className="fs-path" aria-label={say('bar.path')}>
       {crumbs(here).filter((c) => c.path === '/' || c.path !== '/mnt').map((c, i) => (
         <span key={c.path}>
           {i > 0 && <Icon name="chevron" size={9} />}

@@ -1,9 +1,10 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
+import { say, sentences } from '../language'
 import { backend, toSshError } from '../backend'
 import { signIn, useApp } from '../store'
 import { PasswordBox, Remember } from './PasswordBox'
 
-const KEPT = 'The app keeps the password in memory until you disconnect, and never writes it to disk.'
+const KEPT = say('password.appKeepsPasswordMemory')
 
 /** Asks for the user's password on the device. The Mac side keeps it in memory, this page forgets it at once. */
 export function PasswordSheet() {
@@ -30,8 +31,8 @@ function ForSudo({ as, answer }: { as: string; answer: (given: boolean) => void 
     }
   }
   return (
-    <Sheet title={`Password for ${info?.user ?? 'your user'} on ${info?.host ?? device.name}`} text={`The device wants it before you can act as ${as}. ${KEPT}`}
-      problem={problem} busy={busy} button="Continue" onSubmit={(box) => void check(box)} onCancel={() => answer(false)} />
+    <Sheet title={say('password.passwordFor', { user: info?.user ?? say('password.yourUser'), host: info?.host ?? device.name })} text={sentences(say('password.deviceWantsBeforeCan', { as }), KEPT)}
+      problem={problem} busy={busy} button={say('password.continue')} onSubmit={(box) => void check(box)} onCancel={() => answer(false)} />
   )
 }
 
@@ -41,9 +42,9 @@ export function LoginSheet() {
   const [remember, setRemember] = useState(true)
   if (!device || !login) return null
   return (
-    <Sheet title={`Sign in to ${device.name}${login.user ? ` as ${login.user}` : ''}`} text={login.refused ? 'Type it again.' : 'The device did not take an SSH key, so it wants a password.'}
-      problem={login.refused ? 'The device did not take this password. Check it, and the user name.' : null}
-      button="Sign in" onSubmit={(box) => void signIn(box.value, remember)} onCancel={() => useApp.setState({ login: null })}>
+    <Sheet title={login.user ? say('password.signInAs', { name: device.name, user: login.user }) : say('password.signInTo', { name: device.name })} text={login.refused ? say('password.typeAgain') : say('password.deviceDidNotTake')}
+      problem={login.refused ? say('password.deviceDidNotTakePassword') : null}
+      button={say('password.signIn')} onSubmit={(box) => void signIn(box.value, remember)} onCancel={() => useApp.setState({ login: null })}>
       <Remember on={remember} set={setRemember} />
     </Sheet>
   )
@@ -66,8 +67,8 @@ function Sheet({ title, text, problem, busy, button, onSubmit, onCancel, childre
         {children}
         {problem && <p className="problem" role="alert">{problem}</p>}
         <div className="buttons">
-          <button type="button" onClick={onCancel}>Cancel</button>
-          <button className="primary" disabled={busy}>{busy ? 'Checking…' : button}</button>
+          <button type="button" onClick={onCancel}>{say('password.cancel')}</button>
+          <button className="primary" disabled={busy}>{busy ? say('password.checking') : button}</button>
         </div>
       </form>
     </div>

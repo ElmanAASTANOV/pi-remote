@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { say } from '../../language'
 import { toSshError } from '../../backend'
 import { addCron, changeCron, checkFiles, goToPage, saveTask, scriptOf, useManager } from '../../manager'
 import { loadPeople, usePeople } from '../../people'
@@ -15,10 +16,10 @@ import { plain, WhenPicker } from './TaskForm'
 const forCron = (command: string) => command.trim().replace(/(?<!\\)%/g, '\\%')
 
 type Kind = 'cron' | 'timer'
-const KINDS: { value: Kind; name: string }[] = [{ value: 'cron', name: 'Cron job' }, { value: 'timer', name: 'Systemd timer' }]
+const KINDS: { value: Kind; name: string }[] = [{ value: 'cron', name: say('jobForm.cronJob') }, { value: 'timer', name: say('jobForm.systemdTimer') }]
 const ABOUT: Record<Kind, string> = {
-  cron: 'One line in a list of cron, the classic way. A run is skipped if the device is off at that time, and there is no log of its own.',
-  timer: 'A script with a timer of systemd. It has a log, says if the last run worked, and makes up for a missed run when the device is on again.',
+  cron: say('jobForm.oneLineListCron'),
+  timer: say('jobForm.scriptWithTimerSystemd'),
 }
 /** Where a new kind starts, as a time of one's own and the start of the Pi are written differently or not known there. */
 const START: When = { every: 'day', at: '03:00' }
@@ -70,7 +71,7 @@ export function JobForm({ line, task, close }: { line?: Job; task?: Task; close:
   const same = !!line && command === was.command && keep === (was.file ? 'file' : 'no') && (keep === 'no' || file === was.file)
   const who = line ? [user] : [...new Set([info.user, ...(task ? [task.user] : []), ...(people?.all.map((p) => p.name) ?? []), 'root'])]
   const other = user !== info.user
-  const missing = !name.trim() && !line ? 'Give it a name.' : !what ? 'Write what it should do.' : when.every === 'week' && !when.days.length ? 'Choose at least one day.' : !cron ? null : what.includes('\n') ? 'A cron job takes one line. Put the commands in one line, or choose systemd timer.' : time !== '@reboot' && !parseSchedule(time) ? 'cron does not understand the time.' : keep === 'file' && !log ? 'Name the file for the output.' : null
+  const missing = !name.trim() && !line ? say('jobForm.giveName') : !what ? say('jobForm.writeWhatShouldDo') : when.every === 'week' && !when.days.length ? say('jobForm.chooseLeastOneDay') : !cron ? null : what.includes('\n') ? say('jobForm.cronJobTakesOne') : time !== '@reboot' && !parseSchedule(time) ? say('jobForm.cronDoesNotUnderstand') : keep === 'file' && !log ? say('jobForm.nameFileOutput') : null
 
   // An answer counts only for the command and the user it was given for.
   const asked = `${kind} ${user} ${command}`
@@ -99,24 +100,24 @@ export function JobForm({ line, task, close }: { line?: Job; task?: Task; close:
   return (
     <form className="sm-page mg-form" onSubmit={(e) => { e.preventDefault(); void save() }} onKeyDown={(e) => e.key === 'Escape' && close()}>
       <div className="sm-steps">
-        <button type="button" className="sm-dots" aria-label="Back" onClick={close}><Icon name="back" size={16} /></button>
-        <h2>{task?.title ?? line?.title ?? 'New job'}</h2>
+        <button type="button" className="sm-dots" aria-label={say('jobForm.back')} onClick={close}><Icon name="back" size={16} /></button>
+        <h2>{task?.title ?? line?.title ?? say('jobForm.newJob')}</h2>
       </div>
       <section className="sm-card">
-        <h3>Kind</h3>
+        <h3>{say('jobForm.kind')}</h3>
         <div className="mg-who">
-          <Choice label="Kind of job" value={kind} options={KINDS.filter((k) => !old || k.value === kind)} onChange={choose} />
+          <Choice label={say('jobForm.kindJob')} value={kind} options={KINDS.filter((k) => !old || k.value === kind)} onChange={choose} />
           <small>{ABOUT[kind]}</small>
         </div>
       </section>
       <section className="sm-card">
-        <h3>What</h3>
-        {!system && <input className="sm-field" aria-label="Name" placeholder={line ? `Name, now shown as ${line.title}` : 'Name, such as Copy the photos'} maxLength={80} value={name} autoFocus onChange={(e) => setName(e.target.value)} />}
-        <textarea className="sm-field mg-script" aria-label="Command" rows={cron ? 2 : 7} placeholder={cron ? '/home/pi/backup.sh --all' : 'Commands, as you would type them in the Terminal.\nrsync -a ~/photos/ /mnt/disk/photos/'} disabled={reading} value={reading ? 'Reading the script…' : command} onChange={(e) => setCommand(cron && !command.includes('\n') ? e.target.value.replace(/\n/g, ' ') : e.target.value)} {...plain}
+        <h3>{say('jobForm.what')}</h3>
+        {!system && <input className="sm-field" aria-label={say('jobForm.name')} placeholder={line ? say('jobForm.nameNowShownAs', { title: line.title }) : say('jobForm.nameSuchAsCopy')} maxLength={80} value={name} autoFocus onChange={(e) => setName(e.target.value)} />}
+        <textarea className="sm-field mg-script" aria-label={say('jobForm.command')} rows={cron ? 2 : 7} placeholder={cron ? '/home/pi/backup.sh --all' : say('jobForm.commandsAsWouldType')} disabled={reading} value={reading ? say('jobForm.readingScript') : command} onChange={(e) => setCommand(cron && !command.includes('\n') ? e.target.value.replace(/\n/g, ' ') : e.target.value)} {...plain}
           onKeyDown={(e) => { if (cron && e.key === 'Enter') { e.preventDefault(); e.currentTarget.form!.requestSubmit() } }} />
         <div className="mg-check">
-          <small>{cron ? 'One line. Write the full path of a script, because cron looks for programs in few folders.' : 'As many lines as you like. They are kept on the device as a script.'}</small>
-          <button type="button" className="mg-add" disabled={!files.length || checking} onClick={() => void look()}>{checking ? <span className="spinner" /> : <Icon name="search" size={14} />} {checking ? 'Checking…' : 'Check the file'}</button>
+          <small>{cron ? say('jobForm.oneLineWriteFull') : say('jobForm.asManyLinesAs')}</small>
+          <button type="button" className="mg-add" disabled={!files.length || checking} onClick={() => void look()}>{checking ? <span className="spinner" /> : <Icon name="search" size={14} />} {checking ? say('jobForm.checking') : say('jobForm.checkFile')}</button>
         </div>
         {result && (
           <ul className="mg-found" role="status">
@@ -127,27 +128,27 @@ export function JobForm({ line, task, close }: { line?: Job; task?: Task; close:
       </section>
       <WhenPicker when={when} change={setWhen} inCron={cron} />
       <section className="sm-card">
-        <h3>Who</h3>
+        <h3>{say('jobForm.who')}</h3>
         <div className="mg-who">
-          <Choice label="Runs as" value={user} options={who.map((u) => ({ value: u, name: u }))} onChange={setUser} />
-          <small>{user === 'root' ? 'root may change everything on the device. A mistake in the command can break the system.' : `It can do what ${user} can do, and starts in the home folder of ${user}.`}</small>
+          <Choice label={say('jobForm.runsAs')} value={user} options={who.map((u) => ({ value: u, name: u }))} onChange={setUser} />
+          <small>{user === 'root' ? say('jobForm.rootMayChangeEverything') : say('jobForm.canDoWhatCan', { user })}</small>
         </div>
-        {cron && !line && other && !info.sawOtherUsers && <p className="mg-says"><Icon name="lock" size={15} /><span>The device asks for your password when you add it. The job won’t show in the list afterwards, because the device asks for a password to read the jobs of {user} too.</span></p>}
+        {cron && !line && other && !info.sawOtherUsers && <p className="mg-says"><Icon name="lock" size={15} /><span>{say('jobForm.deviceAsksPasswordWhen', { user })}</span></p>}
       </section>
       {cron && <><section className="sm-card">
-        <h3>What it prints</h3>
+        <h3>{say('jobForm.whatPrints')}</h3>
         <div className="mg-who">
-          <Choice label="What it prints" value={keep} options={[{ value: 'no', name: 'Leave to cron' }, { value: 'file', name: 'Add to a file' }]} onChange={setKeep} />
-          {keep === 'file' ? <input className="sm-field command mg-out" aria-label="File for the output" value={file} onChange={(e) => setFile(e.target.value)} {...plain} /> : <small>{/>/.test(what) ? 'What the command does not write to a file itself, cron mails to the user.' : 'cron mails it to the user.'} Without a mail program on the device, it is lost.</small>}
+          <Choice label={say('jobForm.whatPrints')} value={keep} options={[{ value: 'no', name: say('jobForm.leaveCron') }, { value: 'file', name: say('jobForm.addFile') }]} onChange={setKeep} />
+          {keep === 'file' ? <input className="sm-field command mg-out" aria-label={say('jobForm.fileOutput')} value={file} onChange={(e) => setFile(e.target.value)} {...plain} /> : <small>{say(/>/.test(what) ? 'jobForm.cronMailsRest' : 'jobForm.cronMails')}</small>}
         </div>
-        {keep === 'file' && <small>{log.startsWith('/') ? `${user} must be allowed to write there.` : `In the home folder of ${user}. Errors go there too.`}</small>}
+        {keep === 'file' && <small>{log.startsWith('/') ? say('jobForm.mustBeAllowedWrite', { user }) : say('jobForm.homeFolderErrorsGo', { user })}</small>}
       </section>
-      <section className="mg-newline" aria-label="The line for cron">
-        <header>{line ? `The line in ${line.group === 'mine' ? `the crontab of ${user}` : line.source}` : `New line in the crontab of ${user}`}{line?.paused && ', paused'}</header>
-        <code><b>{time}</b> {system && `${user} `}{same ? line!.command : <>{what ? whole : <i>your command</i>}<u>{output}</u></>}</code>
+      <section className="mg-newline" aria-label={say('jobForm.lineCron')}>
+        <header>{!line ? say('jobForm.newLineCrontab', { user }) : line.group === 'mine' ? say('jobForm.lineInCrontab', { user }) : say('jobForm.lineIn', { source: line.source })}{line?.paused && `, ${say('jobForm.paused')}`}</header>
+        <code><b>{time}</b> {system && `${user} `}{same ? line!.command : <>{what ? whole : <i>{say('jobForm.yourCommand')}</i>}<u>{output}</u></>}</code>
       </section></>}
       {problem && <p className="problem" role="alert">{problem}</p>}
-      <div className="buttons"><button type="button" onClick={close}>Cancel</button><button className="sm-go" disabled={saving || reading}>{saving ? <><span className="spinner" /> {old ? 'Saving…' : 'Adding…'}</> : old ? 'Save' : 'Add job'}</button></div>
+      <div className="buttons"><button type="button" onClick={close}>{say('jobForm.cancel')}</button><button className="sm-go" disabled={saving || reading}>{saving ? <><span className="spinner" /> {old ? say('jobForm.saving') : say('jobForm.adding')}</> : old ? say('jobForm.save') : say('jobForm.addJob')}</button></div>
     </form>
   )
 }

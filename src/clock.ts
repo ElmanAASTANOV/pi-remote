@@ -1,9 +1,9 @@
 /** The device's clock: reading it again, and setting the time and the time zone. */
 import { create } from 'zustand'
+import { say } from './language'
 import { backend, toSshError, type Target } from './backend'
 import { placeOf, readTime, readZones, type TimeFacts } from './probe/time'
 import { onDevice, refresh, tell, useApp } from './store'
-import { COMPUTER } from './system'
 
 type What = 'auto' | 'clock' | 'zone'
 
@@ -84,16 +84,16 @@ async function change(waiting: NonNullable<State['waiting']>, run: (on: Target) 
 }
 
 export const setAuto = (on: boolean) =>
-  change({ what: 'auto' }, (to) => backend.setAutoTime(to, on), { text: on ? 'The device sets its time from the internet.' : 'The device no longer sets its time from the internet.' })
+  change({ what: 'auto' }, (to) => backend.setAutoTime(to, on), { text: on ? say('clock.deviceSetsTimeFrom') : say('clock.deviceNoLongerSets') })
 
 /** `to` is a date and time in the device's zone. Null for the time of this Mac. */
 export const setClock = (to: string | null) =>
-  change({ what: 'clock' }, (on) => backend.setClock(on, to), { text: to ? 'The device has a new date and time.' : `The device now has the time of this ${COMPUTER}.` })
+  change({ what: 'clock' }, (on) => backend.setClock(on, to), { text: to ? say('clock.deviceHasNewDate') : say('clock.deviceNowHasTime') })
 
 export function setZone(zone: string, undo = true): Promise<boolean> {
   const before = useApp.getState().info?.clock.zone
   return change({ what: 'zone', zone }, (on) => backend.setTimeZone(on, zone), {
-    text: `The device now uses the time of ${placeOf(zone).place}.`,
-    action: undo && before && before !== zone ? { label: 'Undo', run: () => void setZone(before, false) } : undefined,
+    text: say('clock.deviceNowUsesTime', { place: placeOf(zone).place }),
+    action: undo && before && before !== zone ? { label: say('clock.undo'), run: () => void setZone(before, false) } : undefined,
   })
 }

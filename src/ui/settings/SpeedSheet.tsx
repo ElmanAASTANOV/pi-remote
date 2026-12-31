@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { rich, say, sentences } from '../../language'
 import type { Speed } from '../../backend'
 import { backToNormal, faster, onTrial, TEST_SECONDS, test, trySpeed, useSpeed } from '../../speed'
 import { useApp } from '../../store'
@@ -15,15 +16,15 @@ export function SpeedRow() {
   const trial = onTrial(s)
   return (
     <>
-      <section className="speed-row" aria-label="Processor speed">
+      <section className="speed-row" aria-label={say('speed.processorSpeed')}>
         <Tile icon="gauge" tint="amber" size={40} />
         <div>
-          <small>Processor speed</small>
-          <b>{s.now} MHz</b>
-          <small>{trial ? 'on trial, until the next restart' : s.percent > 0 ? `${s.percent}% faster than normal` : s.obstacle ?? 'normal for this model'}</small>
+          <small>{say('speed.processorSpeed')}</small>
+          <b>{say('speed.mhz', { now: s.now })}</b>
+          <small>{trial ? say('speed.trialUntilNextRestart') : s.percent > 0 ? say('speed.fasterThanNormal', { percent: s.percent }) : s.obstacle ?? say('speed.normalModel')}</small>
         </div>
-        {trial ? <button className="pill" onClick={() => void test()}>Test and keep…</button>
-          : (!s.obstacle || s.percent > 0) && <button className="pill" onClick={() => useSpeed.setState({ open: true })}>{s.percent > 0 ? 'Change…' : 'Speed up…'}</button>}
+        {trial ? <button className="pill" onClick={() => void test()}>{say('speed.testKeep')}</button>
+          : (!s.obstacle || s.percent > 0) && <button className="pill" onClick={() => useSpeed.setState({ open: true })}>{s.percent > 0 ? say('speed.change') : say('speed.speedUp')}</button>}
       </section>
       {open && <OverAll><Sheet speed={s} /></OverAll>}
     </>
@@ -38,7 +39,7 @@ function Sheet({ speed: s }: { speed: Speed }) {
       <span className={result.good ? 'speed-end good' : 'speed-end'}><Icon name={result.good ? 'check' : 'warning'} size={30} /></span>
       <h2>{result.title}</h2>
       <p role="status">{result.text}</p>
-      <div className="buttons"><button className="primary" autoFocus onClick={close}>Done</button></div>
+      <div className="buttons"><button className="primary" autoFocus onClick={close}>{say('speed.done')}</button></div>
     </div>
   )
   return <Choose speed={s} />
@@ -51,26 +52,26 @@ function Choose({ speed: s }: { speed: Speed }) {
   return (
     <div className="sheet speed-sheet" role="dialog" aria-labelledby="speed-title" onKeyDown={(e) => e.key === 'Escape' && close()}>
       <Dial part={percent / s.mostPercent} />
-      <div className="speed-now"><b>{faster(s, percent)}</b> MHz<small>{percent ? `${percent}% faster than normal` : 'normal speed'}</small></div>
-      <h2 id="speed-title" hidden>Processor speed</h2>
+      <div className="speed-now">{rich('speed.mhz2', { faster: faster(s, percent) })}<small>{percent ? say('speed.fasterThanNormal', { percent }) : say('speed.normalSpeed')}</small></div>
+      <h2 id="speed-title" hidden>{say('speed.processorSpeed')}</h2>
       <label className="speed-slide">
-        <span>Normal</span>
-        <input type="range" min={0} max={s.mostPercent} step={1} value={percent} aria-label="Speed" aria-valuetext={`${faster(s, percent)} MHz`} style={{ '--part': `${(percent / s.mostPercent) * 100}%` } as object} onChange={(e) => setPercent(Number(e.target.value))} />
+        <span>{say('speed.normal')}</span>
+        <input type="range" min={0} max={s.mostPercent} step={1} value={percent} aria-label={say('speed.speed')} aria-valuetext={`${faster(s, percent)} MHz`} style={{ '--part': `${(percent / s.mostPercent) * 100}%` } as object} onChange={(e) => setPercent(Number(e.target.value))} />
         <span>+{s.mostPercent}%</span>
       </label>
       <ul className="speed-care">
-        <Care icon="heat" title="It gets warmer">{s.heat !== null && `Now ${Math.round(s.heat)} °C. `}In a closed case, give it a heatsink. At 80 °C the chip slows itself down.</Care>
-        <Care icon="power" title="It needs a good power supply">If the power is weak, programs can crash and files can break.</Care>
-        <Care icon="lock" title="Only root may do it">{user === 'root' ? 'You are signed in as root.' : 'The device asks for your password, unless it lets you act as root without one.'}</Care>
-        <Care icon="refresh" title="First on trial">The device restarts once with the new speed, and the app tests it for {TEST_SECONDS} seconds. It keeps the speed only if all goes well. If the device hangs, unplug it and plug it in again. It then starts at its old speed.</Care>
+        <Care icon="heat" title={say('speed.getsWarmer')}>{sentences(s.heat !== null && say('speed.nowHeat', { heat: Math.round(s.heat) }), say('speed.giveHeatsink'))}</Care>
+        <Care icon="power" title={say('speed.needsGoodPowerSupply')}>{say('speed.ifPowerWeakPrograms')}</Care>
+        <Care icon="lock" title={say('speed.onlyRootMayDo')}>{user === 'root' ? say('speed.areSignedAsRoot') : say('speed.deviceAsksPasswordUnless')}</Care>
+        <Care icon="refresh" title={say('speed.firstTrial')}>{say('speed.deviceRestartsOnceWith', { TEST_SECONDS })}</Care>
       </ul>
       {s.obstacle && percent > 0 && !same && <p className="problem">{s.obstacle}</p>}
-      <p className="hint">More than {s.mostPercent}% is not on offer, and the app never changes the voltage.</p>
+      <p className="hint">{say('speed.moreThanNotOffer', { mostPercent: s.mostPercent })}</p>
       <div className="buttons">
-        <button onClick={close}>Cancel</button>
+        <button onClick={close}>{say('speed.cancel')}</button>
         {percent === 0
-          ? <button className="primary" disabled={same} onClick={() => void backToNormal()}>Restart at normal speed</button>
-          : <button className="primary" disabled={same || s.obstacle !== null} onClick={() => void trySpeed(percent)}>Restart and try it</button>}
+          ? <button className="primary" disabled={same} onClick={() => void backToNormal()}>{say('speed.restartNormalSpeed')}</button>
+          : <button className="primary" disabled={same || s.obstacle !== null} onClick={() => void trySpeed(percent)}>{say('speed.restartTry')}</button>}
       </div>
     </div>
   )
@@ -81,12 +82,12 @@ const Care = ({ icon, title, children }: { icon: IconName; title: string; childr
 function Testing({ since, speed }: { since: number; speed: Speed }) {
   const seconds = Math.min(TEST_SECONDS, Math.max(0, (useNow(250) - since) / 1000))
   return (
-    <div className="sheet small speed-sheet" role="dialog" aria-label="Testing the speed">
+    <div className="sheet small speed-sheet" role="dialog" aria-label={say('speed.testingSpeed')}>
       <Dial part={seconds / TEST_SECONDS} busy />
-      <div className="speed-now"><b>{speed.now}</b> MHz</div>
-      <h2>Testing the new speed</h2>
-      <p role="status">All cores work as hard as they can. The app checks their sums, the heat and the power.</p>
-      <State good>{seconds < TEST_SECONDS ? `${Math.ceil(TEST_SECONDS - seconds)} seconds left` : 'Almost done'}</State>
+      <div className="speed-now">{rich('speed.mhz3', { now: speed.now })}</div>
+      <h2>{say('speed.testingNewSpeed')}</h2>
+      <p role="status">{say('speed.allCoresWorkAs')}</p>
+      <State good>{seconds < TEST_SECONDS ? say('speed.secondsLeft', { TEST_SECONDS: Math.ceil(TEST_SECONDS - seconds) }) : say('speed.almostDone')}</State>
     </div>
   )
 }

@@ -1,3 +1,4 @@
+import { say } from '../language'
 /** Reads what src-tauri/src/tools/vpn-facts.sh prints: the VPNs of the device, and the networks that programs like Tailscale make. */
 
 export type VpnKind = 'wireguard' | 'openvpn' | 'tailscale' | 'zerotier' | 'other'
@@ -45,7 +46,7 @@ export interface Vpns {
   at: string | null
 }
 
-export const KINDS: Record<VpnKind, string> = { wireguard: 'WireGuard', openvpn: 'OpenVPN', tailscale: 'Tailscale', zerotier: 'ZeroTier', other: 'Virtual network' }
+export const KINDS: Record<VpnKind, string> = { wireguard: 'WireGuard', openvpn: 'OpenVPN', tailscale: 'Tailscale', zerotier: 'ZeroTier', other: say('vpn.virtualNetwork') }
 
 type Json = any // what other programs print. Every use allows for missing fields.
 function json(lines: string[] | undefined, none: Json): Json {

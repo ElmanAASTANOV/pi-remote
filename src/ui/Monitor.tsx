@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { digits, rich, say, sentences } from '../language'
 import { age, bytes, percent, rate, span } from '../format'
 import { RATES, setEvery, showPage, showProcess, startWatching, stopWatching, useMonitor, type MonitorPage } from '../monitor'
 import { gpuOf } from '../probe/graphics'
@@ -16,7 +17,7 @@ import { LogView } from './LogView'
 import { isCard, Medium, partOf } from './Medium'
 import { Processes } from './Processes'
 
-const RANGES = [{ seconds: 120, name: '2 min' }, { seconds: 300, name: '5 min' }, { seconds: 600, name: '10 min' }]
+const RANGES = [{ seconds: 120, name: say('monitor.n2Min') }, { seconds: 300, name: say('monitor.n5Min') }, { seconds: 600, name: say('monitor.n10Min') }]
 
 /** Tells whether somebody can see a window of this app. Whatever reads from the device again and again stops when not, so
  *  that the device rests. */
@@ -45,13 +46,13 @@ export function Monitor({ active }: { active: boolean }) {
   const last = now?.samples.at(-1)
   const recent = (key: keyof Sample) => now?.samples.slice(-30).map((s) => Number(s[key])) ?? []
   const places: { id: MonitorPage; name: string; icon: IconName; value?: string; spark?: number[]; max?: number }[] = [
-    { id: 'overview', name: 'Overview', icon: 'gauge' },
+    { id: 'overview', name: say('monitor.overview'), icon: 'gauge' },
     { id: 'cpu', name: 'CPU', icon: 'cpu', value: last && percent(last.cpu), spark: recent('cpu'), max: 100 },
     ...(withGpu ? [{ id: 'gpu' as const, name: 'GPU', icon: 'gpu' as const, value: last ? (last.gpu !== null ? percent(last.gpu) : last.v3d ? mhz(last.v3d) : undefined) : undefined, spark: recent(last?.gpu != null ? 'gpu' : 'v3d'), max: last?.gpu != null ? 100 : Math.max(gpuOf(board)?.v3d ?? 1, ...recent('v3d')) }] : []),
-    { id: 'memory', name: 'Memory', icon: 'memory', value: now ? percent((now.memory.used / now.memory.total) * 100) : undefined, spark: recent('memory'), max: now?.memory.total },
-    { id: 'storage', name: 'Storage', icon: 'storage', value: last && rate(last.read + last.write), spark: now?.samples.slice(-30).map((s) => s.read + s.write) },
-    { id: 'network', name: 'Network', icon: 'network', value: last && rate(last.down + last.up), spark: now?.samples.slice(-30).map((s) => s.down + s.up) },
-    { id: 'processes', name: 'Processes', icon: 'tree', value: now ? String(now.processes.length) : undefined },
+    { id: 'memory', name: say('monitor.memory'), icon: 'memory', value: now ? percent((now.memory.used / now.memory.total) * 100) : undefined, spark: recent('memory'), max: now?.memory.total },
+    { id: 'storage', name: say('monitor.storage'), icon: 'storage', value: last && rate(last.read + last.write), spark: now?.samples.slice(-30).map((s) => s.read + s.write) },
+    { id: 'network', name: say('monitor.network'), icon: 'network', value: last && rate(last.down + last.up), spark: now?.samples.slice(-30).map((s) => s.down + s.up) },
+    { id: 'processes', name: say('monitor.processes'), icon: 'tree', value: now ? String(now.processes.length) : undefined },
   ]
 
   return (
@@ -67,16 +68,16 @@ export function Monitor({ active }: { active: boolean }) {
       </nav>
       <div className="monitor-main">
         <Pace />
-        {problem && <p className="problem strip" role="alert">{problem} Trying again…</p>}
+        {problem && <p className="problem strip" role="alert">{say('monitor.tryingAgain', { problem })}</p>}
         {limited && (
           <p className="acting">
             <Icon name="lock" size={15} />
-            <span>Ports, folders and use of other users' processes are hidden from {useApp.getState().info?.user}.</span>
-            <button onClick={() => startWatching(true)}>Show everything</button>
+            <span>{say('monitor.portsFoldersUseOther', { user: useApp.getState().info?.user })}</span>
+            <button onClick={() => startWatching(true)}>{say('monitor.showEverything')}</button>
           </p>
         )}
         {!now ? (
-          <div className="empty big"><span className="spinner" /> Reading the device…</div>
+          <div className="empty big"><span className="spinner" /> {say('monitor.readingDevice')}</div>
         ) : log ? (
           <LogView key={`${log.pid}:${log.start}`} process={log} />
         ) : page === 'processes' ? (
@@ -100,11 +101,11 @@ export function Monitor({ active }: { active: boolean }) {
 
 function Pace() {
   const { readAt, live, paused } = useMonitor()
-  return <PaceBar readAt={readAt} live={live} paused={paused}><button className="round" title={paused ? 'Go on' : 'Pause'} aria-label={paused ? 'Go on' : 'Pause'} onClick={() => useMonitor.setState({ paused: !paused })}><Icon name={paused ? 'play' : 'pause'} size={15} /></button></PaceBar>
+  return <PaceBar readAt={readAt} live={live} paused={paused}><button className="round" title={paused ? say('monitor.goOn') : say('monitor.pause')} aria-label={paused ? say('monitor.goOn') : say('monitor.pause')} onClick={() => useMonitor.setState({ paused: !paused })}><Icon name={paused ? 'play' : 'pause'} size={15} /></button></PaceBar>
 }
 
 /** Above every page with live numbers: how often the device is read, which counts for all of them, and if it still answers. */
-const paceName = (seconds: number) => (seconds < 60 ? `${seconds} s` : `${seconds / 60} min`)
+const paceName = (seconds: number) => (seconds < 60 ? `${seconds} s` : say('monitor.min', { seconds: seconds / 60 }))
 
 /** `own` is for a page that reads seldom and has a choice of its own. All others share one. */
 export function PaceBar({ readAt, live, paused = false, own, children }: { readAt: number; live: boolean; paused?: boolean; own?: { rates: number[]; every: number; choose: (every: number) => void }; children?: ReactNode }) {
@@ -118,12 +119,12 @@ export function PaceBar({ readAt, live, paused = false, own, children }: { readA
   const quiet = Math.max(0, Math.round((now - readAt) / 1000))
   // A slow line only shifts the readings. A gap means that nothing comes through.
   const late = !paused && readAt > 0 && quiet > every * 2 + 3
-  const state = paused ? 'Paused' : !readAt || !live ? 'Asking the device…' : late ? `Nothing new for ${quiet} s` : own ? `Read ${age(quiet * 1000)}` : 'Live'
+  const state = paused ? say('monitor.paused') : !readAt || !live ? say('monitor.askingDevice') : late ? say('monitor.nothingNewS', { quiet }) : own ? say('monitor.read', { quiet: age(quiet * 1000) }) : say('monitor.live')
   return (
     <div className="pace">
       <span className={paused ? 'beat' : late ? 'beat late' : live ? 'beat live' : 'beat'} role="status">{!paused && !live ? <span className="spinner" /> : <i key={readAt} />}{state}</span>
-      <span className="pace-name">Refresh every</span>
-      <Choice label="Refresh every" value={every} options={(own?.rates ?? RATES).map((r) => ({ value: r, name: paceName(r) }))} onChange={own?.choose ?? setEvery} />
+      <span className="pace-name">{say('monitor.refreshEvery')}</span>
+      <Choice label={say('monitor.refreshEvery')} value={every} options={(own?.rates ?? RATES).map((r) => ({ value: r, name: paceName(r) }))} onChange={own?.choose ?? setEvery} />
       {children}
     </div>
   )
@@ -136,7 +137,7 @@ export function Head({ title, children }: { title: string; children?: ReactNode 
     <div className="page-head">
       <h2>{title}</h2>
       {children}
-      <Choice label="Time shown" value={range} options={RANGES.map((r) => ({ value: r.seconds, name: r.name }))} onChange={(range) => useMonitor.setState({ range })} />
+      <Choice label={say('monitor.timeShown')} value={range} options={RANGES.map((r) => ({ value: r.seconds, name: r.name }))} onChange={(range) => useMonitor.setState({ range })} />
     </div>
   )
 }
@@ -174,13 +175,13 @@ function Top({ title, now, of, show, count = 5, note }: { title: string; now: Ob
       <ol className="busiest">
         {most.map((p) => (
           <li key={`${p.pid}:${p.start}`}>
-            <button onClick={() => showProcess(p.pid)} title={`${p.command}\nShow this process`}>
+            <button onClick={() => showProcess(p.pid)} title={say('monitor.showProcess', { command: p.command })}>
               <span>{p.name}</span><small>{show(p)}</small>
               <i style={{ width: `${(of(p) / top) * 100}%` }} />
             </button>
           </li>
         ))}
-        {most.length === 0 && <li className="none">Nothing right now</li>}
+        {most.length === 0 && <li className="none">{say('monitor.nothingRightNow')}</li>}
       </ol>
       {note && <p className="foot">{note}</p>}
     </Card>
@@ -190,16 +191,16 @@ function Top({ title, now, of, show, count = 5, note }: { title: string; now: Ob
 const inOut = (a: number, b: number) => `↓ ${rate(a)}  ↑ ${rate(b)}`
 const traffic = (p: Process) => p.down + p.up
 const diskUse = (p: Process) => (p.read ?? 0) + (p.write ?? 0)
-const ONE_CORE = 'For a process, 100% means one full core.'
+const ONE_CORE = say('monitor.process100MeansOne')
 
 function PowerNote({ now }: { now: Observed }) {
   const { power } = now
   if (!power || !(power.weakNow || power.slowNow || power.weakBefore)) return null
   return (
     <p className={power.weakNow || power.slowNow ? 'problem' : 'note'} role="status">
-      {power.weakNow ? 'The power supply is too weak right now. The device may slow down or stop. Try a stronger supply or a shorter cable.'
-        : power.slowNow ? 'The device is running slower right now to cool down.'
-        : 'The power was too weak at least once since the device started. If that happens often, try a stronger supply.'}
+      {power.weakNow ? say('monitor.powerSupplyTooWeak')
+        : power.slowNow ? say('monitor.deviceRunningSlowerRight')
+        : say('monitor.powerWasTooWeak')}
     </p>
   )
 }
@@ -214,35 +215,35 @@ function Overview({ now }: { now: Observed }) {
   const cores = last?.cores.length ?? 0
   return (
     <>
-      <Head title="Overview" />
+      <Head title={say('monitor.overview')} />
       <PowerNote now={now} />
       <div className="welcome-row">
         <DeviceCard now={now} />
         <div className="rings">
-          <Ring name="CPU" part={(last?.cpu ?? 0) / 100} value={last ? percent(last.cpu) : '–'} note={cores > 1 ? `average of ${cores} cores` : cores ? 'one core' : 'Collecting…'} onClick={() => showPage('cpu')} />
-          <Ring name="Memory" part={memory.used / memory.total} value={percent((memory.used / memory.total) * 100)} note={`${bytes(memory.used, 1024)} of ${bytes(memory.total, 1024)}`} onClick={() => showPage('memory')} />
-          {disk && <Ring name="Storage" part={disk.used / (disk.used + disk.free)} value={percent((disk.used / (disk.used + disk.free)) * 100)} note={`${bytes(disk.free)} free`} onClick={() => showPage('storage')} />}
-          {heat !== null && <Ring name="Temperature" part={heat / 100} high={0.75} value={`${Math.round(heat)}°`} note={heat >= 75 ? 'hot, it may slow down' : heat >= 60 ? 'warm' : 'normal'} onClick={() => showPage('cpu')} />}
+          <Ring name="CPU" part={(last?.cpu ?? 0) / 100} value={last ? percent(last.cpu) : '–'} note={cores > 1 ? say('monitor.averageCores', { cores }) : cores ? say('monitor.oneCore') : say('monitor.collecting')} onClick={() => showPage('cpu')} />
+          <Ring name={say('monitor.memory')} part={memory.used / memory.total} value={percent((memory.used / memory.total) * 100)} note={say('monitor.of', { used: bytes(memory.used, 1024), total: bytes(memory.total, 1024) })} onClick={() => showPage('memory')} />
+          {disk && <Ring name={say('monitor.storage')} part={disk.used / (disk.used + disk.free)} value={percent((disk.used / (disk.used + disk.free)) * 100)} note={say('monitor.free', { free: bytes(disk.free) })} onClick={() => showPage('storage')} />}
+          {heat !== null && <Ring name={say('monitor.temperature')} part={heat / 100} high={0.75} value={`${Math.round(heat)}°`} note={heat >= 75 ? say('monitor.hotMaySlowDown') : heat >= 60 ? say('monitor.warm') : say('monitor.normal')} onClick={() => showPage('cpu')} />}
         </div>
       </div>
       <div className="cards two">
         <Card title="CPU" value={last && percent(last.cpu)} onClick={() => showPage('cpu')}>
-          <Lines now={now} label="CPU use" height={96} max={100} format={percent} lines={[{ name: 'CPU', tone: 1, of: (s) => s.cpu }]} />
+          <Lines now={now} label={say('monitor.cpuUse')} height={96} max={100} format={percent} lines={[{ name: 'CPU', tone: 1, of: (s) => s.cpu }]} />
         </Card>
-        <Card title="Network" onClick={() => showPage('network')} value={last && <Legend items={[{ name: 'Down', tone: 1, value: rate(last.down) }, { name: 'Up', tone: 2, value: rate(last.up) }]} />}>
-          <Lines now={now} label="Network use" height={96} atLeast={10_000} format={rate} lines={[{ name: 'down', tone: 1, of: (s) => s.down }, { name: 'up', tone: 2, of: (s) => s.up }]} />
+        <Card title={say('monitor.network')} onClick={() => showPage('network')} value={last && <Legend items={[{ name: say('monitor.down'), tone: 1, value: rate(last.down) }, { name: say('monitor.up'), tone: 2, value: rate(last.up) }]} />}>
+          <Lines now={now} label={say('monitor.networkUse')} height={96} atLeast={10_000} format={rate} lines={[{ name: say('monitor.lineDown'), tone: 1, of: (s) => s.down }, { name: say('monitor.lineUp'), tone: 2, of: (s) => s.up }]} />
         </Card>
-        <Card title="Memory" value={bytes(memory.used, 1024)} onClick={() => showPage('memory')}>
-          <Lines now={now} label="Memory use" height={96} max={memory.total} format={(n) => bytes(n, 1024)} lines={[{ name: 'in use', tone: 1, of: (s) => s.memory }]} />
+        <Card title={say('monitor.memory')} value={bytes(memory.used, 1024)} onClick={() => showPage('memory')}>
+          <Lines now={now} label={say('monitor.memoryUse')} height={96} max={memory.total} format={(n) => bytes(n, 1024)} lines={[{ name: say('monitor.lineInUse'), tone: 1, of: (s) => s.memory }]} />
         </Card>
-        <Card title="Storage" onClick={() => showPage('storage')} value={last && <Legend items={[{ name: 'Read', tone: 1, value: rate(last.read) }, { name: 'Write', tone: 2, value: rate(last.write) }]} />}>
-          <Lines now={now} label="Storage use" height={96} atLeast={100_000} format={rate} lines={[{ name: 'read', tone: 1, of: (s) => s.read }, { name: 'written', tone: 2, of: (s) => s.write }]} />
+        <Card title={say('monitor.storage')} onClick={() => showPage('storage')} value={last && <Legend items={[{ name: say('monitor.read2'), tone: 1, value: rate(last.read) }, { name: say('monitor.write'), tone: 2, value: rate(last.write) }]} />}>
+          <Lines now={now} label={say('monitor.storageUse')} height={96} atLeast={100_000} format={rate} lines={[{ name: say('monitor.lineRead'), tone: 1, of: (s) => s.read }, { name: say('monitor.lineWritten'), tone: 2, of: (s) => s.write }]} />
         </Card>
       </div>
       <div className="cards three">
-        <Top title="Most CPU" now={now} of={(p) => p.cpu} show={(p) => percent(p.cpu)} />
-        <Top title="Most memory" now={now} of={(p) => p.memory} show={(p) => bytes(p.memory, 1024)} />
-        <Top title="Most network" now={now} of={traffic} show={(p) => rate(traffic(p))} />
+        <Top title={say('monitor.mostCpu')} now={now} of={(p) => p.cpu} show={(p) => percent(p.cpu)} />
+        <Top title={say('monitor.mostMemory')} now={now} of={(p) => p.memory} show={(p) => bytes(p.memory, 1024)} />
+        <Top title={say('monitor.mostNetwork')} now={now} of={traffic} show={(p) => rate(traffic(p))} />
       </div>
     </>
   )
@@ -255,7 +256,7 @@ function DeviceCard({ now }: { now: Observed }) {
     <section className="card machine">
       <BoardView model={info.model} />
       <h3>{info.model ? shortModel(info.model) : info.host}</h3>
-      <p>{[info.os, cores && `${cores} ${cores === 1 ? 'core' : 'cores'}`, `on for ${span(now.uptime * 1000)}`].filter(Boolean).join(', ')}</p>
+      <p>{[info.os, cores && say('monitor.cores', { n: cores }), say('monitor.onFor', { uptime: span(now.uptime * 1000) })].filter(Boolean).join(', ')}</p>
       <Speeds now={now} />
     </section>
   )
@@ -266,9 +267,9 @@ function Speeds({ now }: { now: Observed }) {
   const last = now.samples.at(-1)
   const ram = ramOf(now, useApp((s) => s.info!.model))
   const parts: { page: MonitorPage; name: string; value: string | null; title: string }[] = [
-    { page: 'cpu', name: 'CPU', value: last?.clock ? mhz(last.clock) : null, title: 'The CPU runs at this speed right now' },
-    { page: 'gpu', name: 'GPU', value: last?.v3d ? mhz(last.v3d) : null, title: 'The 3D part of the GPU runs at this speed right now' },
-    { page: 'memory', name: 'RAM', value: ram && mhz(ram.speed), title: 'The top speed of the RAM' },
+    { page: 'cpu', name: 'CPU', value: last?.clock ? mhz(last.clock) : null, title: say('monitor.cpuRunsSpeedRight') },
+    { page: 'gpu', name: 'GPU', value: last?.v3d ? mhz(last.v3d) : null, title: say('monitor.n3dPartGpuRuns') },
+    { page: 'memory', name: 'RAM', value: ram && mhz(ram.speed), title: say('monitor.topSpeedRam') },
   ]
   if (!parts.some((p) => p.value)) return null
   return <div className="speeds">{parts.map((p) => p.value && <button key={p.name} title={p.title} onClick={() => showPage(p.page)}><small>{p.name}</small><b>{p.value}</b></button>)}</div>
@@ -283,9 +284,9 @@ function ramOf(now: Observed, board: string | null) {
 }
 
 const memoryParts = ({ memory }: Observed): Part[] => [
-  { name: 'In use', kind: 'used', value: memory.used },
-  { name: 'Cache', kind: 'cache', value: memory.cache },
-  { name: 'Free', kind: 'free', value: memory.free },
+  { name: say('monitor.inUse'), kind: 'used', value: memory.used },
+  { name: say('monitor.cache'), kind: 'cache', value: memory.cache },
+  { name: say('monitor.free2'), kind: 'free', value: memory.free },
 ]
 const inWords = (parts: Part[]) => parts.map((p) => `${p.name} ${bytes(p.value, 1024)}`).join(', ')
 
@@ -299,56 +300,56 @@ function Cpu({ now }: { now: Observed }) {
   const isPi = /raspberry/i.test(info.model ?? '')
   return (
     <>
-      <Head title="CPU">{cores.length > 1 && <Choice label="Show" value={view} options={[{ value: 'average', name: 'Average' }, { value: 'cores', name: 'Each core' }]} onChange={setView} />}</Head>
+      <Head title="CPU">{cores.length > 1 && <Choice label={say('monitor.show')} value={view} options={[{ value: 'average', name: say('monitor.average') }, { value: 'cores', name: say('monitor.eachCore') }]} onChange={setView} />}</Head>
       <PowerNote now={now} />
       {view === 'average' || cores.length < 2 ? (
-        <Card title={cores.length === 1 ? 'The only core' : `Average of ${cores.length || 'all'} cores`} value={last ? percent(last.cpu) : '–'}>
-          <Lines now={now} label="CPU use, average of all cores" height={170} max={100} format={percent} lines={[{ name: 'CPU', tone: 1, of: (s) => s.cpu }]} />
+        <Card title={cores.length === 1 ? say('monitor.onlyCore') : cores.length ? say('monitor.averageOf', { n: cores.length }) : say('monitor.averageAll')} value={last ? percent(last.cpu) : '–'}>
+          <Lines now={now} label={say('monitor.cpuUseAverageAll')} height={170} max={100} format={percent} lines={[{ name: 'CPU', tone: 1, of: (s) => s.cpu }]} />
           {cores.length > 1 && (
             <div className="core-bars">
-              {cores.map((c, i) => <div key={i}><small>Core {i + 1}</small><div className="meter"><i style={{ width: `${c}%` }} /></div><small>{percent(c)}</small></div>)}
+              {cores.map((c, i) => <div key={i}><small>{say('monitor.core', { name: i + 1 })}</small><div className="meter"><i style={{ width: `${c}%` }} /></div><small>{percent(c)}</small></div>)}
             </div>
           )}
         </Card>
       ) : (
         <div className="cards two">
           {cores.map((c, i) => (
-            <Card key={i} title={`Core ${i + 1}`} value={<>{clock(i) && <small>{clock(i)}</small>} {percent(c)}</>}>
-              <Lines now={now} label={`Use of core ${i + 1}`} height={92} max={100} format={percent} lines={[{ name: `core ${i + 1}`, tone: 1, of: (s) => s.cores[i] ?? 0 }]} />
+            <Card key={i} title={say('monitor.core', { name: i + 1 })} value={<>{clock(i) && <small>{clock(i)}</small>} {percent(c)}</>}>
+              <Lines now={now} label={say('monitor.useCore', { name: i + 1 })} height={92} max={100} format={percent} lines={[{ name: say('monitor.lineCore', { name: i + 1 }), tone: 1, of: (s) => s.cores[i] ?? 0 }]} />
             </Card>
           ))}
-          {cores.length === 0 && <p className="empty">Collecting…</p>}
+          {cores.length === 0 && <p className="empty">{say('monitor.collecting')}</p>}
         </div>
       )}
       <dl className="facts">
-        <Fact name="Programs">{percent(now.split.programs)}</Fact>
-        <Fact name="System">{percent(now.split.system)}</Fact>
-        <Fact name="Waiting for disks">{percent(now.split.waiting)}</Fact>
-        <Fact name="Load, 1, 5, 15 min" title={`How many processes wanted a core. Above ${cores.length || 'the number of cores'}, some had to wait.`}>{now.load.map((n) => n.toFixed(2)).join('  ')}</Fact>
-        {range && <Fact name="Frequency from, to">{range.min === range.max ? mhz(range.max) : `${Math.round(range.min)} to ${mhz(range.max)}`}</Fact>}
-        {range?.governor && <Fact name="Chosen by" title="The part of Linux that decides how fast the CPU runs.">{range.governor}</Fact>}
-        <Fact name="Processes">{now.processes.length}</Fact>
-        <Fact name="Threads">{now.threads}</Fact>
-        {!range && <Fact name="Running for">{span(now.uptime * 1000)}</Fact>}
+        <Fact name={say('monitor.programs')}>{percent(now.split.programs)}</Fact>
+        <Fact name={say('monitor.system')}>{percent(now.split.system)}</Fact>
+        <Fact name={say('monitor.waitingDisks')}>{percent(now.split.waiting)}</Fact>
+        <Fact name={say('monitor.load1515')} title={cores.length ? say('monitor.wantedCore', { n: cores.length }) : say('monitor.wantedCoreAll')}>{now.load.map((n) => digits(n, 2)).join('  ')}</Fact>
+        {range && <Fact name={say('monitor.frequencyFrom')}>{range.min === range.max ? mhz(range.max) : say('monitor.to2', { min: Math.round(range.min), max: mhz(range.max) })}</Fact>}
+        {range?.governor && <Fact name={say('monitor.chosenBy')} title={say('monitor.partLinuxDecidesHow')}>{range.governor}</Fact>}
+        <Fact name={say('monitor.processes')}>{now.processes.length}</Fact>
+        <Fact name={say('monitor.threads')}>{now.threads}</Fact>
+        {!range && <Fact name={say('monitor.runningFor')}>{span(now.uptime * 1000)}</Fact>}
       </dl>
       <div className="cards two">
         {last?.clock != null && (
-          <Card title="Frequency" value={mhz(last.clock)}>
-            <Lines now={now} label="Frequency of the CPU" height={110} max={Math.max(range?.max ?? 0, ...now.samples.map((s) => s.clock ?? 0))} format={mhz} lines={[{ name: 'frequency', tone: 1, of: (s) => s.clock ?? 0 }]} />
-            <p className="foot">{range && range.min < range.max ? 'It goes up when there is work, and down to stay cool.' : 'It stays the same.'}{cores.length > 1 && ' The fastest core counts.'}</p>
+          <Card title={say('monitor.frequency')} value={mhz(last.clock)}>
+            <Lines now={now} label={say('monitor.frequencyCpu')} height={110} max={Math.max(range?.max ?? 0, ...now.samples.map((s) => s.clock ?? 0))} format={mhz} lines={[{ name: say('monitor.lineFrequency'), tone: 1, of: (s) => s.clock ?? 0 }]} />
+            <p className="foot">{sentences(range && range.min < range.max ? say('monitor.goesUpWhenThere') : say('monitor.staysSame'), cores.length > 1 && say('monitor.fastestCoreCounts'))}</p>
           </Card>
         )}
         {last && last.temperature !== null ? (
-          <Card title="Temperature" value={`${last.temperature.toFixed(1)} °C`}>
-            <Lines now={now} label="Temperature" height={110} max={100} format={(n) => `${Math.round(n)} °C`} limit={isPi ? { value: 80, name: 'slows down at 80 °C' } : undefined} lines={[{ name: 'temperature', tone: 2, of: (s) => s.temperature ?? 0 }]} />
-            <p className="foot">{now.sensors.length > 1 ? now.sensors.map((s) => `${s.name} ${s.degrees.toFixed(1)} °C`).join(', ') : cores.length > 1 ? 'All cores share one sensor.' : 'Measured inside the chip.'}</p>
+          <Card title={say('monitor.temperature')} value={`${digits(last.temperature, 1)} °C`}>
+            <Lines now={now} label={say('monitor.temperature')} height={110} max={100} format={(n) => `${Math.round(n)} °C`} limit={isPi ? { value: 80, name: say('monitor.slowsDown80C') } : undefined} lines={[{ name: say('monitor.lineTemperature'), tone: 2, of: (s) => s.temperature ?? 0 }]} />
+            <p className="foot">{now.sensors.length > 1 ? now.sensors.map((s) => `${s.name} ${digits(s.degrees, 1)} °C`).join(', ') : cores.length > 1 ? say('monitor.allCoresShareOne') : say('monitor.measuredInsideChip')}</p>
           </Card>
         ) : (
-          <Card title="Temperature"><p className="none">{last ? 'This device has no sensor the app can read.' : 'Collecting…'}</p></Card>
+          <Card title={say('monitor.temperature')}><p className="none">{last ? say('monitor.deviceHasNoSensor') : say('monitor.collecting')}</p></Card>
         )}
-        {last?.clock == null && <Top title="Most CPU" now={now} of={(p) => p.cpu} show={(p) => percent(p.cpu)} count={6} note={ONE_CORE} />}
+        {last?.clock == null && <Top title={say('monitor.mostCpu')} now={now} of={(p) => p.cpu} show={(p) => percent(p.cpu)} count={6} note={ONE_CORE} />}
       </div>
-      {last?.clock != null && <Top title="Most CPU" now={now} of={(p) => p.cpu} show={(p) => percent(p.cpu)} count={6} note={ONE_CORE} />}
+      {last?.clock != null && <Top title={say('monitor.mostCpu')} now={now} of={(p) => p.cpu} show={(p) => percent(p.cpu)} count={6} note={ONE_CORE} />}
     </>
   )
 }
@@ -356,7 +357,7 @@ function Cpu({ now }: { now: Observed }) {
 function Memory({ now }: { now: Observed }) {
   const { memory, swap } = now
   const parts = memoryParts(now)
-  const swapParts: Part[] = [{ name: 'Swap in use', kind: 'swap', value: swap.used }, { name: 'Free', kind: 'free', value: swap.total - swap.used }]
+  const swapParts: Part[] = [{ name: say('monitor.swapUse'), kind: 'swap', value: swap.used }, { name: say('monitor.free2'), kind: 'free', value: swap.total - swap.used }]
   const share = (n: number) => percent((n / memory.total) * 100)
   const high = memory.used / memory.total >= 0.9
   const ram = ramOf(now, useApp((s) => s.info!.model))
@@ -364,47 +365,47 @@ function Memory({ now }: { now: Observed }) {
   const reserved = now.chip?.reserved
   return (
     <>
-      <Head title="Memory" />
+      <Head title={say('monitor.memory')} />
       <section className="card ram">
         <div className="sticks">
           <figure>
             <Stick label={inWords(parts)} parts={parts} high={high} />
-            <figcaption>RAM<b>{bytes(memory.total, 1024)}</b></figcaption>
+            <figcaption>{say('monitor.ram')}<b>{bytes(memory.total, 1024)}</b></figcaption>
           </figure>
           <dl>
-            <div><dt><i className="free" />Free</dt><dd>{bytes(memory.free, 1024)}</dd></div>
-            <div><dt><i className="cache" />Cache</dt><dd>{bytes(memory.cache, 1024)}</dd><small>free when needed</small></div>
-            <div className="main"><dt><i className={high ? 'used high' : 'used'} />In use{high && <em> High</em>}</dt><dd>{share(memory.used)}</dd><small>{bytes(memory.used, 1024)}</small></div>
+            <div><dt><i className="free" />{say('monitor.free2')}</dt><dd>{bytes(memory.free, 1024)}</dd></div>
+            <div><dt><i className="cache" />{say('monitor.cache')}</dt><dd>{bytes(memory.cache, 1024)}</dd><small>{say('monitor.freeWhenNeeded')}</small></div>
+            <div className="main"><dt><i className={high ? 'used high' : 'used'} />{high ? rich('monitor.inUseHigh') : say('monitor.inUse')}</dt><dd>{share(memory.used)}</dd><small>{bytes(memory.used, 1024)}</small></div>
           </dl>
           {swap.total > 0 && (
             <figure>
               <Stick size="thin" label={inWords(swapParts)} parts={swapParts} />
-              <figcaption title="Swap holds what does not fit into memory. It is much slower.">Swap<b>{bytes(swap.total, 1024)}</b></figcaption>
+              <figcaption title={say('monitor.swapHoldsWhatDoes')}>{say('monitor.swap')}<b>{bytes(swap.total, 1024)}</b></figcaption>
             </figure>
           )}
         </div>
         <div className="ram-charts">
-          <header><h3>RAM in use</h3><b>{bytes(memory.used, 1024)}</b></header>
-          <Lines now={now} label="Memory use" height={swap.total > 0 ? 138 : 250} max={memory.total} format={(n) => bytes(n, 1024)} lines={[{ name: 'in use', tone: 1, of: (s) => s.memory }]} />
+          <header><h3>{say('monitor.ramUse')}</h3><b>{bytes(memory.used, 1024)}</b></header>
+          <Lines now={now} label={say('monitor.memoryUse')} height={swap.total > 0 ? 138 : 250} max={memory.total} format={(n) => bytes(n, 1024)} lines={[{ name: say('monitor.lineInUse'), tone: 1, of: (s) => s.memory }]} />
           {swap.total > 0 && (
             <>
-              <header><h3>Swap in use</h3><b>{bytes(swap.used, 1024)}</b></header>
-              <Lines now={now} label="Swap use" height={70} max={swap.total} format={(n) => bytes(n, 1024)} lines={[{ name: 'swap', tone: 2, of: (s) => s.swap }]} />
+              <header><h3>{say('monitor.swapUse')}</h3><b>{bytes(swap.used, 1024)}</b></header>
+              <Lines now={now} label={say('monitor.swapUse2')} height={70} max={swap.total} format={(n) => bytes(n, 1024)} lines={[{ name: say('monitor.lineSwap'), tone: 2, of: (s) => s.swap }]} />
             </>
           )}
         </div>
       </section>
       {ram && (
         <dl className="facts">
-          <Fact name={ram.said ? 'Frequency' : 'Normal frequency'} title={ram.varies ? 'It may run slower when there is little to do. The device does not tell its speed of the moment.' : undefined}>{ram.varies ? `up to ${mhz(ram.speed)}` : mhz(ram.speed)}</Fact>
-          {ram.type && <Fact name="Kind">{ram.type}</Fact>}
-          {volts && <Fact name="Voltage">{volts.toFixed(2)} V</Fact>}
-          {reserved && <Fact name="Only for the GPU" title="This part of the RAM is not in the numbers above.">{bytes(reserved, 1024)}</Fact>}
+          <Fact name={ram.said ? say('monitor.frequency') : say('monitor.normalFrequency')} title={ram.varies ? say('monitor.mayRunSlowerWhen') : undefined}>{ram.varies ? say('monitor.upTo', { speed: mhz(ram.speed) }) : mhz(ram.speed)}</Fact>
+          {ram.type && <Fact name={say('monitor.kind')}>{ram.type}</Fact>}
+          {volts && <Fact name={say('monitor.voltage')}>{digits(volts, 2)} V</Fact>}
+          {reserved && <Fact name={say('monitor.onlyGpu')} title={say('monitor.partRamNotNumbers')}>{bytes(reserved, 1024)}</Fact>}
         </dl>
       )}
-      <Card title="Most memory">
+      <Card title={say('monitor.mostMemory')}>
         <Columns now={now} of={(p) => p.memory} show={(p) => bytes(p.memory, 1024)} more={(p) => share(p.memory)} />
-        <p className="foot">Memory that processes share counts for each of them, so the sum can be larger than what is in use.{swap.total === 0 && ' This device uses no swap.'}</p>
+        <p className="foot">{sentences(say('monitor.sharedCounts'), swap.total === 0 && say('monitor.usesNoSwap'))}</p>
       </Card>
     </>
   )
@@ -418,7 +419,7 @@ function Columns({ now, of, show, more }: { now: Observed; of: (p: Process) => n
     <ol className="towers">
       {most.map((p) => (
         <li key={`${p.pid}:${p.start}`}>
-          <button onClick={() => showProcess(p.pid)} title={`${p.command}\nShow this process`}>
+          <button onClick={() => showProcess(p.pid)} title={say('monitor.showProcess', { command: p.command })}>
             <span className="tower"><b>{show(p)}</b><i style={{ height: `${(of(p) / top) * 100}%` }} /></span>
             <span className="who">{p.name}</span><small>{more(p)}</small>
           </button>
@@ -430,7 +431,7 @@ function Columns({ now, of, show, more }: { now: Observed; of: (p: Process) => n
 
 const RateRows = ({ rows, words }: { rows: Rate[]; words: [string, string] }) => (
   <table className="rates">
-    <thead><tr><th /><th>{words[0]}</th><th>{words[1]}</th><th>{words[0]} in all</th><th>{words[1]} in all</th></tr></thead>
+    <thead><tr><th /><th>{words[0]}</th><th>{words[1]}</th><th>{say('monitor.inAll', { what: words[0] })}</th><th>{say('monitor.inAll', { what: words[1] })}</th></tr></thead>
     <tbody>{rows.map((r) => <tr key={r.name}><th scope="row">{r.name}</th><td>{rate(r.in)}</td><td>{rate(r.out)}</td><td>{bytes(r.totalIn)}</td><td>{bytes(r.totalOut)}</td></tr>)}</tbody>
   </table>
 )
@@ -441,29 +442,29 @@ function Storage({ now }: { now: Observed }) {
   const spaces = useSpace()
   return (
     <>
-      <Head title="Storage" />
+      <Head title={say('monitor.storage')} />
       <div className="cards volumes">
         {now.volumes.map((v) => {
           const part = partOf(v)
           return (
-            <section className="card volume" key={v.mount} role="meter" aria-label={`Space used on ${v.mount}`} aria-valuenow={Math.round(part * 100)} aria-valuemin={0} aria-valuemax={100}>
+            <section className="card volume" key={v.mount} role="meter" aria-label={say('monitor.spaceUsed', { mount: v.mount })} aria-valuenow={Math.round(part * 100)} aria-valuemin={0} aria-valuemax={100}>
               <Medium small={v.mount !== '/'} card={isCard(v.source)} part={part} shares={spaces[v.mount]?.space?.shares} size={v.mount === '/' ? v.size : undefined} />
               <div>
-                <h3>{v.mount === '/' ? 'System' : v.mount}</h3>
-                <p className="big"><b>{percent(part * 100)}</b><span>in use</span></p>
-                <p className="foot">{bytes(v.free)} free<br />of {bytes(v.size)}, {v.type}<br />{v.source}</p>
-                {v.mount === '/' && <button className="link" onClick={() => openSettings('storage')}>What takes up the space</button>}
+                <h3>{v.mount === '/' ? say('monitor.system') : v.mount}</h3>
+                <p className="big"><b>{percent(part * 100)}</b><span>{say('monitor.inUse2')}</span></p>
+                <p className="foot">{say('monitor.free', { free: bytes(v.free) })}<br />{say('monitor.of2', { size: bytes(v.size), type: v.type })}<br />{v.source}</p>
+                {v.mount === '/' && <button className="link" onClick={() => openSettings('storage')}>{say('monitor.whatTakesUpSpace')}</button>}
               </div>
             </section>
           )
         })}
       </div>
-      <Card title="Activity" value={last && <Legend items={[{ name: 'Read', tone: 1, value: rate(last.read) }, { name: 'Write', tone: 2, value: rate(last.write) }]} />}>
-        <Lines now={now} label="Storage activity" height={150} atLeast={100_000} format={rate} lines={[{ name: 'read', tone: 1, of: (s) => s.read }, { name: 'written', tone: 2, of: (s) => s.write }]} />
+      <Card title={say('monitor.activity')} value={last && <Legend items={[{ name: say('monitor.read2'), tone: 1, value: rate(last.read) }, { name: say('monitor.write'), tone: 2, value: rate(last.write) }]} />}>
+        <Lines now={now} label={say('monitor.storageActivity')} height={150} atLeast={100_000} format={rate} lines={[{ name: say('monitor.lineRead'), tone: 1, of: (s) => s.read }, { name: say('monitor.lineWritten'), tone: 2, of: (s) => s.write }]} />
       </Card>
       <div className="cards two">
-        <Top title="Most reading and writing" now={now} of={diskUse} show={(p) => rate(diskUse(p))} count={6} note={limited ? 'Only your own processes. Choose "Show everything" for all.' : undefined} />
-        <Card title="Disks">{now.disks.length ? <RateRows rows={now.disks} words={['Read', 'Written']} /> : <p className="none">The device names no disks.</p>}</Card>
+        <Top title={say('monitor.mostReadingWriting')} now={now} of={diskUse} show={(p) => rate(diskUse(p))} count={6} note={limited ? say('monitor.onlyOwnProcessesChoose') : undefined} />
+        <Card title={say('monitor.disks')}>{now.disks.length ? <RateRows rows={now.disks} words={[say('monitor.read2'), say('monitor.written')]} /> : <p className="none">{say('monitor.deviceNamesNoDisks')}</p>}</Card>
       </div>
     </>
   )
@@ -479,36 +480,36 @@ function Network({ now }: { now: Observed }) {
     .filter(({ port }, i, all) => !(all[i - 1]?.port.number === port.number && all[i - 1]?.port.protocol === port.protocol))
   return (
     <>
-      <Head title="Network" />
-      <Card title="All network cards" value={last && <Legend items={[{ name: 'Download', tone: 1, value: rate(last.down) }, { name: 'Upload', tone: 2, value: rate(last.up) }]} />}>
-        <Lines now={now} label="Network use" height={170} atLeast={10_000} format={rate} lines={[{ name: 'download', tone: 1, of: (s) => s.down }, { name: 'upload', tone: 2, of: (s) => s.up }]} />
+      <Head title={say('monitor.network')} />
+      <Card title={say('monitor.allNetworkCards')} value={last && <Legend items={[{ name: say('monitor.download'), tone: 1, value: rate(last.down) }, { name: say('monitor.upload'), tone: 2, value: rate(last.up) }]} />}>
+        <Lines now={now} label={say('monitor.networkUse')} height={170} atLeast={10_000} format={rate} lines={[{ name: say('monitor.lineDownload'), tone: 1, of: (s) => s.down }, { name: say('monitor.lineUpload'), tone: 2, of: (s) => s.up }]} />
       </Card>
       <div className="cards two">
-        <Top title="Most network" now={now} of={traffic} show={(p) => inOut(p.down, p.up)} count={7} note="Counts TCP connections. The device keeps no count for UDP, such as video calls or DNS." />
-        <Card title="Network cards"><RateRows rows={now.cards} words={['Down', 'Up']} /></Card>
-        <Card title="Open connections" value={now.connections.length}>
+        <Top title={say('monitor.mostNetwork')} now={now} of={traffic} show={(p) => inOut(p.down, p.up)} count={7} note={say('monitor.countsTcpConnectionsDevice')} />
+        <Card title={say('monitor.networkCards')}><RateRows rows={now.cards} words={[say('monitor.down'), say('monitor.up')]} /></Card>
+        <Card title={say('monitor.openConnections')} value={now.connections.length}>
           <ul className="rows">
             {now.connections.slice(0, 10).map((c) => {
               const p = c.pid === null ? undefined : byPid.get(c.pid)
               return (
                 <li key={c.key}>
-                  <span><b>{c.peer}</b><small>port {c.port}{p && <>, <button onClick={() => showProcess(p.pid)}>{p.name}</button></>}</small></span>
+                  <span><b>{c.peer}</b><small>{say('monitor.port', { port: c.port })}{p && <>, <button onClick={() => showProcess(p.pid)}>{p.name}</button></>}</small></span>
                   <small>{inOut(c.down, c.up)}</small>
                 </li>
               )
             })}
-            {now.connections.length === 0 && <li className="none">None right now</li>}
+            {now.connections.length === 0 && <li className="none">{say('monitor.noneRightNow')}</li>}
           </ul>
         </Card>
-        <Card title="Ports that programs listen on" value={ports.length}>
+        <Card title={say('monitor.portsProgramsListen')} value={ports.length}>
           <ul className="rows">
             {ports.map(({ port, p }) => (
               <li key={`${port.protocol}${port.number}`}>
                 <span><b>{port.number}</b><small>{port.protocol}, <button onClick={() => showProcess(p.pid)}>{p.name}</button></small></span>
-                <small>{port.open ? 'open to the network' : 'this device only'}</small>
+                <small>{port.open ? say('monitor.openNetwork') : say('monitor.deviceOnly')}</small>
               </li>
             ))}
-            {ports.length === 0 && <li className="none">None the app can see</li>}
+            {ports.length === 0 && <li className="none">{say('monitor.noneAppCanSee')}</li>}
           </ul>
         </Card>
       </div>

@@ -1,5 +1,6 @@
 /** What the settings of an address know and do, in the window of the desktop app and on the page of the phone alike. */
 import { useEffect, useState } from 'react'
+import { say, sentences } from './language'
 import { backend, toSshError } from './backend'
 import { adopt, changeFlue, closeSite, folderTrouble, leadsOf, leftBehind, loadExtras, lookOnPi, nameOf, offerDoors, publish, saveFlue, useFlue, type AppLead, type SiteAsk } from './flue'
 import { balanceOf, countsFor, fullHost, hostTrouble, isDomain, isHomeName, leadTo, opensNothing, setSite, shortHost, urlOf, websiteName, WEBSITES, type Balance, type FlueRoute, type FlueSettings, type FlueSite, type Pages } from './probe/flue'
@@ -98,7 +99,7 @@ export function useSite(f: FlueSettings, asked: SiteAsk, apps: Service[], showNa
   /** A new address may take a name over from what has it now. */
   const holder = site || !name ? undefined : f.site?.find((s) => s.host === name)
   const idle = !!holder && opensNothing(holder)
-  const holds = holder && !idle && (leftBehind(f, holder, apps) ?? { name: 'something else', text: `What ${nameOf(name)} opens now loses this address.` })
+  const holds = holder && !idle && (leftBehind(f, holder, apps) ?? { name: say('site.somethingElseHere'), text: say('site.whatOpensNowLoses', { name: nameOf(name) }) })
   const same = !!holder && opensThis(holder, web ? { folder: at || undefined } : { ports: lead?.ports })
 
   /** A folder of the Pi. One that is a website already is just chosen. */
@@ -109,7 +110,7 @@ export function useSite(f: FlueSettings, asked: SiteAsk, apps: Service[], showNa
     setLooking(true)
     try {
       const is = await lookOnPi(path)
-      if (is !== 'fine' && is !== 'closed') return setWrong({ at: 'files', text: `Flue finds no index.html in ${path}.` })
+      if (is !== 'fine' && is !== 'closed') return setWrong({ at: 'files', text: say('site.flueFindsNoIndex', { path }) })
       setFolder(path)
       setCopy(is === 'closed')
     } catch (e) {
@@ -178,13 +179,13 @@ export function useSite(f: FlueSettings, asked: SiteAsk, apps: Service[], showNa
   const leaves = () => {
     if (!holder || !holds) return site && !opensNothing(site) && (site.files ? at !== site.files : to !== had?.id) ? leftBehind(f, site, apps) : null
     const open = holder.route?.some((r) => r.path === '/' && r.api_key) && (web || !key)
-    return { ...holds, text: `${holds.text}${open ? ' So far this address asked for a key. Now everybody who opens it gets in.' : ''}` }
+    return { ...holds, text: sentences(holds.text, open && say('site.soFarAddressAsked')) }
   }
   async function save(sure = false) {
     if (busy || looking) return
     const no = (at: Wrong['at'], text: string | null) => { if (text) setWrong({ at, text }); return !!text }
     const opens = web || !!lead || !!root
-    if (web && !pages && !at) return void no('files', onPi ? 'Choose the folder with your website on the device first.' : 'Choose the folder with your website first.')
+    if (web && !pages && !at) return void no('files', onPi ? say('site.chooseFolderWithWebsite') : say('site.chooseFolderWithWebsiteFirst'))
     if (spare && !name) {
       setWrong(null)
       setBusy({ part: null })
@@ -192,7 +193,7 @@ export function useSite(f: FlueSettings, asked: SiteAsk, apps: Service[], showNa
         const made = await bring()
         if (made === null) return
         void loadExtras()
-        tell({ text: `The website ${last(made)} is on the device. Connect an address to it, so people can open it.` })
+        tell({ text: say('site.websiteDeviceConnectAddress', { made: last(made) }) })
         closeSite()
       } catch (e) {
         no('files', toSshError(e).message)
@@ -201,20 +202,20 @@ export function useSite(f: FlueSettings, asked: SiteAsk, apps: Service[], showNa
       }
       return
     }
-    if (no('name', real && name && !name.includes('.') ? 'Type the whole domain, such as photos.example.com.' : hostTrouble(name))) return
-    if (holder && !opens) return void no('name', `${nameOf(name)} is there already. Choose another name.`)
-    if (!web && [limit, size].some((t) => t.trim() && !number(t))) { setMore(true); return void no('more', 'The limits are whole numbers.') }
-    if (!web && health.trim() && !health.startsWith('/')) { setMore(true); return void no('more', 'The page that says the app is fine starts with /, such as /health.') }
+    if (no('name', real && name && !name.includes('.') ? say('site.typeWholeDomainSuch') : hostTrouble(name))) return
+    if (holder && !opens) return void no('name', say('site.thereAlreadyChooseAnother', { name: nameOf(name) }))
+    if (!web && [limit, size].some((t) => t.trim() && !number(t))) { setMore(true); return void no('more', say('site.limitsAreWholeNumbers')) }
+    if (!web && health.trim() && !health.startsWith('/')) { setMore(true); return void no('more', say('site.pageSaysAppFine')) }
     // Before anything is sent, the name has to be free.
-    if (same) return void no('name', `${nameOf(name)} opens this already. Choose another name.`)
+    if (same) return void no('name', say('site.opensAlreadyChooseAnother', { name: nameOf(name) }))
     const before = site ?? holder ?? null
     const free = setSite(f, before?.host ?? null, build('/'))
     if (typeof free === 'string') return void no('name', free)
     const left = leaves()
     if (left && !sure) {
       return ask({
-        title: `Let ${nameOf(before!.host)} open ${web ? (chosen ? last(chosen) : (pages?.name ?? last(at))) : titleOf(lead!.s)} instead of ${left.name}?`, text: left.text,
-        answers: [{ label: 'Cancel' }, { label: 'Move it', run: () => void save(true) }],
+        title: say('site.letOpenInstead', { host: nameOf(before!.host), chosen: web ? (chosen ? last(chosen) : (pages?.name ?? last(at))) : titleOf(lead!.s), name: left.name }), text: left.text,
+        answers: [{ label: say('site.cancel') }, { label: say('site.moveIt'), run: () => void save(true) }],
       })
     }
     let goal = at
@@ -239,13 +240,13 @@ export function useSite(f: FlueSettings, asked: SiteAsk, apps: Service[], showNa
     } finally {
       setBusy(null)
     }
-    const back = left && before ? { action: { label: 'Undo', run: () => void changeFlue((x) => setSite(x, name, before)) } } : showNames && !site && home ? { action: { label: 'Show in Local names', run: showNames } } : {}
-    tell({ ...back, text: !opens ? (site ? `${url} is changed.` : `${url} is ready. Connect it to a website or app next.`) : web && pages && chosen && site?.files === chosen ? `The new version of ${url} is online.` : `${url} ${web ? 'shows your website' : `opens ${lead ? titleOf(lead.s) : 'the app'}`} now.` })
+    const back = left && before ? { action: { label: say('site.undo'), run: () => void changeFlue((x) => setSite(x, name, before)) } } : showNames && !site && home ? { action: { label: say('site.showLocalNames'), run: showNames } } : {}
+    tell({ ...back, text: !opens ? (site ? say('site.isChanged', { url }) : say('site.readyConnectWebsiteOr', { url })) : web && pages && chosen && site?.files === chosen ? say('site.newVersionOnline', { url }) : web ? say('site.showsWebsiteNow', { url }) : lead ? say('site.opensNow', { url, name: titleOf(lead.s) }) : say('site.opensAppNow', { url }) })
     closeSite()
   }
 
-  const hint = name === '*' ? 'For everybody who types the name or the number of the device, and for all names without an address of their own.'
-    : home ? 'Works on every phone and computer at home, without any setup there.' : 'Works from everywhere once this domain is yours and leads to your home.'
+  const hint = name === '*' ? say('site.everybodyWhoTypesName')
+    : home ? say('site.worksEveryPhoneComputer') : say('site.worksFromEverywhereOnce')
   const online = (folder: string) => (f.site ?? []).filter((s) => s.files === folder).map((s) => nameOf(s.host))
   const names = ({ ports }: AppLead) => (f.site ?? []).filter((s) => !s.files && opensThis(s, { ports })).map((s) => nameOf(s.host))
   const offered = pages ? shortHost(pages.name) : last(folder).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
@@ -256,7 +257,7 @@ export function useSite(f: FlueSettings, asked: SiteAsk, apps: Service[], showNa
   const otherFolder = () => { setWrong(null); setOnPi(false); setTo(chosen ? FRESH : `web:${site!.files}`) }
   /** A field of the limits, which takes the complaint away while somebody types. */
   const typing = (set: (text: string) => void) => (text: string) => { setWrong(null); set(text) }
-  const button = holds && !same ? 'Move it here' : site && !pages ? 'Save' : spare && !name ? 'Add website' : web && pages ? 'Put it online' : web || lead ? 'Connect' : 'Create address'
+  const button = holds && !same ? say('site.moveHere') : site && !pages ? say('site.save') : spare && !name ? say('site.addWebsite') : web && pages ? say('site.putOnline') : web || lead ? say('site.connect') : say('site.createAddress')
   return {
     site, root, leads, lead, to, pick, web, chosen, at, websites, links, online, names, first, spare, moving, setMoving,
     host, name, type, typed, home, real, where, fit, safe, url, mayBeAll, holds, idle, same, hint, offered, free,

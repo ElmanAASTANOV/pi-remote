@@ -13,7 +13,7 @@ import type { Process } from '../../src/probe/monitor'
 import { titleOf, type Service } from '../../src/probe/services'
 import { isForeign, type Vpn } from '../../src/probe/vpn'
 import { askToDelete as deleteService, change, useServices } from '../../src/services'
-import { askForAdmin, isActive, losses, useApp } from '../../src/store'
+import { askForAdmin, isActive, isHarmless, losses, useApp, type Answer } from '../../src/store'
 import * as vpn from '../../src/vpn'
 import * as wifi from '../../src/wifi'
 import { clearLayers } from './layers'
@@ -21,24 +21,23 @@ import { goHome } from './nav'
 import { sure, type Cost, type Grave } from './sure'
 import { useShells } from './Terminal'
 
-export const harmless = (label: string) => ['Cancel', 'Go back', 'Keep', 'Not now', 'OK'].includes(label)
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 const host = () => useApp.getState().info?.host ?? 'the device'
 
 /** Runs what may ask something, and puts a pause before the answers that `does` names. */
-const slow = <A extends unknown[]>(run: (...with_: A) => unknown, does = (label: string) => !harmless(label)) => (...with_: A) => {
+const slow = <A extends unknown[]>(run: (...with_: A) => unknown, does = (a: Answer) => !isHarmless(a)) => (...with_: A) => {
   const before = useApp.getState().question
   void run(...with_)
   const { question: q } = useApp.getState()
-  if (q && q !== before) useApp.setState({ question: { ...q, answers: q.answers.map((a) => (does(a.label) ? { ...a, wait: THINK } : a)) } })
+  if (q && q !== before) useApp.setState({ question: { ...q, answers: q.answers.map((a) => (does(a) ? { ...a, wait: THINK } : a)) } })
 }
 
 /** Runs what may ask something, and asks it in the hard way. What only tells you something stays as it is. */
-const hard = <A extends unknown[]>(run: (...with_: A) => unknown, more: (question: string, ...with_: A) => Partial<Grave> & Pick<Grave, 'icon' | 'keep'>, does = (label: string) => !harmless(label)) => (...with_: A) => {
+const hard = <A extends unknown[]>(run: (...with_: A) => unknown, more: (question: string, ...with_: A) => Partial<Grave> & Pick<Grave, 'icon' | 'keep'>, does = (a: Answer) => !isHarmless(a)) => (...with_: A) => {
   const before = useApp.getState().question
   void run(...with_)
   const { question: q } = useApp.getState()
-  const yes = q !== before && q?.answers.find((a) => does(a.label))
+  const yes = q !== before && q?.answers.find(does)
   if (!q || !yes) return
   useApp.setState({ question: null })
   const { icon, ...rest } = more(q.text, ...with_)
@@ -59,8 +58,9 @@ function whatStops(): Cost[] {
 }
 export const askToRestart = hard(power.askToRestart, () => ({ icon: 'refresh', keep: 'Not now', costs: whatStops(), helps: { title: 'It comes back by itself', note: `${host()} usually answers again in a minute or two` } }))
 export const askToShutDown = hard(power.askToShutDown, () => {
-  const lost = losses(useApp.getState())
-  return { icon: 'power', keep: 'Leave it on', hold: true, costs: [{ icon: 'person', title: 'Only a hand starts it again', note: 'Somebody has to unplug it and plug it in anew' }, ...whatStops(), ...(lost.length ? [{ icon: 'warning' as const, title: `${lost[0]![0]!.toUpperCase()}${lost[0]!.slice(1)}` }] : [])] }
+  const { files, copies } = losses(useApp.getState())
+  const lost = files ? `You lose the changes in ${files}` : copies ? 'What is being copied stops, and nothing of it is kept' : null
+  return { icon: 'power', keep: 'Leave it on', hold: true, costs: [{ icon: 'person', title: 'Only a hand starts it again', note: 'Somebody has to unplug it and plug it in anew' }, ...whatStops(), ...(lost ? [{ icon: 'warning' as const, title: lost }] : [])] }
 })
 
 // ---- its connections
@@ -117,8 +117,8 @@ export async function switchVpn(v: Vpn, on: boolean) {
 export const askToRemoveVpn = hard(vpn.askToRemove, () => ({ icon: 'trash', keep: 'Keep it' }))
 
 /** Only the network in use says "Forget it": without it, the phone may no longer reach the device. */
-export const askToForgetWifi = hard(wifi.askToForget, () => ({ icon: 'wifi', keep: 'Keep it', hold: true }), (label) => label === 'Forget it')
-const stays = (label: string) => label === 'Join and stay in any case'
+export const askToForgetWifi = hard(wifi.askToForget, () => ({ icon: 'wifi', keep: 'Keep it', hold: true }), (a) => a.is === 'forget')
+const stays = (a: Answer) => a.is === 'stay'
 export const joinSaved = slow(wifi.joinSaved, stays)
 export const chooseNetwork = slow(wifi.chooseNetwork, stays)
 
@@ -147,11 +147,11 @@ export function askToEndProcess(p: Process, withAll = false) {
   if (!root && p.kind !== 'link') return hard(endProcess, () => ({
     icon: 'stop', keep: 'Let it run', button: 'End it',
     costs: [{ icon: 'program', title: 'It stops', note: 'It may save its work first. If it does not quit, you can force it' }, ...(p.service ? [{ icon: 'refresh' as const, title: 'It may come back', note: `It is part of ${p.service.name}, and the system can start it again` }] : [])],
-  }), (label) => label === 'Quit')(p, withAll)
+  }), (a) => a.is === 'quit')(p, withAll)
   const before = useApp.getState().question
   endProcess(p, withAll)
   const { question: q } = useApp.getState()
-  const quit = q !== before && q?.answers.find((a) => a.label === 'Quit')
+  const quit = q !== before && q?.answers.find((a) => a.is === 'quit')
   if (!quit) return
   useApp.setState({ question: null })
   quit.run?.()

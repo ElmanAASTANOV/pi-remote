@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { say, sentences } from '../language'
 import { answerPairing, askToForget, cancelPairing, change, startPairing, useBluetooth, type Pairing } from '../bluetooth'
 import { bars, KINDS, nearness, type BtDevice } from '../probe/bluetooth'
 import { useApp } from '../store'
@@ -27,25 +28,25 @@ function Pair({ pairing: { device: d, step, problem, guest } }: { pairing: Pairi
         <span className="bt-link">{problem ? <Icon name="close" size={16} /> : done ? <Icon name="check" size={18} /> : <><i /><i /><i /><i /><i /></>}</span>
         <Disc device={{ ...d, connected: done && step.connected, battery: null }} size={74} />
       </div>
-      <h2 id="bt-title">{problem ? 'Not paired' : done ? (step.connected ? `${name} is connected` : `${name} is paired`) : step.step === 'type' ? `Type this code on ${name}` : step.step === 'same' ? `Does ${name} show the same code?` : step.step === 'pin' ? `Enter the code of ${name}` : step.step === 'allow' ? `Pair with ${name}?` : `Pairing ${name}…`}</h2>
+      <h2 id="bt-title">{problem ? say('bluetooth.notPaired') : done ? (step.connected ? say('bluetooth.isConnected2', { name }) : say('bluetooth.isPaired2', { name })) : step.step === 'type' ? say('bluetooth.typeCode', { name }) : step.step === 'same' ? say('bluetooth.doesShowSameCode', { name }) : step.step === 'pin' ? say('bluetooth.enterCode', { name }) : step.step === 'allow' ? say('bluetooth.pairWith', { name }) : say('bluetooth.pairing', { name })}</h2>
       <div role="status" className="bt-say">
         {problem ? <p>{problem}</p>
-          : step.step === 'looking' ? <p>Looking for it. Keep it in pairing mode and close to the device.</p>
-            : step.step === 'pairing' ? <p>The two agree on a key. This can take some seconds.</p>
-              : step.step === 'connecting' ? <p>Paired. Now they connect…</p>
-                : step.step === 'type' ? <><Code code={step.code} typed={step.typed} /><p>{d.kind === 'keyboard' || d.kind === 'other' ? 'Then press Enter there.' : 'Then confirm there.'}</p></>
-                  : step.step === 'same' ? <><Code code={step.code} /><p>{guest ? 'It wants to pair with the device. ' : ''}If the codes differ, somebody else may be in between.</p></>
+          : step.step === 'looking' ? <p>{say('bluetooth.lookingKeepPairingMode')}</p>
+            : step.step === 'pairing' ? <p>{say('bluetooth.twoAgreeKeyCan')}</p>
+              : step.step === 'connecting' ? <p>{say('bluetooth.pairedNowTheyConnect')}</p>
+                : step.step === 'type' ? <><Code code={step.code} typed={step.typed} /><p>{d.kind === 'keyboard' || d.kind === 'other' ? say('bluetooth.thenPressEnterThere') : say('bluetooth.thenConfirmThere')}</p></>
+                  : step.step === 'same' ? <><Code code={step.code} /><p>{sentences(guest && say('bluetooth.guestWantsPair'), say('bluetooth.ifCodesDiffer'))}</p></>
                     : step.step === 'pin' ? <Pin onlyDigits={step.onlyDigits} />
-                      : step.step === 'allow' ? <p>{guest ? 'It wants to pair, without a code. Agree only if it is yours.' : 'It asks for no code.'}</p>
-                        : done ? <p>{step.why ? `It could not connect. ${step.why}` : step.connected ? 'From now on it connects by itself.' : guest ? 'The two know each other from now on. The device hides again.' : 'Connect to it whenever you like.'}</p> : null}
+                      : step.step === 'allow' ? <p>{guest ? say('bluetooth.wantsPairWithoutCode') : say('bluetooth.asksNoCode')}</p>
+                        : done ? <p>{step.why ? say('bluetooth.couldNotConnect', { why: step.why }) : step.connected ? say('bluetooth.fromNowConnectsBy') : guest ? say('bluetooth.twoKnowEachOther') : say('bluetooth.connectWheneverLike')}</p> : null}
       </div>
       <div className="buttons">
-        {done ? <button className="primary" autoFocus onClick={cancelPairing}>Done</button>
-          : problem ? <><button onClick={cancelPairing}>Close</button><button className="primary" autoFocus onClick={() => void startPairing(d)}>Try again</button></>
+        {done ? <button className="primary" autoFocus onClick={cancelPairing}>{say('bluetooth.done')}</button>
+          : problem ? <><button onClick={cancelPairing}>{say('bluetooth.close')}</button><button className="primary" autoFocus onClick={() => void startPairing(d)}>{say('bluetooth.tryAgain')}</button></>
             : <>
-              <button autoFocus={waits} onClick={cancelPairing}>Cancel</button>
-              {(step.step === 'same' || step.step === 'allow') && <><button onClick={() => { answerPairing('no'); cancelPairing() }}>{step.step === 'same' ? 'No' : "Don't pair"}</button><button className="primary" autoFocus onClick={() => answerPairing('yes')}>{step.step === 'same' ? 'Yes, the same' : 'Pair'}</button></>}
-              {step.step === 'pin' && <button className="primary" form="bt-pin">Pair</button>}
+              <button autoFocus={waits} onClick={cancelPairing}>{say('bluetooth.cancel')}</button>
+              {(step.step === 'same' || step.step === 'allow') && <><button onClick={() => { answerPairing('no'); cancelPairing() }}>{step.step === 'same' ? say('bluetooth.no') : say('bluetooth.dontPair')}</button><button className="primary" autoFocus onClick={() => answerPairing('yes')}>{step.step === 'same' ? say('bluetooth.yesSame') : say('bluetooth.pair')}</button></>}
+              {step.step === 'pin' && <button className="primary" form="bt-pin">{say('bluetooth.pair')}</button>}
             </>}
       </div>
     </div>
@@ -54,7 +55,7 @@ function Pair({ pairing: { device: d, step, problem, guest } }: { pairing: Pairi
 
 /** One plate for each digit, as on a lock. Those already typed light up. */
 const Code = ({ code, typed = 0 }: { code: string; typed?: number }) => (
-  <div className="bt-code" role="img" aria-label={`The code is ${[...code].join(' ')}`}>{[...code].map((c, i) => <span key={i} className={i < typed ? 'typed' : ''}>{c}</span>)}</div>
+  <div className="bt-code" role="img" aria-label={say('bluetooth.theCodeIs', { value: [...code].join(' ') })}>{[...code].map((c, i) => <span key={i} className={i < typed ? 'typed' : ''}>{c}</span>)}</div>
 )
 
 function Pin({ onlyDigits }: { onlyDigits: boolean }) {
@@ -65,8 +66,8 @@ function Pin({ onlyDigits }: { onlyDigits: boolean }) {
   }
   return (
     <form id="bt-pin" onSubmit={onSubmit}>
-      <input name="pin" aria-label="Code" autoFocus autoComplete="off" spellCheck={false} maxLength={onlyDigits ? 6 : 16} inputMode={onlyDigits ? 'numeric' : undefined} pattern={onlyDigits ? '[0-9]{1,6}' : '[ -~]{1,16}'} required />
-      <p>It stands on the device or in its manual. Often it is 0000 or 1234.</p>
+      <input name="pin" aria-label={say('bluetooth.code')} autoFocus autoComplete="off" spellCheck={false} maxLength={onlyDigits ? 6 : 16} inputMode={onlyDigits ? 'numeric' : undefined} pattern={onlyDigits ? '[0-9]{1,6}' : '[ -~]{1,16}'} required />
+      <p>{say('bluetooth.standsDeviceOrManual')}</p>
     </form>
   )
 }
@@ -83,25 +84,25 @@ function Details({ device: d }: { device: BtDevice }) {
       <header>
         <Disc device={d} size={74} />
         <form onSubmit={(e) => { e.preventDefault(); if (fresh !== d.name) void change('rename', d, fresh) }}>
-          <input aria-label="Name on this device" title="Change its name" value={name} maxLength={60} spellCheck={false} onChange={(e) => setName(e.target.value)} />
-          {fresh !== d.name && <button className="pill" disabled={!!doing}>{fresh ? 'Rename' : 'Use its own name'}</button>}
-          <small>{KINDS[d.kind]}, {d.connected ? 'connected' : 'not connected'}{d.battery !== null && `, battery ${d.battery}%`}</small>
+          <input aria-label={say('bluetooth.nameDevice')} title={say('bluetooth.changeName')} value={name} maxLength={60} spellCheck={false} onChange={(e) => setName(e.target.value)} />
+          {fresh !== d.name && <button className="pill" disabled={!!doing}>{fresh ? say('bluetooth.rename') : say('bluetooth.useOwnName')}</button>}
+          <small>{say(d.connected ? 'bluetooth.kindConnected' : 'bluetooth.kindNotConnected', { kind: KINDS[d.kind] })}{d.battery !== null && `, ${say('bluetooth.battery', { battery: d.battery })}`}</small>
         </form>
       </header>
       <section className="group wifi-facts bt-facts">
         <dl>
-          <div><dt>Connects by itself</dt><dd><Switch on={doing === 'trust' || doing === 'distrust' ? doing === 'trust' : d.trusted} disabled={!!doing} label={`Let ${d.name} connect by itself`} onChange={(on) => void change(on ? 'trust' : 'distrust', d)} /></dd></div>
-          <Fact name="Its own name">{d.ownName !== d.name && d.ownName}</Fact>
-          <Fact name="Can do">{d.offers.join(', ')}</Fact>
-          {d.signal !== null && <div><dt>Signal</dt><dd><span>{nearness(d.signal)}, {d.signal} dBm</span> <Bars lit={bars(d.signal)} title={nearness(d.signal)} /></dd></div>}
-          <Fact name="Kind of radio">{d.lowEnergy ? 'Low energy' : 'Classic'}</Fact>
-          <Fact name="Address" copy>{d.address}</Fact>
+          <div><dt>{say('bluetooth.connectsByItself')}</dt><dd><Switch on={doing === 'trust' || doing === 'distrust' ? doing === 'trust' : d.trusted} disabled={!!doing} label={say('bluetooth.letConnectByItself', { name: d.name })} onChange={(on) => void change(on ? 'trust' : 'distrust', d)} /></dd></div>
+          <Fact name={say('bluetooth.ownName')}>{d.ownName !== d.name && d.ownName}</Fact>
+          <Fact name={say('bluetooth.canDo')}>{d.offers.join(', ')}</Fact>
+          {d.signal !== null && <div><dt>{say('bluetooth.signal')}</dt><dd><span>{say('bluetooth.dbm', { signal: nearness(d.signal), signal2: d.signal })}</span> <Bars lit={bars(d.signal)} title={nearness(d.signal)} /></dd></div>}
+          <Fact name={say('bluetooth.kindRadio')}>{d.lowEnergy ? say('bluetooth.lowEnergy') : say('bluetooth.classic')}</Fact>
+          <Fact name={say('bluetooth.address')} copy>{d.address}</Fact>
         </dl>
       </section>
       <div className="buttons">
-        <button className="first" disabled={!!doing} onClick={() => { close(); askToForget(d) }}>Forget…</button>
-        <button disabled={!!doing} onClick={() => void change(d.connected ? 'disconnect' : 'connect', d)}>{doing === 'connect' ? 'Connecting…' : d.connected ? 'Disconnect' : 'Connect'}</button>
-        <button className="primary" autoFocus onClick={close}>Done</button>
+        <button className="first" disabled={!!doing} onClick={() => { close(); askToForget(d) }}>{say('bluetooth.forget3')}</button>
+        <button disabled={!!doing} onClick={() => void change(d.connected ? 'disconnect' : 'connect', d)}>{doing === 'connect' ? say('bluetooth.connecting') : d.connected ? say('bluetooth.disconnect') : say('bluetooth.connect')}</button>
+        <button className="primary" autoFocus onClick={close}>{say('bluetooth.done')}</button>
       </div>
     </div>
   )

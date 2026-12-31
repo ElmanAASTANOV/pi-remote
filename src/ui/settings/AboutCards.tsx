@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import { digits, say } from '../../language'
 import { bytes, deviceTime } from '../../format'
 import { openMonitor } from '../../monitor'
 import { loadInWords, readKernel, sshCommand } from '../../probe/about'
@@ -8,11 +9,10 @@ import { openSettings, useApp } from '../../store'
 import { Avatar } from '../Avatar'
 import { Face, useDeviceNow } from '../Clock'
 import { Copy, Tile } from './parts'
-import { COMPUTER } from '../../system'
 
 const LENGTH = 2 * Math.PI * 38
 const PINS = [30, 40, 50, 60, 70]
-const TRENDS = { up: 'going up', down: 'going down', even: 'steady' }
+const TRENDS = { up: say('aboutCards.goingUp'), down: say('aboutCards.goingDown'), even: say('aboutCards.steady') }
 
 /** The lower part of the About page. A card is left out when the device gave no value for it. */
 export function AboutCards({ info }: { info: DeviceInfo }) {
@@ -39,11 +39,11 @@ function SignedIn({ info }: { info: DeviceInfo }) {
     <section className="sign-card">
       <div className="sign-who">
         <Avatar name={info.user} size={44} />
-        <div><small>Signed in as</small><b>{info.user}<i>@</i>{info.host}</b></div>
+        <div><small>{say('aboutCards.signedAs')}</small><b>{info.user}<i>@</i>{info.host}</b></div>
       </div>
       {command && (
         <div>
-          <small>From the Terminal on your {COMPUTER}</small>
+          <small>{say('aboutCards.fromTerminal')}</small>
           <p className="sign-line"><i aria-hidden="true">$</i><code>{command}</code><Copy text={command} /></p>
         </div>
       )}
@@ -55,21 +55,21 @@ function LoadCard({ load, cores }: { load: number[]; cores: number }) {
   const { now, trend } = loadInWords(load, cores)
   const spans = [[15, load[2]!], [5, load[1]!], [1, load[0]!]] as const
   return (
-    <button className="about-card load-card blue" title="Open the System Monitor" onClick={() => openMonitor('cpu')}>
+    <button className="about-card load-card blue" title={say('aboutCards.openSystemMonitor')} onClick={() => openMonitor('cpu')}>
       <span className="load-text">
-        <small>Load over time</small>
+        <small>{say('aboutCards.loadOverTime')}</small>
         <b>{now}</b>
         <span className={`trend ${trend}`}>
           <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h8M6.5 2.5 10 6 6.5 9.5" /></svg>{TRENDS[trend]}
         </span>
-        <small>{load[0]! > cores ? 'Some work has to wait' : cores === 1 ? 'A full bar is a busy core' : `A full bar is all ${cores} cores busy`}</small>
+        <small>{load[0]! > cores ? say('aboutCards.someWorkHasWait') : cores === 1 ? say('aboutCards.fullBarBusyCore') : say('aboutCards.fullBarAllCores', { cores })}</small>
       </span>
       <span className="load-bars">
         {spans.map(([minutes, value]) => (
           <span key={minutes} className={value > cores ? 'beyond' : undefined}>
-            <b>{value.toFixed(2)}</b>
+            <b>{digits(value, 2)}</b>
             <i style={{ '--part': `${Math.min(1, value / cores) * 100}%` } as CSSProperties} />
-            <small>{minutes} min</small>
+            <small>{say('aboutCards.min', { minutes })}</small>
           </span>
         ))}
       </span>
@@ -81,7 +81,7 @@ function SwapCard({ total, free }: { total: number; free: number }) {
   const used = total - free
   const part = used / total
   return (
-    <button className="about-card berry" title="Open the System Monitor" onClick={() => openMonitor('memory')}>
+    <button className="about-card berry" title={say('aboutCards.openSystemMonitor')} onClick={() => openMonitor('memory')}>
       <span className={part >= 0.5 ? 'dial high' : 'dial'}>
         <svg viewBox="0 0 92 92" aria-hidden="true">
           <circle className="track" cx="46" cy="46" r="38" />
@@ -89,9 +89,9 @@ function SwapCard({ total, free }: { total: number; free: number }) {
         </svg>
         <b>{part > 0 && part < 0.01 ? '<1' : Math.round(part * 100)}%</b>
       </span>
-      <small>Swap</small>
+      <small>{say('aboutCards.swap')}</small>
       <b>{bytes(used, 1024)}</b>
-      <small>of {bytes(total, 1024)}, {part < 0.1 ? 'hardly used' : part < 0.5 ? 'in use' : 'memory ran short'}</small>
+      <small>{say(part < 0.1 ? 'aboutCards.hardlyUsed' : part < 0.5 ? 'aboutCards.inUse' : 'aboutCards.memoryRanShort', { total: bytes(total, 1024) })}</small>
     </button>
   )
 }
@@ -105,12 +105,12 @@ function KernelCard({ text }: { text: string }) {
           {PINS.map((at) => <path key={at} d={`M${at} 8v84M8 ${at}h84`} />)}
           <rect x="18" y="18" width="64" height="64" rx="13" />
           <circle cx="28" cy="28" r="2.6" />
-          <text x="50" y="55">{kernel.bits}</text><text className="unit" x="50" y="69">bit</text>
+          <text x="50" y="55">{kernel.bits}</text><text className="unit" x="50" y="69">{say('aboutCards.bit')}</text>
         </svg>
       ) : <Tile icon="cpu" tint="indigo" size={44} />}
-      <small>Kernel</small>
+      <small>{say('aboutCards.kernel')}</small>
       <b>{kernel?.version ?? text}</b>
-      {kernel && <small>{kernel.system} for {kernel.chip}{kernel.build && <><br />{kernel.build}</>}</small>}
+      {kernel && <small>{say('aboutCards.for', { system: kernel.system, chip: kernel.chip })}{kernel.build && <><br />{kernel.build}</>}</small>}
       <Copy text={text} />
     </section>
   )
@@ -124,9 +124,9 @@ function ZoneCard({ clock, at }: { clock: Clock; at?: number }) {
   const zone = clock.zone ? placeOf(clock.zone) : null
   const offset = utc(wall.offset)
   return (
-    <button className="about-card green" title="Open Date &amp; Time" onClick={() => openSettings('time')}>
+    <button className="about-card green" title={say('aboutCards.openDateAmpTime')} onClick={() => openSettings('time')}>
       {at === undefined ? <Tile icon="clock" tint="green" size={44} /> : <Face {...wall} />}
-      <small>Time zone</small>
+      <small>{say('aboutCards.timeZone')}</small>
       <b>{zone?.place ?? offset}</b>
       {zone && <small>{[zone.region, offset].filter(Boolean).join(', ')}</small>}
       {at !== undefined && <time>{deviceTime(at, clock, { hour: '2-digit', minute: '2-digit' })}</time>}

@@ -1,3 +1,4 @@
+import { list, LOCALE, say } from '../language'
 /** Reads cron schedules, puts them in plain words and works out the next run. */
 
 export interface Schedule {
@@ -15,8 +16,11 @@ interface Field {
   star: boolean
 }
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
-const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+/** As cron writes them. */
+const MONTH_SIGNS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
+const DAY_SIGNS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
+const MONTHS = [say('cron.january'), say('cron.february'), say('cron.march'), say('cron.april'), say('cron.may'), say('cron.june'), say('cron.july'), say('cron.august'), say('cron.september'), say('cron.october'), say('cron.november'), say('cron.december')]
+const WEEKDAYS = [say('cron.sunday'), say('cron.monday'), say('cron.tuesday'), say('cron.wednesday'), say('cron.thursday'), say('cron.friday'), say('cron.saturday')]
 export const NICKNAMES: Record<string, string> = {
   '@yearly': '0 0 1 1 *',
   '@annually': '0 0 1 1 *',
@@ -29,7 +33,7 @@ export const NICKNAMES: Record<string, string> = {
 
 function parseField(raw: string, min: number, max: number, names: string[] = [], firstName = 0): Field | null {
   const number = (word: string) => {
-    const named = names.findIndex((n) => n.slice(0, 3).toLowerCase() === word.toLowerCase())
+    const named = names.indexOf(word.toLowerCase())
     if (named >= 0) return named + firstName
     return /^\d+$/.test(word) ? Number(word) : NaN
   }
@@ -59,19 +63,14 @@ export function parseSchedule(text: string): Schedule | null {
   const minutes = parseField(parts[0]!, 0, 59)
   const hours = parseField(parts[1]!, 0, 23)
   const days = parseField(parts[2]!, 1, 31)
-  const months = parseField(parts[3]!, 1, 12, MONTHS, 1)
-  const weekdays = parseField(parts[4]!, 0, 7, WEEKDAYS)
+  const months = parseField(parts[3]!, 1, 12, MONTH_SIGNS, 1)
+  const weekdays = parseField(parts[4]!, 0, 7, DAY_SIGNS)
   if (!minutes || !hours || !days || !months || !weekdays) return null
   weekdays.values = [...new Set(weekdays.values.map((d) => d % 7))].sort((a, b) => a - b)
   return { minutes, hours, days, months, weekdays }
 }
 
 const two = (n: number) => String(n).padStart(2, '0')
-
-export function joinWords(words: string[], last = 'and'): string {
-  if (words.length < 2) return words.join('')
-  return `${words.slice(0, -1).join(', ')} ${last} ${words.at(-1)}`
-}
 
 const isRun = (v: number[]) => v.length > 2 && v.every((n, i) => i === 0 || n === v[i - 1]! + 1)
 const stepOf = (f: Field) => Number(/^\*\/(\d+)$/.exec(f.raw)?.[1] ?? 0)
@@ -82,48 +81,51 @@ function describeTime({ minutes, hours }: Schedule): { text: string; fixed: bool
   const allHours = h.length === 24
   if (m.length * h.length <= 6) {
     const times = h.flatMap((hour) => m.map((minute) => `${two(hour)}:${two(minute)}`))
-    return { text: `At ${joinWords(times)}`, fixed: true }
+    return { text: say('cron.at', { times: list(times) }), fixed: true }
   }
 
   let every: string
   const step = stepOf(minutes)
-  if (m.length === 60) every = 'Every minute'
-  else if (step) every = `Every ${step} minutes`
+  if (m.length === 60) every = say('cron.everyMinute')
+  else if (step) every = say('cron.everyMinutes', { minutes: step })
   else {
-    const past = m.length === 1 && m[0] === 0 ? 'on the hour' : `${joinWords(m.map(String))} minutes past`
+    const past = m.length === 1 && m[0] === 0 ? say('cron.onTheHour') : say('cron.minutesPast', { minutes: list(m) })
     const hourStep = stepOf(hours)
-    if (hourStep > 1) return { text: `Every ${hourStep} hours, ${past}`, fixed: false }
-    every = `Every hour, ${past}`
+    if (hourStep > 1) return { text: say('cron.everyHours', { hours: hourStep, past }), fixed: false }
+    every = say('cron.everyHour', { past })
   }
   if (allHours) return { text: every, fixed: false }
-  if (isRun(h)) return { text: `${every}, from ${two(h[0]!)}:00 to ${two(h.at(-1)!)}:59`, fixed: false }
-  return { text: `${every}, in the hours ${joinWords(h.map((x) => `${two(x)}:00`))}`, fixed: false }
+  if (isRun(h)) return { text: say('cron.from0059', { every, from: two(h[0]!), to: two(h.at(-1)!) }), fixed: false }
+  return { text: say('cron.inTheHours', { every, hours: list(h.map((x) => `${two(x)}:00`)) }), fixed: false }
 }
 
 function describeWeekdays(values: number[]): string {
   const monday = values.map((d) => (d === 0 ? 7 : d)).sort((a, b) => a - b)
   const name = (d: number) => WEEKDAYS[d % 7]!
-  return isRun(monday) ? `${name(monday[0]!)} to ${name(monday.at(-1)!)}` : joinWords(monday.map(name))
+  return isRun(monday) ? say('cron.to', { from: name(monday[0]!), to: name(monday.at(-1)!) }) : list(monday.map(name))
 }
 
 export function describeSchedule(text: string): string {
-  if (text === '@reboot') return 'Every time the device starts'
+  if (text === '@reboot') return say('cron.everyTimeDeviceStarts')
   const s = parseSchedule(text)
-  if (!s) return "Can't read this schedule"
+  if (!s) return say('cron.cantReadSchedule')
   const time = describeTime(s)
   const anyDay = s.days.values.length === 31
   const anyWeekday = s.weekdays.values.length === 7
-  const day = `day ${joinWords(s.days.values.map(String))} of the month`
+  const day = say('cron.dayMonth', { days: list(s.days.values) })
   const weekday = describeWeekdays(s.weekdays.values)
 
   let when = ''
   if (!anyDay && !anyWeekday) {
-    when = s.days.star || s.weekdays.star ? `on ${day}, if it is ${weekday}` : `on ${day} and on ${weekday}`
-  } else if (!anyDay) when = `on ${day}`
-  else if (!anyWeekday) when = `on ${weekday}`
-  else if (time.fixed && s.months.values.length === 12) when = 'every day'
-  const months = s.months.values.length === 12 ? '' : `in ${joinWords(s.months.values.map((m) => MONTHS[m - 1]!))}`
-  return [time.text + (when && !time.fixed ? ',' : ''), when, months].filter(Boolean).join(' ')
+    when = s.days.star || s.weekdays.star ? say('cron.onIfItIs', { day, weekday }) : say('cron.onAndOn', { day, weekday })
+  } else if (!anyDay) when = say('cron.onDay', { day })
+  else if (!anyWeekday) when = say('cron.onWeekday', { weekday })
+  else if (time.fixed && s.months.values.length === 12) when = say('cron.everyDay')
+  const months = s.months.values.length === 12 ? '' : list(s.months.values.map((m) => MONTHS[m - 1]!))
+  const words = when ? say(time.fixed ? 'cron.timeWhen' : 'cron.timeThenWhen', { time: time.text, when }) : time.text
+  const all = months ? say('cron.inMonths', { words, months }) : words
+  // In some languages the day comes first, so any part may start the sentence.
+  return all[0]!.toLocaleUpperCase(LOCALE) + all.slice(1)
 }
 
 /**

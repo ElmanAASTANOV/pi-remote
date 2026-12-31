@@ -1,4 +1,5 @@
 /** Restarting the device, waiting for it, and shutting it down. */
+import { say } from './language'
 import { backend, toSshError, type SshError, type Target } from './backend'
 import { ask, isActive, leaveNow, losses, onDevice, refresh, tell, useApp } from './store'
 
@@ -9,24 +10,24 @@ const AWAY: SshError['kind'][] = ['unreachable', 'dropped', 'notFound', 'full', 
 
 const { getState: app, setState: set } = useApp
 const admin = () => (app().info?.user === 'root' ? null : 'root')
-const name = () => app().info?.host ?? app().device?.name ?? 'the device'
+const name = () => app().info?.host ?? app().device?.name ?? say('power.theDevice')
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
 
 export function askToRestart() {
   const uploading = app().uploads.some(isActive)
   ask({
-    title: `Restart ${name()}?`,
-    text: `All programs on it stop, also those in the Terminal${uploading ? ', and the upload stops' : ''}. Your windows and text that is not saved stay here. The device is usually back in a minute or two.`,
-    answers: [{ label: 'Cancel' }, { label: 'Restart', run: () => void restart() }],
+    title: say('power.restart', { name: name() }),
+    text: say(uploading ? 'power.restartStopsUpload' : 'power.restartStops'),
+    answers: [{ label: say('power.cancel') }, { label: say('power.restart2'), run: () => void restart() }],
   })
 }
 
 export function askToShutDown() {
-  const lost = losses(app())
+  const { files, copies } = losses(app())
   ask({
-    title: `Shut down ${name()}?`,
-    text: `All programs on it stop${lost.length ? `, ${lost.join(', and ')}` : ''}. You can't start it again from here: somebody has to unplug it and plug it in again.`,
-    answers: [{ label: 'Shut down', run: () => void shutDown() }, { label: 'Cancel' }],
+    title: say('power.shutDown', { name: name() }),
+    text: files ? say(copies ? 'power.shutDownBoth' : 'power.shutDownFiles', { files }) : say(copies ? 'power.shutDownCopies' : 'power.shutDownStops'),
+    answers: [{ label: say('power.shutDown2'), is: 'harm', run: () => void shutDown() }, { label: say('power.cancel') }],
   })
 }
 
@@ -39,7 +40,7 @@ async function order(send: (on: Target) => Promise<string>): Promise<string | nu
     return app().device === device ? start : null
   } catch (e) {
     const { kind, message } = toSshError(e)
-    if (app().device === device && kind !== 'stopped') tell({ bad: true, text: `Still running. ${message}.`.replace(/\.\.$/, '.') })
+    if (app().device === device && kind !== 'stopped') tell({ bad: true, text: say('power.stillRunning', { message }).replace(/\.\.$/, '.') })
     return null
   }
 }
@@ -49,15 +50,15 @@ async function shutDown() {
   if ((await order((on) => backend.power(on, true))) === null) return
   leaveNow()
   ask({
-    title: `${host} is shutting down`,
-    text: 'Wait until its green light stays off, about 15 seconds, before you unplug it. To start it again, plug it back in.',
-    answers: [{ label: 'OK' }],
+    title: say('power.shuttingDown', { host }),
+    text: say('power.waitUntilGreenLight'),
+    answers: [{ label: say('word.ok') }],
   })
 }
 
 async function restart() {
   const host = name()
-  if (await goAndWait((on) => backend.power(on, false))) tell({ text: `${host} is back.` })
+  if (await goAndWait((on) => backend.power(on, false))) tell({ text: say('power.isBack', { host }) })
 }
 
 /** Restarts the device and shows that it is away until it answers again. False if it did not go, or somebody left meanwhile. */

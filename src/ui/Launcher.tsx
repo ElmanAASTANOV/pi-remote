@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { say } from '../language'
 import { closeLauncher, useLauncher } from '../launcher'
 import { titleOfApp, useApps } from '../apps'
 import { launchApp, useUpdates } from '../shop'
@@ -59,8 +60,8 @@ function Glass() {
   }
 
   return (
-    <div className="launcher" role="dialog" aria-label="Apps" ref={box} onKeyDown={onKey}>
-      <label className="la-find"><Icon name="search" size={24} /><input ref={field} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Apps" aria-label="Search apps" spellCheck={false} autoComplete="off" /></label>
+    <div className="launcher" role="dialog" aria-label={say('launcher.apps')} ref={box} onKeyDown={onKey}>
+      <label className="la-find"><Icon name="search" size={24} /><input ref={field} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={say('launcher.apps')} aria-label={say('launcher.searchApps')} spellCheck={false} autoComplete="off" /></label>
       <div className="la-all">
         {apps.length > 0 ? (
           <div className="la-grid">
@@ -69,7 +70,7 @@ function Glass() {
                 onContextMenu={(e) => showMenu(e, menuOf(app, closeLauncher))}><span className="la-sign"><AppIcon app={app} />{app === 'store' && updates > 0 && <b className="st-count">{updates}</b>}</span><span>{titleOfApp(app)}</span></button>
             ))}
           </div>
-        ) : <p className="la-none">No app is called “{query.trim()}”.</p>}
+        ) : <p className="la-none">{say('launcher.noAppCalled', { trim: query.trim() })}</p>}
       </div>
     </div>
   )

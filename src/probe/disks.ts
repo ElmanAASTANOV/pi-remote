@@ -1,4 +1,5 @@
 /** Reads what src-tauri/src/tools/disk-facts.sh prints: the disks, their parts, and the free places between them. */
+import { say } from '../language'
 import { partsOf } from './blocks'
 import { readDisks, type DiskKind } from './read'
 
@@ -98,7 +99,7 @@ export function readDiskFacts(text: string): DiskFacts {
       at = Math.max(at, p.start + p.length)
     })
     if (table) gap(end, all.at(-1))
-    const full = nested ? 'This disk has parts within a part, which the app leaves alone.' : table === 'dos' && all.length >= 4 ? 'This kind of disk holds at most 4 parts.' : null
+    const full = nested ? say('disks.diskHasPartsWithin') : table === 'dos' && all.length >= 4 ? say('disks.kindDiskHoldsMost') : null
     return [{
       name: d.name, id: place.id, size: d.size, kind: d.kind, label: d.label, model: d.model, readOnly: d.readOnly, system: system.has(d.name), table,
       whole: !all.length && own.fstype ? (read(own, d.name)[0] ?? null) : null, parts: all, gaps: nested ? [] : gaps, full,

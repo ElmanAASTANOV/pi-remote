@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { whole } from '../../format'
+import { rich, say } from '../../language'
 import { bars, isNamed, KINDS, nearness, type Adapter, type Bluetooth, type BtDevice, type Kind, type Lack } from '../../probe/bluetooth'
 import { askToForget, askToTurnOff, change, hide, loadBluetooth, show, startPairing, startSearch, stopSearch, useBluetooth } from '../../bluetooth'
 import { showMenu } from '../../store'
@@ -12,11 +14,11 @@ export const SIGNS: Record<Kind, IconName> = {
 }
 
 const LACKS: Record<Lack, { title: string; text: string }> = {
-  program: { title: 'No Bluetooth program', text: 'The device lacks BlueZ, which runs Bluetooth on Linux. Install it in the Terminal: sudo apt install bluez' },
-  disabled: { title: 'Turned off at the start', text: 'The line "dtoverlay=disable-bt" in /boot/firmware/config.txt keeps Bluetooth off. Delete it and restart the device.' },
-  stopped: { title: 'Bluetooth does not run', text: 'The device has a Bluetooth radio, but the program for it is stopped.' },
-  silent: { title: 'No answer', text: 'The device has a Bluetooth radio, but the program for it did not say how it is. The app asks again every 10 seconds. If this stays, restart the device.' },
-  radio: { title: 'No Bluetooth radio', text: 'The device found none. The Raspberry Pi 1, 2 and the first Zero without the W have no Bluetooth, but a USB stick adds it.' },
+  program: { title: say('bluetooth.noBluetoothProgram'), text: say('bluetooth.deviceLacksBluezWhich') },
+  disabled: { title: say('bluetooth.turnedOffStart'), text: say('bluetooth.lineDtoverlayDisableBt') },
+  stopped: { title: say('bluetooth.bluetoothDoesNotRun'), text: say('bluetooth.deviceHasBluetoothRadio') },
+  silent: { title: say('bluetooth.noAnswer'), text: say('bluetooth.deviceHasBluetoothRadioBut') },
+  radio: { title: say('bluetooth.noBluetoothRadio'), text: say('bluetooth.deviceFoundNoneRaspberry') },
 }
 
 /** The Bluetooth of the device: its radio, what it is paired with, and what is near it. */
@@ -35,19 +37,19 @@ export function BluetoothPage() {
   const mine = b?.devices.filter((d) => d.paired) ?? []
   const used = mine.filter((d) => d.connected)
   return (
-    <Page icon="bluetooth" tint="indigo" title="Bluetooth"
-      about={!b ? 'Reading…' : !b.adapter ? 'Not available' : !on ? 'Off' : used.length ? `Connected to ${used.length === 1 ? used[0]!.name : `${used.length} devices`}` : 'On, nothing connected'}
-      actions={b?.adapter && <Switch on={turning ? turning === 'on' : on} label="Bluetooth" disabled={!!busy[''] || b.hardBlocked} onChange={(to) => (to ? void change('on', null) : askToTurnOff())} />}>
+    <Page icon="bluetooth" tint="indigo" title={say('bluetooth.bluetooth')}
+      about={!b ? say('bluetooth.reading') : !b.adapter ? say('bluetooth.notAvailable') : !on ? say('bluetooth.off') : used.length ? (used.length === 1 ? say('bluetooth.connectedTo', { name: used[0]!.name }) : say('bluetooth.connectedDevices', { n: used.length })) : say('bluetooth.nothingConnected')}
+      actions={b?.adapter && <Switch on={turning ? turning === 'on' : on} label={say('bluetooth.bluetooth')} disabled={!!busy[''] || b.hardBlocked} onChange={(to) => (to ? void change('on', null) : askToTurnOff())} />}>
       {problem && <p className="problem" role="alert">{problem}</p>}
-      {!b && !problem && <div className="reading"><span className="spinner" /> Asking the device about its Bluetooth…</div>}
+      {!b && !problem && <div className="reading"><span className="spinner" /> {say('bluetooth.askingDeviceAboutBluetooth')}</div>}
       {b && <Hero b={b} used={used} />}
       {on && b && (
         <>
           <Visible adapter={b.adapter!} />
-          <h3 className="over">My devices</h3>
+          <h3 className="over">{say('bluetooth.myDevices')}</h3>
           {mine.length > 0
             ? <div className="bt-cards">{mine.map((d) => <Card key={d.address} device={d} />)}</div>
-            : <p className="bt-none">Nothing is paired yet. Search for a keyboard, headphones or a phone below.</p>}
+            : <p className="bt-none">{say('bluetooth.nothingPairedYetSearch')}</p>}
           <Nearby devices={b.devices.filter((d) => !d.paired)} searching={searching} />
         </>
       )}
@@ -70,12 +72,12 @@ function Visible({ adapter: a }: { adapter: Adapter }) {
     <section className={typeof visible === 'number' ? 'bt-visible on' : 'bt-visible'}>
       <span className="bt-eye"><Icon name="phone" size={19} /></span>
       <div>
-        <b>{typeof visible === 'number' ? `Visible as ${a.name}` : 'Let a phone find it'}</b>
-        <small role="status">{visible === 'starting' ? 'One moment…'
-          : visible ? `Open Bluetooth on the phone and choose ${a.name}. ${left ? `Hides again in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}.` : 'Hides again now.'}`
-            : a.visible ? 'Others can see it right now, but only this switch lets them pair.' : 'Phones and computers can’t see the device until you turn this on.'}</small>
+        <b>{typeof visible === 'number' ? say('bluetooth.visibleAs', { name: a.name }) : say('bluetooth.letPhoneFind')}</b>
+        <small role="status">{visible === 'starting' ? say('bluetooth.oneMoment')
+          : visible ? left ? say('bluetooth.openOnPhoneLeft', { name: a.name, time: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` }) : say('bluetooth.openOnPhoneNow', { name: a.name })
+            : a.visible ? say('bluetooth.othersCanSeeRight') : say('bluetooth.phonesComputersCantSee')}</small>
       </div>
-      <Switch on={!!visible} label="Let others find the device" onChange={(to) => (to ? void show() : hide())} />
+      <Switch on={!!visible} label={say('bluetooth.letOthersFindDevice')} onChange={(to) => (to ? void show() : hide())} />
     </section>
   )
 }
@@ -84,14 +86,14 @@ function Visible({ adapter: a }: { adapter: Adapter }) {
 function RadioName({ adapter: a }: { adapter: Adapter }) {
   const [name, setName] = useState<string | null>(null)
   const busy = useBluetooth((s) => s.busy[''] === 'rename')
-  if (name === null) return <p className="bt-name">Its name for others is <b>{a.name}</b><button className="copy" title="Change the name" aria-label="Change the name others see" onClick={() => setName(a.name)}><Icon name="edit" size={13} /></button></p>
+  if (name === null) return <p className="bt-name">{rich('bluetooth.nameOthers', { name: a.name })}<button className="copy" title={say('bluetooth.changeName2')} aria-label={say('bluetooth.changeNameOthersSee')} onClick={() => setName(a.name)}><Icon name="edit" size={13} /></button></p>
   const fresh = name.trim()
   const same = (fresh || a.ownName) === a.name
   return (
     <form className="bt-name" onSubmit={(e) => { e.preventDefault(); if (same) setName(null); else void change('rename', null, fresh === a.ownName ? '' : fresh).then(() => setName(null)) }} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setName(null) } }}>
-      <input aria-label="Name others see" value={name} placeholder={a.ownName} maxLength={60} autoFocus autoComplete="off" spellCheck={false} disabled={busy} onFocus={(e) => e.target.select()} onChange={(e) => setName(e.target.value)} />
-      <button className="pill" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
-      <button className="pill" type="button" disabled={busy} onClick={() => setName(null)}>Cancel</button>
+      <input aria-label={say('bluetooth.nameOthersSee')} value={name} placeholder={a.ownName} maxLength={60} autoFocus autoComplete="off" spellCheck={false} disabled={busy} onFocus={(e) => e.target.select()} onChange={(e) => setName(e.target.value)} />
+      <button className="pill" disabled={busy}>{busy ? say('bluetooth.saving') : say('bluetooth.save')}</button>
+      <button className="pill" type="button" disabled={busy} onClick={() => setName(null)}>{say('bluetooth.cancel')}</button>
     </form>
   )
 }
@@ -107,15 +109,15 @@ function Hero({ b, used }: { b: Bluetooth; used: BtDevice[] }) {
       <Radar devices={a?.on ? [...used, ...found] : []} on={a?.on ?? false} busy={searching || !!turning} />
       <div>
         <small>Bluetooth{a && <> <span className="card-name">{a.card}</span></>}</small>
-        <h3>{lack ? lack.title : turning === 'off' ? 'Turning off…' : turning ? 'Turning on…' : !a!.on ? 'Turned off' : searching ? 'Searching…' : used.length ? `${used.length} connected` : 'Ready'}</h3>
+        <h3>{lack ? lack.title : turning === 'off' ? say('bluetooth.turningOff') : turning ? say('bluetooth.turningOn') : !a!.on ? say('bluetooth.turnedOff') : searching ? say('bluetooth.searching') : used.length ? say('bluetooth.connected2', { n: used.length }) : say('bluetooth.ready')}</h3>
         {lack ? <p>{lack.text}</p>
-          : b.hardBlocked ? <p>A switch on the device itself keeps the radio off.</p>
-            : !a!.on ? <p>Keyboards, headphones and phones can't connect.</p>
-              : searching ? <p>{found.length ? `Heard ${found.length} so far. The device sees those that are ready to pair.` : 'Put the other device in pairing mode now.'}</p>
+          : b.hardBlocked ? <p>{say('bluetooth.switchDeviceItselfKeeps')}</p>
+            : !a!.on ? <p>{say('bluetooth.keyboardsHeadphonesPhonesCant')}</p>
+              : searching ? <p>{found.length ? say('bluetooth.heardSoFarDevice', { n: found.length }) : say('bluetooth.putOtherDevicePairing')}</p>
                 : <RadioName key={a!.name} adapter={a!} />}
-        {b.lack === 'stopped' && <button className="pill" disabled={!!turning} onClick={() => void change('start', null)}>Start it</button>}
-        {a && !a.on && !b.hardBlocked && <button className="pill" disabled={!!turning} onClick={() => void change('on', null)}>Turn Bluetooth on</button>}
-        {a?.on && <p className="chips"><span>{a.address}<Copy text={a.address} /></span>{a.version && <span>Version {a.version}</span>}{b.sound && <span>Plays sound</span>}</p>}
+        {b.lack === 'stopped' && <button className="pill" disabled={!!turning} onClick={() => void change('start', null)}>{say('bluetooth.startIt')}</button>}
+        {a && !a.on && !b.hardBlocked && <button className="pill" disabled={!!turning} onClick={() => void change('on', null)}>{say('bluetooth.turnBluetooth')}</button>}
+        {a?.on && <p className="chips"><span>{a.address}<Copy text={a.address} /></span>{a.version && <span>{say('bluetooth.version2', { version: a.version })}</span>}{b.sound && <span>{say('bluetooth.playsSound')}</span>}</p>}
       </div>
     </section>
   )
@@ -154,20 +156,20 @@ function Card({ device: d }: { device: BtDevice }) {
   const open = () => useBluetooth.setState({ details: d.address })
   return (
     <section className={d.connected ? 'bt-card on' : 'bt-card'} aria-label={d.name}>
-      <button className="round" aria-label={`More for ${d.name}`} onClick={(e) => showMenu(e, [
-        { label: 'Details…', run: open },
-        { label: d.trusted ? "Don't let it connect by itself" : 'Let it connect by itself', disabled: !!doing, run: () => void change(d.trusted ? 'distrust' : 'trust', d) },
+      <button className="round" aria-label={say('bluetooth.moreFor', { name: d.name })} onClick={(e) => showMenu(e, [
+        { label: say('bluetooth.details'), run: open },
+        { label: d.trusted ? say('bluetooth.dontLetConnectBy') : say('bluetooth.letConnectByItself2'), disabled: !!doing, run: () => void change(d.trusted ? 'distrust' : 'trust', d) },
         null,
-        { label: 'Forget…', disabled: !!doing, run: () => askToForget(d) },
+        { label: say('bluetooth.forget3'), disabled: !!doing, run: () => askToForget(d) },
       ])}><Icon name="dots" size={15} /></button>
-      <button className="bt-face" title="Show all about it" onClick={open}>
+      <button className="bt-face" title={say('bluetooth.showAllAbout')} onClick={open}>
         <Disc device={d} size={62} />
         <b>{d.name}</b>
-        <small>{[KINDS[d.kind], d.battery !== null && `${d.battery}%`].filter(Boolean).join(', ')}</small>
+        <small>{[KINDS[d.kind], d.battery !== null && whole(d.battery)].filter(Boolean).join(', ')}</small>
       </button>
       <footer>
-        <State good={d.connected}>{doing === 'connect' ? 'Connecting…' : doing === 'disconnect' ? 'Disconnecting…' : d.connected ? 'Connected' : 'Not connected'}</State>
-        <button className="pill" disabled={!!doing} onClick={() => void change(d.connected ? 'disconnect' : 'connect', d)}>{doing && <span className="spinner" />}{d.connected ? 'Disconnect' : 'Connect'}</button>
+        <State good={d.connected}>{doing === 'connect' ? say('bluetooth.connecting') : doing === 'disconnect' ? say('bluetooth.disconnecting') : d.connected ? say('bluetooth.connected') : say('bluetooth.notConnected')}</State>
+        <button className="pill" disabled={!!doing} onClick={() => void change(d.connected ? 'disconnect' : 'connect', d)}>{doing && <span className="spinner" />}{d.connected ? say('bluetooth.disconnect') : say('bluetooth.connect')}</button>
       </footer>
     </section>
   )
@@ -180,19 +182,19 @@ function Nearby({ devices, searching }: { devices: BtDevice[]; searching: boolea
   const others = devices.length - named.length
   return (
     <>
-      <h3 className="over">Nearby <small>Put the other device in pairing mode first</small>
-        <button className="pill" onClick={() => (searching ? stopSearch() : void startSearch())}>{searching ? <><span className="spinner" /> Stop</> : searched ? 'Search again' : 'Search'}</button></h3>
+      <h3 className="over">{say('bluetooth.nearby')} <small>{say('bluetooth.putOtherDevicePairingMode')}</small>
+        <button className="pill" onClick={() => (searching ? stopSearch() : void startSearch())}>{searching ? <><span className="spinner" /> {say('bluetooth.stop')}</> : searched ? say('bluetooth.searchAgain') : say('bluetooth.search')}</button></h3>
       <ul className="group nets bt-near">
         {(all ? devices : named).map((d) => (
           <li key={d.address}>
             <span className="disc"><Icon name={SIGNS[d.kind]} size={17} /></span>
-            <span className="net-text"><b>{d.name}</b><small>{[d.kind !== 'other' && KINDS[d.kind], d.signal !== null && nearness(d.signal)].filter(Boolean).join(', ') || 'does not say what it is'}</small></span>
+            <span className="net-text"><b>{d.name}</b><small>{[d.kind !== 'other' && KINDS[d.kind], d.signal !== null && nearness(d.signal)].filter(Boolean).join(', ') || say('bluetooth.doesNotSayWhat')}</small></span>
             {d.signal !== null && <Bars lit={bars(d.signal)} title={`${d.signal} dBm`} />}
-            <button className="pill" onClick={() => void startPairing(d)}>Pair…</button>
+            <button className="pill" onClick={() => void startPairing(d)}>{say('bluetooth.pair2')}</button>
           </li>
         ))}
-        {named.length === 0 && !all && <li><span className="net-text"><small>{searching ? 'Listening…' : searched ? 'Nothing with a name answered. Is the other device in pairing mode?' : 'Search to see what is around the device.'}</small></span></li>}
-        {others > 0 && <li className="bt-more"><button className="link" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Hide those without a name' : `Show ${others} without a name`}</button></li>}
+        {named.length === 0 && !all && <li><span className="net-text"><small>{searching ? say('bluetooth.listening') : searched ? say('bluetooth.nothingWithNameAnswered') : say('bluetooth.searchSeeWhatAround')}</small></span></li>}
+        {others > 0 && <li className="bt-more"><button className="link" aria-expanded={all} onClick={() => setAll(!all)}>{all ? say('bluetooth.hideThoseWithoutName') : say('bluetooth.showWithoutName', { others })}</button></li>}
       </ul>
     </>
   )

@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { say } from '../../language'
 import type { NetworkCard } from '../../probe/read'
 import { Icon, square, type IconName } from '../icons'
 
@@ -42,7 +43,7 @@ export function Meter({ part, label }: { part: number; label: string }) {
 export function Copy({ text }: { text: string }) {
   const [copied, setCopied] = useState(false)
   return (
-    <button type="button" className="copy" title={copied ? 'Copied' : `Copy ${text}`} aria-label={`Copy ${text}`}
+    <button type="button" className="copy" title={copied ? say('parts.copied') : say('parts.copy', { text })} aria-label={say('parts.copy', { text })}
       onClick={() => void navigator.clipboard.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1200) })}>
       <Icon name={copied ? 'check' : 'copy'} size={14} />
     </button>
@@ -55,12 +56,12 @@ export function MoreAddresses({ card }: { card: NetworkCard }) {
   if (!card.mac && card.ipv6.length === 0 && card.ipv4.length < 2) return null
   return (
     <>
-      <button className="link" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Fewer addresses' : 'More addresses'}</button>
+      <button className="link" aria-expanded={more} onClick={() => setMore(!more)}>{more ? say('parts.fewerAddresses') : say('parts.moreAddresses')}</button>
       {more && (
         <dl className="small-facts">
-          {card.ipv4.slice(1).map((a) => <div key={a}><dt>IP</dt><dd>{a}<Copy text={a} /></dd></div>)}
-          {card.ipv6.map((a) => <div key={a}><dt>IPv6</dt><dd>{a}<Copy text={a} /></dd></div>)}
-          {card.mac && <div><dt>Hardware</dt><dd>{card.mac}<Copy text={card.mac} /></dd></div>}
+          {card.ipv4.slice(1).map((a) => <div key={a}><dt>{'IP'}</dt><dd>{a}<Copy text={a} /></dd></div>)}
+          {card.ipv6.map((a) => <div key={a}><dt>{'IPv6'}</dt><dd>{a}<Copy text={a} /></dd></div>)}
+          {card.mac && <div><dt>{say('parts.hardware')}</dt><dd>{card.mac}<Copy text={card.mac} /></dd></div>}
         </dl>
       )}
     </>

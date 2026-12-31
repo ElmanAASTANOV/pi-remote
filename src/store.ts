@@ -1,3 +1,4 @@
+import { say } from './language'
 import { pinsRenamed } from './pins'
 import type { IconName } from './ui/icons'
 import { create } from 'zustand'
@@ -56,8 +57,17 @@ export interface Question {
   title: string
   text: string
   /** The last one is the suggested answer. */
-  answers: { label: string; run?: () => void; /** Seconds before it can be clicked, for what is hard to undo. */ wait?: number }[]
+  answers: Answer[]
 }
+export interface Answer {
+  label: string
+  run?: () => void
+  /** Seconds before it can be clicked, for what is hard to undo. */
+  wait?: number | undefined
+  /** What it does, since the label is in the language of the user. `safe` changes nothing, although it runs something. */
+  is?: 'safe' | 'harm' | 'quit' | 'forget' | 'stay'
+}
+export const isHarmless = (a: Answer) => !a.run || a.is === 'safe'
 
 export interface Notice {
   text: string
@@ -261,9 +271,9 @@ export function leaveDevice() {
   if (isBusy(get())) return whenSafe('disconnect', leaveNow)
   const inTerminal = windows.some((w) => w.app === 'terminal')
   ask({
-    title: `Disconnect from ${info?.host ?? device?.name}?`,
-    text: inTerminal ? 'All windows close, and programs you started in the Terminal stop.' : windows.length ? 'All windows close.' : 'You can connect again from the list of devices.',
-    answers: [{ label: 'Cancel' }, { label: 'Disconnect', run: leaveNow }],
+    title: say('store.disconnectFrom', { host: info?.host ?? device?.name }),
+    text: inTerminal ? say('store.allWindowsClosePrograms') : windows.length ? say('store.allWindowsClose') : say('store.canConnectAgainFrom'),
+    answers: [{ label: say('store.cancel') }, { label: say('store.disconnect'), run: leaveNow }],
   })
 }
 
@@ -284,7 +294,7 @@ export const restartApp = () => whenSafe('restart', () => void backend.restartAp
 
 export const desktopFolder = () => {
   const { home } = get()
-  return home && joinPath(home, 'Desktop')
+  return home && joinPath(home, say('store.desktop'))
 }
 
 export async function loadDesktop() {
@@ -332,7 +342,7 @@ export async function onDevice<T>(as: string | null, run: (on: Target) => Promis
   } catch (e) {
     const { kind } = toSshError(e)
     if (as === null || mine !== visit || (kind !== 'needsPassword' && kind !== 'wrongPassword')) throw e
-    if (!(await askPassword(as))) throw { kind: 'stopped', message: 'You did not give the password.' } satisfies SshError
+    if (!(await askPassword(as))) throw { kind: 'stopped', message: say('store.didNotGivePassword') } satisfies SshError
     return run(on)
   }
 }
@@ -353,7 +363,7 @@ export async function switchUser(name: string | null) {
     loadTrash()
   } catch (e) {
     const { kind, message } = toSshError(e)
-    if (mine === visit && kind !== 'stopped') tell({ bad: true, text: `Still ${before ?? info.user}. ${message}.` })
+    if (mine === visit && kind !== 'stopped') tell({ bad: true, text: say('store.still', { before: before ?? info.user, message }) })
   } finally {
     if (mine === visit) set({ switching: null })
   }
@@ -393,23 +403,26 @@ const unsavedNames = (s: State) => [...new Set([...s.windows, ...s.leaving].filt
 const isBusy = (s: State) => [...s.windows, ...s.leaving].some((w) => w.unsaved) || s.uploads.some(isActive)
 
 /** What is gone for good if the user leaves the device now. */
-export const losses = (s: State): string[] => {
-  const names = unsavedNames(s)
-  return [
-    ...(names.length > 0 ? [`you lose the changes in ${names.join(', ')}`] : []),
-    ...(s.uploads.some(isActive) ? ['what is being copied stops, and nothing of it is kept'] : []),
-  ]
-}
+export const losses = (s: State): { files: string; copies: boolean } => ({ files: unsavedNames(s).join(', '), copies: s.uploads.some(isActive) })
+
+/** What an answer does, with the words for each case. */
+const LEAVES = {
+  disconnect: { files: 'store.disconnectFiles', copies: 'store.disconnectCopies', both: 'store.disconnectBoth', discard: 'store.discardDisconnect', stop: 'store.stopDisconnect' },
+  quit: { files: 'store.quitFiles', copies: 'store.quitCopies', both: 'store.quitBoth', discard: 'store.discardQuit', stop: 'store.stopQuit' },
+  restart: { files: 'store.restartFiles', copies: 'store.restartCopies', both: 'store.restartBoth', discard: 'store.discardRestart', stop: 'store.stopRestart' },
+  update: { files: 'store.updateFiles', copies: 'store.updateCopies', both: 'store.updateBoth', discard: 'store.discardUpdate', stop: 'store.stopUpdate' },
+} as const
 
 /** Runs `go` at once, or asks first if that would lose text or stop an upload. */
-export function whenSafe(what: string, go: () => void) {
+export function whenSafe(what: keyof typeof LEAVES, go: () => void) {
   if (!isBusy(get())) return go()
   const names = unsavedNames(get())
-  const title = names.length === 0 ? 'An upload is still running' : names.length === 1 ? `${names[0]} is not saved` : `${names.length} files are not saved`
+  const { files, copies } = losses(get())
+  const words = LEAVES[what]
   ask({
-    title,
-    text: `If you ${what} now, ${losses(get()).join(', and ')}.`,
-    answers: [{ label: names.length ? `Discard and ${what}` : `Stop and ${what}`, run: go }, { label: 'Go back' }],
+    title: files ? say('store.notSaved', { n: names.length, name: names[0] }) : say('store.uploadStillRunning'),
+    text: files ? say(copies ? words.both : words.files, { files }) : say(words.copies),
+    answers: [{ label: say(files ? words.discard : words.stop), is: 'harm', run: go }, { label: say('store.goBack') }],
   })
 }
 
@@ -498,12 +511,12 @@ export function requestClose(id: number) {
   if (!isBuiltIn(win.app)) return set((s) => ({ windows: s.windows.filter((w) => w !== win), leaving: [...s.leaving, win] }))
   focusWindow(id)
   ask({
-    title: `Save the changes in ${fileName(win.path!)}?`,
-    text: 'If you close it without saving, you lose them.',
+    title: say('store.saveChanges', { path: fileName(win.path!) }),
+    text: say('store.ifCloseWithoutSaving'),
     answers: [
-      { label: "Don't save", run: () => closeWindow(id) },
-      { label: 'Cancel' },
-      { label: 'Save', run: () => void savers.get(id)?.().then((saved) => saved && closeWindow(id)) },
+      { label: say('store.dontSave'), is: 'harm', run: () => closeWindow(id) },
+      { label: say('store.cancel') },
+      { label: say('store.save'), run: () => void savers.get(id)?.().then((saved) => saved && closeWindow(id)) },
     ],
   })
 }

@@ -4,10 +4,9 @@ import { hideUpload, stopUpload } from '../../src/actions'
 import { backend, toSshError } from '../../src/backend'
 import { bytes } from '../../src/format'
 import { THINK, useGuard, type Danger } from '../../src/guard'
-import { leaveNow, signIn, tell, trustDevice, useApp, type Question } from '../../src/store'
+import { isHarmless, leaveNow, signIn, tell, trustDevice, useApp, type Question } from '../../src/store'
 import { Icon } from '../../src/ui/icons'
 import { BluetoothSheets } from './Bluetooth'
-import { harmless } from './careful'
 import { FirewallSheets } from './Firewall'
 import { GraveSheet } from './GraveSheet'
 import { useSure } from './sure'
@@ -101,12 +100,10 @@ function Admin({ as, answer }: { as: string; answer: (given: boolean) => void })
   )
 }
 
-const HARM = /^(delete|discard|force|shut|stop|remove|replace|don't save)/i
-
 /** Answers lie one above the other, the suggested one first and the one that does nothing at the end. */
 function Ask({ question: q }: { question: Question }) {
   const answer = (run?: () => void) => { useApp.setState({ question: null }); run?.() }
-  const quiet = q.answers.find((a) => harmless(a.label))
+  const quiet = q.answers.find(isHarmless)
   const others = q.answers.filter((a) => a !== quiet).reverse()
   const left = useCountdown(Math.max(0, ...q.answers.map((a) => a.wait ?? 0)))
   const slow = q.answers.some((a) => a.wait)
@@ -118,7 +115,7 @@ function Ask({ question: q }: { question: Question }) {
         <p>{q.text}</p>
         <div className="answers tall">
           {others.map((a, i) => a.wait ? <button key={a.label} className="harm" disabled={left > 0} onClick={() => void isOwner(q.title).then((yes) => yes && answer(a.run))}>{left ? `${a.label} in ${left}` : a.label}</button>
-            : <button key={a.label} className={HARM.test(a.label) ? 'harm' : i === 0 && !slow ? 'strong' : 'soft'} onClick={() => answer(a.run)}>{a.label}</button>)}
+            : <button key={a.label} className={a.is === 'harm' ? 'harm' : i === 0 && !slow ? 'strong' : 'soft'} onClick={() => answer(a.run)}>{a.label}</button>)}
           {quiet && <button className={others.length && !slow ? 'soft' : 'strong'} onClick={() => answer(quiet.run)}>{quiet.label}</button>}
         </div>
       </div>

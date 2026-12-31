@@ -1,3 +1,4 @@
+import { say } from '../language'
 import { shortName } from './command'
 import { describeSchedule, nextRun, parseCrontab } from './cron'
 import type { There } from '../apps'
@@ -223,7 +224,7 @@ export function readVolumes(df: string): Volume[] {
   return volumes
 }
 
-const KINDS: Record<DiskKind, string> = { card: 'Memory card', usb: 'USB drive', nvme: 'NVMe drive', ssd: 'Solid state drive', hdd: 'Hard disk', disk: 'Disk' }
+const KINDS: Record<DiskKind, string> = { card: say('read.memoryCard'), usb: say('read.usbDrive'), nvme: say('read.nvmeDrive'), ssd: say('read.solidStateDrive'), hdd: say('read.hardDisk'), disk: say('read.disk') }
 /** The makers of memory cards, by the number they put on them. */
 const MAKERS: Record<string, string> = { '0x000001': 'Panasonic', '0x000002': 'Toshiba', '0x000003': 'SanDisk', '0x00001b': 'Samsung', '0x000027': 'Phison', '0x000028': 'Lexar', '0x000041': 'Kingston', '0x000074': 'Transcend', '0x00009f': 'Kingston', '0x0000ad': 'Longsys' }
 
@@ -258,7 +259,7 @@ export function readDisks(lsblk: string, cards: string): Disk[] {
         : flash ? 'ssd' : usb || flash === null ? 'disk' : 'hdd'
       return {
         name, kind,
-        label: card?.fixed ? 'Built-in memory' : usb && kind === 'disk' ? 'USB disk' : KINDS[kind],
+        label: card?.fixed ? say('read.builtMemory') : usb && kind === 'disk' ? say('read.usbDisk') : KINDS[kind],
         model: card?.model ?? ([d.vendor, d.model].map((w) => String(w ?? '').trim()).filter(Boolean).join(' ') || null),
         made: card?.made ?? null,
         readOnly: yes(d.ro),
@@ -283,7 +284,7 @@ function readCron(sections: Section[], clock: DeviceInfo['clock'], me: string): 
       jobs.push({
         id: `${source}:${jobs.length}`,
         group,
-        title: folder ? `${folder[0]!.toUpperCase()}${folder.slice(1)} system scripts` : cron.name ?? shortName(cron.command),
+        title: folder ? say(`read.${folder as 'hourly' | 'daily' | 'weekly' | 'monthly'}`) : cron.name ?? shortName(cron.command),
         name: cron.name,
         command: cron.command,
         when: describeSchedule(cron.schedule),
@@ -298,8 +299,8 @@ function readCron(sections: Section[], clock: DeviceInfo['clock'], me: string): 
     }
   }
   for (const s of sections) {
-    if (s.name === 'cron-user') add(s.body, 'mine', `crontab of ${me}`, me)
-    if (s.name === 'cron-of') add(s.body, 'others', `crontab of ${s.detail}`, s.detail)
+    if (s.name === 'cron-user') add(s.body, 'mine', say('read.crontabOf', { me }), me)
+    if (s.name === 'cron-of') add(s.body, 'others', say('read.crontabOf2', { detail: s.detail }), s.detail)
     if (s.name === 'cron-system') add(s.body, 'system', '/etc/crontab', null)
     if (s.name === 'cron-file') add(s.body, 'system', s.detail, null)
   }
@@ -312,7 +313,7 @@ function readTimers(timers: Json): Job[] {
     id: `timer:${t.unit}`,
     group: 'timers' as const,
     title: String(t.unit).replace(/\.timer$/, ''),
-    when: t.next ? 'Set by a system timer' : 'Timer with no next run',
+    when: t.next ? say('read.setBySystemTimer') : say('read.timerWithNoNext'),
     user: null,
     source: String(t.unit),
     line: `starts ${t.activates}`,

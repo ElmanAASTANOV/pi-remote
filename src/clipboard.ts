@@ -1,5 +1,6 @@
 /** What you copied or cut in a Files window or on the desktop. Only names are kept, so a copy costs the device nothing until you paste. */
 import { create } from 'zustand'
+import { say } from './language'
 import { sendItems } from './actions'
 import { isWithin, joinPath } from './files'
 import { tell, useApp } from './store'
@@ -40,10 +41,10 @@ export function paste(to: string, as: string | null, move = false, placed?: (nam
   const { clip } = get()
   if (!clip) return
   const goes = move || clip.cut
-  if (clip.names.some((n) => isWithin(to, joinPath(clip.folder, n)))) return tell({ bad: true, text: "A folder can't go into itself." })
+  if (clip.names.some((n) => isWithin(to, joinPath(clip.folder, n)))) return tell({ bad: true, text: say('clipboard.folderCantGoInto') })
   if (goes) set({ clip: null })
   void sendItems(goes ? 'move' : 'copy', clip.folder, clip.names, to, together(clip.as, as), placed)
 }
 
-export const pasteLabel = (clip: Clip | null) => (!clip ? 'Paste' : clip.names.length === 1 ? `Paste “${short(clip.names[0]!)}”` : `Paste ${clip.names.length} items`)
+export const pasteLabel = (clip: Clip | null) => (!clip ? say('clipboard.paste') : clip.names.length === 1 ? say('clipboard.paste2', { names: short(clip.names[0]!) }) : say('clipboard.pasteItems', { n: clip.names.length }))
 export const short = (name: string) => (name.length > 26 ? `${name.slice(0, 15)}…${name.slice(-9)}` : name)

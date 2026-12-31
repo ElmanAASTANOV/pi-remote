@@ -4,8 +4,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { create } from 'zustand'
 import { addressesOf, knowsFlue, loadFlue, openSite, useFlue, useKnown } from '../../src/flue'
 import { bytes, percent, rate } from '../../src/format'
+import { list as allOf } from '../../src/language'
 import { useMonitor } from '../../src/monitor'
-import { BALANCES, balanceOf, FLUE, listed, waysTo } from '../../src/probe/flue'
+import { BALANCES, balanceOf, FLUE, waysTo } from '../../src/probe/flue'
 import { copyKey, copyPorts, phaseText, shortSpan, titleOf, USES, type Sample, type Service, type Use } from '../../src/probe/services'
 import { change, followLog, installStoker, leaveServices, openServices, sizeOf, useServices, webAddress } from '../../src/services'
 import { useApp } from '../../src/store'
@@ -239,7 +240,7 @@ function Facts({ service: s }: { service: Service }) {
   const size = useSize(s)
   const facts: [string, string][] = [
     ['Runs as', s.user], ['Kind', s.runner === 'node' ? 'Node app' : 'Program'], ['Starts with the device', s.autostart ? 'Yes' : 'No'], ['Restarts since', String(s.restarts)],
-    ...(s.copies && s.copies.length > 1 ? [['Copies on', listed(s.copies.map((c) => String(c.port)))] as [string, string]] : []), ['Folder', s.dir], ...(size !== null ? [['Size of its files', bytes(size)] as [string, string]] : []), ...(s.pid ? [['Process', String(s.pid)] as [string, string]] : []),
+    ...(s.copies && s.copies.length > 1 ? [['Copies on', allOf(s.copies.map((c) => String(c.port)))] as [string, string]] : []), ['Folder', s.dir], ...(size !== null ? [['Size of its files', bytes(size)] as [string, string]] : []), ...(s.pid ? [['Process', String(s.pid)] as [string, string]] : []),
   ]
   return <dl className="facts">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
 }

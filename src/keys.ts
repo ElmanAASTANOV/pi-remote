@@ -1,3 +1,4 @@
+import { say } from './language'
 import { isCommand, isMac } from './system'
 
 /**
@@ -6,6 +7,6 @@ import { isCommand, isMac } from './system'
  */
 export function keyName(e: { key: string; code: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey: boolean }): string {
   if (!isMac && e.key === 'Delete' && !e.shiftKey) return 'cmd+Backspace'
-  const key = e.code === 'Period' ? '.' : e.altKey && e.code.startsWith('Key') ? e.code.slice(3).toLowerCase() : e.key === ' ' ? 'Space' : e.key.length === 1 ? e.key.toLowerCase() : e.key
+  const key = e.code === 'Period' ? '.' : e.altKey && e.code.startsWith('Key') ? e.code.slice(3).toLowerCase() : e.key === ' ' ? say('keys.space') : e.key.length === 1 ? e.key.toLowerCase() : e.key
   return [isCommand(e) && 'cmd', e.altKey && 'alt', e.shiftKey && 'shift', key].filter(Boolean).join('+')
 }

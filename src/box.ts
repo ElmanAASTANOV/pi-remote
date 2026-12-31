@@ -7,6 +7,7 @@
  * - Nothing is read while nobody sees the window. Saving always goes through.
  * - What several apps want to know at the same moment is read once.
  */
+import { say } from './language'
 import { backend, newWatch, toSshError, type Asked, type SshError, type Target } from './backend'
 import { chooseFile, give, givenTo, mayUse, wholePath } from './appFiles'
 import { useThere, type StoreApp } from './apps'
@@ -91,7 +92,7 @@ function once<T>(key: string, read: () => Promise<T>): Promise<T> {
 async function people(): Promise<string[]> {
   if (!usePeople.getState().people) await once('people', loadPeople)
   const { people, problem } = usePeople.getState()
-  if (!people) throw refusal('other', problem ?? 'The device did not say who can sign in')
+  if (!people) throw refusal('other', problem ?? say('box.deviceDidNotSay'))
   return people.all.filter((p) => p.canSignIn && p.name !== 'root').map((p) => p.name)
 }
 
@@ -119,7 +120,7 @@ export const forgetKept = (device: string, app: string) => keep(`${device}/${app
 // ---- one window
 
 const text = (value: unknown, most = 4096) => {
-  if (typeof value !== 'string' || value.length > most) throw refusal('invalid', 'The app asked for something in a wrong way')
+  if (typeof value !== 'string' || value.length > most) throw refusal('invalid', say('box.appAskedSomethingWrong'))
   return value
 }
 const number = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : 0)
@@ -297,10 +298,10 @@ export class Box {
       // The user chooses the place, and then it goes like any other file that is saved.
       case 'save': return saveAnswer(this.asked(r), text(r.title, 200), as)
       case 'service': {
-        if (app.type !== 'service') throw refusal('invalid', `${app.name} is no service`)
+        if (app.type !== 'service') throw refusal('invalid', say('box.noService', { name: app.name }))
         const to = text(r.to, 20)
         if (to === 'address') return service.address(app, this.guest.phone)
-        if (to !== 'state' && to !== 'start' && to !== 'stop') throw refusal('invalid', 'A service can only start and stop')
+        if (to !== 'state' && to !== 'start' && to !== 'stop') throw refusal('invalid', say('box.serviceCanOnlyStart'))
         // It acts as the one who signed in, or as root, whoever this window belongs to.
         return this.line(to !== 'state', () => this.away() ?? service[to](app))
       }
@@ -308,20 +309,20 @@ export class Box {
         const [key, all] = [text(r.key, 100), keptOf(this.keptKey)]
         if (r.value === undefined) delete all[key]
         else all[key] = r.value
-        if (JSON.stringify(all).length > MOST_KEPT) throw refusal('invalid', 'The app keeps too much on this computer')
+        if (JSON.stringify(all).length > MOST_KEPT) throw refusal('invalid', say('box.appKeepsTooMuch'))
         return keep(this.keptKey, all)
       }
       case 'tell': return this.tell(text(r.text, 1000), !!r.bad, r.button === undefined ? undefined : text(r.button, 60))
       case 'menu': return this.menu(r)
       case 'question': return this.question(text(r.title, 200), text(r.text, 2000), r.answers)
-      default: throw refusal('invalid', `Pi Remote knows no “${String(r.do).slice(0, 40)}”. The app may need a newer version`)
+      default: throw refusal('invalid', say('box.piRemoteKnowsNo', { value: String(r.do).slice(0, 40) }))
     }
   }
 
   /** Lets work for the device wait for its turn. */
   private line(write: boolean, run: () => Promise<unknown>): Promise<unknown> {
     const line = lineOf(this.guest.app.id)
-    if (line.waiting.length >= MOST_WAIT) return Promise.reject(refusal('other', `${this.guest.app.name} asks for too much at once`))
+    if (line.waiting.length >= MOST_WAIT) return Promise.reject(refusal('other', say('box.asksTooMuchOnce', { name: this.guest.app.name })))
     return new Promise((done, fail) => {
       line.waiting.push({ box: this, write, run, done, fail })
       next(line)
@@ -339,7 +340,7 @@ export class Box {
       const said = JSON.parse(line)
       if (said && typeof said === 'object') return said
     } catch { /* said below */ }
-    throw refusal('other', `The program of ${this.guest.app.name} gave no answer that Pi Remote understands`)
+    throw refusal('other', say('box.programGaveNoAnswer', { name: this.guest.app.name }))
   }
   /** Runs the stream while somebody sees the window. When they come back it begins anew. */
   private followProgram() {
@@ -361,7 +362,7 @@ export class Box {
         if (!line || !mine()) continue
         try {
           const { ok, error, end } = this.said(line)
-          if (end) fail(refusal('stopped', 'It ended'))
+          if (end) fail(refusal('stopped', say('box.itEnded')))
           else if (error) fail(error)
           else this.say({ is: 'part', ok })
         } catch (e) { fail(e as ReturnType<typeof refusal>) }
@@ -382,17 +383,17 @@ export class Box {
     return this.away() ?? onDevice(this.guest.as, run)
   }
   private away(): Promise<never> | null {
-    return this.ended || useApp.getState().device?.id !== this.guest.device ? Promise.reject({ kind: 'stopped', message: 'You left the device.' } satisfies SshError) : null
+    return this.ended || useApp.getState().device?.id !== this.guest.device ? Promise.reject({ kind: 'stopped', message: say('box.leftDevice') } satisfies SshError) : null
   }
   private path(value: unknown, change: boolean): string {
     const { app, device, as, home } = this.guest
     const path = wholePath(text(value), home)
-    if (!path) throw refusal('invalid', 'This is not a whole path')
-    if (!mayUse(app.may, givenTo(device, as, app.id), home, path, change)) throw refusal('denied', `${app.name} may not ${change ? 'change' : 'read'} ${path}`)
+    if (!path) throw refusal('invalid', say('box.notWholePath'))
+    if (!mayUse(app.may, givenTo(device, as, app.id), home, path, change)) throw refusal('denied', say(change ? 'box.mayNotChange' : 'box.mayNotRead', { name: app.name, path }))
     return path
   }
   private needs(right: string) {
-    if (!this.guest.app.may.includes(right)) throw refusal('denied', `${this.guest.app.name} may not ask for “${right}”`)
+    if (!this.guest.app.may.includes(right)) throw refusal('denied', say('box.mayNotAsk', { name: this.guest.app.name, right }))
   }
   private changedFiles() {
     this.filesVersion = useApp.getState().filesVersion + 1
@@ -415,9 +416,9 @@ export class Box {
   }
   private question(title: string, words: string, answers: unknown) {
     const labels = Array.isArray(answers) ? answers.slice(0, 3).map((a) => text(a, 60)) : []
-    if (!labels.length) throw refusal('invalid', 'A question needs answers')
+    if (!labels.length) throw refusal('invalid', say('box.questionNeedsAnswers'))
     return new Promise<number | null>((done) => {
-      const question = { title, text: words, answers: labels.map((label, i) => ({ label, run: () => done(i) })) }
+      const question = { title, text: words, answers: labels.map((label, i) => ({ label, ...(/^(Cancel|Go back|Keep|Not now)$/.test(label) && { is: 'safe' as const }), run: () => done(i) })) }
       ask(question)
       const stop = useApp.subscribe((s) => { if (s.question !== question) { stop(); setTimeout(() => done(null)) } })
       this.takeFocus()
@@ -425,7 +426,7 @@ export class Box {
   }
   private async menu(r: Request) {
     const items = Array.isArray(r.items) ? r.items.slice(0, 60).map((i) => (i === null ? null : { label: text(i.label, 200), on: i.on === undefined ? undefined : !!i.on, icon: typeof i.icon === 'string' ? i.icon : undefined, note: typeof i.note === 'string' ? i.note.slice(0, 200) : undefined, bad: !!i.bad, disabled: !!i.disabled })) : []
-    if (!items.some(Boolean)) throw refusal('invalid', 'A menu needs something to choose')
+    if (!items.some(Boolean)) throw refusal('invalid', say('box.menuNeedsSomethingChoose'))
     const chosen = this.guest.room.menu(items, { x: number(r.x), y: number(r.y), title: typeof r.title === 'string' ? r.title.slice(0, 200) : undefined, note: typeof r.note === 'string' ? r.note.slice(0, 200) : undefined })
     this.takeFocus()
     return chosen

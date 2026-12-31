@@ -1,4 +1,5 @@
 /** How both apps speak about VPNs. */
+import { say } from './language'
 import { span } from './format'
 import { isForeign, KINDS, type Vpn, type VpnKind, type Vpns } from './probe/vpn'
 import type { VpnFile } from './probe/vpnFile'
@@ -6,19 +7,19 @@ import type { IconName } from './ui/icons'
 import type { VpnChange } from './vpn'
 
 export const SIGNS: Record<VpnKind, IconName> = { wireguard: 'vpn', openvpn: 'vpn', tailscale: 'mesh', zerotier: 'mesh', other: 'network' }
-const DOING: Record<VpnChange, string> = { up: 'Connecting…', down: 'Disconnecting…', auto: 'Saving…', manual: 'Saving…', remove: 'Removing…', signIn: 'Asking Tailscale…' }
+const DOING: Record<VpnChange, string> = { up: say('vpnWords.connecting'), down: say('vpnWords.disconnecting'), auto: say('vpnWords.saving'), manual: say('vpnWords.saving'), remove: say('vpnWords.removing'), signIn: say('vpnWords.askingTailscale') }
 
 /** How it is, in a few words. */
 export function sayState(v: Vpn, doing?: VpnChange | null): string {
   if (doing) return DOING[doing]
   switch (v.state) {
-    case 'on': return v.silent ? 'On, but no answer from the server yet' : 'Connected'
-    case 'starting': return 'Connecting…'
-    case 'failed': return v.kind === 'zerotier' ? 'The network was not found' : 'The last try failed'
-    case 'stopped': return 'Its service does not run'
-    case 'signIn': return 'Not signed in'
-    case 'waiting': return 'Waits until the owner of the network lets the device in'
-    case 'off': return 'Not connected'
+    case 'on': return v.silent ? say('vpnWords.butNoAnswerFrom') : say('vpnWords.connected')
+    case 'starting': return say('vpnWords.connecting')
+    case 'failed': return v.kind === 'zerotier' ? say('vpnWords.networkWasNotFound') : say('vpnWords.lastTryFailed')
+    case 'stopped': return say('vpnWords.serviceDoesNotRun')
+    case 'signIn': return say('vpnWords.notSigned')
+    case 'waiting': return say('vpnWords.waitsUntilOwnerNetwork')
+    case 'off': return say('vpnWords.notConnected')
   }
 }
 
@@ -29,7 +30,7 @@ export const canSwitch = (v: Vpn) => !isForeign(v) && v.kind !== 'zerotier' && v
 /** Its kind, network and server, as far as its name does not say them. */
 export const factsOf = (v: Vpn) => [
   KINDS[v.kind] !== v.name && KINDS[v.kind], v.kind === 'zerotier' && v.network !== v.name ? v.network : v.kind === 'tailscale' ? v.network : null, v.server,
-  v.heard !== null && `heard ${v.heard < 5 ? 'just now' : `${span(v.heard * 1000)} ago`}`,
+  v.heard !== null && (v.heard < 5 ? say('vpnWords.heardNow') : say('vpnWords.heard', { span: span(v.heard * 1000) })),
 ].filter(Boolean).join(', ')
 
 /** The VPNs, and apart from them the networks of your own devices. */
@@ -39,7 +40,7 @@ export function sorted(vpns: Vpns | null) {
 }
 /** The one to name first: all traffic goes through it, or it is the first of the list. */
 export const mainOf = (on: Vpn[]) => on.find((v) => v.all) ?? on[0]
-export const sayWay = (v: Vpn) => (v.silent ? 'It is on, but the server has not answered yet.' : v.all ? 'All that the device sends to the internet goes through it.' : 'Only what is meant for this network goes through it.')
+export const sayWay = (v: Vpn) => (v.silent ? say('vpnWords.butServerHasNot') : v.all ? say('vpnWords.allDeviceSendsInternet') : say('vpnWords.onlyWhatMeantNetwork'))
 
 const PROGRAMS = [
   { program: 'wg-quick', name: 'WireGuard', line: 'sudo apt install wireguard-tools' },
@@ -49,11 +50,10 @@ const PROGRAMS = [
 ] as const
 /** What the device could do with one more program. NetworkManager does WireGuard without one. */
 export const missing = (vpns: Vpns) => PROGRAMS.filter((p) => !vpns.has.includes(p.program) && !(p.program === 'wg-quick' && vpns.has.includes('nmcli')))
-export const listOf = (names: string[]) => new Intl.ListFormat('en', { type: 'disjunction' }).format(names)
 
 /** The package the device needs before it can take this file. */
 export const lacks = (file: VpnFile, vpns: Vpns | null) =>
   file.kind === 'openvpn' ? (vpns?.has.includes('openvpn') ? null : 'openvpn') : vpns?.has.includes('nmcli') || vpns?.has.includes('wg-quick') ? null : 'wireguard-tools'
 /** The file names a DNS server, and nothing on the device could use it. */
 export const lacksDns = (file: VpnFile, vpns: Vpns | null) => file.dns.length > 0 && !vpns?.has.includes('nmcli') && !vpns?.has.includes('resolvconf')
-export const carries = (file: VpnFile) => (file.all ? 'All that goes to the internet' : file.all === null ? 'What the server says' : 'Only what is meant for this network')
+export const carries = (file: VpnFile) => (file.all ? say('vpnWords.allGoesInternet') : file.all === null ? say('vpnWords.whatServerSays') : say('vpnWords.onlyWhatMeantNetwork2'))

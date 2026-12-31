@@ -1,3 +1,4 @@
+import { say } from '../../language'
 import { hasFirewall } from '../../firewall'
 import { useMe } from '../../people'
 import { useApp, type SettingsPage } from '../../store'
@@ -23,21 +24,21 @@ export function Settings() {
   const page = useApp((s) => s.settingsPage)
   const groups: { id: SettingsPage; name: string; icon: IconName; tint: Tint; shown: boolean }[][] = [
     [
-      { id: 'about', name: 'About', icon: 'board', tint: 'teal', shown: true },
-      { id: 'network', name: 'Network', icon: 'network', tint: 'blue', shown: info.network !== null },
-      { id: 'bluetooth', name: 'Bluetooth', icon: 'bluetooth', tint: 'indigo', shown: true },
+      { id: 'about', name: say('settings.about'), icon: 'board', tint: 'teal', shown: true },
+      { id: 'network', name: say('settings.network'), icon: 'network', tint: 'blue', shown: info.network !== null },
+      { id: 'bluetooth', name: say('settings.bluetooth'), icon: 'bluetooth', tint: 'indigo', shown: true },
       { id: 'vpn', name: 'VPN', icon: 'vpn', tint: 'green', shown: true },
-      { id: 'storage', name: 'Storage', icon: 'storage', tint: 'amber', shown: info.volumes.length + info.disks.length > 0 },
-      { id: 'hardware', name: 'Hardware', icon: 'cpu', tint: 'lime', shown: true },
-      { id: 'firewall', name: 'Firewall', icon: 'shield', tint: 'brick', shown: hasFirewall() },
+      { id: 'storage', name: say('settings.storage'), icon: 'storage', tint: 'amber', shown: info.volumes.length + info.disks.length > 0 },
+      { id: 'hardware', name: say('settings.hardware'), icon: 'cpu', tint: 'lime', shown: true },
+      { id: 'firewall', name: say('settings.firewall'), icon: 'shield', tint: 'brick', shown: hasFirewall() },
       { id: 'ssh', name: 'SSH', icon: 'key', tint: 'indigo', shown: true },
-      { id: 'users', name: 'Users', icon: 'people', tint: 'berry', shown: true },
-      { id: 'time', name: 'Date & Time', icon: 'clock', tint: 'green', shown: true },
+      { id: 'users', name: say('settings.users'), icon: 'people', tint: 'berry', shown: true },
+      { id: 'time', name: say('settings.dateTime'), icon: 'clock', tint: 'green', shown: true },
     ],
     [
-      { id: 'look', name: 'Appearance', icon: 'picture', tint: 'orange', shown: true },
-      { id: 'updates', name: 'App updates', icon: 'refresh', tint: 'slate', shown: true },
-      { id: 'backup', name: 'Backup', icon: 'backup', tint: 'mint', shown: true },
+      { id: 'look', name: say('settings.appearance'), icon: 'picture', tint: 'orange', shown: true },
+      { id: 'updates', name: say('settings.appUpdates'), icon: 'refresh', tint: 'slate', shown: true },
+      { id: 'backup', name: say('settings.backup'), icon: 'backup', tint: 'mint', shown: true },
     ],
   ]
   const current = groups.flat().some((p) => p.id === page && p.shown) ? page : 'about'

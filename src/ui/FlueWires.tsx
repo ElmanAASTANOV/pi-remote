@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { say } from '../language'
 import { nextVisitor, OPENING, visitorsOf, type Balance, type Flow, type Visitor } from '../probe/flue'
 import { isResting } from '../rest'
 import { FlueSign } from './FlueSign'
@@ -78,7 +79,7 @@ export function Wires({ from, to, balance, asleep, open }: { from: Ends; to: End
   return (
     <div ref={box} className={asleep ? 'fl-wires off' : 'fl-wires'}>
       {side(from, true)}
-      {open ? <button type="button" className="hub" title="What Flue does here" aria-label="What Flue does here" onClick={open}><FlueSign size={21} /></button> : <b className="hub"><FlueSign size={21} /></b>}
+      {open ? <button type="button" className="hub" title={say('flueWires.whatFlueDoesHere')} aria-label={say('flueWires.whatFlueDoesHere')} onClick={open}><FlueSign size={21} /></button> : <b className="hub"><FlueSign size={21} /></b>}
       <div aria-hidden="true">
         {side(to, false)}
         {many && balance !== 'turns' && to.wires.map((w, i) => w === 'on' && (

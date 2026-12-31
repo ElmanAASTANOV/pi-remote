@@ -1,3 +1,4 @@
+import { say } from '../language'
 export interface Section {
   name: string
   /** What follows the name on the marker line, such as a file path or a user. */
@@ -8,7 +9,7 @@ export interface Section {
 /** Splits what src-tauri/src/probe.sh sent back. The first line carries the marker for this run. */
 export function splitSections(text: string): Section[] {
   const marker = text.slice(0, text.indexOf(' '))
-  if (!marker.startsWith('==pi:')) throw new Error('The device sent something this app did not ask for')
+  if (!marker.startsWith('==pi:')) throw new Error(say('sections.deviceSentSomethingApp'))
   const sections: Section[] = []
   let lines: string[] = []
   const close = () => {

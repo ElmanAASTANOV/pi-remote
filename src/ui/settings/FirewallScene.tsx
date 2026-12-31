@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { count, list, rich, say } from '../../language'
 import { askToStart } from '../../firewall'
 import { isResting } from '../../rest'
 import { inOf, PLACES, placesOf, type Firewall, type NetApp, type Place } from '../../probe/firewall'
@@ -16,7 +17,7 @@ interface Walker { port: number | null; open: Place[] }
 
 const said = (open: Place[] | null, places: Place[], none: string) => {
   const names = places.filter((p) => open === null || open.includes(p)).map((p) => PLACES[p].short)
-  return names.length === 0 ? none : names.length === places.length ? 'everywhere' : names.join(' and ')
+  return names.length === 0 ? none : names.length === places.length ? say('firewallScene.everywhere') : list(names)
 }
 
 /** Visitors walk up to the wall, each with the port they ask for, and apps walk out. The gate opens for some and not for others. `app` shows one app alone. */
@@ -35,10 +36,10 @@ export function Scene({ f, model, app }: { f: Firewall; model: string | null; ap
     <section className={`fw-scene is-${state}${rising ? ' rising' : ''}`}>
       <header>
         <div>
-          <small>{app ? app.title : 'Who can come in, and what goes out'}</small>
-          <h3>{f.other ? `${f.other} is in charge` : !f.on ? 'Everybody, on every port' : app ? <>In: {said(app.doors.length ? inOf(app) : [], places, 'nobody')} <em>Out: {said(app.out, places, 'nowhere')}</em></> : 'Only what you allow'}</h3>
+          <small>{app ? app.title : say('firewallScene.whoCanComeWhat')}</small>
+          <h3>{f.other ? say('firewallScene.isInCharge', { other: f.other }) : !f.on ? say('firewallScene.everybodyEveryPort') : app ? <>{rich('firewallScene.inOut', { app: said(app.doors.length ? inOf(app) : [], places, say('firewallScene.nobody')), out: said(app.out, places, say('firewallScene.nowhere')) })}</> : say('firewallScene.onlyWhatAllow')}</h3>
         </div>
-        {f.on && !f.other && f.sentAway !== null && <span className="fw-count" title="Since the firewall started"><b>{f.sentAway.toLocaleString('en')}</b> sent away</span>}
+        {f.on && !f.other && f.sentAway !== null && <span className="fw-count" title={say('firewallScene.sinceFirewallStarted')}>{rich('firewallScene.sentAway', { value: count(f.sentAway) })}</span>}
       </header>
       <div className="fw-way">
         <div className="fw-lanes">
@@ -46,9 +47,9 @@ export function Scene({ f, model, app }: { f: Firewall; model: string | null; ap
         </div>
         <div className="fw-pi"><BoardView model={model} /><span><Icon name="board" size={24} /></span></div>
       </div>
-      {!f.other && <p className="fw-key"><span className="come"><Icon name="enter" size={13} /> comes in</span><span className="go"><Icon name="leave" size={13} /> goes out</span>{f.on && <span className="no"><Icon name="close" size={11} /> held back</span>}</p>}
-      {f.other && <p>This device has a firewall already. Pi Remote leaves it alone, so that the two don't get in each other's way. You change it in the Terminal{f.other === 'ufw' && <>, with <code>sudo ufw</code></>}.</p>}
-      {state === 'off' && <footer><p>Nothing stands between the network and your apps.</p><button className="fw-go" onClick={askToStart}><Icon name="shield" size={16} /> Turn on the firewall</button></footer>}
+      {!f.other && <p className="fw-key"><span className="come"><Icon name="enter" size={13} /> {say('firewallScene.comesIn')}</span><span className="go"><Icon name="leave" size={13} /> {say('firewallScene.goesOut')}</span>{f.on && <span className="no"><Icon name="close" size={11} /> {say('firewallScene.heldBack')}</span>}</p>}
+      {f.other && <p>{f.other === 'ufw' ? rich('firewallScene.hasUfw') : say('firewallScene.hasAlready')}</p>}
+      {state === 'off' && <footer><p>{say('firewallScene.nothingStandsBetweenNetwork')}</p><button className="fw-go" onClick={askToStart}><Icon name="shield" size={16} /> {say('firewallScene.turnFirewall')}</button></footer>}
     </section>
   )
 }
@@ -72,8 +73,8 @@ function Lane({ place, f, walkers, alone, at, wait }: { place: Place; f: Firewal
   // Alone, all lanes show the same one, to compare them. Together, they differ.
   const walker = turn < 0 || walkers.length === 0 ? undefined : walkers[(turn + (alone ? 0 : at * 2)) % walkers.length]
   const passes = walker?.open.includes(place)
-  const says = f.other ? PLACES[place].who : !f.on ? (place === 'internet' ? 'if your router lets it' : 'gets in everywhere')
-    : alone ? (comes && goes ? 'in and out' : comes ? 'only in' : goes ? 'only out' : 'closed') : comes ? `in at ${comes} of ${ins.length} ports` : 'stays out'
+  const says = f.other ? PLACES[place].who : !f.on ? (place === 'internet' ? say('firewallScene.ifRouterLets') : say('firewallScene.getsEverywhere'))
+    : alone ? (comes && goes ? say('firewallScene.inAndOut') : comes ? say('firewallScene.onlyIn') : goes ? say('firewallScene.onlyOut') : say('firewallScene.closed')) : comes ? say('firewallScene.inAtOfPorts', { comes, n: ins.length }) : say('firewallScene.staysOut')
   return (
     <div className={comes || (alone && goes) ? 'fw-lane' : 'fw-lane shut'}>
       <span className="fw-from" title={place === 'home' ? `${PLACES.home.who}: ${f.home}` : PLACES[place].who}><i><Icon name={PLACE_SIGNS[place]} size={19} /></i><span><b>{PLACES[place].name}</b><small>{says}</small></span></span>

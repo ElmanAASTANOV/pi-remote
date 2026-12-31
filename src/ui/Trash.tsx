@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { LOCALE, say } from '../language'
 import { askToEmpty, putBack } from '../actions'
 import { toSshError } from '../backend'
 import { howFrom, NOTHING, parentOf, pick, type Picked } from '../files'
@@ -10,7 +11,7 @@ import { plainKey } from '../system'
 /** Says the device's own time as it is, without turning it into this Mac's. */
 const when = (text: string) => {
   const at = Date.parse(`${text}Z`)
-  return Number.isNaN(at) ? '' : new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(at)
+  return Number.isNaN(at) ? '' : new Intl.DateTimeFormat(LOCALE, { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(at)
 }
 
 export function Trash({ as, active }: { as: string | null; active: boolean }) {
@@ -24,7 +25,7 @@ export function Trash({ as, active }: { as: string | null; active: boolean }) {
     let current = true
     readTrash(as).then(
       () => current && setProblem(null),
-      (e) => current && setProblem(`Can't read the Trash. ${toSshError(e).message}`),
+      (e) => current && setProblem(say('trash.cantReadTrash', { message: toSshError(e).message })),
     )
     return () => void (current = false)
   }, [as, version])
@@ -53,28 +54,28 @@ export function Trash({ as, active }: { as: string | null; active: boolean }) {
   return (
     <>
       <div className="trash-bar">
-        <button disabled={!chosen.length} onClick={() => void putBack(chosen, as)}><Icon name="putBack" size={15} /> Put back</button>
-        <button disabled={!chosen.length} onClick={() => askToEmpty(chosen, chosen.length, as)}>Delete for good…</button>
-        <button className="end" disabled={!items?.length} onClick={() => askToEmpty(null, items!.length, as)}>Empty Trash…</button>
+        <button disabled={!chosen.length} onClick={() => void putBack(chosen, as)}><Icon name="putBack" size={15} /> {say('trash.putBack')}</button>
+        <button disabled={!chosen.length} onClick={() => askToEmpty(chosen, chosen.length, as)}>{say('trash.deleteGood')}</button>
+        <button className="end" disabled={!items?.length} onClick={() => askToEmpty(null, items!.length, as)}>{say('trash.emptyTrash')}</button>
       </div>
       {problem && <p className="problem strip" role="alert">{problem}</p>}
-      <div className="list" role="listbox" aria-multiselectable aria-label="Items in the Trash" tabIndex={0} ref={list} onKeyDown={onKey} onClick={() => setPicked(NOTHING)}>
+      <div className="list" role="listbox" aria-multiselectable aria-label={say('trash.itemsTrash')} tabIndex={0} ref={list} onKeyDown={onKey} onClick={() => setPicked(NOTHING)}>
         {items?.map((i) => (
           <div key={i.trashName} role="option" aria-selected={picked.names.has(i.trashName)} className="entry trashed"
             onClick={(e) => { e.stopPropagation(); setPicked(pick(order, picked, i.trashName, howFrom(e))) }}
             onContextMenu={(e) => {
               const all = picked.names.has(i.trashName) ? chosen : [i]
               if (all.length < 2) setPicked(pick(order, NOTHING, i.trashName, 'one'))
-              showMenu(e, [{ label: 'Put back', run: () => void putBack(all, as) }, null, { label: 'Delete for good…', run: () => askToEmpty(all, all.length, as) }])
+              showMenu(e, [{ label: say('trash.putBack'), run: () => void putBack(all, as) }, null, { label: say('trash.deleteGood'), run: () => askToEmpty(all, all.length, as) }])
             }}>
             <Icon name={i.isFolder ? 'folder' : 'file'} />
             <span className="name">{fileName(i.from)}</span>
-            <span title={i.from}>from {parentOf(i.from)}</span>
+            <span title={i.from}>{say('trash.from', { from: parentOf(i.from) })}</span>
             <span>{when(i.deleted)}</span>
           </div>
         ))}
-        {!items && !problem && <div className="reading"><span className="spinner" /> Reading the Trash…</div>}
-        {items?.length === 0 && <p className="empty">The Trash is empty.</p>}
+        {!items && !problem && <div className="reading"><span className="spinner" /> {say('trash.readingTrash')}</div>}
+        {items?.length === 0 && <p className="empty">{say('trash.trashEmpty')}</p>}
       </div>
     </>
   )

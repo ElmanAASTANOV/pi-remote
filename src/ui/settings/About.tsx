@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
+import { digits, say } from '../../language'
 import { bytes, span } from '../../format'
 import type { DeviceInfo } from '../../probe/read'
 import { openMonitor, type MonitorPage } from '../../monitor'
@@ -20,20 +21,20 @@ export function About({ info }: { info: DeviceInfo }) {
   const { memory, temperature: heat, cores, load } = info
   const used = memory ? memory.total - memory.available : 0
   return (
-    <Page icon="board" tint="teal" title="About" about="What this device is and how it is doing">
+    <Page icon="board" tint="teal" title={say('about.about')} about={say('about.whatDeviceHowDoing')}>
       <section className="hero-card">
         <div>
           <h3>{info.model ?? info.host}</h3>
           <p>{info.os}</p>
-          <p className="chips">{cores && <span>{cores === 1 ? 'one core' : `${cores} cores`}</span>}{memory && <span>{bytes(memory.total, 1024)} memory</span>}{info.volumes[0] && <span>{bytes(info.volumes[0].size)} storage</span>}</p>
+          <p className="chips">{cores && <span>{cores === 1 ? say('about.oneCoreChip') : say('about.cores', { cores })}</span>}{memory && <span>{say('about.memory', { total: bytes(memory.total, 1024) })}</span>}{info.volumes[0] && <span>{say('about.storage', { size: bytes(info.volumes[0].size) })}</span>}</p>
         </div>
         <BoardView model={info.model} />
       </section>
       <div className="stats">
-        {heat !== null && <Stat icon="heat" tint="orange" name="Temperature" value={`${heat.toFixed(1)} °C`} note={heat >= 75 ? 'hot, it may slow down' : heat >= 60 ? 'warm' : 'normal'} page="cpu"><Meter part={heat / 100} label="Temperature" /></Stat>}
-        {memory && <Stat icon="memory" tint="teal" name="Memory in use" value={bytes(used, 1024)} note={`of ${bytes(memory.total, 1024)}`} page="memory"><Meter part={used / memory.total} label="Memory in use" /></Stat>}
-        {load.length > 0 && <Stat icon="cpu" tint="blue" name="Load" value={load[0]!.toFixed(2)} note={cores === 1 ? 'of one core' : cores ? `of ${cores} cores` : 'last minute'} page="cpu"><Meter part={load[0]! / (cores ?? 1)} label="Load" /></Stat>}
-        {info.bootedAt && <Stat icon="clock" tint="green" name="Running for" value={span(deviceNow - info.bootedAt)} note="since the last start" page="overview" />}
+        {heat !== null && <Stat icon="heat" tint="orange" name={say('about.temperature')} value={`${digits(heat, 1)} °C`} note={heat >= 75 ? say('about.hotMaySlowDown') : heat >= 60 ? say('about.warm') : say('about.normal')} page="cpu"><Meter part={heat / 100} label={say('about.temperature')} /></Stat>}
+        {memory && <Stat icon="memory" tint="teal" name={say('about.memoryUse')} value={bytes(used, 1024)} note={say('about.of', { total: bytes(memory.total, 1024) })} page="memory"><Meter part={used / memory.total} label={say('about.memoryUse')} /></Stat>}
+        {load.length > 0 && <Stat icon="cpu" tint="blue" name={say('about.load')} value={digits(load[0]!, 2)} note={cores === 1 ? say('about.oneCore') : cores ? say('about.ofCores', { cores }) : say('about.lastMinute')} page="cpu"><Meter part={load[0]! / (cores ?? 1)} label={say('about.load')} /></Stat>}
+        {info.bootedAt && <Stat icon="clock" tint="green" name={say('about.runningFor')} value={span(deviceNow - info.bootedAt)} note={say('about.sinceLastStart')} page="overview" />}
       </div>
       {live && <SpeedRow />}
       <AboutCards info={info} />
@@ -42,7 +43,7 @@ export function About({ info }: { info: DeviceInfo }) {
 }
 
 const Stat = ({ icon, tint, name, value, note, page, children }: { icon: IconName; tint: Tint; name: string; value: string; note: string; page: MonitorPage; children?: ReactNode }) => (
-  <button className={`stat ${tint}`} title="Open the System Monitor" onClick={() => openMonitor(page)}>
+  <button className={`stat ${tint}`} title={say('about.openSystemMonitor')} onClick={() => openMonitor(page)}>
     <Tile icon={icon} tint={tint} size={28} /><small>{name}</small><b>{value}</b><small>{note}</small>{children}
   </button>
 )

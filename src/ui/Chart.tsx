@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { say } from '../language'
 import { span } from '../format'
 
 export type Tone = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8
@@ -96,7 +97,7 @@ export function Chart({ label, series, times, range, height, format, max, atLeas
   const now = lines.map((l) => `${l.name} ${says(l.values.at(-1))}`).join(', ')
   return (
     <figure className="chart">
-      <div className="plot" ref={box} style={{ height }} role="img" tabIndex={0} aria-label={`${label}. Now ${now}`}
+      <div className="plot" ref={box} style={{ height }} role="img" tabIndex={0} aria-label={say('chart.now', { label, now })}
         onPointerMove={onMove} onPointerLeave={() => setAt(null)} onKeyDown={onKey} onBlur={() => setAt(null)}>
         {width > 0 && (
           <>
@@ -140,15 +141,15 @@ export function Chart({ label, series, times, range, height, format, max, atLeas
           </>
         )}
         <span className="scale top">{format(top)}</span>
-        {!shown.length && <span className="waiting">Collecting…</span>}
+        {!shown.length && <span className="waiting">{say('chart.collecting')}</span>}
         {index !== null && (
           <div className="bubble" style={flip ? { right: width - x(shown[index]!) + 10 } : { left: x(shown[index]!) + 10 }}>
             {lines.map((l) => <div key={l.name}><i className={`tone${l.tone}`} /><b>{l.values[index] === null ? '–' : format(l.values[index]!)}</b> {l.name}</div>)}
-            <small>{last - shown[index]! < 1 ? 'now' : `${Math.round(last - shown[index]!)} s ago`}</small>
+            <small>{last - shown[index]! < 1 ? 'now' : say('chart.sAgo', { last: Math.round(last - shown[index]!) })}</small>
           </div>
         )}
       </div>
-      <figcaption><span>{range < 60 ? `${range} s` : span(range * 1000)} ago</span><span>now</span></figcaption>
+      <figcaption><span>{say('chart.ago', { value: range < 60 ? `${range} s` : span(range * 1000) })}</span><span>{say('chart.now2')}</span></figcaption>
     </figure>
   )
 }
@@ -192,7 +193,7 @@ export function Ring({ name, part, value, note, high = 0.9, onClick }: { name: s
   const filled = Math.max(0, Math.min(1, part))
   const isHigh = filled >= high
   return (
-    <button className={isHigh ? 'ring high' : 'ring'} onClick={onClick} aria-label={`${name}: ${value}, ${note}. Show details`}>
+    <button className={isHigh ? 'ring high' : 'ring'} onClick={onClick} aria-label={say('chart.showDetails', { name, value, note })}>
       <span className="dial">
         <svg viewBox="0 0 92 92" aria-hidden="true">
           <circle className="track" cx="46" cy="46" r="38" />
@@ -200,7 +201,7 @@ export function Ring({ name, part, value, note, high = 0.9, onClick }: { name: s
         </svg>
         <b>{value}</b>
       </span>
-      <span className="ring-text"><strong>{name}</strong><small>{note}</small>{isHigh && <em>High</em>}</span>
+      <span className="ring-text"><strong>{name}</strong><small>{note}</small>{isHigh && <em>{say('chart.high')}</em>}</span>
     </button>
   )
 }

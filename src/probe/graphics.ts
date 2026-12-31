@@ -1,3 +1,4 @@
+import { say } from '../language'
 /** The GPU of a Raspberry Pi: what each model has, and what the readings of src-tauri/src/monitor.rs say about it. */
 
 export interface GpuModel {
@@ -62,7 +63,7 @@ export type Queues = Map<string, [number, number]>
 export const readQueues = (lines: string[]): Queues =>
   new Map(lines.map((l) => l.trim().split(/\s+/)).filter((f) => f.length === 4 && /^\d+$/.test(f[1]!)).map((f) => [f[0]!, [Number(f[1]), Number(f[3])]]))
 
-const JOBS: Record<string, string> = { bin: 'Shapes', render: 'Drawing', tfu: 'Textures', csd: 'Computing' }
+const JOBS: Record<string, string> = { bin: say('graphics.shapes'), render: say('graphics.drawing'), tfu: say('graphics.textures'), csd: say('graphics.computing') }
 export function busyWith(now: Queues, then: Queues | undefined): Pick<Gpu, 'busy' | 'jobs'> {
   if (!now.size) return { busy: null, jobs: [] }
   const jobs = Object.entries(JOBS).flatMap(([queue, name]) => {
@@ -103,6 +104,6 @@ export function readChip(lines: string[]): Chip {
     codecs: after(lines, 'codec').flatMap((l) => { const m = /^(\w+)=(enabled|disabled)/.exec(l); return m ? [{ name: CODECS[m[1]!] ?? m[1]!, on: m[2] === 'enabled' }] : [] }),
     drivers: [...new Set(after(lines, 'driver').map((l) => l.replace(/^DRIVER=/, '')))],
     firmware: after(lines, 'firmware')[0]?.replace(/\s+\d\d:\d\d:\d\d.*$/, '').replace(/\s+/g, ' ') || null,
-    cores: count('QPUs'), groups: count('Slices'),
+    cores: count('QPUs'), groups: count(say('graphics.slices')),
   }
 }

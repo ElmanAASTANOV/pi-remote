@@ -1,3 +1,4 @@
+import { say } from '../language'
 import { useCarried } from '../carry'
 import { EntryIcon } from './icons'
 
@@ -13,7 +14,7 @@ export function Carry() {
         {pile.map((e) => <EntryIcon key={e.name} entry={e} />).reverse()}
         {n > 1 && <b>{n}</b>}
       </div>
-      <span className="carry-name">{says ?? (n === 1 ? load.entries[0]!.name : `${n} items`)}</span>
+      <span className="carry-name">{says ?? (n === 1 ? load.entries[0]!.name : say('carry.items', { n }))}</span>
     </div>
   )
 }

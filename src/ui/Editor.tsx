@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { say } from '../language'
 import { backend, toSshError } from '../backend'
 import { settledAt } from '../folders'
 import { fromBox, lineEndsOf, toBox, type LineEnds } from '../files'
@@ -35,9 +36,9 @@ export function Editor({ win, active }: { win: Win; active: boolean }) {
       const read = await onDevice(as, (on) => backend.readText(on, path))
       const ends = lineEndsOf(read.text)
       const locked = !read.writable
-        ? `${as ?? user} may read this file but not change it.`
+        ? say('editor.mayReadFileBut', { as: as ?? user })
         : ends === 'mixed'
-          ? 'This file mixes different line ends. Saving from here would change them all, so it is read only.'
+          ? say('editor.fileMixesDifferentLine')
           : null
       const shown = toBox(read.text)
       setFile({ text: shown, version: read.version, ends, locked, helper: read.helper })
@@ -75,23 +76,23 @@ export function Editor({ win, active }: { win: Win; active: boolean }) {
       await settledAt(path)
       const { version, backup } = await onDevice(as, (on) => backend.writeText(on, path, fromBox(sent, file.ends), file.version, force))
       setFile({ ...file, text: sent, version })
-      if (backup) tell({ text: `Saved. The old version is in ${backup}` })
+      if (backup) tell({ text: say('editor.savedOldVersion', { backup }) })
       filesChanged()
       return true
     } catch (e) {
       const error = toSshError(e)
       if (error.kind === 'changed') {
         ask({
-          title: `${fileName(path)} changed on the device`,
-          text: 'Someone or some program changed it after you opened it. Your text has not been saved. Keep mine replaces their version, Load theirs drops yours.',
+          title: say('editor.changedDevice', { path: fileName(path) }),
+          text: say('editor.someoneOrSomeProgram'),
           answers: [
-            { label: 'Keep mine', run: () => void save(true) },
-            { label: 'Load theirs', run: () => void load() },
-            { label: 'Go back' },
+            { label: say('editor.keepMine'), run: () => void save(true) },
+            { label: say('editor.loadTheirs'), run: () => void load() },
+            { label: say('editor.goBack') },
           ],
         })
       } else {
-        setProblem(`Not saved. ${error.message}`)
+        setProblem(say('editor.notSaved', { message: error.message }))
       }
       return false
     } finally {
@@ -100,9 +101,9 @@ export function Editor({ win, active }: { win: Win; active: boolean }) {
   }
   const confirmRoot = () => new Promise<boolean>((done) =>
     ask({
-      title: `Save ${fileName(path)} as root?`,
-      text: 'A wrong change in a system file can stop the device from working. The app keeps the old version on the device.',
-      answers: [{ label: 'Cancel', run: () => done(false) }, { label: 'Save as root', run: () => done(true) }],
+      title: say('editor.saveAsRoot', { path: fileName(path) }),
+      text: say('editor.wrongChangeSystemFile'),
+      answers: [{ label: say('editor.cancel'), is: 'safe', run: () => done(false) }, { label: say('editor.saveAsRoot2'), run: () => done(true) }],
     }))
   useEffect(() => {
     savers.set(win.id, save)
@@ -123,21 +124,21 @@ export function Editor({ win, active }: { win: Win; active: boolean }) {
   const lines = text.split('\n').length
   return (
     <div className="editor" onKeyDown={onKey}>
-      {file?.locked && <p className="note strip">{file.locked}{file.helper && <button onClick={() => actAs(file.helper!)}>Edit as {file.helper}</button>}</p>}
+      {file?.locked && <p className="note strip">{file.locked}{file.helper && <button onClick={() => actAs(file.helper!)}>{say('editor.editAs', { helper: file.helper })}</button>}</p>}
       {problem && (
-        <p className="problem strip" role="alert">{problem}{!file && (helper ? <button onClick={() => actAs(helper)}>Open as {helper}</button> : <button onClick={() => void load()}>Try again</button>)}</p>
+        <p className="problem strip" role="alert">{problem}{!file && (helper ? <button onClick={() => actAs(helper)}>{say('editor.openAs', { helper })}</button> : <button onClick={() => void load()}>{say('editor.tryAgain')}</button>)}</p>
       )}
       {file ? (
-        <textarea ref={box} value={text} onChange={(e) => setText(e.target.value)} readOnly={!!file.locked} aria-label={`Text of ${fileName(path)}`}
+        <textarea ref={box} value={text} onChange={(e) => setText(e.target.value)} readOnly={!!file.locked} aria-label={say('editor.textOf', { path: fileName(path) })}
           spellCheck={false} autoCorrect="off" autoCapitalize="off" wrap="off" />
       ) : (
-        <div className="reading">{!problem && <><span className="spinner" /> Reading {fileName(path)}…</>}</div>
+        <div className="reading">{!problem && <><span className="spinner" /> {say('editor.reading', { path: fileName(path) })}</>}</div>
       )}
       <footer>
         <span className="path">{path}</span>
-        {as && <span className={as === 'root' ? 'as-root' : ''}>as {as}</span>}
-        {file && <span>{lines} {lines === 1 ? 'line' : 'lines'}{file.ends === '\r\n' ? ', Windows line ends' : ''}</span>}
-        <button disabled={!unsaved || saving || !!file?.locked} onClick={() => void save()} title={`Save (${shortcut('S')})`}>{saving && <span className="spinner" />}{saving ? 'Saving…' : unsaved ? 'Save' : 'Saved'}</button>
+        {as && <span className={as === 'root' ? 'as-root' : ''}>{say('editor.as', { as })}</span>}
+        {file && <span>{say('editor.lines', { n: lines })}{file.ends === '\r\n' ? `, ${say('editor.windowsLineEnds')}` : ''}</span>}
+        <button disabled={!unsaved || saving || !!file?.locked} onClick={() => void save()} title={say('editor.save', { shortcut: shortcut('S') })}>{saving && <span className="spinner" />}{saving ? say('editor.saving') : unsaved ? say('editor.save2') : say('editor.saved')}</button>
       </footer>
     </div>
   )

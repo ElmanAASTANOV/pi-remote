@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { either, say } from '../language'
 import { arrange, type Sort } from '../arrange'
 import type { Entry } from '../backend'
 import { joinPath, opensAs, parentOf } from '../files'
@@ -89,7 +90,7 @@ function Pick({ asked }: { asked: Parameters<typeof usePick>[0] }) {
       'cmd+2': () => setView('list'),
       'cmd+shift+.': flipHidden,
       'cmd+shift+h': () => home && go(home),
-      'cmd+shift+d': () => home && go(joinPath(home, 'Desktop')),
+      'cmd+shift+d': () => home && go(joinPath(home, say('pick.desktop'))),
       'cmd+ArrowUp': up,
       'cmd+ArrowDown': act,
       'cmd+o': act,
@@ -132,44 +133,44 @@ function Pick({ asked }: { asked: Parameters<typeof usePick>[0] }) {
     }),
     label: (e) => <span className="name"><span>{e.name}</span></span>,
   }
-  const kinds = endings.length > 1 ? `${endings.slice(0, -1).join(', ')} or ${endings.at(-1)}` : ending
+  const kinds = either(endings)
   return (
     <div className="veil pk-veil" onPointerDown={(e) => e.target === e.currentTarget && close()}>
       <form className="sheet pk" role="dialog" aria-modal="true" aria-label={asked.title} onSubmit={(e) => { e.preventDefault(); act() }} onKeyDown={onKey}>
-        <header><h2>{asked.title}</h2><small>on {host}</small></header>
+        <header><h2>{asked.title}</h2><small>{say('pick.on', { host })}</small></header>
         <div className="split files">
           <Sidebar here={folder} home={home} as={as} go={go} trash={false} />
           <div className="files-main">
             <div className="toolbar fs-bar">
-              <button type="button" aria-label="Back" title={`Back (${keysHere('⌘[')})`} disabled={trail.at === 0} onClick={() => step(-1)}><Icon name="back" /></button>
-              <button type="button" aria-label="Forward" title={`Forward (${keysHere('⌘]')})`} disabled={trail.at === trail.paths.length - 1} onClick={() => step(1)}><Icon name="chevron" /></button>
-              <button type="button" aria-label="Folder above" title={`Folder above (${keysHere('⌘↑')})`} disabled={folder === '/'} onClick={up}><Icon name="up" /></button>
+              <button type="button" aria-label={say('pick.back')} title={say('pick.back2', { keysHere: keysHere('⌘[') })} disabled={trail.at === 0} onClick={() => step(-1)}><Icon name="back" /></button>
+              <button type="button" aria-label={say('pick.forward')} title={say('pick.forward2', { keysHere: keysHere('⌘]') })} disabled={trail.at === trail.paths.length - 1} onClick={() => step(1)}><Icon name="chevron" /></button>
+              <button type="button" aria-label={say('pick.folderAbove')} title={say('pick.folderAbove2', { keysHere: keysHere('⌘↑') })} disabled={folder === '/'} onClick={up}><Icon name="up" /></button>
               <span className="fs-busy">{!now && !unread && <span className="spinner" />}</span>
               <ViewSwitch view={view} setView={setView} most={2} />
-              <button type="button" aria-label="Show hidden files" title={`Show hidden files (${keysHere('⇧⌘.')})`} aria-pressed={hidden} onClick={flipHidden}><Icon name="eye" /></button>
+              <button type="button" aria-label={say('pick.showHiddenFiles')} title={say('pick.showHiddenFiles2', { keysHere: keysHere('⇧⌘.') })} aria-pressed={hidden} onClick={flipHidden}><Icon name="eye" /></button>
               <SearchBox box={search} needle={needle} setNeedle={setNeedle} leave={focus} />
             </div>
             {view === 'list' && <ListHead sort={sort} setSort={setSort} />}
-            <div className={`fs-room as-${view} list`} role="listbox" aria-label={`Files in ${folder}`} tabIndex={0} ref={list} onClick={() => { setMarked(null); if (only) setName('') }}>
+            <div className={`fs-room as-${view} list`} role="listbox" aria-label={say('pick.filesIn', { folder })} tabIndex={0} ref={list} onClick={() => { setMarked(null); if (only) setName('') }}>
               <div key={`${folder}:${view}`} className={`fs-view ${way.current}`}>{view === 'icons' ? <Icons shelf={shelf} /> : <List shelf={shelf} />}</div>
-              {unread ? <div className="fs-empty" role="alert"><ItemIcon drawing="folder" /><h3>This folder can’t be read</h3><p>{unread}</p></div>
-                : !now ? <div className="reading"><span className="spinner" /> Reading {fileName(folder) || 'the top folder'}…</div>
+              {unread ? <div className="fs-empty" role="alert"><ItemIcon drawing="folder" /><h3>{say('pick.folderCantBeRead')}</h3><p>{unread}</p></div>
+                : !now ? <div className="reading"><span className="spinner" /> {say('pick.reading', { name: fileName(folder) || say('actions.topFolder') })}</div>
                 : !shown.length && (
                   <div className="fs-empty">
-                    {needle ? <><Icon name="search" size={34} /><h3>Nothing here is called “{needle}”</h3><p>The search looks at the names in this folder.</p></>
-                      : <><ItemIcon drawing="folder" /><h3>{others ? `No ${kinds} file in here` : 'This folder is empty'}</h3>{others > 0 && <p>{others === 1 ? 'One other file is' : `${others} other files are`} here, but this app can’t use {others === 1 ? 'it' : 'them'}.</p>}</>}
+                    {needle ? <><Icon name="search" size={34} /><h3>{say('pick.nothingHereCalled', { needle })}</h3><p>{say('pick.searchLooksNamesFolder')}</p></>
+                      : <><ItemIcon drawing="folder" /><h3>{others ? say('pick.noFileHere', { kinds }) : say('pick.folderEmpty')}</h3>{others > 0 && <p>{say('pick.othersHere', { n: others })}</p>}</>}
                   </div>
                 )}
               {shown.length > most && <More show={() => setMost((n) => n + 500)} />}
-              {now?.more && <p className="empty">Only the first {now.entries.length} items are shown.</p>}
+              {now?.more && <p className="empty">{say('pick.onlyFirstItemsAre', { n: now.entries.length })}</p>}
             </div>
             <PathBar here={folder} home={home} as={as} go={go} />
           </div>
         </div>
         <footer>
-          {!only && <label className="pk-name">File name<input value={name} onChange={(e) => { setName(e.target.value); setMarked(null) }} aria-label="File name" spellCheck={false} autoComplete="off" /><span>{ending}</span></label>}
-          <p className={bad && !inside ? 'hint bad' : 'hint'} role="status">{only && (inside || off) ? `Shows folders and ${kinds} files` : says}</p>
-          <div className="buttons"><button type="button" onClick={close}>Cancel</button><button className="primary" disabled={!inside && off}>{inside ? 'Open folder' : does}</button></div>
+          {!only && <label className="pk-name">{say('pick.fileName')}<input value={name} onChange={(e) => { setName(e.target.value); setMarked(null) }} aria-label={say('pick.fileName')} spellCheck={false} autoComplete="off" /><span>{ending}</span></label>}
+          <p className={bad && !inside ? 'hint bad' : 'hint'} role="status">{only && (inside || off) ? say('pick.showsFoldersFiles', { kinds }) : says}</p>
+          <div className="buttons"><button type="button" onClick={close}>{say('pick.cancel')}</button><button className="primary" disabled={!inside && off}>{inside ? say('pick.openFolder') : does}</button></div>
         </footer>
       </form>
     </div>

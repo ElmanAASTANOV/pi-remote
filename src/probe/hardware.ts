@@ -1,4 +1,5 @@
 /** The header of a Pi, and what hw-facts.sh and pins.sh in src-tauri/src/tools print about it. */
+import { say } from '../language'
 import { partsOf } from './blocks'
 
 export type WayName = 'i2c' | 'spi' | 'serial' | 'console' | 'onewire' | 'camera'
@@ -41,8 +42,8 @@ export const pinCount = (model: string | null) => (/raspberry pi (model )?[ab]\b
 /** The pins that belong to each interface. */
 export const WAY_PINS: Record<WayName, number[]> = { i2c: [2, 3], spi: [7, 8, 9, 10, 11], serial: [14, 15], console: [14, 15], onewire: [4], camera: [] }
 const JOBS: Record<number, [short: string, name: string]> = {
-  0: ['ID', 'HAT memory, data'], 1: ['ID', 'HAT memory, clock'], 2: ['SDA', 'I²C data'], 3: ['SCL', 'I²C clock'], 4: ['1W', '1-Wire'],
-  7: ['CE1', 'SPI select 1'], 8: ['CE0', 'SPI select 0'], 9: ['MISO', 'SPI in'], 10: ['MOSI', 'SPI out'], 11: ['SCLK', 'SPI clock'], 14: ['TX', 'Serial out'], 15: ['RX', 'Serial in'],
+  0: ['ID', say('hardware.hatMemoryData')], 1: ['ID', say('hardware.hatMemoryClock')], 2: ['SDA', say('hardware.iCData')], 3: ['SCL', say('hardware.iCClock')], 4: ['1W', say('hardware.n1Wire')],
+  7: ['CE1', say('hardware.spiSelect1')], 8: ['CE0', say('hardware.spiSelect0')], 9: ['MISO', say('hardware.spiIn')], 10: ['MOSI', say('hardware.spiOut')], 11: ['SCLK', say('hardware.spiClock')], 14: ['TX', say('hardware.serialOut')], 15: ['RX', say('hardware.serialIn')],
 }
 
 export interface PinState {
@@ -85,7 +86,7 @@ export function readPins(text: string): Map<number, PinState> | null {
   for (const line of (parts.used ?? '').split('\n')) {
     // gpioinfo writes `consumer="x"` since version 2, and `"GPIO4" "x" … [used]` before that.
     const gpio = /GPIO(\d+)/.exec(line)?.[1]
-    const by = /consumer="?([^"]+?)"?(?:\s|$)/.exec(line)?.[1] ?? /GPIO\d+"\s+"([^"]+)"/.exec(line)?.[1] ?? 'a program'
+    const by = /consumer="?([^"]+?)"?(?:\s|$)/.exec(line)?.[1] ?? /GPIO\d+"\s+"([^"]+)"/.exec(line)?.[1] ?? say('hardware.aProgram')
     const pin = pins.get(Number(gpio))
     if (pin && pin.way !== 'busy') Object.assign(pin, { job: by, by: 'program' })
   }
@@ -96,12 +97,12 @@ export const isFree = (p: PinState) => p.job === null && p.gpio > 1
 
 /** The short sign for a pin on the picture, and in words what it is for. */
 export function meaningOf(at: number | '3V3' | '5V' | 'GND', p: PinState | undefined): { sign: string; tone: string; name: string; text: string } {
-  if (at === 'GND') return { sign: '⏚', tone: 'ground', name: 'Ground', text: 'The way back for the current. Every part you connect needs one.' }
-  if (at === '3V3') return { sign: '3V3', tone: 'low-volt', name: '3.3 volts', text: 'Power for small parts, such as sensors.' }
-  if (at === '5V') return { sign: '5V', tone: 'volt', name: '5 volts', text: 'Straight from the power supply. Never connect it to another pin: 5 volts break the Pi.' }
+  if (at === 'GND') return { sign: '⏚', tone: 'ground', name: say('hardware.ground'), text: say('hardware.wayBackCurrentEvery') }
+  if (at === '3V3') return { sign: '3V3', tone: 'low-volt', name: say('hardware.n33Volts'), text: say('hardware.powerSmallPartsSuch') }
+  if (at === '5V') return { sign: '5V', tone: 'volt', name: say('hardware.n5Volts'), text: say('hardware.straightFromPowerSupply') }
   const usual = JOBS[at]
-  if (p?.job && p.by === 'chip') return { sign: usual?.[0] ?? 'ALT', tone: at < 2 ? 'id' : at < 4 ? 'i2c' : at === 14 || at === 15 ? 'serial' : at >= 7 && at <= 11 ? 'spi' : 'other', name: `GPIO ${at}`, text: `In use: ${usual?.[1] ?? p.job}.` }
-  if (p?.job) return { sign: String(at), tone: at === 4 && /onewire|w1/.test(p.job) ? 'onewire' : at >= 7 && at <= 11 && /spi/i.test(p.job) ? 'spi' : 'other', name: `GPIO ${at}`, text: `In use by ${p.job}.` }
-  if (at < 2) return { sign: 'ID', tone: 'id', name: `GPIO ${at}`, text: 'Kept for boards on top of the Pi, which tell here what they are.' }
-  return { sign: String(at), tone: 'free', name: `GPIO ${at}`, text: usual ? `Free. ${usual[1]} would use it.` : 'Free for anything.' }
+  if (p?.job && p.by === 'chip') return { sign: usual?.[0] ?? 'ALT', tone: at < 2 ? 'id' : at < 4 ? 'i2c' : at === 14 || at === 15 ? 'serial' : at >= 7 && at <= 11 ? 'spi' : 'other', name: say('hardware.gpio2', { at }), text: say('hardware.inUse', { usual: usual?.[1] ?? p.job }) }
+  if (p?.job) return { sign: String(at), tone: at === 4 && /onewire|w1/.test(p.job) ? 'onewire' : at >= 7 && at <= 11 && /spi/i.test(p.job) ? 'spi' : 'other', name: say('hardware.gpio2', { at }), text: say('hardware.useBy', { job: p.job }) }
+  if (at < 2) return { sign: 'ID', tone: 'id', name: say('hardware.gpio2', { at }), text: say('hardware.keptBoardsTopPi') }
+  return { sign: String(at), tone: 'free', name: say('hardware.gpio2', { at }), text: usual ? say('hardware.freeWouldUse', { usual: usual[1] }) : say('hardware.freeAnything') }
 }

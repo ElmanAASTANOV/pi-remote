@@ -1,6 +1,7 @@
 /** The apps in the Dock: opening them, and choosing which of them stay. */
 import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import { createPortal } from 'react-dom'
+import { say } from '../language'
 import { canStay, keepInDock, useCarried, useKept } from '../dock'
 import { closeLauncher, useLauncher } from '../launcher'
 import { calm, glide, lift } from '../lift'
@@ -18,14 +19,14 @@ export function menuOf(app: AppName, leave = () => {}): MenuItem[] {
   const kept = useKept.getState().apps
   const coming = useThere.getState().coming[app]
   const newer = updateOf(app)
-  if (!isThere(app)) return coming?.state === 'failed' ? [{ label: 'Try again', run: () => void getApp(app) }, { label: 'Forget it', run: () => stopApp(app) }] : [{ label: 'Stop', run: () => stopApp(app) }]
+  if (!isThere(app)) return coming?.state === 'failed' ? [{ label: say('dockApps.tryAgain'), run: () => void getApp(app) }, { label: say('dockApps.forgetIt'), run: () => stopApp(app) }] : [{ label: say('dockApps.stop'), run: () => stopApp(app) }]
   return [
-    { label: open.length ? 'Show' : 'Open', run: () => { leave(); openFromDock(app) } },
-    ...(app === 'files' || app === 'terminal' ? [{ label: 'New window', run: () => { leave(); openApp(app, true) } }] : []),
-    ...(app === 'terminal' ? [{ label: 'New tab', run: () => { leave(); newTab() } }] : []),
-    ...(canStay(app) ? [null, { label: kept.includes(app) ? 'Remove from Dock' : 'Keep in Dock', run: () => glide(dock(), 'app', () => keepInDock(app, kept.includes(app) ? null : kept.length)) }] : []),
-    ...(open.length ? [null, { label: open.length > 1 ? `Close all ${open.length} windows` : 'Close', run: () => { leave(); closeAll(app) } }] : []),
-    ...(appOf(app) ? [null, { label: newer && !coming ? `Update to ${newer.version} in the Store` : 'Show in the Store', run: () => { leave(); showInStore(app) } }] : []),
+    { label: open.length ? say('dockApps.show') : say('dockApps.open'), run: () => { leave(); openFromDock(app) } },
+    ...(app === 'files' || app === 'terminal' ? [{ label: say('dockApps.newWindow'), run: () => { leave(); openApp(app, true) } }] : []),
+    ...(app === 'terminal' ? [{ label: say('dockApps.newTab'), run: () => { leave(); newTab() } }] : []),
+    ...(canStay(app) ? [null, { label: kept.includes(app) ? say('dockApps.removeFromDock') : say('dockApps.keepDock'), run: () => glide(dock(), 'app', () => keepInDock(app, kept.includes(app) ? null : kept.length)) }] : []),
+    ...(open.length ? [null, { label: open.length > 1 ? say('dockApps.closeAllWindows', { n: open.length }) : say('dockApps.close'), run: () => { leave(); closeAll(app) } }] : []),
+    ...(appOf(app) ? [null, { label: newer && !coming ? say('dockApps.updateStore', { version: newer.version }) : say('dockApps.showStore'), run: () => { leave(); showInStore(app) } }] : []),
   ]
 }
 
@@ -132,14 +133,14 @@ export function DockApps() {
   leaving.forEach((l) => row.splice(l.at, 0, sign(l.app)))
   return (
     <>
-      <button data-launcher data-app="all" aria-label="Apps" aria-expanded={all} onClick={() => useLauncher.setState({ open: !all })}>
-        {!all && <span className="tip">Apps</span>}
+      <button data-launcher data-app="all" aria-label={say('dockApps.apps')} aria-expanded={all} onClick={() => useLauncher.setState({ open: !all })}>
+        {!all && <span className="tip">{say('dockApps.apps')}</span>}
         <AppsIcon />
         <span className="dot" />
       </button>
       {row}
       <i ref={box} hidden />
-      {carried && createPortal(<span className={out ? 'dock-ghost out' : 'dock-ghost'}>{(out || !kept.includes(carried)) && <span className="tip">{out ? 'Remove from Dock' : at !== null ? 'Keep in Dock' : 'Drag it into the Dock'}</span>}<AppIcon app={carried} /></span>, document.body)}
+      {carried && createPortal(<span className={out ? 'dock-ghost out' : 'dock-ghost'}>{(out || !kept.includes(carried)) && <span className="tip">{out ? say('dockApps.removeFromDock') : at !== null ? say('dockApps.keepDock') : say('dockApps.dragIntoDock')}</span>}<AppIcon app={carried} /></span>, document.body)}
     </>
   )
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
+import { say } from '../language'
 import { openAsText, openerOf } from '../programs'
 import { createItem, openEntry, renameItem, saveToMac, sendItems, startUpload, trashItems } from '../actions'
 import type { Entry } from '../backend'
@@ -18,7 +19,7 @@ import { addPins } from '../pins'
 import { QuickLook } from './files/Preview'
 import { EntryIcon, ItemIcon } from './icons'
 import { NameBox } from './NameBox'
-import { COMPUTER, isMac } from '../system'
+import { isMac } from '../system'
 
 /** The gap between two items, and the strip at the bottom that new items leave to the Dock. */
 const GAP = 6
@@ -81,8 +82,8 @@ export function DesktopItems() {
   const pasteHere = (move = false, at?: { x: number; y: number }) => folder && ready && paste(folder, as, move, (names) => { mark(names); if (at) desktopSpot.put?.(names, at.x, at.y) })
   const duplicate = (all: Entry[]) => folder && void sendItems('copy', folder, usable(all), folder, as, mark)
   const cut = clip?.cut && clip.folder === folder ? clip.names : null
-  const upload = () => chooseHere('Folders go up with all that is in them.', async (paths) => { if (paths.length && folder) await startUpload(paths, folder, as) })
-  const rename = (e: Entry) => (e.usable ? setNaming({ type: 'rename', from: e.name }) : tell({ bad: true, text: "This name is not valid text, so the app can't change it." }))
+  const upload = () => chooseHere(say('desktopItems.foldersGoUpWith'), async (paths) => { if (paths.length && folder) await startUpload(paths, folder, as) })
+  const rename = (e: Entry) => (e.usable ? setNaming({ type: 'rename', from: e.name }) : tell({ bad: true, text: say('desktopItems.nameNotValidText') }))
   const toTrash = (all: Entry[]) => folder && void trashItems(folder, all.filter((e) => e.usable).map((e) => e.name), as)
 
   function finishNaming(name: string): boolean {
@@ -196,29 +197,29 @@ export function DesktopItems() {
       const one = all.length === 1 ? all[0]! : null
       const into = one && folder && opensAs(one) === 'folder' && one.usable ? joinPath(folder, one.name) : null
       return showMenu(e, [
-        ...(one ? [{ label: 'Open', run: () => open(one) }, { label: 'Quick look', icon: 'eye' as const, keys: 'space', run: () => setQuick(true) }, ...(folder && opensAs(one) === 'file' && one.usable && openerOf(one.name) ? [{ label: 'Open as text', run: () => openAsText(joinPath(folder, one.name), as) }] : []), { label: 'Show in Files', run: () => openApp('files', false, folder) }, null] : []),
-        { label: one ? 'Copy' : `Copy ${all.length} items`, icon: 'copy', keys: '⌘C', run: () => keep(all, false) },
-        { label: 'Cut', icon: 'cut', keys: '⌘X', run: () => keep(all, true) },
-        ...(into && clip ? [{ label: `Paste into “${one!.name}”`, icon: 'paste' as const, run: () => paste(into, as) }] : []),
-        { label: 'Duplicate', keys: '⌘D', run: () => duplicate(all) },
-        { label: `Save to this ${COMPUTER}…`, icon: 'download', disabled: !ready, run: () => folder && void saveToMac(folder, all, as) },
-        ...(into ? [{ label: 'Add to sidebar', icon: 'plus' as const, run: () => addPins([into]) }] : []),
+        ...(one ? [{ label: say('desktopItems.open'), run: () => open(one) }, { label: say('desktopItems.quickLook'), icon: 'eye' as const, keys: 'space', run: () => setQuick(true) }, ...(folder && opensAs(one) === 'file' && one.usable && openerOf(one.name) ? [{ label: say('desktopItems.openAsText'), run: () => openAsText(joinPath(folder, one.name), as) }] : []), { label: say('desktopItems.showFiles'), run: () => openApp('files', false, folder) }, null] : []),
+        { label: one ? say('desktopItems.copy') : say('desktopItems.copyItems', { n: all.length }), icon: 'copy', keys: '⌘C', run: () => keep(all, false) },
+        { label: say('desktopItems.cut'), icon: 'cut', keys: '⌘X', run: () => keep(all, true) },
+        ...(into && clip ? [{ label: say('desktopItems.pasteInto', { name: one!.name }), icon: 'paste' as const, run: () => paste(into, as) }] : []),
+        { label: say('desktopItems.duplicate'), keys: '⌘D', run: () => duplicate(all) },
+        { label: say('desktopItems.saveToThis'), icon: 'download', disabled: !ready, run: () => folder && void saveToMac(folder, all, as) },
+        ...(into ? [{ label: say('desktopItems.addSidebar'), icon: 'plus' as const, run: () => addPins([into]) }] : []),
         null,
-        ...(one ? [{ label: 'Rename', keys: '↩', run: () => rename(one) }] : []),
-        { label: one ? 'Move to Trash' : `Move ${all.length} items to Trash`, icon: 'trash', keys: '⌘⌫', run: () => toTrash(all) },
+        ...(one ? [{ label: say('desktopItems.rename'), keys: '↩', run: () => rename(one) }] : []),
+        { label: one ? say('desktopItems.moveTrash') : say('desktopItems.moveItemsTrash', { n: all.length }), icon: 'trash', keys: '⌘⌫', run: () => toTrash(all) },
       ] satisfies MenuItem[])
     }
     showMenu(e, [
-      { label: 'New folder', icon: 'newFolder', keys: '⇧⌘N', disabled: !ready, run: () => setNaming({ type: 'folder' }) },
-      { label: 'New file', icon: 'newFile', disabled: !ready, run: () => setNaming({ type: 'file' }) },
-      { label: `Add files or folders from this ${COMPUTER}…`, icon: 'upload', disabled: !ready, run: upload },
+      { label: say('desktopItems.newFolder'), icon: 'newFolder', keys: '⇧⌘N', disabled: !ready, run: () => setNaming({ type: 'folder' }) },
+      { label: say('desktopItems.newFile'), icon: 'newFile', disabled: !ready, run: () => setNaming({ type: 'file' }) },
+      { label: say('desktopItems.addFilesOrFolders'), icon: 'upload', disabled: !ready, run: upload },
       null,
       { label: pasteLabel(clip), icon: 'paste', keys: '⌘V', disabled: !ready || !clip, run: () => pasteHere(false, at) },
-      ...(clip && !clip.cut ? [{ label: 'Move here instead', keys: '⌥⌘V', disabled: !ready, run: () => pasteHere(true, at) }] : []),
+      ...(clip && !clip.cut ? [{ label: say('desktopItems.moveHereInstead'), keys: '⌥⌘V', disabled: !ready, run: () => pasteHere(true, at) }] : []),
       null,
-      { label: hidden ? 'Don’t show hidden files' : 'Show hidden files', keys: '⇧⌘.', run: flipHidden },
-      { label: 'Line up by name', disabled: Object.keys(saved).length === 0, run: () => device && folder && savePlaces(device, folder, null) },
-      { label: 'Wallpaper and appearance…', run: () => openSettings('look') },
+      { label: hidden ? say('desktopItems.dontShowHiddenFiles') : say('desktopItems.showHiddenFiles'), keys: '⇧⌘.', run: flipHidden },
+      { label: say('desktopItems.lineUpByName'), disabled: Object.keys(saved).length === 0, run: () => device && folder && savePlaces(device, folder, null) },
+      { label: say('desktopItems.wallpaperAppearance'), run: () => openSettings('look') },
     ])
   }
 
@@ -262,7 +263,7 @@ export function DesktopItems() {
   }
 
   return (
-    <div className="backdrop" ref={layer} tabIndex={0} role="listbox" aria-multiselectable aria-label="Desktop" data-drop={ready ? folder : undefined} data-as={as ?? undefined}
+    <div className="backdrop" ref={layer} tabIndex={0} role="listbox" aria-multiselectable aria-label={say('desktopItems.desktop')} data-drop={ready ? folder : undefined} data-as={as ?? undefined}
       onClick={() => !dragged.current && setPicked(NOTHING)} onPointerDownCapture={() => (dragged.current = false)}
       onPointerDown={(e) => !naming && !(e.target as Element).closest('.item') && lasso(e, e.currentTarget, (names, add) => setPicked((old) => ({ names: new Set(add ? [...old.names, ...names] : names), from: names[0] ?? null, at: null })))} onContextMenu={(e) => onMenu(e, null)} onKeyDown={onKey}>
       <div className="items" ref={area}>
@@ -286,7 +287,7 @@ export function DesktopItems() {
         {naming && naming.type !== 'rename' && (
           <div className="item" style={at(FRESH)}>
             <ItemIcon drawing={naming.type === 'folder' ? 'folder' : 'plain'} />
-            <NameBox fresh start={naming.type === 'file' ? 'untitled.txt' : 'untitled folder'} finish={finishNaming} cancel={() => setNaming(null)} />
+            <NameBox fresh start={say(naming.type === 'file' ? 'files.untitledFile' : 'files.untitledFolder')} finish={finishNaming} cancel={() => setNaming(null)} />
           </div>
         )}
       </div>

@@ -1,3 +1,4 @@
+import { say } from '../language'
 /** Reads what the FACTS script in src-tauri/src/bluetooth.rs prints: a few lines "name:value", and all that BlueZ knows, as busctl writes it. */
 
 export type Kind = 'headphones' | 'speaker' | 'keyboard' | 'mouse' | 'gamepad' | 'phone' | 'computer' | 'tablet' | 'camera' | 'printer' | 'tv' | 'watch' | 'other'
@@ -103,9 +104,9 @@ const LOOKS: Record<number, Kind> = { 1: 'phone', 2: 'computer', 3: 'watch', 5: 
 
 /** By the number of the service, https://www.bluetooth.com/specifications/assigned-numbers/. */
 const SERVICES: Record<string, string> = {
-  '1105': 'Takes files', '1106': 'File access', '1108': 'Headset', '110a': 'Sends sound', '110b': 'Plays sound', '110c': 'Remote control', '110e': 'Remote control',
-  '1112': 'Headset', '1115': 'Network', '1116': 'Shares its internet', '111e': 'Hands-free', '111f': 'Phone calls', '1124': 'Keyboard or mouse', '1132': 'Messages', '112f': 'Contacts', '1101': 'Serial port',
-  '180d': 'Heart rate', '180f': 'Battery level', '1812': 'Keyboard or mouse', '1809': 'Thermometer', '181a': 'Climate sensor', '1816': 'Cycling speed', '1818': 'Cycling power', '184e': 'Plays sound', '1826': 'Fitness machine',
+  '1105': say('bluetooth.takesFiles'), '1106': say('bluetooth.fileAccess'), '1108': say('bluetooth.headset'), '110a': say('bluetooth.sendsSound'), '110b': say('bluetooth.playsSound'), '110c': say('bluetooth.remoteControl'), '110e': say('bluetooth.remoteControl'),
+  '1112': say('bluetooth.headset'), '1115': say('bluetooth.network'), '1116': say('bluetooth.sharesInternet'), '111e': say('bluetooth.handsFree'), '111f': say('bluetooth.phoneCalls'), '1124': say('bluetooth.keyboardOrMouse'), '1132': say('bluetooth.messages'), '112f': say('bluetooth.contacts'), '1101': say('bluetooth.serialPort'),
+  '180d': say('bluetooth.heartRate'), '180f': say('bluetooth.batteryLevel'), '1812': say('bluetooth.keyboardOrMouse'), '1809': say('bluetooth.thermometer'), '181a': say('bluetooth.climateSensor'), '1816': say('bluetooth.cyclingSpeed'), '1818': say('bluetooth.cyclingPower'), '184e': say('bluetooth.playsSound'), '1826': say('bluetooth.fitnessMachine'),
 }
 const VERSIONS: Record<number, string> = { 6: '4.0', 7: '4.1', 8: '4.2', 9: '5.0', 10: '5.1', 11: '5.2', 12: '5.3', 13: '5.4', 14: '6.0' }
 
@@ -118,7 +119,7 @@ const looksLikeAddress = (name: string, address: string) => name.replace(/[-:]/g
 function readDevice(p: Props, battery: Props | undefined): BtDevice | null {
   const address = text(p, 'Address')
   if (!address) return null
-  const own = text(p, 'Name')
+  const own = text(p, say('bluetooth.name'))
   const alias = text(p, 'Alias')
   const has = services(p)
   const kind = ICONS[text(p, 'Icon') ?? ''] ?? LOOKS[(number(p, 'Appearance') ?? 0) >> 6] ?? (has.includes('110b') ? 'speaker' : 'other')
@@ -128,7 +129,7 @@ function readDevice(p: Props, battery: Props | undefined): BtDevice | null {
     name: alias && !looksLikeAddress(alias, address) ? alias : (own ?? address),
     paired: yes(p, 'Paired') || yes(p, 'Bonded'),
     trusted: yes(p, 'Trusted'),
-    connected: yes(p, 'Connected'),
+    connected: yes(p, say('bluetooth.connected')),
     battery: battery ? number(battery, 'Percentage') : null,
     signal: number(p, 'RSSI'),
     offers: [...new Set(has.flatMap((s) => SERVICES[s] ?? []))],
@@ -148,7 +149,7 @@ export function readBluetooth(out: string): Bluetooth {
   const loud = (d: BtDevice) => d.signal ?? -200
   devices.sort((x, y) => Number(y.paired) - Number(x.paired) || (x.paired ? Number(y.connected) - Number(x.connected) || x.name.localeCompare(y.name) : loud(y) - loud(x)))
   return {
-    adapter: a ? { card: path!.split('/').at(-1)!, address: text(a, 'Address') ?? '', name: text(a, 'Alias') ?? '', ownName: text(a, 'Name') ?? '', on: yes(a, 'Powered'), visible: yes(a, 'Discoverable'), searching: yes(a, 'Discovering'), version: VERSIONS[number(a, 'Version') ?? 0] ?? null } : null,
+    adapter: a ? { card: path!.split('/').at(-1)!, address: text(a, 'Address') ?? '', name: text(a, 'Alias') ?? '', ownName: text(a, say('bluetooth.name')) ?? '', on: yes(a, 'Powered'), visible: yes(a, 'Discoverable'), searching: yes(a, 'Discovering'), version: VERSIONS[number(a, 'Version') ?? 0] ?? null } : null,
     lack: a ? null : facts.get('programs') !== 'yes' ? 'program' : facts.get('config') === 'disabled' ? 'disabled' : facts.get('radio') !== 'yes' ? 'radio' : facts.get('service') !== 'active' ? 'stopped' : 'silent',
     hardBlocked: facts.get('hard') === '1',
     // A program that plays sound adds this service to the device's own.
@@ -158,12 +159,12 @@ export function readBluetooth(out: string): Bluetooth {
 }
 
 export const KINDS: Record<Kind, string> = {
-  headphones: 'Headphones', speaker: 'Speaker', keyboard: 'Keyboard', mouse: 'Mouse', gamepad: 'Game controller', phone: 'Phone', computer: 'Computer',
-  tablet: 'Drawing tablet', camera: 'Camera', printer: 'Printer', tv: 'Display', watch: 'Watch', other: 'Bluetooth device',
+  headphones: say('bluetooth.headphones'), speaker: say('bluetooth.speaker'), keyboard: say('bluetooth.keyboard'), mouse: say('bluetooth.mouse'), gamepad: say('bluetooth.gameController'), phone: say('bluetooth.phone'), computer: say('bluetooth.computer'),
+  tablet: say('bluetooth.drawingTablet'), camera: say('bluetooth.camera'), printer: say('bluetooth.printer'), tv: say('bluetooth.display'), watch: say('bluetooth.watch'), other: say('bluetooth.bluetoothDevice'),
 }
 
 export const isNamed = (d: BtDevice) => d.name !== d.address
 
 /** 1 to 4, as many as the bars that show it. */
 export const bars = (signal: number) => (signal >= -55 ? 4 : signal >= -68 ? 3 : signal >= -82 ? 2 : 1)
-export const nearness = (signal: number) => ['far away', 'some way off', 'near', 'very near'][bars(signal) - 1]!
+export const nearness = (signal: number) => [say('bluetooth.farAway'), say('bluetooth.someWayOff'), say('bluetooth.near'), say('bluetooth.veryNear')][bars(signal) - 1]!

@@ -1,4 +1,5 @@
 /** The device's date and time: what it says about them, and the sums for a calendar. */
+import { say } from '../language'
 import { deviceTime } from '../format'
 import type { DeviceInfo } from './read'
 
@@ -63,9 +64,9 @@ export function weekOf(d: Day): number {
 /** How far a day is from today, in words. */
 export function distance(d: Day, today: Day): string {
   const days = count(d) - count(today)
-  if (Math.abs(days) < 2) return ['yesterday', 'today', 'tomorrow'][days + 1]!
-  if (Math.abs(days) > 730) return days > 0 ? `in about ${Math.round(days / 365.25)} years` : `about ${Math.round(-days / 365.25)} years ago`
-  return days > 0 ? `in ${days} days` : `${-days} days ago`
+  if (Math.abs(days) < 2) return [say('time.yesterday'), say('time.today'), say('time.tomorrow')][days + 1]!
+  if (Math.abs(days) > 730) return days > 0 ? say('time.aboutYears', { years: Math.round(days / 365.25) }) : say('time.aboutYearsAgo', { years: Math.round(-days / 365.25) })
+  return days > 0 ? say('time.inDays', { days }) : say('time.daysAgo', { days: -days })
 }
 
 /** As the device takes it: 2026-12-26 20:26:00 */
@@ -77,10 +78,13 @@ export function utc(minutes: number): string {
   return `UTC${minutes < 0 ? '-' : '+'}${Math.floor(size / 60)}${size % 60 ? `:${two(size % 60)}` : ''}`
 }
 
-const hours = (minutes: number) => [Math.floor(minutes / 60) && `${Math.floor(minutes / 60)} h`, minutes % 60 && `${minutes % 60} min`].filter(Boolean).join(' ')
+const hours = (all: number) => {
+  const [hours, minutes] = [Math.floor(all / 60), all % 60]
+  return !hours ? say('time.min', { minutes }) : minutes ? say('time.hoursMinutes', { hours, minutes }) : say('time.hours', { hours })
+}
 
 /** How much earlier or later another zone is, in words. */
-export const zoneGap = (minutes: number) => (minutes === 0 ? 'the same time' : `${hours(Math.abs(minutes))} ${minutes > 0 ? 'ahead of' : 'behind'}`)
+export const zoneGap = (minutes: number) => (minutes === 0 ? say('time.sameTime') : say(minutes > 0 ? 'time.ahead' : 'time.behind', { time: hours(Math.abs(minutes)) }))
 
 /** Zones whose place or region holds all the words. Places that start with the text come first. */
 export function findZones(zones: string[], search: string): string[] {

@@ -1,14 +1,15 @@
 /** When the Dock is on screen. A Dock that hides comes back when the pointer goes to the bottom edge. */
 import { useEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
+import { say } from './language'
 import { useLauncher } from './launcher'
 import { useApp, type AppName } from './store'
 
 export type DockMode = 'always' | 'full' | 'auto'
 export const DOCK_MODES: { id: DockMode; name: string; about: string }[] = [
-  { id: 'always', name: 'Always show', about: 'It stays on top of your windows' },
-  { id: 'full', name: 'Hide in full screen', about: 'It makes room while a window fills the screen or half of it' },
-  { id: 'auto', name: 'Hide when not in use', about: 'It leaves one second after the pointer does' },
+  { id: 'always', name: say('dock.alwaysShow'), about: say('dock.staysTopWindows') },
+  { id: 'full', name: say('dock.hideFullScreen'), about: say('dock.makesRoomWhileWindow') },
+  { id: 'auto', name: say('dock.hideWhenNotUse'), about: say('dock.leavesOneSecondAfter') },
 ]
 
 const KEY = 'dock'

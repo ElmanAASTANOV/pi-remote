@@ -1,12 +1,13 @@
 /** How large the text of the app is. The styles give every size as so many "--px", and this says how long one of them is. */
 import { create } from 'zustand'
+import { say } from './language'
 
 export const TEXT_SIZES = [
-  { name: 'Smallest', scale: 0.88 },
-  { name: 'Small', scale: 0.94 },
-  { name: 'Normal', scale: 1 },
-  { name: 'Large', scale: 1.12 },
-  { name: 'Largest', scale: 1.25 },
+  { name: say('textSize.smallest'), scale: 0.88 },
+  { name: say('textSize.small'), scale: 0.94 },
+  { name: say('textSize.normal'), scale: 1 },
+  { name: say('textSize.large'), scale: 1.12 },
+  { name: say('textSize.largest'), scale: 1.25 },
 ]
 
 const KEY = 'textSize'

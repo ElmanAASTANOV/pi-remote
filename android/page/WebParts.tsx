@@ -4,8 +4,9 @@ import { useEffect, type ReactNode } from 'react'
 import { useMonitor } from '../../src/monitor'
 import { gapsIn, leaveFlue, openFlue, useFlue } from '../../src/flue'
 import { setPorts } from '../../src/firewall'
+import { list as allOf } from '../../src/language'
 import { placesOf } from '../../src/probe/firewall'
-import { listed, paceText, type FlueSettings } from '../../src/probe/flue'
+import { paceText, type FlueSettings } from '../../src/probe/flue'
 import type { Runner, Service } from '../../src/probe/services'
 import { useServices } from '../../src/services'
 import { useApp } from '../../src/store'
@@ -49,7 +50,7 @@ export function WallHints({ f, apps, only }: { f: FlueSettings; apps: Service[];
   const wall = useWall(JSON.stringify([f.site, f.forward]))
   if (!wall?.on) return null
   const { shut, past } = gapsIn(wall, f, apps, only)
-  const ports = (list: number[]) => `${list.length === 1 ? 'port' : 'ports'} ${listed(list.map(String))}`
+  const ports = (list: number[]) => `${list.length === 1 ? 'port' : 'ports'} ${allOf(list)}`
   return (
     <>
       {shut.length > 0 && <div className="problem" role="alert">The firewall keeps visitors away from {ports(shut)}.<button className="soft" onClick={() => void setPorts(shut.map((port) => ({ port, open: placesOf(wall).filter((p) => p !== 'internet') })))}>Open for home</button></div>}

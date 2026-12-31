@@ -2,6 +2,7 @@
  * Turns the readings of src-tauri/src/monitor.rs into what the System Monitor shows. The device sends counters that
  * only go up, so all rates come from two readings and the time between them.
  */
+import { say } from '../language'
 import { busyWith, readChip, readGpu, readQueues, readScreens, readUsed, type Chip, type Gpu, type Queues } from './graphics'
 import { readVolumes, type Volume } from './read'
 
@@ -426,7 +427,7 @@ export function readDetails(text: string): Details {
     memoryPeak: value('status', 'VmHWM', 1024), swap: value('status', 'VmSwap', 1024),
     read: value('io', 'read_bytes'), written: value('io', 'write_bytes'),
     files: [...new Set(real.map((f) => f.path))].sort(),
-    connections: lines('links').map((l) => l.trim().split(/\s+/)).filter((f) => f[1] !== 'LISTEN' && f[1] !== 'UNCONN' && f.length > 5).map((f) => `${f[4]} to ${f[5]}`),
+    connections: lines('links').map((l) => l.trim().split(/\s+/)).filter((f) => f[1] !== 'LISTEN' && f[1] !== 'UNCONN' && f.length > 5).map((f) => say('monitor.to', { name: f[4], name2: f[5] })),
     logs: [...new Set(real.filter(isLog).map((f) => f.path))].filter((p) => !p.startsWith('/dev/') && !p.startsWith('/var/log/journal/')),
   }
 }
@@ -436,9 +437,9 @@ export interface LogSource { kind: 'unit' | 'user-unit' | 'process' | 'container
 /** Where this process may have written something, the best guess first. */
 export function logSources(p: Process, details: Details | null): LogSource[] {
   return [
-    ...(p.container ? [{ kind: 'container' as const, name: p.container, label: `Container ${p.container.slice(0, 12)}` }] : []),
+    ...(p.container ? [{ kind: 'container' as const, name: p.container, label: say('monitor.container', { value: p.container.slice(0, 12) }) }] : []),
     ...(details?.logs ?? []).map((path) => ({ kind: 'file' as const, name: path, label: path })),
-    ...(p.service ? [{ kind: p.service.ofUser ? ('user-unit' as const) : ('unit' as const), name: p.service.name, label: `Journal of ${p.service.name}` }] : []),
-    { kind: 'process', name: String(p.pid), label: 'Journal, only this process' },
+    ...(p.service ? [{ kind: p.service.ofUser ? ('user-unit' as const) : ('unit' as const), name: p.service.name, label: say('monitor.journalOf', { name: p.service.name }) }] : []),
+    { kind: 'process', name: String(p.pid), label: say('monitor.journalOnlyProcess') },
   ]
 }

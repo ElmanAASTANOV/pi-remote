@@ -1,3 +1,4 @@
+import { say } from '../language'
 import type { Device } from '../backend'
 
 /** Linux 6.12.47+rpt-rpi-v8 aarch64, in parts. Null if the text looks different. */
@@ -13,7 +14,7 @@ export function loadInWords(load: number[], cores: number): { now: string; trend
   const [now = 0, , before = now] = load.map((n) => n / cores)
   const change = now - before
   return {
-    now: now > 1 ? 'Overloaded' : now > 0.7 ? 'Busy' : now > 0.2 ? 'At work' : 'Mostly idle',
+    now: now > 1 ? say('about.overloaded') : now > 0.7 ? say('about.busy') : now > 0.2 ? say('about.atWork') : say('about.mostlyIdle'),
     trend: change > 0.1 ? 'up' : change < -0.1 ? 'down' : 'even',
   }
 }

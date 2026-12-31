@@ -18,6 +18,7 @@ vi.mock('./backend', async (original) => ({
   },
 }))
 
+import { say } from './language'
 import { useThere, type StoreApp } from './apps'
 import { categoryOf, checkForUpdates, choiceOf, lookAtStore, updateOf, useShop } from './shop'
 import { useApp } from './store'
@@ -46,7 +47,7 @@ test('an open Store asks again after a minute, the rest of the app after half a 
 test('the button always asks, and says if there is nothing new', async () => {
   await lookAtStore()
   await checkForUpdates()
-  expect([web.asked, useApp.getState().notice?.text]).toEqual([2, 'All your apps are up to date.'])
+  expect([web.asked, useApp.getState().notice?.text]).toEqual([2, say('store.allUpToDate')])
   useApp.setState({ notice: null })
   web.version = '0.1.2'
   await checkForUpdates()
@@ -60,11 +61,11 @@ test('offers the categories that have apps, and all apps if there is nothing to 
   const app = (id: string, category?: string) => ({ id, category }) as StoreApp
   const list = [app('flue', 'services'), app('tasks', 'productivity'), app('stoker', 'services'), app('chess', 'games'), app('old')]
   const ids = (chosen: string, of = list) => choiceOf(of, chosen).apps.map((a) => a.id)
-  expect(choiceOf(list, '').choices.map((c) => c.name)).toEqual(['All apps', 'Services', 'Productivity'])
+  expect(choiceOf(list, '').choices.map((c) => c.name)).toEqual([say('store.allApps'), say('store.services'), say('store.productivity')])
   expect([ids('services'), ids('productivity')]).toEqual([['flue', 'stoker'], ['tasks']])
   // One that is unknown here, or none at all, shows only under all apps.
   expect([ids(''), ids('games'), ids('developer')]).toEqual(Array(3).fill(list.map((a) => a.id)))
-  expect([categoryOf(list[0]!)?.name, categoryOf(list[3]!), categoryOf(list[4]!)]).toEqual(['Services', null, null])
+  expect([categoryOf(list[0]!)?.name, categoryOf(list[3]!), categoryOf(list[4]!)]).toEqual([say('store.services'), null, null])
   // A list from before there were categories.
   expect(choiceOf([app('tasks'), app('flue')], 'services')).toEqual({ choices: [], value: '', apps: [app('tasks'), app('flue')] })
 })

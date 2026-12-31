@@ -1,6 +1,7 @@
 import { FitAddon } from '@xterm/addon-fit'
 import { Terminal as Xterm } from '@xterm/xterm'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { say } from '../language'
 import { backend, toSshError, type Shell as Line } from '../backend'
 import { showMenu, useApp, type Win } from '../store'
 import { useTextSize } from '../textSize'
@@ -31,18 +32,18 @@ export function Terminal({ win, active }: { win: Win; active: boolean }) {
   }
   return (
     <div className="shells" onKeyDownCapture={onKey}>
-      <div className="tabs" role="tablist" aria-label="Shells">
+      <div className="tabs" role="tablist" aria-label={say('terminal.shells')}>
         {tabs.all.map((t, i) => (
           <div key={t.id} className={t.id === tabs.shown ? 'tab shown' : 'tab'}
-            onContextMenu={(e) => showMenu(e, [{ label: 'New tab', run: () => addTab(win.id, t.as) }, { label: 'Close tab', run: () => closeTab(win.id, t.id) }])}>
+            onContextMenu={(e) => showMenu(e, [{ label: say('terminal.newTab'), run: () => addTab(win.id, t.as) }, { label: say('terminal.closeTab'), run: () => closeTab(win.id, t.id) }])}>
             <button role="tab" aria-selected={t.id === tabs.shown} title={t.title || undefined} onClick={() => showTab(win.id, t.id)}>
               <span className={t.as === 'root' || (!t.as && user === 'root') ? 'badge root' : 'badge'}>{t.as ?? user}</span>
-              <span>{t.title.replace(/^[^:]*: ?/, '') || `Shell ${i + 1}`}</span>
+              <span>{t.title.replace(/^[^:]*: ?/, '') || say('terminal.shell', { name: i + 1 })}</span>
             </button>
-            {tabs.all.length > 1 && <button className="x" aria-label="Close tab" title={`Close tab (${shortcut(isMac ? 'W' : 'Shift+W')})`} onClick={() => closeTab(win.id, t.id)}><Icon name="close" size={11} /></button>}
+            {tabs.all.length > 1 && <button className="x" aria-label={say('terminal.closeTab')} title={say('terminal.closeTab2', { shortcut: shortcut(isMac ? 'W' : 'Shift+W') })} onClick={() => closeTab(win.id, t.id)}><Icon name="close" size={11} /></button>}
           </div>
         ))}
-        <button className="new" aria-label="New tab" title={`New tab (${shortcut(isMac ? 'T' : 'Shift+T')})`} onClick={() => addTab(win.id, win.as)}><Icon name="plus" size={14} /></button>
+        <button className="new" aria-label={say('terminal.newTab')} title={say('terminal.newTab2', { shortcut: shortcut(isMac ? 'T' : 'Shift+T') })} onClick={() => addTab(win.id, win.as)}><Icon name="plus" size={14} /></button>
       </div>
       {tabs.all.map((t) => <Shell key={t.id} win={win.id} tab={t} shown={t.id === tabs.shown} active={active && t.id === tabs.shown} />)}
     </div>
@@ -97,7 +98,7 @@ function Shell({ win, tab, shown, active }: { win: number; tab: Tab; shown: bool
         line = null
         if (gone) return
         setOpening(false)
-        xterm.write(`\r\n\x1b[2m${text} Press Return to start a new shell.\x1b[0m\r\n`)
+        xterm.write(`\r\n\x1b[2m${say('terminal.pressReturn', { text })}\x1b[0m\r\n`)
       }
       try {
         const show = (d: Uint8Array) => {
@@ -106,7 +107,7 @@ function Shell({ win, tab, shown, active }: { win: number; tab: Tab; shown: bool
           if (!gone) setOpening(false)
           xterm.write(d)
         }
-        const next = await backend.openShell({ id: device, as }, xterm.cols, xterm.rows, show, () => end('The shell ended.'))
+        const next = await backend.openShell({ id: device, as }, xterm.cols, xterm.rows, show, () => end(say('terminal.shellEnded')))
         if (gone) next.close()
         else if (!ended) {
           line = next
@@ -151,7 +152,7 @@ function Shell({ win, tab, shown, active }: { win: number; tab: Tab; shown: bool
 
   return (
     <div className="shell-place" hidden={!shown} role="tabpanel">
-      {opening && <p className="opening"><span className="spinner" /> Opening a shell{as ? ` as ${as}` : ''}…</p>}
+      {opening && <p className="opening"><span className="spinner" /> {as ? say('terminal.openingShellAs', { name: as }) : say('terminal.openingShell')}</p>}
       <div className="shell" ref={place} />
     </div>
   )

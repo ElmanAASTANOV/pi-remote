@@ -1,4 +1,5 @@
 import { useEffect, useRef, type HTMLAttributes, type ReactNode } from 'react'
+import { say } from '../../language'
 import { arrange, type Group, type Sort } from '../../arrange'
 import type { Entry } from '../../backend'
 import { useFilesView } from '../../filesView'
@@ -47,13 +48,13 @@ export function Icons({ shelf: { groups, props, label, fresh } }: { shelf: Shelf
   )
 }
 
-export const COLUMNS: { key: SortKey; name: string }[] = [{ key: 'name', name: 'Name' }, { key: 'modified', name: 'Changed' }, { key: 'size', name: 'Size' }, { key: 'kind', name: 'Kind' }]
+export const COLUMNS: { key: SortKey; name: string }[] = [{ key: 'name', name: say('views.name') }, { key: 'modified', name: say('views.changed') }, { key: 'size', name: say('views.size') }, { key: 'kind', name: say('views.kind') }]
 
 export function ListHead({ sort, setSort }: { sort: Sort; setSort: (sort: Sort) => void }) {
   return (
     <div className="fs-head">
       {COLUMNS.map(({ key, name }) => (
-        <button key={key} type="button" aria-label={`Sort by ${name}`} className={sort.key === key ? 'on' : undefined} onClick={() => setSort({ key, down: sort.key === key ? !sort.down : key === 'modified' || key === 'size' })}>
+        <button key={key} type="button" aria-label={say('views.sortBy', { name })} className={sort.key === key ? 'on' : undefined} onClick={() => setSort({ key, down: sort.key === key ? !sort.down : key === 'modified' || key === 'size' })}>
           {name}{sort.key === key && <i className={sort.down ? 'down' : undefined}><Icon name="chevron" size={11} /></i>}
         </button>
       ))}
@@ -111,7 +112,7 @@ function Side({ path, as, sort, lit, pick, open }: { path: string; as: string | 
         )
       })}
       {!folder && <span className="spinner" />}
-      {folder && !entries.length && <p>Empty</p>}
+      {folder && !entries.length && <p>{say('views.empty')}</p>}
     </div>
   )
 }

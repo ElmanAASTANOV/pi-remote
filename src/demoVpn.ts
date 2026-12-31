@@ -3,7 +3,7 @@
  * =via comes in over Tailscale, =signin has to sign in to Tailscale first, =silent has a server that never answers.
  */
 import type { Backend, SshError, Target } from './backend'
-import { COMPUTER } from './system'
+import { say } from './language'
 
 interface Fake { name: string; how: 'nm' | 'openvpn'; on: boolean; auto: boolean; address: string; all: boolean }
 const fail = (message: string, kind: SshError['kind'] = 'other') => Promise.reject({ kind, message } satisfies SshError)
@@ -54,7 +54,7 @@ export function demoVpn(needsRoot: (on: Target) => [SshError['kind'], string] | 
       else mine.delete(what)
       return ''
     }
-    if (what === 'up' && how === 'cut') return wait(2500).then(() => fail(`This ${COMPUTER} could no longer reach the Pi, so the Pi took the change back.`, 'unreachable'))
+    if (what === 'up' && how === 'cut') return wait(2500).then(() => fail(`This ${say('word.computer')} could no longer reach the Pi, so the Pi took the change back.`, 'unreachable'))
     if (id === 'tailscale') { tailscale = what === 'up' ? 'Running' : 'Stopped'; return '' }
     const v = mine.get(id)
     if (!v) return fail('The device no longer has this VPN')

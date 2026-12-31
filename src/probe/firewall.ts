@@ -1,3 +1,4 @@
+import { list, say } from '../language'
 import type { Runner } from './services'
 
 /** Where a visitor comes from, or an app goes to. */
@@ -76,10 +77,10 @@ export interface FirewallRules {
   fresh: Record<Way, Place[]>
 }
 
-export const PLACES: Record<Place, { name: string; short: string; in: string; who: string; what: string }> = {
-  home: { name: 'Home network', short: 'Home', in: 'your home network', who: 'Same Wi-Fi or cable', what: 'Other devices at home' },
-  tailscale: { name: 'Tailscale', short: 'Tailscale', in: 'Tailscale', who: 'Your devices, anywhere', what: 'Your devices, anywhere' },
-  internet: { name: 'Internet', short: 'Internet', in: 'the internet', who: 'Everybody else', what: 'Websites, updates, email' },
+export const PLACES: Record<Place, { name: string; short: string; /** Within a sentence. */ in: string; /** At its start. */ start: string; who: string; what: string }> = {
+  home: { name: say('firewall.homeNetwork'), short: say('firewall.home'), in: say('firewall.homeNetwork2'), start: say('firewall.homeNetworkStart'), who: say('firewall.sameWiFiOr'), what: say('firewall.otherDevicesHome') },
+  tailscale: { name: 'Tailscale', short: 'Tailscale', in: 'Tailscale', start: 'Tailscale', who: say('firewall.devicesAnywhere'), what: say('firewall.devicesAnywhere') },
+  internet: { name: say('firewall.internet'), short: say('firewall.internet'), in: say('firewall.theInternet'), start: say('firewall.internetStart'), who: say('firewall.everybodyElse'), what: say('firewall.websitesUpdatesEmail') },
 }
 const ORDER: Place[] = ['home', 'tailscale', 'internet']
 
@@ -98,11 +99,11 @@ export const asApp = (r: Rule): NetApp => ({ title: r.title, service: null, grou
 /** Reads "25565" or "5000-5010". A text says what is wrong. */
 export function readPorts(text: string): { from: number; to: number } | string {
   const found = /^\s*(\d+)\s*(?:[-–]\s*(\d+)\s*)?$/.exec(text)
-  if (!found) return text.trim() ? 'Type a number like 8123, or a range like 5000-5010.' : 'Type the port.'
+  if (!found) return text.trim() ? say('firewall.typeNumberLike8123') : say('firewall.typePort')
   const from = Number(found[1])
   const to = Number(found[2] ?? found[1])
-  if (from < 1 || from > 65535 || to < 1 || to > 65535) return 'A port is a number from 1 to 65535.'
-  return from > to ? 'The range starts with the smaller number.' : { from, to }
+  if (from < 1 || from > 65535 || to < 1 || to > 65535) return say('firewall.portNumberFrom1')
+  return from > to ? say('firewall.rangeStartsWithSmaller') : { from, to }
 }
 
 /** Who has one of these ports already: an app in the list or another rule. */
@@ -115,21 +116,18 @@ export function holderIn(f: Firewall, r: Pick<Rule, 'from' | 'to' | 'kind'>, id:
   return rule ? { title: rule.title, key: rule.id, port: Math.max(rule.from, r.from) } : null
 }
 
-const upper = (text: string) => text[0]!.toUpperCase() + text.slice(1)
-const listed = (names: string[]) => (names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`)
-
 /** Who can reach a port, as a sentence. */
 export function whoIn(open: Place[], places: Place[]): string {
-  const names = places.filter((p) => open.includes(p)).map((p) => PLACES[p].in)
-  if (names.length === 0) return 'Only the device itself can reach it'
-  return names.length === places.length ? 'Everybody can reach it' : `${upper(listed(names))} can reach it`
+  const names = places.filter((p) => open.includes(p)).map((p, i) => PLACES[p][i ? 'in' : 'start'])
+  if (names.length === 0) return say('firewall.onlyDeviceItselfCan')
+  return names.length === places.length ? say('firewall.everybodyCanReach') : say('firewall.canReach', { n: names.length, names: list(names) })
 }
 
 /** Where an app may go, as a sentence. */
 export function whereTo(open: Place[] | null, places: Place[]): string {
   const names = places.filter((p) => open === null || open.includes(p)).map((p) => PLACES[p].in)
-  if (names.length === 0) return 'It only answers, and never calls anybody'
-  return names.length === places.length ? 'It can go anywhere' : `It can go to ${listed(names)}`
+  if (names.length === 0) return say('firewall.onlyAnswersNeverCalls')
+  return names.length === places.length ? say('firewall.canGoAnywhere') : say('firewall.canGo', { names: list(names) })
 }
 
 /** Ports that lead to an app past the one its visitors use, and that somebody can still reach. */

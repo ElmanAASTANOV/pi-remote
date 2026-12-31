@@ -1,11 +1,12 @@
+import { say } from '../language'
 /** Flue's settings and status, and how they change when an app gets an address, a port or more copies. Names follow Flue's own. */
 
 /** How visitors are shared between the copies of an app. */
 export type Balance = 'turns' | 'fewest' | 'visitor'
 export const BALANCES: Record<Balance, { name: string; about: string }> = {
-  turns: { name: 'By turns', about: 'One after the other. Right for most apps.' },
-  fewest: { name: 'Least busy', about: 'The next visitor goes to the copy with the least to do.' },
-  visitor: { name: 'Same copy', about: 'Each visitor stays with one copy. For apps that keep logins in memory.' },
+  turns: { name: say('flue.byTurns'), about: say('flue.oneAfterOtherRight') },
+  fewest: { name: say('flue.leastBusy'), about: say('flue.nextVisitorGoesCopy') },
+  visitor: { name: say('flue.sameCopy'), about: say('flue.eachVisitorStaysWith') },
 }
 
 export interface FlueRoute {
@@ -87,11 +88,11 @@ export const isHomeName = (host: string) => HOME.some((end) => host.endsWith(end
 
 /** What is wrong with the name of a site, or null. */
 export function hostTrouble(host: string): string | null {
-  if (!host) return 'Type a name, such as weather.local.'
+  if (!host) return say('flue.typeNameSuchAs')
   if (host === '*') return null
   const plain = host.replace(/^\*\./, '')
-  if (plain.length > 253 || !plain.split('.').every((l) => /^[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?$/.test(l))) return 'A name has only small letters, digits, dashes and dots.'
-  return plain.includes('.') ? null : `Add an ending, such as ${plain}.local.`
+  if (plain.length > 253 || !plain.split('.').every((l) => /^[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?$/.test(l))) return say('flue.nameHasOnlySmall')
+  return plain.includes('.') ? null : say('flue.addEndingSuchAs', { plain })
 }
 
 /** The name as the form shows it. Names at home end in .local anyway, so that part stands behind the field. */
@@ -163,11 +164,11 @@ export function holderIn(f: FlueSettings, port: number, app: string): string | n
     const whole = wholePort(f)
     // Somebody may have set only a page below it, such as /api.
     const taken = whole && (whole.files || whole.route?.some((r) => r.path === '/'))
-    return taken && whole.app !== app ? (whole.app ?? 'a site of Flue') : null
+    return taken && whole.app !== app ? (whole.app ?? say('flue.siteFlue')) : null
   }
   const forward = forwards(f).find((x) => x.port === port)
   if (forward) return forward.app === app ? null : (forward.app ?? 'Flue')
-  if (port === f.https) return sites(f).some((s) => s.certificate) ? 'Flue, for https' : null
+  if (port === f.https) return sites(f).some((s) => s.certificate) ? say('flue.flueHttps') : null
   return undefined
 }
 
@@ -185,7 +186,7 @@ export function setPorts(f: FlueSettings, app: string, own: number[], wanted: { 
   if (!next.https && had.some((h) => h.from === 443) && !wanted.some((w) => w.from === 443)) next.https = 443
   for (const { from, to } of wanted) {
     const holder = holderIn(next, from, app)
-    if (holder) return `Port ${from} is used by ${holder}.`
+    if (holder) return say('flue.portUsedBy', { from, holder })
     const at = targets(to).map(addressOf)
     if (from === next.http) {
       const route: FlueRoute = { ...(whole?.route?.find((r) => r.path === '/' && leadsTo(r.to, own)) ?? { path: '/' }), to: at, ...share(balance) }
@@ -225,9 +226,9 @@ export function dropApp(f: FlueSettings, ports: number[]): FlueSettings {
 export function setSite(f: FlueSettings, old: string | null, site: FlueSite): FlueSettings | string {
   const wrong = hostTrouble(site.host)
   if (wrong) return wrong
-  if (site.host !== old && sites(f).some((s) => s.host === site.host)) return `There is already a site called ${site.host}.`
-  if (site.certificate && !f.https) return 'Another app has the port for https. Take port 443 away from it first.'
-  if (site.certificate === 'home' && !isHomeName(site.host)) return 'Flue makes certificates only for names at home, such as those that end in .local.'
+  if (site.host !== old && sites(f).some((s) => s.host === site.host)) return say('flue.thereAlreadySiteCalled', { host: site.host })
+  if (site.certificate && !f.https) return say('flue.anotherAppHasPort')
+  if (site.certificate === 'home' && !isHomeName(site.host)) return say('flue.flueMakesCertificatesOnly')
   return { ...f, site: old !== null && sites(f).some((s) => s.host === old) ? sites(f).map((s) => (s.host === old ? site : s)) : [...sites(f), site] }
 }
 /** Whether a certificate counts for a name. "*.example.com" counts for one word in front of the dot. */
@@ -323,12 +324,9 @@ export function loadsOf(readings: Reading[], to: string[]): Load[] {
 /** "12 a second", or "3 a minute" when little goes on. */
 export function paceText(perSecond: number): string {
   if (perSecond === 0) return '0'
-  if (perSecond < 1) return `${Math.max(1, Math.round(perSecond * 60))} a minute`
-  return `${perSecond < 10 ? Math.round(perSecond * 10) / 10 : Math.round(perSecond)} a second`
+  if (perSecond < 1) return say('flue.aMinute', { value: Math.max(1, Math.round(perSecond * 60)) })
+  return say('flue.aSecond', { perSecond: perSecond < 10 ? Math.round(perSecond * 10) / 10 : Math.round(perSecond) })
 }
-
-/** "a", "a and b", "a, b and c" */
-export const listed = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`)
 
 // ---- the picture of how visitors are shared ----
 

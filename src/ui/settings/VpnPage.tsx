@@ -1,9 +1,9 @@
 import { useEffect } from 'react'
+import { either, say } from '../../language'
 import { connected, isForeign, KINDS, type Vpn, type Vpns } from '../../probe/vpn'
 import { showMenu } from '../../store'
-import { COMPUTER } from '../../system'
 import { askToRemove, connect, disconnect, loadVpns, openLink, setAuto, signIn, useVpn } from '../../vpn'
-import { canSwitch, factsOf, isOn, listOf, mainOf, missing as missingIn, sayState, sayWay, SIGNS, sorted } from '../../vpnWords'
+import { canSwitch, factsOf, isOn, mainOf, missing as missingIn, sayState, sayWay, SIGNS, sorted } from '../../vpnWords'
 import { Icon } from '../icons'
 import { useSeen } from '../Monitor'
 import { Copy, Page, Switch } from './parts'
@@ -23,16 +23,16 @@ export function VpnPage() {
   const { own, nets } = sorted(vpns)
   return (
     <Page icon="vpn" tint="green" title="VPN"
-      about={!vpns ? 'Reading…' : on.length === 0 ? 'Not connected' : `Connected to ${on.length === 1 ? on[0]!.name : `${on.length} networks`}`}
-      actions={vpns && <button className="pill" onClick={() => useVpn.setState({ adding: true })}><Icon name="plus" size={13} /> Add VPN…</button>}>
+      about={!vpns ? say('vpn.reading') : on.length === 0 ? say('vpn.notConnected') : on.length === 1 ? say('vpn.connectedTo', { name: on[0]!.name }) : say('vpn.connectedNetworks', { n: on.length })}
+      actions={vpns && <button className="pill" onClick={() => useVpn.setState({ adding: true })}><Icon name="plus" size={13} /> {say('vpn.addVpn2')}</button>}>
       {problem && <p className="problem" role="alert">{problem}</p>}
-      {!vpns && !problem && <div className="reading"><span className="spinner" /> Asking the device about its VPNs…</div>}
+      {!vpns && !problem && <div className="reading"><span className="spinner" /> {say('vpn.askingDeviceAboutVpns')}</div>}
       {vpns && <Hero on={on} />}
-      {vpns && own.length > 0 && <><h3 className="over">VPNs</h3><List all={own} /></>}
-      {vpns && nets.length > 0 && <><h3 className="over">Virtual networks <small>Your own devices, wherever they are</small></h3><List all={nets} /></>}
+      {vpns && own.length > 0 && <><h3 className="over">{say('vpn.vpns')}</h3><List all={own} /></>}
+      {vpns && nets.length > 0 && <><h3 className="over">{say('vpn.virtualNetworks')} <small>{say('vpn.ownDevicesWhereverThey')}</small></h3><List all={nets} /></>}
       {link && <SignIn link={link} />}
-      {vpns && vpns.all.length === 0 && <p className="bt-none">The device has no VPN yet. Add one with the file from a VPN company, from work or from your own server.</p>}
-      {vpns?.hidden && <p className="note vp-hidden"><span>The device shows some VPNs only to an administrator.</span><button className="pill" onClick={() => void loadVpns(true)}>Show all…</button></p>}
+      {vpns && vpns.all.length === 0 && <p className="bt-none">{say('vpn.deviceHasNoVpn')}</p>}
+      {vpns?.hidden && <p className="note vp-hidden"><span>{say('vpn.deviceShowsSomeVpns')}</span><button className="pill" onClick={() => void loadVpns(true)}>{say('vpn.showAll')}</button></p>}
       {vpns && <Missing vpns={vpns} />}
     </Page>
   )
@@ -51,10 +51,10 @@ function Hero({ on }: { on: Vpn[] }) {
       </div>
       <div>
         <small>{next ? KINDS[next.kind] : first ? KINDS[first.kind] : 'VPN'}{!next && first?.card && <> <span className="card-name">{first.card}</span></>}</small>
-        <h3>{next ? `Connecting ${next.name}…` : first ? first.name : 'Not connected'}</h3>
-        {working ? <p>If this {COMPUTER} can’t reach the device any more, the device disconnects again by itself.</p>
+        <h3>{next ? say('vpn.connecting', { name: next.name }) : first ? first.name : say('vpn.notConnected')}</h3>
+        {working ? <p>{say('vpn.ifCantReachDeviceAny')}</p>
           : first ? <p>{sayWay(first)}</p>
-            : <p>The device goes straight to the internet.</p>}
+            : <p>{say('vpn.deviceGoesStraightInternet')}</p>}
         {first && !working && (first.addresses.length > 0 || on.length > 1) && (
           <p className="chips">{first.addresses.slice(0, 1).map((a) => <span key={a}>{a}<Copy text={a} /></span>)}{on.filter((v) => v !== first).map((v) => <span key={v.id}><Icon name={SIGNS[v.kind]} size={12} /> {v.name}</span>)}</p>
         )}
@@ -75,19 +75,19 @@ function Line({ vpn: v }: { vpn: Vpn }) {
       <span className={isOn(v) ? 'disc on' : 'disc'}><Icon name={SIGNS[v.kind]} size={17} /></span>
       <span className="net-text">
         <b>{v.name}</b>
-        <small className={good ? 'vp-good' : v.state === 'failed' || v.silent ? 'vp-bad' : undefined}>{sayState(v, doing)}{v.via && `, this ${COMPUTER} comes in here`}</small>
+        <small className={good ? 'vp-good' : v.state === 'failed' || v.silent ? 'vp-bad' : undefined}>{v.via ? say('vpn.comesHere', { state: sayState(v, doing) }) : sayState(v, doing)}</small>
         <small>{factsOf(v)}</small>
       </span>
-      {v.auto && <small className="tag" title="The device connects it at each start">at start</small>}
-      {isForeign(v) && <small className="tag" title="Another program on the device looks after it">only to see</small>}
+      {v.auto && <small className="tag" title={say('vpn.deviceConnectsEachStart')}>{say('vpn.atStart')}</small>}
+      {isForeign(v) && <small className="tag" title={say('vpn.anotherProgramDeviceLooks')}>{say('vpn.onlySee')}</small>}
       {doing && <span className="spinner" />}
-      {v.state === 'signIn' && <button className="pill" disabled={!!busy} onClick={() => void signIn()}>Sign in…</button>}
-      {canSwitch(v) && <Switch on={doing === 'up' || (doing !== 'down' && isOn(v))} label={`Connect ${v.name}`} disabled={!!busy} onChange={(to) => void (to ? connect(v) : disconnect(v))} />}
-      {settings && <button className="round" aria-label={`More for ${v.name}`} onClick={(e) => showMenu(e, [
-        ...v.addresses.slice(0, 2).map((a) => ({ label: `Copy ${a}`, run: () => void navigator.clipboard.writeText(a) })),
-        ...(v.auto === null ? [] : [{ label: v.auto || v.state === 'on' ? 'Connect at each start' : 'Connect at each start (connect it first)', on: v.auto, disabled: !!busy || (!v.auto && v.state !== 'on'), run: () => void setAuto(v, !v.auto) }]),
+      {v.state === 'signIn' && <button className="pill" disabled={!!busy} onClick={() => void signIn()}>{say('vpn.signIn')}</button>}
+      {canSwitch(v) && <Switch on={doing === 'up' || (doing !== 'down' && isOn(v))} label={say('vpn.connect', { name: v.name })} disabled={!!busy} onChange={(to) => void (to ? connect(v) : disconnect(v))} />}
+      {settings && <button className="round" aria-label={say('vpn.moreFor', { name: v.name })} onClick={(e) => showMenu(e, [
+        ...v.addresses.slice(0, 2).map((a) => ({ label: say('vpn.copy', { name: a }), run: () => void navigator.clipboard.writeText(a) })),
+        ...(v.auto === null ? [] : [{ label: v.auto || v.state === 'on' ? say('vpn.connectEachStart') : say('vpn.connectEachStartConnect'), on: v.auto, disabled: !!busy || (!v.auto && v.state !== 'on'), run: () => void setAuto(v, !v.auto) }]),
         ...(v.addresses.length || v.auto !== null ? [null] : []),
-        { label: v.kind === 'tailscale' ? 'Sign out…' : v.kind === 'zerotier' ? 'Leave…' : 'Remove…', disabled: !!busy, run: () => askToRemove(v) },
+        { label: v.kind === 'tailscale' ? say('vpn.signOut') : v.kind === 'zerotier' ? say('vpn.leave') : say('vpn.remove'), disabled: !!busy, run: () => askToRemove(v) },
       ])}><Icon name="dots" size={15} /></button>}
     </li>
   )
@@ -96,8 +96,8 @@ function Line({ vpn: v }: { vpn: Vpn }) {
 const SignIn = ({ link }: { link: string }) => (
   <section className="bt-visible vp-signin">
     <span className="bt-eye"><Icon name="mesh" size={19} /></span>
-    <div><b>Sign in on the page of Tailscale</b><small>It is open in your browser. Once you are done there, the device connects by itself.</small></div>
-    <Copy text={link} /><button className="pill" onClick={() => openLink(link)}>Open again</button>
+    <div><b>{say('vpn.signPageTailscale')}</b><small>{say('vpn.openBrowserOnceAre')}</small></div>
+    <Copy text={link} /><button className="pill" onClick={() => openLink(link)}>{say('vpn.openAgain')}</button>
   </section>
 )
 
@@ -107,8 +107,8 @@ function Missing({ vpns }: { vpns: Vpns }) {
   if (missing.length === 0) return null
   return (
     <details className="vp-missing">
-      <summary>Use {listOf(missing.map((m) => m.name))} too</summary>
-      <p className="hint">The device lacks the program for {missing.length === 1 ? 'it' : 'these'}. Type the line in the Terminal:</p>
+      <summary>{say('vpn.useToo', { names: either(missing.map((m) => m.name)) })}</summary>
+      <p className="hint">{say('vpn.lacksTypeLine', { n: missing.length })}</p>
       <ul>{missing.map((m) => <li key={m.name}><b>{m.name}</b><code>{m.line}</code><Copy text={m.line} /></li>)}</ul>
     </details>
   )

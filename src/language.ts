@@ -1,0 +1,106 @@
+/**
+ * The language of the app. Every text the user sees has a name and stands in src/texts, one file for each language.
+ *
+ *   say('files.moved', { n, name })   a text
+ *   rich('clock.sets', { zone: <b>{zone}</b>, more: (words) => <button>{words}</button> })   a text with elements in it
+ *
+ * A text may hold {values}, <b>marks</b> and forms for one and many: { one: '{n} file', other: '{n} files' }. `n` picks the
+ * form and is written as a number of this language. {computer} is always there: "Mac", "computer" or "phone". A text can
+ * also differ by system: { mac: '…', other: '…' }.
+ *
+ * Always give a text the whole sentence. Never put one together from parts, since the order of words differs.
+ * The language is known before any other file runs, so constants may hold texts. A new choice loads the page again.
+ */
+import { createElement, Fragment, type ReactNode } from 'react'
+import { HERE } from './system'
+import { en } from './texts/en'
+
+export type Language = 'en' | 'test'
+type Form = 'zero' | 'one' | 'two' | 'few' | 'many' | 'mac' | 'linux' | 'windows' | 'phone'
+export type Text = string | ({ other: string } & { [F in Form]?: string })
+export type Name = keyof typeof en
+/** What a language has so far. The rest shows in English. */
+export type Texts = { [N in Name]?: Text }
+
+type Plain = 'b' | 'em' | 'i' | 'u' | 'code' | 'small' | 'strong' | 'span' | 'kbd' | 'br'
+const PLAIN: ReadonlySet<string> = new Set<Plain>(['b', 'em', 'i', 'u', 'code', 'small', 'strong', 'span', 'kbd', 'br'])
+type Holes<S> = S extends `${string}{${infer H}}${infer Rest}` ? Exclude<H, 'computer'> | Holes<Rest> : never
+type Marks<S> = S extends `${string}<${infer M}>${infer Rest}` ? (M extends Plain | `/${string}` ? never : M) | Marks<Rest> : never
+type Said<N extends Name> = (typeof en)[N] extends infer T ? (T extends string ? T : T[keyof T]) : never
+/** Forms for one and many need the number, also if no form shows it. */
+type Counted<N extends Name> = (typeof en)[N] extends { one: string } ? 'n' : never
+type Given<H extends string, V, M extends string = never> = [H | M] extends [never] ? [] : [{ [K in H]: K extends 'n' ? number : V } & { [K in M]: (words: ReactNode) => ReactNode }]
+
+const LOCALES: Record<Language, string> = { en: 'en-GB', test: 'de-DE' }
+const KEY = 'language'
+
+/** A made-up language: each text is a third longer and marked, so one sees at once what is still in the code and what has no room. */
+const stretch = (text: string) => {
+  const letters: Record<string, string> = { a: 'á', e: 'ë', i: 'ï', o: 'ö', u: 'ü', A: 'Á', E: 'Ë', I: 'Ï', O: 'Ö', U: 'Ü' }
+  const words = text.split(/(\{\w+\}|<\/?\w+>)/).map((part, i) => (i % 2 ? part : part.replace(/[aeiou]/gi, (l) => letters[l]!))).join('')
+  return `[${words}${'~'.repeat(Math.ceil(text.replace(/\{\w+\}|<\/?\w+>/g, '').length / 3))}]`
+}
+const testTexts = () => Object.fromEntries(Object.entries<Text>(en).map(([name, text]) =>
+  [name, typeof text === 'string' ? stretch(text) : Object.fromEntries(Object.entries(text).map(([form, words]) => [form, stretch(words)]))])) as Texts
+
+function read(): Language {
+  const saved = typeof localStorage === 'undefined' ? null : localStorage.getItem(KEY)
+  return saved === 'test' ? saved : 'en'
+}
+
+export const LANGUAGE = read()
+/** For dates and numbers. */
+export const LOCALE = LOCALES[LANGUAGE]
+const texts: Texts = LANGUAGE === 'test' ? testTexts() : en
+const forms = new Intl.PluralRules(LOCALE)
+const whole = new Intl.NumberFormat(LOCALE)
+
+/** A number as this language writes it: 1,234 or 1.234. Not for ports and the like, which are names made of digits. */
+export const count = (n: number) => whole.format(n)
+
+/** With this many places after the point: 3.5 or 3,5. */
+export const digits = (n: number, places: number) => n.toLocaleString(LOCALE, { minimumFractionDigits: places, maximumFractionDigits: places, useGrouping: false })
+
+const and = new Intl.ListFormat(LOCALE, { type: 'conjunction' })
+/** "a", "a and b", "a, b and c" */
+export const list = (words: (string | number)[]) => and.format(words.map(String))
+const or = new Intl.ListFormat(LOCALE, { type: 'disjunction' })
+/** "a", "a or b", "a, b or c" */
+export const either = (words: string[]) => or.format(words)
+/** Puts whole sentences after each other, and leaves out those that are not there. */
+export const sentences = (...all: (string | false | null | undefined)[]) => all.filter(Boolean).join(' ')
+
+function find(name: Name, n: unknown): string {
+  const text: Text = texts[name] ?? en[name]
+  if (typeof text === 'string') return text
+  return text[HERE] ?? (typeof n === 'number' ? text[forms.select(n)] : undefined) ?? text.other
+}
+const COMPUTER = find('word.computer', null)
+const fill = (values: Record<string, unknown>, hole: string) => {
+  const value = hole === 'computer' ? COMPUTER : values[hole]
+  return hole === 'n' && typeof value === 'number' ? count(value) : value
+}
+
+export function say<N extends Name>(name: N, ...given: Given<Holes<Said<N>> | Counted<N>, string | number | null | undefined>): string {
+  const values = (given[0] ?? {}) as Record<string, unknown>
+  return find(name, values.n).replace(/\{(\w+)\}/g, (_, hole: string) => String(fill(values, hole)))
+}
+
+/** The same with elements as values, and with marks. Those that are more than <b> and the like get what they stand for as a function. */
+export function rich<N extends Name>(name: N, ...given: Given<Holes<Said<N>> | Counted<N>, ReactNode, Marks<Said<N>>>): ReactNode {
+  const values = (given[0] ?? {}) as Record<string, unknown>
+  const open: { mark: string; inside: ReactNode[] }[] = [{ mark: '', inside: [] }]
+  const add = (...what: ReactNode[]) => open.at(-1)!.inside.push(...what)
+  for (const part of find(name, values.n).split(/(\{\w+\}|<\/?\w+>)/)) {
+    const [, hole, end, mark] = /^(?:\{(\w+)\}|<(\/?)(\w+)>)$/.exec(part) ?? []
+    if (hole) add(fill(values, hole) as ReactNode)
+    else if (mark === 'br') add(createElement('br'))
+    else if (mark && !end) open.push({ mark, inside: [] })
+    else if (mark && open.length > 1) {
+      const { mark: opened, inside } = open.pop()!
+      const words = createElement(Fragment, null, ...inside)
+      add(PLAIN.has(opened) ? createElement(opened, null, words) : (values[opened] as (words: ReactNode) => ReactNode)(words))
+    } else if (part) add(part)
+  }
+  return createElement(Fragment, null, ...open[0]!.inside)
+}

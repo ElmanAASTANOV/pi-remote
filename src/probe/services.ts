@@ -1,5 +1,6 @@
 /** What Stoker says about services, and the words of the form that sets one up. Names follow stoker/src/protocol.rs. */
 
+import { say } from '../language'
 import { bytes, percent, rate } from '../format'
 import type { Balance } from './flue'
 
@@ -166,7 +167,7 @@ export const copyPorts = (s: Pick<Service, 'ports' | 'copies'>) => (s.copies?.le
 export const MOST_COPIES = 20
 
 export const phaseText = (s: Pick<Service, 'phase' | 'retry_in_s'>) =>
-  s.phase === 'waiting' ? (s.retry_in_s === null ? 'Waits for its turn' : s.retry_in_s ? `Starts again in ${s.retry_in_s} s` : 'Starts again') : { running: 'Running', stopped: 'Stopped', stopping: 'Stopping', failed: 'Failed' }[s.phase]
+  s.phase === 'waiting' ? (s.retry_in_s === null ? say('services.waitsTurn') : s.retry_in_s ? say('services.startsAgainS', { retry_in_s: s.retry_in_s }) : say('services.startsAgain')) : { running: say('services.running'), stopped: say('services.stopped'), stopping: say('services.stopping'), failed: say('services.failed') }[s.phase]
 
 /** The ports others can use, and the port inside if Stoker passes them on. */
 export const doorsOf = (s: Pick<Service, 'ports' | 'forward'>): { port: number; inside: number | null }[] => [
@@ -178,9 +179,9 @@ export const portTexts = (s: Pick<Service, 'ports' | 'forward'>) => doorsOf(s).m
 /** "less than a minute" is too long for a column. */
 export function shortSpan(seconds: number): string {
   if (seconds < 60) return `${seconds} s`
-  if (seconds < 3600) return `${Math.floor(seconds / 60)} min`
-  if (seconds < 172_800) return `${Math.floor(seconds / 3600)} h`
-  return `${Math.floor(seconds / 86_400)} days`
+  if (seconds < 3600) return say('services.min', { seconds: Math.floor(seconds / 60) })
+  if (seconds < 172_800) return say('format.hours', { hours: Math.floor(seconds / 3600) })
+  return say('services.days', { seconds: Math.floor(seconds / 86_400) })
 }
 
 // ---- the form ----
@@ -245,7 +246,7 @@ export function readEnv(text: string): Record<string, string> | string {
   for (const line of text.split('\n').map((l) => l.trim())) {
     if (!line || line.startsWith('#')) continue
     const [, name, value] = /^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(line) ?? []
-    if (!name) return `Write variables as NAME=value, one on each line. This one is not: ${line}`
+    if (!name) return say('services.writeVariablesAsName', { line })
     const quoted = /^(["'])(.*)\1$/.exec(value!)
     env[name] = !quoted ? value! : quoted[1] === "'" ? quoted[2]! : quoted[2]!.replace(/\\([n"\\])/g, (_, c: string) => (c === 'n' ? '\n' : c))
   }
@@ -286,32 +287,32 @@ export function movePort(d: Pick<Draft, 'ports' | 'forward'>, old: number, now: 
 /** Checks what can be checked here. Gives back what is wrong as text. Stoker checks the rest. */
 export function configOf(d: Draft, taken: string[] = []): ServiceConfig | string {
   const title = d.name.trim()
-  if (!title) return 'Give it a name.'
-  if ([...title].length > 60) return 'The name is too long. 60 letters fit.'
+  if (!title) return say('services.giveName')
+  if ([...title].length > 60) return say('services.nameTooLong60')
   const name = d.id || idFor(title, taken)
-  if (!d.entry.trim()) return 'Choose the file that starts it.'
+  if (!d.entry.trim()) return say('services.chooseFileStarts')
   const args = splitWords(d.args)
-  if (!args) return 'A quote in the arguments is not closed.'
+  if (!args) return say('services.quoteArgumentsNotClosed')
   const env = readEnv(d.env)
   if (typeof env === 'string') return env
   const ports = items(d.ports).map(Number)
-  if (!ports.every(isPort)) return 'A port is a number from 1 to 65535.'
+  if (!ports.every(isPort)) return say('services.portNumberFrom1')
   const forward: Forward[] = []
   for (const item of items(d.forward)) {
     const [from, to = ports[0]] = item.split(':').map(Number)
-    if (to === undefined) return 'Fill in the port the service listens on, so traffic can be passed on to it.'
-    if (!isPort(from!) || !isPort(to)) return 'A port is a number from 1 to 65535.'
+    if (to === undefined) return say('services.fillPortServiceListens')
+    if (!isPort(from!) || !isPort(to)) return say('services.portNumberFrom1')
     // The same port in and out: visitors reach the app itself, and nobody has to pass them on.
     if (from === to && d.times === 1) continue
-    if (ports.includes(from!)) return d.times > 1 ? `Port ${from} can't be for visitors and for the first copy at once. Give the app another port.` : `Your app itself listens on port ${from}. Choose another port for visitors.`
+    if (ports.includes(from!)) return d.times > 1 ? say('services.portCantBeVisitors', { from }) : say('services.appItselfListensPort', { from })
     forward.push({ from: from!, to })
   }
-  if (d.times > 1 && ports.length !== 1) return 'Only an app with one port can run several times, as each copy gets a port of its own.'
+  if (d.times > 1 && ports.length !== 1) return say('services.onlyAppWithOne')
   const copies = d.copies.filter((p) => !ports.includes(p) && !forward.some((f) => f.from === p)).slice(0, d.times - 1)
   const memory = d.memory.trim() ? Number(d.memory) : null
-  if (memory !== null && !(Number.isInteger(memory) && memory > 0)) return 'The memory limit is a whole number of MB.'
+  if (memory !== null && !(Number.isInteger(memory) && memory > 0)) return say('services.memoryLimitWholeNumber')
   const dir = d.dir.trim().replace(/(.)\/+$/, '$1')
-  if (dir && !dir.startsWith('/')) return 'The folder needs a full path, starting with /.'
+  if (dir && !dir.startsWith('/')) return say('services.folderNeedsFullPath')
   return {
     name, title: title === name ? null : title, runner: d.runner, entry: d.entry.trim().replace(/^\.\//, ''), args, user: d.user, dir: dir || null, ports,
     restart: d.restart, autostart: d.autostart, memory_limit_mb: memory, stop_seconds: d.stopSeconds, forward, env, ...(copies.length > 0 && { copies }),
@@ -334,8 +335,8 @@ export const draftOf = (c: ServiceConfig, balance: Balance = 'turns'): Draft => 
 /** The four things a service uses, in the order they show everywhere. Null where the device can't tell. */
 export const USES = [
   { name: 'CPU', of: (s: Sample) => s.cpu, show: (s: Sample) => percent(s.cpu), atLeast: 5 },
-  { name: 'Memory', of: (s: Sample) => s.memory, show: (s: Sample) => bytes(s.memory, 1024), atLeast: 1 },
-  { name: 'Network', of: (s: Sample) => (s.down === null || s.up === null ? null : s.down + s.up), show: (s: Sample) => (s.down === null || s.up === null ? '–' : rate(s.down + s.up)), atLeast: 1000 },
-  { name: 'Disk', of: (s: Sample) => s.read + s.write, show: (s: Sample) => rate(s.read + s.write), atLeast: 1000 },
+  { name: say('services.memory'), of: (s: Sample) => s.memory, show: (s: Sample) => bytes(s.memory, 1024), atLeast: 1 },
+  { name: say('services.network'), of: (s: Sample) => (s.down === null || s.up === null ? null : s.down + s.up), show: (s: Sample) => (s.down === null || s.up === null ? '–' : rate(s.down + s.up)), atLeast: 1000 },
+  { name: say('services.disk'), of: (s: Sample) => s.read + s.write, show: (s: Sample) => rate(s.read + s.write), atLeast: 1000 },
 ] as const
 export type Use = (typeof USES)[number]['name']

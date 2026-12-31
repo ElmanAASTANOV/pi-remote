@@ -1,4 +1,5 @@
 /** Puts a list of files in order and into groups, as the Mac's Finder does. All of it happens on this Mac. */
+import { LOCALE, say } from './language'
 import type { Entry } from './backend'
 import { opensAs, sortEntries, type SortKey } from './files'
 import { kindOf } from './kinds'
@@ -8,7 +9,7 @@ export interface Sort { key: SortKey; down: boolean }
 export interface Group { name: string | null; entries: Entry[] }
 
 const DAY = 86_400_000
-const SIZES: [number, string][] = [[1e9, 'Over 1 GB'], [1e8, '100 MB to 1 GB'], [1e6, '1 MB to 100 MB'], [1e5, '100 KB to 1 MB'], [0, 'Under 100 KB']]
+const SIZES: [number, string][] = [[1e9, say('arrange.over1Gb')], [1e8, say('arrange.n100Mb1Gb')], [1e6, say('arrange.n1Mb100Mb')], [1e5, say('arrange.n100Kb1Mb')], [0, say('arrange.under100Kb')]]
 
 /** `offset` is how far the clock of the device is ahead of UTC, in minutes, so that "Today" is the device's day. */
 function groupName(e: Entry, by: GroupKey, now: number, offset: number): [order: number | string, name: string] {
@@ -17,19 +18,19 @@ function groupName(e: Entry, by: GroupKey, now: number, offset: number): [order:
     return [drawing === 'folder' ? '' : drawing === 'plain' ? '\uffff' : group, group]
   }
   if (by === 'size') {
-    if (opensAs(e) === 'folder') return [-1, 'Folders']
+    if (opensAs(e) === 'folder') return [-1, say('arrange.folders')]
     const at = SIZES.findIndex(([least]) => e.size >= least)
     return [at, SIZES[at]![1]]
   }
   const day = (at: number) => Math.floor((at + offset * 60_000) / DAY)
   const days = day(now) - day(e.modified)
-  if (days < 1) return [0, 'Today']
-  if (days === 1) return [1, 'Yesterday']
-  if (days < 8) return [2, 'Last 7 days']
-  if (days < 31) return [3, 'Last 30 days']
+  if (days < 1) return [0, say('arrange.today')]
+  if (days === 1) return [1, say('arrange.yesterday')]
+  if (days < 8) return [2, say('arrange.last7Days')]
+  if (days < 31) return [3, say('arrange.last30Days')]
   const at = new Date(e.modified + offset * 60_000)
   const year = at.getUTCFullYear()
-  if (year === new Date(now + offset * 60_000).getUTCFullYear()) return [100 - at.getUTCMonth(), new Intl.DateTimeFormat('en-GB', { month: 'long', timeZone: 'UTC' }).format(at)]
+  if (year === new Date(now + offset * 60_000).getUTCFullYear()) return [100 - at.getUTCMonth(), new Intl.DateTimeFormat(LOCALE, { month: 'long', timeZone: 'UTC' }).format(at)]
   return [10_000 - year, String(year)]
 }
 

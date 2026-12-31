@@ -1,3 +1,4 @@
+import { say } from '../language'
 import { askToRestart, askToShutDown } from '../power'
 import { leaveDevice, openSettings, useApp } from '../store'
 import { useNow } from './Desktop'
@@ -9,21 +10,21 @@ export function DeviceMenu() {
   const host = useApp((s) => s.info!.host)
   const live = useApp((s) => s.live)
   return (
-    <Popup name="Device" title={host} side="left" onOpen={() => {}} sign={<Logo />}>
+    <Popup name={say('deviceMenu.device')} title={host} side="left" onOpen={() => {}} sign={<Logo />}>
       {(close) => {
         const item = (icon: IconName, label: string, run: () => void, disabled = false) => (
           <button className="more with-icon" role="menuitem" disabled={disabled} onClick={() => { close(); run() }}><Icon name={icon} size={16} />{label}</button>
         )
         return (
           <div role="menu" className="device-menu">
-            {item('board', `About ${host}`, () => openSettings('about'))}
+            {item('board', say('deviceMenu.about', { host }), () => openSettings('about'))}
             <hr />
-            {item('gear', 'System settings…', () => openSettings(useApp.getState().settingsPage))}
+            {item('gear', say('deviceMenu.systemSettings'), () => openSettings(useApp.getState().settingsPage))}
             <hr />
-            {item('refresh', 'Restart…', askToRestart, !live)}
-            {item('power', 'Shut down…', askToShutDown, !live)}
+            {item('refresh', say('deviceMenu.restart'), askToRestart, !live)}
+            {item('power', say('deviceMenu.shutDown'), askToShutDown, !live)}
             <hr />
-            {item('leave', `Disconnect from ${host}…`, leaveDevice)}
+            {item('leave', say('deviceMenu.disconnectFrom', { host }), leaveDevice)}
           </div>
         )
       }}
@@ -48,10 +49,10 @@ function Waiting({ since, gone, trial }: { since: number; gone: boolean; trial?:
   return (
     <div className="away" role="status" data-tauri-drag-region>
       <div className="away-sign"><Logo /><span className="spinner" /></div>
-      <h2>{trial ? `Trying the new speed on ${host}` : `Restarting ${host}`}</h2>
-      <p>{trial && seconds > TRIAL_LONG ? 'This speed seems to be too much for it. Unplug the device and plug it in again. It then starts at its old speed, and the app finds it by itself.' : seconds > LONG ? 'It has not answered for a while. Check if it has power and a network. The app keeps looking for it.' : gone ? 'It is starting. The app goes on as soon as it answers.' : 'It is stopping its programs.'}</p>
+      <h2>{trial ? say('deviceMenu.tryingNewSpeed', { host }) : say('deviceMenu.restarting', { host })}</h2>
+      <p>{trial && seconds > TRIAL_LONG ? say('deviceMenu.speedSeemsBeToo') : seconds > LONG ? say('deviceMenu.hasNotAnsweredWhile') : gone ? say('deviceMenu.startingAppGoesAs') : say('deviceMenu.stoppingPrograms')}</p>
       <time>{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</time>
-      <button onClick={leaveDevice}>Stop waiting</button>
+      <button onClick={leaveDevice}>{say('deviceMenu.stopWaiting')}</button>
     </div>
   )
 }

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { LOCALE, say } from '../language'
 import { loadTime, macZone } from '../clock'
 import { deviceTime, span } from '../format'
 import { distance, monthDays, onTheWall, placeOf, sameDay, utc, weekOf, zoneGap, type Clock, type Day } from '../probe/time'
@@ -6,7 +7,6 @@ import { openSettings } from '../store'
 import { useNow } from './Desktop'
 import { Icon } from './icons'
 import { Popup } from './WifiMenu'
-import { COMPUTER } from '../system'
 
 /** A clock with hands. */
 export function Face({ hour, minute, second }: { hour: number; minute: number; second: number }) {
@@ -29,7 +29,7 @@ function firstDay(): number {
   return (locale.getWeekInfo?.() ?? locale.weekInfo)?.firstDay ?? 1
 }
 
-const named = (d: Day, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-GB', { ...options, timeZone: 'UTC' }).format(Date.UTC(d.year, d.month, d.day))
+const named = (d: Day, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(LOCALE, { ...options, timeZone: 'UTC' }).format(Date.UTC(d.year, d.month, d.day))
 
 const MONTHS = Array.from({ length: 12 }, (_, month) => month)
 
@@ -47,17 +47,16 @@ export function Calendar({ today, picked = null, onPick }: { today: Day; picked?
     setShown({ year: to.getUTCFullYear(), month: to.getUTCMonth() })
   }
   const go = (by: number) => (view === 'days' ? show(year, month + by) : show(year + by * (view === 'years' ? 12 : 1), month))
-  const unit = view === 'days' ? 'month' : view === 'months' ? 'year' : '12 years'
   const title = view === 'days' ? named({ year, month, day: 1 }, { month: 'long', year: 'numeric' }) : view === 'months' ? String(year) : `${firstYear} – ${firstYear + 11}`
   return (
     <div className="calendar">
       <header>
         {view === 'years' ? <b className="title">{title}</b> : (
-          <button type="button" className="title" title={view === 'days' ? 'Choose a month or year' : 'Choose a year'} onClick={() => setView(view === 'days' ? 'months' : 'years')}><b aria-live="polite">{title}</b><Icon name="chevron" size={12} /></button>
+          <button type="button" className="title" title={view === 'days' ? say('clock.chooseMonthOrYear') : say('clock.chooseYear')} onClick={() => setView(view === 'days' ? 'months' : 'years')}><b aria-live="polite">{title}</b><Icon name="chevron" size={12} /></button>
         )}
-        <button type="button" className="step" aria-label={`Back by one ${unit}`.replace('one 12', '12')} onClick={() => go(-1)}><Icon name="back" size={14} /></button>
-        <button type="button" className="step to-today" aria-label="Back to today" title="Back to today" onClick={() => { setView('days'); show(today.year, today.month) }}><i /></button>
-        <button type="button" className="step" aria-label={`On by one ${unit}`.replace('one 12', '12')} onClick={() => go(1)}><Icon name="chevron" size={14} /></button>
+        <button type="button" className="step" aria-label={say(view === 'days' ? 'clock.backMonth' : view === 'months' ? 'clock.backYear' : 'clock.back12Years')} onClick={() => go(-1)}><Icon name="back" size={14} /></button>
+        <button type="button" className="step to-today" aria-label={say('clock.backToday')} title={say('clock.backToday')} onClick={() => { setView('days'); show(today.year, today.month) }}><i /></button>
+        <button type="button" className="step" aria-label={say(view === 'days' ? 'clock.onMonth' : view === 'months' ? 'clock.onYear' : 'clock.on12Years')} onClick={() => go(1)}><Icon name="chevron" size={14} /></button>
       </header>
       {view === 'days' && <Days year={year} month={month} today={today} picked={picked} pick={(d) => { onPick(d); show(d.year, d.month) }} />}
       {view === 'months' && (
@@ -98,8 +97,8 @@ export function Differences({ at, clock }: { at: number; clock: Clock }) {
   const off = at - mac
   return (
     <>
-      {Math.abs(off) > 30_000 && <p className="clock-off"><Icon name="warning" size={15} /><span>This clock is {Math.abs(off) < 60_000 ? 'half a minute' : span(Math.abs(off))} {off < 0 ? 'behind' : 'ahead of'} your {COMPUTER}'s.</span></p>}
-      {gap !== 0 && <p className="clock-zone">{placeOf(clock.zone ?? 'The device').place} is {zoneGap(gap)} your {COMPUTER} in {placeOf(macZone()).place}.</p>}
+      {Math.abs(off) > 30_000 && <p className="clock-off"><Icon name="warning" size={15} /><span>{say(off < 0 ? 'clock.isBehind' : 'clock.isAhead', { time: Math.abs(off) < 60_000 ? say('clock.halfMinute') : span(Math.abs(off)) })}</span></p>}
+      {gap !== 0 && <p className="clock-zone">{say('clock.isYourIn', { place: clock.zone ? placeOf(clock.zone).place : say('clock.theDevice'), gap: zoneGap(gap), place2: placeOf(macZone()).place })}</p>}
     </>
   )
 }
@@ -107,7 +106,7 @@ export function Differences({ at, clock }: { at: number; clock: Clock }) {
 /** The device's time in the menu bar, with a clock and a calendar behind it. */
 export function ClockMenu({ at, clock }: { at: number; clock: Clock }) {
   return (
-    <Popup name="Date and time" title={clock.zone ? `Time on the device, ${clock.zone}` : 'Time on the device'} onOpen={() => void loadTime()}
+    <Popup name={say('clock.dateTime')} title={clock.zone ? say('clock.timeDevice', { zone: clock.zone }) : say('clock.timeDevice2')} onOpen={() => void loadTime()}
       sign={<time>{deviceTime(at, clock, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</time>}>
       {(close) => (
         <div className="clock-panel">
@@ -115,7 +114,7 @@ export function ClockMenu({ at, clock }: { at: number; clock: Clock }) {
           <Differences at={at} clock={clock} />
           <PanelCalendar today={onTheWall(at, clock)} />
           <hr />
-          <button className="more" onClick={() => { close(); openSettings('time') }}>Date &amp; Time settings…</button>
+          <button className="more" onClick={() => { close(); openSettings('time') }}>{say('clock.dateTimeSettings')}</button>
         </div>
       )}
     </Popup>
@@ -129,7 +128,7 @@ function PanelCalendar({ today }: { today: Day }) {
   return (
     <>
       <Calendar today={today} picked={day} onPick={setPicked} />
-      <p className="day-note"><b>{named(day, { weekday: 'long', day: 'numeric', month: 'long', year: day.year === today.year ? undefined : 'numeric' })}</b><span>Week {weekOf(day)}, {distance(day, today)}</span></p>
+      <p className="day-note"><b>{named(day, { weekday: 'long', day: 'numeric', month: 'long', year: day.year === today.year ? undefined : 'numeric' })}</b><span>{say('clock.week', { day: weekOf(day), day2: distance(day, today) })}</span></p>
     </>
   )
 }

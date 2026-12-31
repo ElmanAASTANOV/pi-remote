@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { say } from '../language'
 
 /** A name being typed in place. `finish` returns false when the name was refused, so the box stays open. */
 export function NameBox({ start, fresh = false, finish, cancel }: { start: string; fresh?: boolean; finish: (name: string) => boolean; cancel: () => void }) {
@@ -18,7 +19,7 @@ export function NameBox({ start, fresh = false, finish, cancel }: { start: strin
     if (!accepted) box.current?.focus()
   }
   return (
-    <input ref={box} className="name-box" aria-label="Name" defaultValue={start} autoCorrect="off" autoCapitalize="off" spellCheck={false}
+    <input ref={box} className="name-box" aria-label={say('nameBox.name')} defaultValue={start} autoCorrect="off" autoCapitalize="off" spellCheck={false}
       onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()} onContextMenu={(e) => e.stopPropagation()} onBlur={done}
       onKeyDown={(e) => {
         e.stopPropagation()

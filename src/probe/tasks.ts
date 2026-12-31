@@ -1,4 +1,5 @@
 /** Jobs with a set time and scripts at startup that Pi Remote made, and the timers that came with the system. */
+import { say } from '../language'
 import { blocksOf, partsOf, sinceStart, type Block } from './blocks'
 import { describeSchedule, NICKNAMES, nextRun, parseSchedule } from './cron'
 
@@ -113,7 +114,7 @@ export function fromCron(text: string): When {
 
 export function sayWhen(w: When): string {
   const cron = toCron(w)
-  return cron ? describeSchedule(cron) : `Own time: ${w.every === 'own' ? w.text : ''}`
+  return cron ? describeSchedule(cron) : say('tasks.ownTime', { time: w.every === 'own' ? w.text : '' })
 }
 
 /** Every run in the next `hours`, on the device's own clock as in nextRun. Stops at `most`. */
@@ -139,8 +140,8 @@ function timerWhen(b: Block): string {
     return w.every === 'own' ? w.text : sayWhen(w)
   })
   const rest = [...(b.TimersMonotonic ?? '').matchAll(/On(\w+?)USec=([^;]*?) ;/g)].map(([, what, time]) =>
-    what === 'Boot' || what === 'Startup' ? `${time} after a start` : `Every ${time}`)
-  return [...calendars, ...rest].join(', ') || 'No set time'
+    what === 'Boot' || what === 'Startup' ? say('tasks.afterStart', { time }) : say('tasks.every', { time }))
+  return [...calendars, ...rest].join(', ') || say('tasks.noSetTime')
 }
 
 export function readTasks(text: string, now: number): { tasks: Task[]; timers: SystemTimer[] } {
@@ -205,7 +206,7 @@ export interface BootTimes {
 
 export function readBoot(text: string): BootTimes {
   const parts = partsOf(text)
-  const names: Record<string, string> = { firmware: 'Firmware', loader: 'Boot loader', kernel: 'Linux', initrd: 'First disk', userspace: 'Services' }
+  const names: Record<string, string> = { firmware: say('tasks.firmware'), loader: say('tasks.bootLoader'), kernel: 'Linux', initrd: say('tasks.firstDisk'), userspace: say('tasks.services') }
   return {
     parts: [...(/Startup finished in ([^\n]*)/.exec(parts.time ?? '')?.[1] ?? '').matchAll(/([\d.a-z ]+?) \((\w+)\)/g)].map((m) => ({ name: names[m[2]!] ?? m[2]!, seconds: secondsOf(m[1]!) })),
     slowest: (parts.blame ?? '').split('\n').flatMap((l) => {

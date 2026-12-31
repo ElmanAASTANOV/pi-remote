@@ -1,6 +1,7 @@
 /** The accounts on the device: who there is, and adding, changing and deleting them. */
 import { useEffect } from 'react'
 import { create } from 'zustand'
+import { say } from './language'
 import { backend, toSshError } from './backend'
 import { guard } from './guard'
 import { readPeople, type People, type Person } from './probe/users'
@@ -60,13 +61,13 @@ async function change(name: string, as: (all: Person[]) => Person[], run: Parame
 export async function addPerson(user: { name: string; about: string; password: string; admin: boolean }): Promise<string | null> {
   const made: Person = { name: user.name, about: user.about, id: 0, home: `/home/${user.name}`, canSignIn: true, admin: user.admin, groups: [], signedIn: false, programs: 0 }
   const problem = await change(user.name, (all) => [...all.filter((p) => p.name !== 'root'), made, ...all.filter((p) => p.name === 'root')], (on) => backend.addUser(on, user))
-  return problem && (problem.kind === 'stopped' ? 'Not added.' : problem.message)
+  return problem && (problem.kind === 'stopped' ? say('people.notAdded') : problem.message)
 }
 
 export async function changePassword(name: string, password: string): Promise<string | null> {
   const problem = await change(name, (all) => all, (on) => backend.setUserPassword(on, name, password))
-  if (!problem) tell({ text: `${name} has a new password.` })
-  return problem && (problem.kind === 'stopped' ? 'Not changed.' : problem.message)
+  if (!problem) tell({ text: say('people.hasNewPassword', { name }) })
+  return problem && (problem.kind === 'stopped' ? say('people.notChanged') : problem.message)
 }
 
 const refused = (problem: ReturnType<typeof toSshError> | null) => {
@@ -77,13 +78,13 @@ export async function askForAdmin(person: Person) {
   const to = !person.admin
   const go = async () => refused(await change(person.name, (all) => all.map((p) => (p.name === person.name ? { ...p, admin: to } : p)), (on) => backend.setAdmin(on, person.name, to)))
   if (!to) {
-    if (await guard({ title: `Take administrator rights from ${person.name}?`, button: 'Take them away', points: [`${person.name} can no longer change the device, or use sudo.`, 'You can give the rights back here.'] })) await go()
+    if (await guard({ title: say('people.takeAdministratorRightsFrom', { name: person.name }), button: say('people.takeThemAway'), points: [say('people.canNoLongerChange', { name: person.name }), say('people.canGiveRightsBack')] })) await go()
     return
   }
   ask({
-    title: `Make ${person.name} an administrator?`,
-    text: 'Administrators can change everything on the device, read all files and add or delete users.',
-    answers: [{ label: 'Cancel' }, { label: 'Make administrator', run: () => void go() }],
+    title: say('people.makeAdministrator', { name: person.name }),
+    text: say('people.administratorsCanChangeEverything'),
+    answers: [{ label: say('people.cancel') }, { label: say('people.makeAdministrator2'), run: () => void go() }],
   })
 }
 
@@ -94,24 +95,24 @@ export function askToDelete(person: Person, endPrograms = false, withFiles?: boo
     if (problem?.kind !== 'changed') return refused(problem)
     const count = Number(problem.message)
     ask({
-      title: `${person.name} still has ${count} ${count === 1 ? 'program' : 'programs'} running`,
-      text: 'The device can only delete a user whose programs have ended. Unsaved work in them is lost.',
-      answers: [{ label: 'End them and delete', run: () => askToDelete(person, true, files) }, { label: 'Cancel' }],
+      title: say('people.stillHasPrograms', { name: person.name, n: count }),
+      text: say('people.deviceCanOnlyDelete'),
+      answers: [{ label: say('people.endThemDelete'), run: () => askToDelete(person, true, files) }, { label: say('people.cancel') }],
     })
   }
   if (withFiles !== undefined) return void go(withFiles)
   const sure = async (files: boolean) => {
     if (await guard({
-      title: `Delete ${person.name}${files ? ' and all files' : ''}?`,
-      button: 'Delete the user',
+      title: say(files ? 'people.deleteUserAllFiles' : 'people.deleteUser2', { name: person.name }),
+      button: say('people.deleteUser'),
       ...(files && { type: person.name }),
-      points: [files ? `Everything in ${person.home} is gone for good. It does not go to the Trash.` : `The files in ${person.home} stay, but belong to nobody.`, `${person.name} can no longer sign in, and jobs that run as ${person.name} stop.`],
+      points: [files ? say('people.everythingGoneGoodDoes', { home: person.home }) : say('people.filesStayButBelong', { home: person.home }), say('people.canNoLongerSign', { name: person.name })],
     })) await go(files)
   }
   ask({
-    title: `Delete the user ${person.name}?`,
-    text: `You can keep the files in ${person.home}. If you delete them too, they are gone for good.`,
-    answers: [{ label: 'Delete user and files', run: () => void sure(true) }, { label: 'Delete user, keep files', run: () => void sure(false) }, { label: 'Cancel' }],
+    title: say('people.deleteUser2', { name: person.name }),
+    text: say('people.canKeepFilesIf', { home: person.home }),
+    answers: [{ label: say('people.deleteUserFiles'), is: 'harm', run: () => void sure(true) }, { label: say('people.deleteUserKeepFiles'), is: 'harm', run: () => void sure(false) }, { label: say('people.cancel') }],
   })
 }
 
@@ -123,6 +124,6 @@ export function useMe() {
   const people = usePeople((s) => s.people)
   useEffect(() => { if (live && !get().people) void loadPeople() }, [live])
   const person = people?.all.find((p) => p.name === name)
-  if (name === 'root') return { name, about: '', role: 'May do everything' }
-  return { name, about: person?.about ?? '', role: !person ? 'Account' : person.admin ? 'Administrator' : 'User' }
+  if (name === 'root') return { name, about: '', role: say('people.mayDoEverything') }
+  return { name, about: person?.about ?? '', role: !person ? say('people.account') : person.admin ? say('people.administrator') : say('people.user') }
 }

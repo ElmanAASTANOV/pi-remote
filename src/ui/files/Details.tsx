@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { list, say } from '../../language'
 import type { Entry, Folder } from '../../backend'
 import { joinPath, mountOf, opensAs } from '../../files'
 import { bytes, deviceTime } from '../../format'
@@ -22,15 +23,15 @@ export function Details({ here, folder, chosen, as, actAs, open, large }: { /** 
     const e = chosen[0]!
     const isFolder = opensAs(e) === 'folder'
     return (
-      <aside className="info fs-details" aria-label="Details" key={e.name}>
+      <aside className="info fs-details" aria-label={say('details.details')} key={e.name}>
         {!large && <Preview folder={here} entry={e} as={as} />}
         <h3>{e.name}</h3>
-        <p>{kindOf(e).name}{isFolder ? <Inside path={joinPath(here, e.name)} as={as} /> : `, ${bytes(e.size)}`}</p>
-        <button className="pill" onClick={() => open(e)}>{isFolder ? 'Open' : canPeek(e) === 'picture' ? 'Quick look' : 'Edit'}</button>
+        <p>{isFolder ? <Inside kind={kindOf(e).name} path={joinPath(here, e.name)} as={as} /> : `${kindOf(e).name}, ${bytes(e.size)}`}</p>
+        <button className="pill" onClick={() => open(e)}>{isFolder ? say('details.open') : canPeek(e) === 'picture' ? say('details.quickLook') : say('details.edit')}</button>
         <dl>
-          <Fact name="Changed">{when(e.modified)}</Fact>
-          {e.kind === 'link' && <Fact name="Points to">{e.target}</Fact>}
-          <Fact name="Owner">{e.owner}</Fact>
+          <Fact name={say('details.changed')}>{when(e.modified)}</Fact>
+          {e.kind === 'link' && <Fact name={say('details.pointsTo')}>{e.target}</Fact>}
+          <Fact name={say('details.owner')}>{e.owner}</Fact>
         </dl>
         <Permissions key={`${here}/${e.name}/${e.mode}`} entry={e} path={joinPath(here, e.name)} as={as} actAs={actAs} />
       </aside>
@@ -39,23 +40,23 @@ export function Details({ here, folder, chosen, as, actAs, open, large }: { /** 
   if (chosen.length > 1) {
     const folders = chosen.filter((e) => opensAs(e) === 'folder').length
     return (
-      <aside className="info fs-details" aria-label="Details">
+      <aside className="info fs-details" aria-label={say('details.details')}>
         <div className="fs-pile">{chosen.slice(0, 3).map((e) => <EntryIcon key={e.name} entry={e} />).reverse()}</div>
-        <h3>{chosen.length} items</h3>
-        <p>{[folders && `${folders} ${folders === 1 ? 'folder' : 'folders'}`, chosen.length > folders && `${files(chosen)} in files`].filter(Boolean).join(' and ')}</p>
+        <h3>{say('details.items', { n: chosen.length })}</h3>
+        <p>{list([folders && say('details.folders', { n: folders }), chosen.length > folders && say('details.inFiles', { size: files(chosen) })].filter((x) => !!x) as string[])}</p>
       </aside>
     )
   }
   const hidden = folder?.entries.filter((e) => e.name.startsWith('.')).length ?? 0
   return (
-    <aside className="info fs-details" aria-label="Details">
+    <aside className="info fs-details" aria-label={say('details.details')}>
       <div className="fs-preview icon"><ItemIcon name={here === info.home ? '~' : fileName(here)} drawing="folder" filled={!!folder?.entries.length} /></div>
       <h3>{fileName(here) || info.host}</h3>
-      {folder && <p>{folder.entries.length} {folder.entries.length === 1 ? 'item' : 'items'}{hidden > 0 && `, ${hidden} hidden`}</p>}
+      {folder && <p>{say('files.items', { n: folder.entries.length })}{hidden > 0 && `, ${say('details.hidden', { hidden })}`}</p>}
       <dl>
-        <Fact name="Place">{here}</Fact>
-        {folder && <Fact name="In files">{files(folder.entries)}</Fact>}
-        {disk && <Fact name="Free">{bytes(disk.free)} of {bytes(disk.size)}</Fact>}
+        <Fact name={say('details.place')}>{here}</Fact>
+        {folder && <Fact name={say('details.inFiles2')}>{files(folder.entries)}</Fact>}
+        {disk && <Fact name={say('details.free')}>{say('details.of', { free: bytes(disk.free), size: bytes(disk.size) })}</Fact>}
       </dl>
       {disk && <div className="meter"><i style={{ width: `${(disk.used / disk.size) * 100}%` }} /></div>}
     </aside>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { say, sentences } from '../../language'
 import { age } from '../../format'
 import { deviceNow } from '../../manager'
 import { refused } from '../../guard'
@@ -10,7 +11,7 @@ import { Icon, type IconName } from '../icons'
 import { Choice } from '../Monitor'
 import { Page, Switch, Tile, type Tint } from './parts'
 import { SshPeople } from './SshPeople'
-import { COMPUTER, SYSTEM } from '../../system'
+import { SYSTEM } from '../../system'
 
 export function SshPage() {
   const { facts: f, mac, problem, busy, until } = useSsh()
@@ -19,16 +20,16 @@ export function SshPage() {
     loadMacKeys().catch(refused)
   }, [])
   return (
-    <Page icon="key" tint="indigo" title="SSH" about={!f ? 'Reading…' : f.on ? `On, port ${f.port}` : 'Off'}>
+    <Page icon="key" tint="indigo" title="SSH" about={!f ? say('ssh.reading') : f.on ? say('ssh.onPort', { port: f.port }) : say('ssh.off')}>
       {problem && <p className="problem" role="alert">{problem}</p>}
-      {!f && !problem && <div className="reading"><span className="spinner" /> Looking at who may sign in…</div>}
+      {!f && !problem && <div className="reading"><span className="spinner" /> {say('ssh.lookingWhoMaySign')}</div>}
       {f && (
         <>
           <Scene f={f} keyWorks={mac ? mac.works : null} />
           <Trying until={until} />
           {!f.on && <Back busy={busy === 'power'} boots={f.boots} />}
           {f.hidden.length > 0 && (
-            <p className="sh-note"><Icon name="lock" size={15} /><span>Only root may read some of the settings, so these may not be right.</span><button className="pill" onClick={() => void loadSsh(true)}>Read them as root</button></p>
+            <p className="sh-note"><Icon name="lock" size={15} /><span>{say('ssh.onlyRootMayRead')}</span><button className="pill" onClick={() => void loadSsh(true)}>{say('ssh.readThemAsRoot')}</button></p>
           )}
           <Ways f={f} works={mac?.works ?? false} busy={busy} />
           <SshPeople f={f} />
@@ -40,29 +41,29 @@ export function SshPage() {
   )
 }
 
-const WORDS = ['Easy to break in', 'Could be safer', 'Good, one step left', 'As safe as it gets']
+const WORDS = [say('ssh.easyBreak'), say('ssh.couldBeSafer'), say('ssh.goodOneStepLeft'), say('ssh.asSafeAsGets')]
 
 /** This Mac, the Pi, and the closed way between them. */
 function Scene({ f, keyWorks }: { f: SshFacts; keyWorks: boolean | null }) {
   const model = useApp((s) => s.info!.model)
   const strength = strengthOf(f, keyWorks ?? false)
   const checks: [boolean | null, string, string][] = [
-    [keyWorks, `This ${COMPUTER} has a key`, `This ${COMPUTER} has no key yet`],
-    [!f.passwords, 'Nobody can guess a password', 'Anybody can try passwords'],
-    [f.root !== 'yes', 'Root has no password to guess', 'Root can sign in with a password'],
+    [keyWorks, say('ssh.hasKey'), say('ssh.hasNoKeyYet')],
+    [!f.passwords, say('ssh.nobodyCanGuessPassword'), say('ssh.anybodyCanTryPasswords')],
+    [f.root !== 'yes', say('ssh.rootHasNoPassword'), say('ssh.rootCanSignWith')],
   ]
   return (
     <section className={`sh-scene ${f.on ? `is-${strength}` : 'is-off'}`}>
       <header>
-        <div><small>{f.on ? 'The way in' : 'Nobody can sign in'}</small><h3>{!f.on ? 'SSH is off' : keyWorks === null ? `Trying the key of this ${COMPUTER}…` : WORDS[strength]}</h3></div>
-        {f.on && <span className="sh-bars" role="img" aria-label={`${strength} of 3`}>{[1, 2, 3].map((n) => <i key={n} className={n <= strength ? 'lit' : ''} style={{ transitionDelay: `${n * 90}ms` }} />)}</span>}
+        <div><small>{f.on ? say('ssh.theWayIn') : say('ssh.nobodyCanSign')}</small><h3>{!f.on ? say('ssh.sshOff') : keyWorks === null ? say('ssh.tryingKey') : WORDS[strength]}</h3></div>
+        {f.on && <span className="sh-bars" role="img" aria-label={say('ssh.of3', { strength })}>{[1, 2, 3].map((n) => <i key={n} className={n <= strength ? 'lit' : ''} style={{ transitionDelay: `${n * 90}ms` }} />)}</span>}
       </header>
       <div className="sh-way">
-        <span className="sh-mac"><Icon name="mac" size={38} /><b>This {COMPUTER}</b><small>{f.from || 'here'}</small></span>
+        <span className="sh-mac"><Icon name="mac" size={38} /><b>{say('ssh.this')}</b><small>{f.from || 'here'}</small></span>
         <span className="sh-tube" aria-hidden="true">
           {f.on && [0, 1, 2, 3].map((n) => <i key={n} className={n % 2 ? 'to' : 'from'} style={{ animationDelay: `${n * -.8}s` }}><b /></i>)}
           <em key={String(f.on)}><Icon name={!f.on ? 'power' : keyWorks ? 'key' : 'lock'} size={21} /></em>
-          <small>{!f.on ? 'closed' : keyWorks === null ? '' : keyWorks ? 'opens with a key' : 'opens with your password'}</small>
+          <small>{!f.on ? say('ssh.closedNow') : keyWorks === null ? '' : keyWorks ? say('ssh.opensWithKey') : say('ssh.opensWithPassword')}</small>
         </span>
         <span className="sh-pi"><BoardView model={model} /></span>
       </div>
@@ -85,7 +86,7 @@ function Trying({ until }: { until: number | null }) {
       {until && (
         <p>
           <span className="fw-clock"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" /><circle key={until} className="run" cx="18" cy="18" r="15" /></svg><b>{Math.max(0, Math.ceil((until - now) / 1000))}</b></span>
-          <span><b>Checking that this {COMPUTER} still gets in…</b><small>If not, the device takes the change back by itself.</small></span>
+          <span><b>{say('ssh.checkingStillGets')}</b><small>{say('ssh.ifNotDeviceTakes')}</small></span>
         </p>
       )}
     </div>
@@ -103,21 +104,21 @@ function Ways({ f, works, busy }: { f: SshFacts; works: boolean; busy: string | 
   const spin = (name: string) => busy === name && <span className="spinner" />
   return (
     <ul className="sh-ways">
-      <Way icon="key" tint="green" title="With a key" text={works ? `This ${COMPUTER} shows its key, and nobody has to type anything` : 'Safer than a password, and nobody has to type anything'}>
-        {works ? <span className="state good"><i />Ready</span> : <button className="pill go" disabled={off} onClick={() => void setUpMacKey()}>{spin('key')}Set up for this {COMPUTER}</button>}
+      <Way icon="key" tint="green" title={say('ssh.withKey')} text={works ? say('ssh.showsKeyNobodyHas') : say('ssh.saferThanPasswordNobody')}>
+        {works ? <span className="state good"><i />{say('ssh.ready')}</span> : <button className="pill go" disabled={off} onClick={() => void setUpMacKey()}>{spin('key')}{say('ssh.setUp')}</button>}
       </Way>
-      <Way icon="edit" tint="amber" title="With a password" text={f.passwords ? (works ? 'You have a key, so you can turn this off' : 'The only way in for now') : 'Off. Only keys open the device'}>
-        {spin('passwords')}<Switch on={f.passwords} label="Sign in with a password" disabled={off} onChange={(to) => void setPasswords(to)} />
+      <Way icon="edit" tint="amber" title={say('ssh.withPassword')} text={f.passwords ? (works ? say('ssh.haveKeySoCan') : say('ssh.onlyWayNow')) : say('ssh.offOnlyKeysOpen')}>
+        {spin('passwords')}<Switch on={f.passwords} label={say('ssh.signWithPassword')} disabled={off} onChange={(to) => void setPasswords(to)} />
       </Way>
-      <Way icon="person" tint="brick" title="As root" text={f.root === 'no' ? 'Root can’t sign in' : f.root === 'key' ? 'Root gets in with a key of its own only' : 'Root gets in with its password. Better change that'}>
-        {spin('root')}<fieldset className="sh-plain" disabled={off || user === 'root'}><Choice<RootWay> label="Root signs in" value={f.root} options={[{ value: 'no', name: 'Never' }, { value: 'key', name: 'With a key' }, { value: 'yes', name: 'Always' }]} onChange={(to) => to !== f.root && void setRoot(to)} /></fieldset>
+      <Way icon="person" tint="brick" title={say('ssh.asRoot')} text={f.root === 'no' ? say('ssh.rootCantSign') : f.root === 'key' ? say('ssh.rootGetsWithKey') : say('ssh.rootGetsWithPassword')}>
+        {spin('root')}<fieldset className="sh-plain" disabled={off || user === 'root'}><Choice<RootWay> label={say('ssh.rootSigns')} value={f.root} options={[{ value: 'no', name: say('ssh.never') }, { value: 'key', name: say('ssh.withKey') }, { value: 'yes', name: say('ssh.always') }]} onChange={(to) => to !== f.root && void setRoot(to)} /></fieldset>
       </Way>
-      <Way icon="enter" tint="blue" title={`Port ${f.port}`} text={f.bySocket ? 'ssh.socket opens it, so it can’t change here' : f.port === 22 ? 'The usual one. Another one keeps simple programs away' : `In a terminal: ssh -p ${f.port}`}
+      <Way icon="enter" tint="blue" title={say('ssh.port', { port: f.port })} text={f.bySocket ? say('ssh.sshSocketOpensSo') : f.port === 22 ? say('ssh.usualOneAnotherOne') : say('ssh.terminalSshP', { port: f.port })}
         below={moving && <PortForm now={f.port} close={() => setMoving(false)} />}>
-        {spin('port')}{!moving && <button className="pill" disabled={off || f.bySocket} onClick={() => setMoving(true)}>Change…</button>}
+        {spin('port')}{!moving && <button className="pill" disabled={off || f.bySocket} onClick={() => setMoving(true)}>{say('ssh.change')}</button>}
       </Way>
-      <Way icon="wifi" tint="teal" title="Works on every Wi-Fi" text={f.marks ? 'For phones that sign in but get no answers. Some Wi-Fi loses them' : 'SSH sends plain packets, which get through everywhere'}>
-        {spin('marks')}<Switch on={!f.marks} label="Works on every Wi-Fi" disabled={off} onChange={(to) => void setMarks(!to)} />
+      <Way icon="wifi" tint="teal" title={say('ssh.worksEveryWiFi')} text={f.marks ? say('ssh.phonesSignButGet') : say('ssh.sshSendsPlainPackets')}>
+        {spin('marks')}<Switch on={!f.marks} label={say('ssh.worksEveryWiFi')} disabled={off} onChange={(to) => void setMarks(!to)} />
       </Way>
     </ul>
   )
@@ -132,10 +133,10 @@ function PortForm({ now, close }: { now: number; close: () => void }) {
   }
   return (
     <form className="sh-port" onSubmit={submit} onKeyDown={(e) => e.key === 'Escape' && close()}>
-      <label>New port <input className="field" value={text} autoFocus inputMode="numeric" maxLength={5} onFocus={(e) => e.target.select()} onChange={(e) => setText(e.target.value.trim())} aria-invalid={!!wrong} /></label>
-      <small>{wrong ?? 'Everybody who signs in then needs this number.'}</small>
-      <button type="button" className="pill" onClick={close}>Cancel</button>
-      <button className="pill go" disabled={!!wrong}>Move SSH…</button>
+      <label>{say('ssh.newPort')} <input className="field" value={text} autoFocus inputMode="numeric" maxLength={5} onFocus={(e) => e.target.select()} onChange={(e) => setText(e.target.value.trim())} aria-invalid={!!wrong} /></label>
+      <small>{wrong ?? say('ssh.everybodyWhoSignsThen')}</small>
+      <button type="button" className="pill" onClick={close}>{say('ssh.cancel')}</button>
+      <button className="pill go" disabled={!!wrong}>{say('ssh.moveSsh')}</button>
     </form>
   )
 }
@@ -148,16 +149,16 @@ function Knocks({ f }: { f: SshFacts }) {
   const most = knocks[0]?.tries ?? 1
   return (
     <>
-      <h3 className="over">Who came by <small>In the last 7 days</small></h3>
+      <h3 className="over">{say('ssh.whoCameBy')} <small>{say('ssh.last7Days')}</small></h3>
       <div className="sh-came">
         <section>
-          <h4><Icon name="check" size={14} /> Got in</h4>
-          {good.length ? <ul>{good.map((s) => <li key={`${s.user} ${s.from}`}><b>{s.from === f.from ? `This ${COMPUTER}` : s.from}</b><small>as {s.user}, {s.how === 'publickey' ? 'with a key' : 'with a password'}</small><time>{age(now - s.at)}</time></li>)}</ul> : <p>The log says nothing about it.</p>}
+          <h4><Icon name="check" size={14} /> {say('ssh.gotIn')}</h4>
+          {good.length ? <ul>{good.map((s) => <li key={`${s.user} ${s.from}`}><b>{s.from === f.from ? say('ssh.this') : s.from}</b><small>{say(s.how === 'publickey' ? 'ssh.asKey' : 'ssh.asPassword', { user: s.user })}</small><time>{age(now - s.at)}</time></li>)}</ul> : <p>{say('ssh.logSaysNothingAbout')}</p>}
         </section>
         <section className={tries ? 'bad' : ''}>
-          <h4><Icon name="close" size={12} /> Turned away {tries > 0 && <span>{tries >= 400 ? 'more than 400' : tries}</span>}</h4>
-          {tries ? <ul>{knocks.slice(0, 4).map((k) => <li key={k.from}><i style={{ transform: `scaleX(${k.tries / most})` }} /><b>{k.from}</b><small>tried {k.names.slice(0, 3).join(', ')}{k.names.length > 3 ? '…' : ''}</small><time>{k.tries}×</time></li>)}</ul> : <p>Nobody tried in vain.</p>}
-          {tries > 20 && f.passwords && <p>Somebody is guessing passwords. Turn them off, and it leads nowhere.</p>}
+          <h4><Icon name="close" size={12} /> {say('ssh.turnedAway')} {tries > 0 && <span>{tries >= 400 ? say('ssh.moreThan400') : tries}</span>}</h4>
+          {tries ? <ul>{knocks.slice(0, 4).map((k) => <li key={k.from}><i style={{ transform: `scaleX(${k.tries / most})` }} /><b>{k.from}</b><small>{say('ssh.tried', { names: k.names.slice(0, 3).join(', ') })}{k.names.length > 3 ? '…' : ''}</small><time>{k.tries}×</time></li>)}</ul> : <p>{say('ssh.nobodyTriedVain')}</p>}
+          {tries > 20 && f.passwords && <p>{say('ssh.somebodyGuessingPasswordsTurn')}</p>}
         </section>
       </div>
     </>
@@ -167,16 +168,16 @@ function Knocks({ f }: { f: SshFacts }) {
 const Back = ({ busy, boots }: { busy: boolean; boots: boolean }) => (
   <section className="sh-back">
     <Icon name="warning" size={20} />
-    <p><b>You are still inside. New connections are not possible.</b><small>{boots ? 'SSH comes back with the next restart of the device.' : 'It stays off after a restart too.'} {SYSTEM === 'windows' ? 'A Terminal that is open now can turn it on before that: sudo systemctl start ssh' : 'If this connection ends first, Pi Remote can’t turn it on again.'}</small></p>
-    {SYSTEM !== 'windows' && <button className="pill go" disabled={busy} onClick={() => void turnOn()}>{busy && <span className="spinner" />}Turn SSH on</button>}
+    <p><b>{say('ssh.areStillInsideNew')}</b><small>{sentences(boots ? say('ssh.sshComesBackWith') : say('ssh.staysOffAfterRestart'), SYSTEM === 'windows' ? say('ssh.terminalOpenNowCan') : say('ssh.ifConnectionEndsFirst'))}</small></p>
+    {SYSTEM !== 'windows' && <button className="pill go" disabled={busy} onClick={() => void turnOn()}>{busy && <span className="spinner" />}{say('ssh.turnSsh')}</button>}
   </section>
 )
 
 const Off = ({ busy }: { busy: boolean }) => (
   <section className="sh-off">
     <Tile icon="power" tint="brick" size={34} />
-    <p><b>Turn SSH off</b><small>Then nobody gets in, not even Pi Remote</small></p>
-    <button className="pill" disabled={busy} onClick={() => void turnOff(false)}>Until a restart…</button>
-    <button className="pill danger" disabled={busy} onClick={() => void turnOff(true)}>For good…</button>
+    <p><b>{say('ssh.turnSshOff')}</b><small>{say('ssh.thenNobodyGetsNot')}</small></p>
+    <button className="pill" disabled={busy} onClick={() => void turnOff(false)}>{say('ssh.untilRestart')}</button>
+    <button className="pill danger" disabled={busy} onClick={() => void turnOff(true)}>{say('ssh.forGood')}</button>
   </section>
 )

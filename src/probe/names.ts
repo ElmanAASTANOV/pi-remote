@@ -1,3 +1,4 @@
+import { say } from '../language'
 import type { NetworkCard } from './read'
 
 /** What the device says about the names it gives out at home. See src-tauri/src/tools/names-facts.sh. */
@@ -35,11 +36,11 @@ export const bareName = (name: string) => (name.endsWith(LOCAL) ? name.slice(0, 
 /** What is wrong with a name for a device, or null. */
 export function nameTrouble(name: string): string | null {
   const bare = bareName(name)
-  if (!bare) return 'Type a name, such as printer.'
-  if (bare.includes('.')) return 'Use a name without dots. The ending .local is there already.'
-  if (/[^a-z0-9-]/.test(bare)) return 'A name has only the letters a to z, digits and dashes.'
-  if (/^-|-$/.test(bare)) return 'A name starts and ends with a letter or a digit.'
-  return bare.length > 63 ? 'A name has 63 letters at most.' : null
+  if (!bare) return say('names.typeNameSuchAs')
+  if (bare.includes('.')) return say('names.useNameWithoutDots')
+  if (/[^a-z0-9-]/.test(bare)) return say('names.nameHasOnlyLetters')
+  if (/^-|-$/.test(bare)) return say('names.nameStartsEndsWith')
+  return bare.length > 63 ? say('names.nameHas63Letters') : null
 }
 
 export function readNames(text: string): NameFacts {
@@ -68,7 +69,7 @@ export const readNear = (text: string): Near[] =>
 
 /** The addresses of the Pi itself, one for each way it is connected. */
 export const adaptersOf = (cards: NetworkCard[]) => cards.filter((c) => c.up && !/^(docker|br-|veth|virbr|lo$)/.test(c.name)).flatMap((c) => c.ipv4.map((address) => ({
-  address, title: c.kind === 'wifi' ? 'Wi-Fi' : c.kind === 'cable' ? 'Cable' : /^tailscale/.test(c.name) ? 'Tailscale' : c.name, icon: c.kind === 'wifi' ? 'wifi' as const : c.kind === 'cable' ? 'cable' as const : /^tailscale/.test(c.name) ? 'mesh' as const : 'network' as const,
+  address, title: c.kind === 'wifi' ? say('names.wiFi') : c.kind === 'cable' ? say('names.cable') : /^tailscale/.test(c.name) ? 'Tailscale' : c.name, icon: c.kind === 'wifi' ? 'wifi' as const : c.kind === 'cable' ? 'cable' as const : /^tailscale/.test(c.name) ? 'mesh' as const : 'network' as const,
 })))
 
 export type Kind = 'phone' | 'tablet' | 'mac' | 'printer' | 'camera' | 'speaker' | 'storage' | 'board' | 'router' | 'network'

@@ -1,5 +1,6 @@
 /** The live side of Flue, the small web server in front of the apps: its settings, what it does right now, adding and removing it. */
 import { create } from 'zustand'
+import { list, LOCALE, say, sentences } from './language'
 import { newUpload } from './actions'
 import { backend, newWatch, toSshError, type FlueState, type HomeTrust } from './backend'
 import { chooseHere } from './choose'
@@ -7,12 +8,11 @@ import { askToRemoveApp, guard, refused } from './guard'
 import { hasFirewall, loadFirewall, setPorts as setDoors, useFirewall } from './firewall'
 import { goToPage } from './manager'
 import { useMonitor } from './monitor'
-import { addPaces, addReading, addressOf, alone, countsFor, isHomeName, opensNothing, balanceOf, dropSite, leadTo, listed, setSite, dropApp, FLUE, portsOf, setPorts, urlOf, WEBSITES, waysTo, type FlueCertificate, type FlueKey, type FlueLook, type FlueSettings, type FlueSite, type FlueStatus, type FlueWay, type Pages, type Paces, type Reading } from './probe/flue'
+import { addPaces, addReading, addressOf, alone, countsFor, isHomeName, opensNothing, balanceOf, dropSite, leadTo, setSite, dropApp, FLUE, portsOf, setPorts, urlOf, WEBSITES, waysTo, type FlueCertificate, type FlueKey, type FlueLook, type FlueSettings, type FlueSite, type FlueStatus, type FlueWay, type Pages, type Paces, type Reading } from './probe/flue'
 import { doorsIn, placesOf, type Firewall } from './probe/firewall'
 import { daysLeft } from './probe/https'
 import { copyPorts, idFor, titleOf, type Service, type ServiceConfig } from './probe/services'
 import { callStoker, configFor, goTo, installStoker, useServices, webHost } from './services'
-import { COMPUTER } from './system'
 import { bring, hold, knowApp, programGone, updateOf } from './shop'
 import { ask, askForAdmin, onDevice, tell, useApp, type Upload } from './store'
 
@@ -175,7 +175,7 @@ export function leaveFlue() {
 /** Changes the settings and lets Flue use them at once. `change` gives a text if it can't be. Gives back what went wrong, or null. */
 export async function saveFlue(change: (f: FlueSettings) => FlueSettings | string): Promise<string | null> {
   const device = here()
-  if (!get().settings && !(await loadFlue(true))) return get().locked ? 'Flue changes its settings only with your password.' : (get().problem ?? 'Flue does not answer.')
+  if (!get().settings && !(await loadFlue(true))) return get().locked ? say('flue.flueChangesSettingsOnly') : (get().problem ?? say('flue.flueDoesNotAnswer'))
   set({ saving: true })
   try {
     // Somebody may have changed the file by hand meanwhile. Then the change goes on top of that.
@@ -226,12 +226,11 @@ export async function offerDoors(before: FlueSettings | null) {
   const wall = useFirewall.getState().firewall
   const { shut } = gapsIn(wall, f, [], fresh)
   if (!wall || !shut.length || here() !== device || useApp.getState().question) return
-  const ports = `${shut.length === 1 ? 'port' : 'ports'} ${listed(shut.map(String))}`
   const open = placesOf(wall).filter((p) => p !== 'internet')
   ask({
-    title: `Open ${ports} in the firewall?`,
-    text: `${shut.includes(f.https) ? 'That is the port for https. ' : ''}The firewall blocks it now, so browsers wait and never get an answer. This lets in ${wall.tailscale ? 'your home network and Tailscale' : 'your home network'}, and not the internet.`,
-    answers: [{ label: 'Not now' }, { label: 'Open for home', run: () => void setDoors(shut.map((port) => ({ port, open }))) }],
+    title: say('flue.openFirewall', { n: shut.length, ports: list(shut) }),
+    text: sentences(shut.includes(f.https) && say('flue.portForHttps'), say(wall.tailscale ? 'flue.firewallBlocksTailscale' : 'flue.firewallBlocksHome')),
+    answers: [{ label: say('flue.notNow') }, { label: say('flue.openHome'), run: () => void setDoors(shut.map((port) => ({ port, open }))) }],
   })
 }
 
@@ -266,13 +265,13 @@ const last = (folder: string) => folder.slice(folder.lastIndexOf('/') + 1)
 export function leftBehind(f: FlueSettings, site: FlueSite, apps: Service[]): { name: string; text: string } | null {
   if (site.files) {
     const kept = f.site?.some((s) => s.host !== site.host && s.files === site.files)
-    return { name: last(site.files), text: kept ? `The website ${last(site.files)} keeps its other address.` : `The website ${last(site.files)} goes offline, as it has no other address. Its files stay on the device, and you can put it online again at any time.` }
+    return { name: last(site.files), text: kept ? say('flue.websiteKeepsOtherAddress', { files: last(site.files) }) : say('flue.websiteGoesOfflineAs', { files: last(site.files) }) }
   }
   const to = site.route?.find((r) => r.path === '/')?.to ?? []
   const app = apps.find((s) => copyPorts(s).some((p) => to.includes(addressOf(p))))
   if (!app) return null
   const kept = waysTo(f, copyPorts(app)).some((w) => w.at === 'port' || w.site.host !== site.host)
-  return { name: titleOf(app), text: `${titleOf(app)} keeps running. ${kept ? 'It keeps its other address.' : 'It has no other address, so people need to know its port.'}` }
+  return { name: titleOf(app), text: say(kept ? 'flue.keepsRunningOther' : 'flue.keepsRunningNone', { name: titleOf(app) }) }
 }
 
 /** An arrow was pulled to something else: "app:" and a name, or "web:" and a folder. `at` is a host, or ":" and a port. */
@@ -285,8 +284,8 @@ export function askToMove(at: string, target: string) {
   if (!lead && !folder) return
   const goal = lead ? titleOf(lead.s) : last(folder!)
   const move = (text: string, name: string, change: (now: FlueSettings) => FlueSettings | string, back: (now: FlueSettings) => FlueSettings | string) => ask({
-    title: `Let ${name} open ${goal}?`, text,
-    answers: [{ label: 'Cancel' }, { label: 'Move it', run: () => void changeFlue(change).then((done) => done && tell({ text: `${name} opens ${goal} now.`, action: { label: 'Undo', run: () => void changeFlue(back) } })) }],
+    title: say('flue.letOpen', { name, goal }), text,
+    answers: [{ label: say('flue.cancel') }, { label: say('flue.moveIt'), run: () => void changeFlue(change).then((done) => done && tell({ text: say('flue.opensNow', { name, goal }), action: { label: say('flue.undo'), run: () => void changeFlue(back) } })) }],
   })
   const site = f.site?.find((s) => s.host === at)
   if (site) {
@@ -294,21 +293,23 @@ export function askToMove(at: string, target: string) {
     const keyed = !!folder && site.route?.some((r) => r.path === '/' && r.api_key)
     const single = !!f.site?.some((s) => s.files === folder && s.single_page)
     const next = (s: FlueSite) => leadTo(s, lead ? { app: lead.s.name, ports: lead.ports, balance: balanceOf(f, lead.ports) } : { folder: folder!, single })
-    const text = [leftBehind(f, site, apps)?.text, keyed && 'A website asks for no key, so everybody who opens the address sees it.'].filter(Boolean).join(' ')
+    const text = [leftBehind(f, site, apps)?.text, keyed && say('flue.websiteAsksNoKey')].filter(Boolean).join(' ')
     const change = (now: FlueSettings) => {
       const s = now.site?.find((x) => x.host === at)
-      return s ? setSite(now, at, next(s)) : 'Somebody took this address away.'
+      return s ? setSite(now, at, next(s)) : say('flue.somebodyTookAddressAway')
     }
     const back = (now: FlueSettings) => setSite(now, at, site)
     // Nothing loses this address, so there is nothing to ask.
-    if (free) return void changeFlue(change).then((done) => done && tell({ text: `${nameOf(at)} opens ${goal} now.`, action: { label: 'Undo', run: () => void changeFlue(back) } }))
-    return move(text || 'Visitors see it from the next page on.', nameOf(at), change, back)
+    if (free) return void changeFlue(change).then((done) => done && tell({ text: say('flue.opensNow2', { at: nameOf(at), goal }), action: { label: say('flue.undo'), run: () => void changeFlue(back) } }))
+    return move(text || say('flue.visitorsSeeFromNext'), nameOf(at), change, back)
   }
   const forward = f.forward?.find((x) => `:${x.port}` === at)
   if (!forward || !lead) return
   const swap = (x: typeof forward) => (now: FlueSettings) => ({ ...now, forward: now.forward?.map((o) => (o.port === forward.port ? x : o)) })
   const balance = balanceOf(f, lead.ports)
-  move(`${apps.find((s) => s.name === forward.app)?.title ?? forward.app ?? 'The app'} keeps running, but nobody reaches it at port ${forward.port} any more.`, `port ${forward.port}`,
+  const { port } = forward
+  const now = apps.find((s) => s.name === forward.app)?.title ?? forward.app
+  move(now ? say('flue.keepsRunningPort', { name: now, port }) : say('flue.appKeepsRunningPort', { port }), say('flue.port', { port }),
     swap({ port: forward.port, app: lead.s.name, to: lead.ports.map(addressOf), ...(lead.ports.length > 1 && balance !== 'turns' && { balance }) }), swap(forward))
 }
 
@@ -319,33 +320,33 @@ export function askToDisconnect(site: FlueSite) {
   const root = site.route?.find((r) => r.path === '/')
   const left = leftBehind(f, site, services())
   ask({
-    title: `Disconnect ${nameOf(site.host)}${left ? ` from ${left.name}` : ''}?`,
-    text: [left?.text, root && (root.api_key || root.requests_per_minute || root.max_body_mb) && 'The key and the limits of this address go too.', 'The address stays, ready for something else.'].filter(Boolean).join(' '),
-    answers: [{ label: 'Cancel' }, { label: 'Disconnect', run: () => void changeFlue((now) => setSite(now, site.host, alone(site))).then((done) => done && tell({ text: `${nameOf(site.host)} opens nothing now.`, action: { label: 'Undo', run: () => void changeFlue((now) => setSite(now, site.host, site)) } })) }],
+    title: left ? say('flue.disconnectSiteFrom', { host: nameOf(site.host), name: left.name }) : say('flue.disconnectSite', { host: nameOf(site.host) }),
+    text: [left?.text, root && (root.api_key || root.requests_per_minute || root.max_body_mb) && say('flue.keyLimitsAddressGo'), say('flue.addressStaysReadySomething')].filter(Boolean).join(' '),
+    answers: [{ label: say('flue.cancel') }, { label: say('flue.disconnect'), run: () => void changeFlue((now) => setSite(now, site.host, alone(site))).then((done) => done && tell({ text: say('flue.opensNothingNow', { host: nameOf(site.host) }), action: { label: say('flue.undo'), run: () => void changeFlue((now) => setSite(now, site.host, site)) } })) }],
   })
 }
 
 export const askToDropSite = (site: FlueSite, done?: () => void) => ask({
-  title: `Take ${nameOf(site.host)} away?`,
-  text: opensNothing(site) ? 'Nothing is connected to it. You can make it again at any time.' : site.files ? 'Nobody sees the website there any more. Its files stay on the device, and you can put it online again at any time.' : 'Nobody reaches the app there any more. The app itself keeps running.',
-  answers: [{ label: 'Cancel' }, { label: 'Take it away', run: () => void changeFlue((f) => dropSite(f, site.host)).then((gone) => gone && done?.()) }],
+  title: say('flue.takeAway', { host: nameOf(site.host) }),
+  text: opensNothing(site) ? say('flue.nothingConnectedCanMake') : site.files ? say('flue.nobodySeesWebsiteThere') : say('flue.nobodyReachesAppThere'),
+  answers: [{ label: say('flue.cancel') }, { label: say('flue.takeAway2'), run: () => void changeFlue((f) => dropSite(f, site.host)).then((gone) => gone && done?.()) }],
 })
 
 export const askToDropPort = (port: number) => ask({
-  title: `Take port ${port} away?`, text: 'Nobody reaches the app there any more. The app itself keeps running.',
-  answers: [{ label: 'Cancel' }, { label: 'Take it away', run: () => void changeFlue((f) => ({ ...f, forward: f.forward?.filter((x) => x.port !== port) })) }],
+  title: say('flue.takePortAway', { port }), text: say('flue.nobodyReachesAppThere'),
+  answers: [{ label: say('flue.cancel') }, { label: say('flue.takeAway2'), run: () => void changeFlue((f) => ({ ...f, forward: f.forward?.filter((x) => x.port !== port) })) }],
 })
 
 /** A website that is offline goes to the Trash of root. */
 export const askToTrashWebsite = (folder: string) => ask({
-  title: `Move the website ${folder.slice(folder.lastIndexOf('/') + 1)} to the Trash?`,
-  text: get().links[folder] ? `Its files stay in ${get().links[folder]}.` : 'It is offline already. You can put it back from the Trash of root.',
-  answers: [{ label: 'Cancel' }, { label: 'Move to Trash', run: () => void onDevice(admin(), (on) => backend.trash(on, WEBSITES, [folder.slice(WEBSITES.length + 1)])).then(({ failed }) => { if (failed[0]) tell({ bad: true, text: 'The website could not go to the Trash.' }); return loadExtras() }, (e) => refused(e)) }],
+  title: say('flue.moveWebsiteTrash', { value: folder.slice(folder.lastIndexOf('/') + 1) }),
+  text: get().links[folder] ? say('flue.filesStay', { links: get().links[folder] }) : say('flue.offlineAlreadyCanPut'),
+  answers: [{ label: say('flue.cancel') }, { label: say('flue.moveTrash'), run: () => void onDevice(admin(), (on) => backend.trash(on, WEBSITES, [folder.slice(WEBSITES.length + 1)])).then(({ failed }) => { if (failed[0]) tell({ bad: true, text: say('flue.websiteCouldNotGo') }); return loadExtras() }, (e) => refused(e)) }],
 })
 
 /** Lets the user choose a website on this computer, and then opens its address. */
 export const chooseWebsite = (use: (paths: string[]) => void) =>
-  chooseHere('A website is a folder with an index.html. A single page can be one file.', async (paths) => { if (paths.length) use(paths) })
+  chooseHere(say('flue.websiteFolderWithIndex'), async (paths) => { if (paths.length) use(paths) })
 
 /** Sends a website. Gives back its folder on the device, or null if somebody stopped it. */
 export async function publish(pages: Pages, name: string, fresh: boolean, onPart: (part: number) => void): Promise<string | null> {
@@ -371,11 +372,11 @@ export const adopt = (path: string, copy: boolean) => onDevice(admin(), (on) => 
 
 /** Why Flue can't show a folder of the device, or null. */
 export async function folderTrouble(path: string): Promise<string | null> {
-  if (!path.startsWith('/')) return 'Fill in the whole path of the folder, such as /srv/flue/my-site.'
+  if (!path.startsWith('/')) return say('flue.fillWholePathFolder')
   const is = await lookOnPi(path)
-  if (is === 'missing') return `There is no folder ${path} on the device.`
-  if (is === 'bare') return `There is no index.html in ${path}. That is the page visitors see first.`
-  return is === 'closed' ? `Flue may not look into ${path}. Choose the files on this ${COMPUTER} instead, or let everybody read that folder.` : null
+  if (is === 'missing') return say('flue.thereNoFolderDevice', { path })
+  if (is === 'bare') return say('flue.thereNoIndexHtml', { path })
+  return is === 'closed' ? say('flue.flueMayNotLook', { path }) : null
 }
 
 // ---- adding and removing ----
@@ -386,52 +387,52 @@ const step = (what: 'install' | 'remove', text: string) => set({ doing: { what, 
 /** Puts Flue on the device, together with Stoker if that is missing, and moves the ports over that Stoker passes on. */
 export async function addFlue(http = 80, https = 443, show = true): Promise<void> {
   if (get().doing) return
-  step('install', 'Looking at the device')
-  const wait = hold('flue', 'Waits for Stoker', 'stoker')
+  step('install', say('flue.lookingDevice'))
+  const wait = hold('flue', say('flue.waitsStoker'), 'stoker')
   try {
     // Nobody may have opened the services yet. Setting Stoker up once more would start all apps again.
     const stoker = useServices.getState().stoker ?? (await backend.stokerState(here()!.id))
     if (!stoker?.version || !stoker.running || updateOf('stoker')) {
-      step('install', stoker?.version ? 'Updating Stoker' : 'Adding Stoker')
-      if (!(await installStoker())) return set({ doing: null, problem: wait.stopped ? null : (useServices.getState().problem ?? 'Flue needs Stoker, which could not be set up.') })
+      step('install', stoker?.version ? say('flue.updatingStoker') : say('flue.addingStoker'))
+      if (!(await installStoker())) return set({ doing: null, problem: wait.stopped ? null : (useServices.getState().problem ?? say('flue.flueNeedsStokerWhich')) })
     }
     const before = ((await callStoker<{ services: Service[] }>({ do: 'list' })).services).filter((s) => s.forward.length > 0)
     // An app that has port 443 as a whole keeps it.
     const safe = before.some((s) => s.forward.some((f) => f.from === https)) ? 8443 : https
     const moves: ServiceConfig[] = []
     for (const s of before) moves.push(await callStoker<ServiceConfig>({ do: 'get', name: s.name }, !s.mine))
-    step('install', 'Sending Flue')
+    step('install', say('flue.sendingFlue'))
     const { id } = here()!
     await knowApp('flue')
-    if (wait.stopped) throw { kind: 'stopped', message: 'You stopped it' }
+    if (wait.stopped) throw { kind: 'stopped', message: say('flue.youStoppedIt') }
     await bring('flue', { http, https: safe, moves })
     set({ flue: await backend.flueState!(id) })
     const answers = await loadFlue(true)
     const lost: string[] = []
     for (const [i, s] of before.entries()) {
-      step('install', `Moving the ports of ${titleOf(s)}`)
+      step('install', say('flue.movingPorts', { titleOf: titleOf(s) }))
       if (!answers || !(await takeOver(s, moves[i]!))) lost.push(titleOf(s))
     }
-    if (!answers) throw { kind: 'other', message: get().problem ?? 'Flue does not answer.' }
+    if (!answers) throw { kind: 'other', message: get().problem ?? say('flue.flueDoesNotAnswer') }
     set({ doing: null })
     if (watching !== null) void openFlue() // a page that waited for Flue
     if (show) goToPage('web')
-    tell(lost.length ? { bad: true, text: `Flue is on the device. Stoker still passes on the ports of ${lost.join(' and ')}.` } : { text: show ? 'Flue is on the device. Give an app a web address next.' : 'Flue is on the device.' })
+    tell(lost.length ? { bad: true, text: say('flue.flueDeviceStokerStill', { names: list(lost) }) } : { text: show ? say('flue.flueDeviceGiveApp') : say('flue.flueDevice') })
   } catch (e) {
     const { kind, message } = toSshError(e)
     set({ doing: null })
     const port = kind === 'exists' && Number(/\bport (\d+)/i.exec(message)?.[1])
     if (port) {
       const by = await holderOf(port)
-      const other = http === 80 ? { label: 'Use 8080 and 8443', run: () => void addFlue(8080, 8443, show) } : null
+      const other = http === 80 ? { label: say('flue.use80808443'), run: () => void addFlue(8080, 8443, show) } : null
       ask({
-        title: by ? `${by.title} uses port ${port}.` : `${message}.`,
+        title: by ? say('flue.usesPort', { title: by.title, port }) : `${message}.`,
         text: [
-          port === 80 ? 'That is the usual port for web pages, and only one program can have it.' : 'Only one program can have a port.',
-          by && `If you stop ${by.title}, Flue takes the port.`,
-          other && `${by ? 'Or ' : ''}Flue can take 8080 and 8443${by ? '' : ' instead'}. Addresses then end with that number, such as weather.local:8080, and ${by ? by.title : 'the other program'} stays as it is.`,
+          port === 80 ? say('flue.usualPortWebPages') : say('flue.onlyOneProgramCan'),
+          by && say('flue.ifStopFlueTakes', { title: by.title }),
+          other && (by ? say('flue.canTakeOther', { title: by.title }) : say('flue.canTakeInstead')),
         ].filter(Boolean).join(' '),
-        answers: [{ label: 'Cancel' }, ...(by ? [{ label: `Stop ${by.title}…`, run: () => void makeRoom(by, port, () => addFlue(http, https, show)) }] : []), ...(other ? [other] : [])],
+        answers: [{ label: say('flue.cancel') }, ...(by ? [{ label: say('flue.stop', { title: by.title }), is: 'harm' as const, run: () => void makeRoom(by, port, () => addFlue(http, https, show)) }] : []), ...(other ? [other] : [])],
       })
     } else if (kind !== 'stopped') set({ problem: message })
   } finally {
@@ -460,15 +461,15 @@ async function holderOf(port: number): Promise<Holder | null> {
 /** Stops what has the port, and keeps it from taking the port again with the next start of the device. */
 async function makeRoom({ title, says, app, unit }: Holder, port: number, then: () => Promise<void>) {
   if (!(await guard({
-    title: `Stop ${title}?`,
-    button: 'Stop it',
+    title: say('flue.stop2', { title }),
+    button: say('flue.stopIt'),
     points: [
-      `Nobody reaches ${title} until you start it again.`,
-      app ? 'It also no longer starts with the device. Its files and settings stay.' : unit ? 'It also no longer starts with the device. You can change both under System services.' : 'It gets time to save its work. Whoever started it has to start it again.',
-      app ? `To use it together with Flue, let it listen on another port than ${port}. Then give it an address.` : `Flue then takes port ${port}.`,
+      say('flue.nobodyReachesUntilStart', { title }),
+      app ? say('flue.alsoNoLongerStarts') : unit ? say('flue.alsoNoLongerStartsWith') : say('flue.getsTimeSaveWork'),
+      app ? say('flue.useTogetherWithFlue', { port }) : say('flue.flueThenTakesPort', { port }),
     ],
   }))) return
-  step('install', `Stopping ${title}`)
+  step('install', say('flue.stopping', { title }))
   try {
     if (app) {
       const config = await callStoker<ServiceConfig>({ do: 'get', name: app.name }, !app.mine)
@@ -494,16 +495,16 @@ async function takeOver(s: Service, config: ServiceConfig): Promise<boolean> {
 export async function updateFlue() {
   if (get().doing) return
   const followed = watching !== null
-  step('install', 'Updating Flue')
+  step('install', say('flue.updatingFlue'))
   try {
     const { id } = here()!
     await bring('flue', { http: 80, https: 443, moves: [] })
     const state = await backend.flueState!(id)
     set({ flue: state, doing: null })
-    tell({ text: `Flue is up to date (${state.version}).` })
+    tell({ text: say('flue.flueUpDate', { version: state.version }) })
   } catch (e) {
     set({ doing: null })
-    refused(e, 'Could not update Flue. ')
+    refused(e, say('flue.couldNotUpdateFlue'))
   }
   void (followed ? openFlue() : loadFlue())
 }
@@ -540,9 +541,9 @@ async function closedBehind(f: FlueSettings) {
 
 function offerToOpen(closed: Awaited<ReturnType<typeof closedBehind>>) {
   ask({
-    title: `Open ${listed(closed.map((c) => `port ${c.port}`))} again?`,
-    text: `${listed(closed.map((c) => c.title))} had only the addresses of Flue. The firewall keeps everybody away from ${closed.length === 1 ? 'its own port' : 'their own ports'}, so nobody reaches ${closed.length === 1 ? 'it' : 'them'} now.`,
-    answers: [{ label: 'Leave closed' }, { label: 'Open', run: () => void setDoors(closed.map(({ port, open }) => ({ port, open }))) }],
+    title: say('flue.openAgain', { n: closed.length, ports: closed.length === 1 ? closed[0]!.port : list(closed.map((c) => say('flue.port', { port: c.port }))) }),
+    text: say('flue.hadOnlyAddresses', { n: closed.length, names: list(closed.map((c) => c.title)) }),
+    answers: [{ label: say('flue.leaveClosed') }, { label: say('flue.open'), run: () => void setDoors(closed.map(({ port, open }) => ({ port, open }))) }],
   })
 }
 
@@ -555,14 +556,14 @@ export async function askToRemoveFlue() {
   const gone = (f.site ?? []).filter((s) => s.host !== '*').map((s) => urlOf(f, s, host))
   const many = services().filter((s) => (s.copies?.length ?? 0) > 1)
   const points = [
-    ...(gone.length ? [`${listed(gone.length > 3 ? [...gone.slice(0, 2), `${gone.length - 2} more`] : gone)} ${gone.length === 1 ? 'stops' : 'stop'} working.`] : []),
-    ...(back.length ? [`${fronts.length === 1 ? 'Port' : 'Ports'} ${listed(fronts)} still ${fronts.length === 1 ? 'leads' : 'lead'} to ${listed(back.map((x) => titleOf(x.s)))}. Stoker passes visitors on again.`] : []),
-    ...(many.length ? [`Of ${listed(many.map(titleOf))}, only the first copy gets visitors.`] : []),
-    'Your apps keep running.',
+    ...(gone.length ? [say('flue.stopWorking', { n: gone.length, names: list(gone.length > 3 ? [...gone.slice(0, 2), say('flue.more', { n: gone.length - 2 })] : gone) })] : []),
+    ...(back.length ? [say('flue.portStillLeads', { n: fronts.length, ports: list(fronts), names: list(back.map((x) => titleOf(x.s))) })] : []),
+    ...(many.length ? [say('flue.onlyFirstCopyGets', { names: list(many.map(titleOf)) })] : []),
+    say('flue.appsKeepRunning'),
   ]
   const go = async (everything: boolean) => {
     leaveFlue()
-    step('remove', 'Removing Flue')
+    step('remove', say('flue.removingFlue'))
     try {
       const closed = await closedBehind(f)
       await onDevice(admin(), (on) => backend.flueUninstall!(on, everything))
@@ -575,15 +576,15 @@ export async function askToRemoveFlue() {
       home = null
       programGone('flue')
       set({ ...NOTHING, flue: { ...old, version: null, kept: !everything } })
-      tell(lost.length ? { bad: true, text: `Flue is gone, but Stoker could not take the ports of ${lost.join(' and ')} back.` } : { text: 'Flue is gone from the device.' })
+      tell(lost.length ? { bad: true, text: say('flue.flueGoneButStoker', { names: list(lost) }) } : { text: say('flue.flueGoneFromDevice') })
       if (closed.length) offerToOpen(closed)
     } catch (e) {
       set({ doing: null })
-      refused(e, 'Could not remove Flue. ')
+      refused(e, say('flue.couldNotRemoveFlue'))
     }
     void openFlue()
   }
-  askToRemoveApp('Flue', `${points.join(' ')} Its settings and certificates stay, and so do the folders of your websites.`, go, [...points, 'Settings, certificates and API keys are gone for good.'])
+  askToRemoveApp('Flue', sentences(...points, say('flue.settingsCertificatesStaySo')), go, [...points, say('flue.settingsCertificatesApiKeys')])
 }
 
 // ---- for the pages of the apps ----
@@ -641,9 +642,9 @@ export async function addKey(name: string): Promise<{ key: string } | { wrong: s
 
 export function askToRemoveKey(name: string) {
   ask({
-    title: `Take the key of ${name} away?`,
-    text: 'Whoever uses it gets no answers any more. You can make a new one at any time.',
-    answers: [{ label: 'Cancel' }, { label: 'Take it away', run: () => void tellFlue(['key', 'remove', name]).catch((e) => refused(e)) }],
+    title: say('flue.takeKeyAway', { name }),
+    text: say('flue.whoeverUsesGetsNo'),
+    answers: [{ label: say('flue.cancel') }, { label: say('flue.takeAway2'), run: () => void tellFlue(['key', 'remove', name]).catch((e) => refused(e)) }],
   })
 }
 
@@ -672,20 +673,20 @@ export async function trustHere(on: boolean) {
     const trust = await backend.setHomeTrust!(await homeCertificate(), on)
     if (here() !== device) return
     set({ trust })
-    if (trust === (on ? 'yes' : 'no')) tell({ text: on ? `This ${COMPUTER} trusts ${useApp.getState().info!.host} now. Restart the browser if it still warns.` : `This ${COMPUTER} does not trust it any more.` })
+    if (trust === (on ? 'yes' : 'no')) tell({ text: on ? say('flue.trustsNowRestartBrowser', { host: useApp.getState().info!.host }) : say('flue.doesNotTrustAny') })
   } catch (e) {
     refused(e)
   }
 }
 
 export const askToStopTrust = () => ask({
-  title: `Stop trusting ${useApp.getState().info!.host}?`,
-  text: `Then the browser on this ${COMPUTER} warns again before it opens your addresses at home. You can turn it back on at any time.`,
-  answers: [{ label: 'Cancel' }, { label: 'Stop trusting', run: () => void trustHere(false) }],
+  title: say('flue.stopTrusting', { host: useApp.getState().info!.host }),
+  text: say('flue.thenBrowserWarnsAgain'),
+  answers: [{ label: say('flue.cancel') }, { label: say('flue.stopTrusting2'), is: 'harm', run: () => void trustHere(false) }],
 })
 
 export const SOON = 30
-export const dayOf = (at: number) => new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
+export const dayOf = (at: number) => new Date(at).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' })
 
 /** What the pages about certificates tell of one address. `now` is the clock of the device. */
 export function lockOf(f: FlueSettings, site: FlueSite, certificates: FlueCertificate[], apps: Service[], now: number) {
@@ -698,14 +699,14 @@ export function lockOf(f: FlueSettings, site: FlueSite, certificates: FlueCertif
   const every = site.host === '*'
   return {
     app, on, cert, every, home: isHomeName(site.host),
-    opens: site.files ? last(site.files) : app ? titleOf(app) : opensNothing(site) ? 'nothing yet' : to[0],
+    opens: site.files ? last(site.files) : app ? titleOf(app) : opensNothing(site) ? say('flue.nothingYet') : to[0],
     late: on && !cert?.home && left !== undefined && left < SOON,
     /** One of yours that would do for it. */
     own: certificates.find((c) => !c.home && countsFor(c, site.host) && c.until * 1000 > now),
-    says: every ? 'Opens by any name, and https needs one name'
-      : !on ? 'Others in your network could read along'
-        : site.certificate === 'home' ? 'Renews itself'
-          : left === undefined ? 'With your certificate' : left < 0 ? `Your certificate ended on ${dayOf(cert!.until * 1000)}` : `Your certificate lasts until ${dayOf(cert!.until * 1000)}`,
+    says: every ? say('flue.opensByAnyName')
+      : !on ? say('flue.othersNetworkCouldRead')
+        : site.certificate === 'home' ? say('flue.renewsItself')
+          : left === undefined ? say('flue.withCertificate') : left < 0 ? say('flue.certificateEnded', { until: dayOf(cert!.until * 1000) }) : say('flue.certificateLastsUntil', { until: dayOf(cert!.until * 1000) }),
   }
 }
 
@@ -715,13 +716,13 @@ export async function setLock(host: string, certificate: string | null) {
   if (!before) return
   const put = (to: string | null | undefined) => (now: FlueSettings) => {
     const s = now.site?.find((x) => x.host === host)
-    if (!s) return 'Somebody took this address away.'
+    if (!s) return say('flue.somebodyTookAddressAway')
     const { certificate: _, ...rest } = s
     return setSite(now, host, { ...rest, ...(to && { certificate: to }) })
   }
   if (!(await changeFlue(put(certificate)))) return
   await loadExtras()
-  tell({ text: certificate ? `${host} opens with https now.` : `${host} opens without https now. Old links with https stop working.`, action: { label: 'Undo', run: () => void changeFlue(put(before.certificate)).then(loadExtras) } })
+  tell({ text: certificate ? say('flue.opensWithHttpsNow', { host }) : say('flue.opensWithoutHttpsNow', { host }), action: { label: say('flue.undo'), run: () => void changeFlue(put(before.certificate)).then(loadExtras) } })
 }
 
 /** Where a phone at home finds the guide of Flue. By number, as some phones do not know names that end in .local. */
@@ -737,7 +738,7 @@ export function guideAt(): { code: string; text: string } | null {
 export async function saveHomeCertificate(): Promise<boolean> {
   try {
     const path = await backend.saveText(`${useApp.getState().info!.host}-home.crt`, await homeCertificate())
-    tell({ text: `Saved as ${path.slice(path.lastIndexOf('/') + 1)} in Downloads.` })
+    tell({ text: say('flue.savedAsDownloads', { value: path.slice(path.lastIndexOf('/') + 1) }) })
     return true
   } catch (e) {
     refused(e)
@@ -750,9 +751,9 @@ export interface GivenCertificate { names: string[]; name: string; pem: string; 
 export async function readCertificate(files: File[]): Promise<GivenCertificate> {
   const names = files.map((x) => x.name)
   const name = idFor((names[0] ?? '').replace(/\.[^.]*$/, ''))
-  if (files.some((x) => x.size > 200_000)) return { names, name, pem: '', wrong: 'That is too large for a certificate.' }
+  if (files.some((x) => x.size > 200_000)) return { names, name, pem: '', wrong: say('flue.tooLargeCertificate') }
   const pem = (await Promise.all(files.map((x) => x.text()))).join('\n')
-  const wrong = !pem.includes('-----BEGIN CERTIFICATE') ? 'There is no certificate in it. Flue reads files that start with -----BEGIN CERTIFICATE.' : !pem.includes('PRIVATE KEY-----') ? 'The key is missing. Choose both files together.' : null
+  const wrong = !pem.includes('-----BEGIN CERTIFICATE') ? say('flue.thereNoCertificateFlue') : !pem.includes('PRIVATE KEY-----') ? say('flue.keyMissingChooseBoth') : null
   return { names, name, pem, wrong }
 }
 
@@ -767,11 +768,11 @@ export async function addCertificate(name: string, pem: string): Promise<string 
 
 export function askToRemoveCertificate(name: string) {
   const uses = get().settings?.site?.filter((s) => s.certificate === name).map((s) => s.host) ?? []
-  if (uses.length) return tell({ bad: true, text: `${listed(uses)} still ${uses.length === 1 ? 'uses' : 'use'} it. Turn https off there first, or choose another certificate.` })
+  if (uses.length) return tell({ bad: true, text: say('flue.stillUses', { n: uses.length, names: list(uses) }) })
   ask({
-    title: `Remove the certificate ${name}?`,
-    text: 'Its key goes too. You need both files again to add it later.',
-    answers: [{ label: 'Cancel' }, { label: 'Remove', run: () => void tellFlue(['certificate', 'remove', name]).catch((e) => refused(e)) }],
+    title: say('flue.removeCertificate', { name }),
+    text: say('flue.keyGoesTooNeed'),
+    answers: [{ label: say('flue.cancel') }, { label: say('flue.remove'), is: 'harm', run: () => void tellFlue(['certificate', 'remove', name]).catch((e) => refused(e)) }],
   })
 }
 

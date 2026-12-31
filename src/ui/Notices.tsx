@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
+import { say } from '../language'
 import { hideUpload, stopUpload } from '../actions'
 import { backend } from '../backend'
 import { bytes, rate, span } from '../format'
 import { fileName, tell, useApp, type Upload } from '../store'
 import { Icon } from './icons'
-import { COMPUTER, localName, SHOW_FILE } from '../system'
+import { localName } from '../system'
 
 /** One short message above the dock, with a way to undo where there is one. */
 export function Toast() {
@@ -15,18 +16,18 @@ export function Toast() {
       {notice.bad && <Icon name="warning" />}
       <p>{notice.text}</p>
       {notice.action && <button onClick={() => { tell(null); notice.action!.run() }}>{notice.action.label}</button>}
-      <button className="x" aria-label="Hide message" onClick={() => tell(null)}><Icon name="close" size={13} /></button>
+      <button className="x" aria-label={say('notices.hideMessage')} onClick={() => tell(null)}><Icon name="close" size={13} /></button>
     </div>
   )
 }
 
 const WORDS = {
-  upload: { doing: 'to', last: 'All sent. The device is putting it in place…', not: 'uploaded', done: 'Uploaded to', icon: 'upload' },
-  download: { doing: 'to', last: `All here. This ${COMPUTER} is putting it in place…`, not: 'saved', done: 'Saved to', icon: 'download' },
-  backup: { doing: 'to', last: 'Almost done…', not: 'backed up', done: 'Backed up to', icon: 'backup' },
-  restore: { doing: 'to', last: 'All sent. The device is putting it in place…', not: 'put back', done: 'Put back into', icon: 'backup' },
-  copy: { doing: 'copied to', last: 'Almost done…', not: 'copied', done: 'Copied to', icon: 'copy' },
-  move: { doing: 'moved to', last: 'Almost done…', not: 'moved', done: 'Moved to', icon: 'cut' },
+  upload: { doing: 'notices.of', last: say('notices.allSentDevicePutting'), not: 'notices.notUploaded', done: 'notices.uploadedTo', icon: 'upload' },
+  download: { doing: 'notices.of', last: say('notices.allHerePuttingPlace'), not: 'notices.notSaved', done: 'notices.savedTo', icon: 'download' },
+  backup: { doing: 'notices.of', last: say('notices.almostDone'), not: 'notices.notBackedUp', done: 'notices.backedUp', icon: 'backup' },
+  restore: { doing: 'notices.of', last: say('notices.allSentDevicePutting'), not: 'notices.notPutBack', done: 'notices.putBackInto', icon: 'backup' },
+  copy: { doing: 'notices.copiedOf', last: say('notices.almostDone'), not: 'notices.notCopied', done: 'notices.copiedTo', icon: 'copy' },
+  move: { doing: 'notices.movedOf', last: say('notices.almostDone'), not: 'notices.notMoved', done: 'notices.movedTo', icon: 'cut' },
 } as const
 
 /** How fast it went over the last few seconds, in bytes per second. Null until that says something. */
@@ -49,12 +50,12 @@ export function useRate({ state, sent }: Pick<Upload, 'state' | 'sent'>): number
   return speed
 }
 
-const left = (s: number) => (s < 60 ? `${Math.max(1, Math.ceil(s))} s left` : `${span(s * 1000)} left`)
+const left = (s: number) => (s < 60 ? say('notices.sLeft', { value: Math.max(1, Math.ceil(s)) }) : say('notices.left', { span: span(s * 1000) }))
 
 function Transfer({ u }: { u: Upload }) {
   const words = WORDS[u.kind]
   const speed = useRate(u)
-  const place = u.folder === '/' ? 'the top folder' : (u.kind === 'download' || u.kind === 'backup' ? localName : fileName)(u.folder) || u.folder
+  const place = u.folder === '/' ? say('notices.topFolder') : (u.kind === 'download' || u.kind === 'backup' ? localName : fileName)(u.folder) || u.folder
   const part = u.total ? Math.min(1, u.sent / u.total) : 0
   const moving = u.state === 'running' && u.total > 0 && part < 1
   return (
@@ -62,11 +63,11 @@ function Transfer({ u }: { u: Upload }) {
       <span className="up-icon"><Icon name={u.state === 'done' ? 'check' : u.state === 'failed' ? 'warning' : words.icon} size={15} /></span>
       <div className="up-top">
         <b title={u.title}>{u.title}</b>
-        {moving && <em>{Math.floor(part * 100)}%</em>}
+        {moving && <em>{say('format.percent', { value: Math.floor(part * 100) })}</em>}
         {u.state === 'failed' || u.state === 'done' ? (
-          <button className="x" aria-label="Hide" title="Hide" onClick={() => hideUpload(u.id)}><Icon name="close" size={12} /></button>
+          <button className="x" aria-label={say('notices.hide')} title={say('notices.hide')} onClick={() => hideUpload(u.id)}><Icon name="close" size={12} /></button>
         ) : (
-          <button onClick={() => stopUpload(u)}>Stop</button>
+          <button onClick={() => stopUpload(u)}>{say('notices.stop')}</button>
         )}
       </div>
       {(u.state === 'waiting' || u.state === 'running') && (
@@ -75,14 +76,14 @@ function Transfer({ u }: { u: Upload }) {
         </div>
       )}
       <small>
-        {u.state === 'waiting' && 'Waiting for the one before'}
-        {u.state === 'running' && (moving ? <span title={u.folder}>{bytes(u.sent)} of {bytes(u.total)} {words.doing} {place}</span> : u.total ? words.last : 'Counting…')}
+        {u.state === 'waiting' && say('notices.waitingOneBefore')}
+        {u.state === 'running' && (moving ? <span title={u.folder}>{say(words.doing, { sent: bytes(u.sent), total: bytes(u.total), place })}</span> : u.total ? words.last : say('notices.counting'))}
         {moving && speed !== null && speed > 0 && <span>{rate(speed)}, {left((u.total - u.sent) / speed)}</span>}
-        {u.state === 'done' && <span title={u.folder}>{words.done} {place}</span>}
-        {u.state === 'failed' && `Not ${words.not}. ${u.message}`}
+        {u.state === 'done' && <span title={u.folder}>{say(words.done, { place })}</span>}
+        {u.state === 'failed' && say(words.not, { message: u.message })}
       </small>
-      {u.paths && <button className="retry" onClick={() => void backend.showInFinder(u.paths!)}>{SHOW_FILE}</button>}
-      {u.retry && <button className="retry" onClick={u.retry}>Try again</button>}
+      {u.paths && <button className="retry" onClick={() => void backend.showInFinder(u.paths!)}>{say('notices.showFile')}</button>}
+      {u.retry && <button className="retry" onClick={u.retry}>{say('notices.tryAgain')}</button>}
     </div>
   )
 }
@@ -92,5 +93,5 @@ export function Uploads() {
   const all = useApp((s) => s.uploads)
   const uploads = all.filter((u) => u.shown || u.state === 'failed')
   if (uploads.length === 0) return null
-  return <section className="uploads" aria-label="Copying">{uploads.map((u) => <Transfer key={u.id} u={u} />)}</section>
+  return <section className="uploads" aria-label={say('notices.copying')}>{uploads.map((u) => <Transfer key={u.id} u={u} />)}</section>
 }

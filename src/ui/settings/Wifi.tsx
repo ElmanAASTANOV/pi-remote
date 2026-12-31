@@ -1,15 +1,18 @@
 import { useEffect } from 'react'
+import { whole } from '../../format'
+import { LOCALE, rich, say } from '../../language'
 import type { DeviceInfo, NetworkCard } from '../../probe/read'
 import type { SavedNetwork } from '../../probe/wifi'
 import { showMenu } from '../../store'
 import { aboutNearby, askToForget, changeSaved, chooseNetwork, joinSaved, loadWifi, otherNetwork, showNetwork, turnOn, useWifi } from '../../wifi'
 import { Icon, WifiIcon } from '../icons'
-import { signalWord } from '../WifiMenu'
+import { strength } from '../WifiMenu'
 import { Copy, MoreAddresses, State, Switch } from './parts'
 import { WifiFacts } from './WifiFacts'
-import { COMPUTER } from '../../system'
 
-const day = (at: number) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(at)
+const day = (at: number) => new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' }).format(at)
+
+const SIGNAL = { strong: 'wifi.signalStrong', fair: 'wifi.signalFair', weak: 'wifi.signalWeak' } as const
 
 /** The Wi-Fi of the device: what it is connected to, what is in reach, and what it has saved. */
 export function Wifi({ network, card }: { network: NonNullable<DeviceInfo['network']>; card: NetworkCard | undefined }) {
@@ -26,19 +29,19 @@ export function Wifi({ network, card }: { network: NonNullable<DeviceInfo['netwo
   return (
     <>
       {problem && <p className="problem" role="alert">{problem}</p>}
-      {wifi && !wifi.known && <p className="note">This device does not use NetworkManager, so the app can't list or change its networks.</p>}
+      {wifi && !wifi.known && <p className="note">{say('wifi.deviceDoesNotUse')}</p>}
       <section className={now ? 'signal-card' : 'signal-card none'}>
         <Waves signal={joining ? 0 : (now?.signal ?? 0)} busy={joining !== null} />
         <div>
           <small>Wi-Fi{card && <> <span className="card-name">{card.name}</span></>}</small>
-          <h3>{joining ? `Joining ${joining}…` : (now?.name ?? (wifi && !wifi.on ? 'Turned off' : 'Not connected'))}</h3>
-          {joining ? <p>The device may be out of reach for a moment. If this {COMPUTER} can't find it again, it goes back.</p>
-            : now ? <p>{signalWord(now.signal)[0]!.toUpperCase() + signalWord(now.signal).slice(1)} signal, {now.signal}%</p>
-              : wifi && !wifi.on ? <button className="pill" onClick={() => void turnOn()}>Turn Wi-Fi on</button> : <p>Choose a network below.</p>}
+          <h3>{joining ? say('wifi.joining', { joining }) : (now?.name ?? (wifi && !wifi.on ? say('wifi.turnedOff') : say('wifi.notConnected')))}</h3>
+          {joining ? <p>{say('wifi.deviceMayBeOut')}</p>
+            : now ? <p>{say(SIGNAL[strength(now.signal)], { signal: now.signal })}</p>
+              : wifi && !wifi.on ? <button className="pill" onClick={() => void turnOn()}>{say('wifi.turnWiFi')}</button> : <p>{say('wifi.chooseNetworkBelow')}</p>}
           {active && !joining && (
             <p className="chips">
-              <span>{active.security ? <><Icon name="lock" size={12} /> {active.security}</> : 'Open, others can read what you send'}</span>
-              <span>{active.band}</span>{active.channel > 0 && <span>Channel {active.channel}</span>}<span>{active.rate}</span>
+              <span>{active.security ? <><Icon name="lock" size={12} /> {active.security}</> : say('wifi.openOthersCanRead')}</span>
+              <span>{active.band}</span>{active.channel > 0 && <span>{say('wifi.channel', { channel: active.channel })}</span>}<span>{active.rate}</span>
             </p>
           )}
           {address && now && !joining && <p className="address small">{address}<Copy text={address} /></p>}
@@ -48,31 +51,31 @@ export function Wifi({ network, card }: { network: NonNullable<DeviceInfo['netwo
 
       {inUse && all && !joining && (
         <>
-          <h3 className="over">Password and settings <button className="pill" onClick={() => showNetwork('change', inUse)}>Change…</button></h3>
+          <h3 className="over">{rich('wifi.passwordSettingsChange', { link: (words) => <button className="pill" onClick={() => showNetwork('change', inUse)}>{words}</button> })}</h3>
           <WifiFacts id={inUse.id} details={all} network={active ?? null} />
         </>
       )}
 
-      {!wifi && busy && <div className="reading"><span className="spinner" /> Reading the networks around the device…</div>}
+      {!wifi && busy && <div className="reading"><span className="spinner" /> {say('wifi.readingNetworksAroundDevice')}</div>}
       {wifi?.known && (
         <>
-          <h3 className="over">Networks nearby <button className="pill" disabled={busy !== null} onClick={() => void loadWifi(true)}>{busy === 'scanning' ? <><span className="spinner" /> Searching…</> : search ? 'Search again' : 'Search'}</button></h3>
+          <h3 className="over">{say('wifi.networksNearby')} <button className="pill" disabled={busy !== null} onClick={() => void loadWifi(true)}>{busy === 'scanning' ? <><span className="spinner" /> {say('wifi.searching')}</> : search ? say('wifi.searchAgain') : say('wifi.search')}</button></h3>
           <ul className="group nets">
             {wifi.nearby.map((n) => (
               <li key={n.name}>
                 <span className="disc"><WifiIcon signal={n.signal} size={17} /></span>
-                <span className="net-text"><b>{n.name}</b><small>{[n.security || 'open to all', n.band, `${n.signal}%`].filter(Boolean).join(', ')}</small></span>
-                {saved.has(n.name) && <small className="tag">saved</small>}
-                {!saved.has(n.name) && joining !== n.name && <button className="pill" title="Set it up on the device, without joining" onClick={() => chooseNetwork(n.name, n.security, false)}>Save…</button>}
-                {joining === n.name ? <span className="spinner" /> : <button className="pill" disabled={joining !== null} onClick={() => chooseNetwork(n.name, n.security)}>Join…</button>}
+                <span className="net-text"><b>{n.name}</b><small>{[n.security || say('wifi.openAll'), n.band, whole(n.signal)].filter(Boolean).join(', ')}</small></span>
+                {saved.has(n.name) && <small className="tag">{say('wifi.saved')}</small>}
+                {!saved.has(n.name) && joining !== n.name && <button className="pill" title={say('wifi.setUpDeviceWithout')} onClick={() => chooseNetwork(n.name, n.security, false)}>{say('wifi.save2')}</button>}
+                {joining === n.name ? <span className="spinner" /> : <button className="pill" disabled={joining !== null} onClick={() => chooseNetwork(n.name, n.security)}>{say('wifi.join')}</button>}
               </li>
             ))}
             {about && <li><span className="net-text"><b>{about.title}</b><small>{about.note}</small></span></li>}
           </ul>
-          <h3 className="over">Saved on the device <small>With the switch on, the device joins by itself</small><button className="pill" onClick={() => otherNetwork(false)}>Add network…</button></h3>
+          <h3 className="over">{say('wifi.savedDevice')} <small>{say('wifi.withSwitchDeviceJoins')}</small><button className="pill" onClick={() => otherNetwork(false)}>{say('wifi.addNetwork')}</button></h3>
           <ul className="group nets">
             {wifi.saved.map((n) => <Saved key={n.id} network={n} active={n.id === wifi.activeId} busy={joining !== null} />)}
-            {wifi.saved.length === 0 && <li><span className="net-text"><small>None yet. You can add one before it is in reach.</small></span></li>}
+            {wifi.saved.length === 0 && <li><span className="net-text"><small>{say('wifi.noneYetCanAdd')}</small></span></li>}
           </ul>
         </>
       )}
@@ -84,11 +87,11 @@ function Saved({ network: n, active, busy }: { network: SavedNetwork; active: bo
   return (
     <li>
       <span className={active ? 'disc on' : 'disc'}><Icon name={active ? 'check' : 'wifi'} size={16} /></span>
-      <button className="net-text" title="Show its password and all settings" onClick={() => showNetwork('details', n)}><b>{n.name}</b><small>{[n.label && `saved as ${n.label}`, active ? '' : n.lastUsed ? `last used ${day(n.lastUsed)}` : 'never used'].filter(Boolean).join(', ')}</small></button>
-      {active && <State good>In use</State>}
-      {!active && <button className="pill" disabled={busy} onClick={() => joinSaved(n)}>Join…</button>}
-      <Switch on={n.auto} label={`Join ${n.name} by itself`} onChange={(on) => void changeSaved(n, on ? 'auto' : 'manual')} />
-      <button className="round" aria-label={`More for ${n.name}`} onClick={(e) => showMenu(e, [{ label: 'Password and settings…', run: () => showNetwork('details', n) }, { label: 'Change…', disabled: busy, run: () => showNetwork('change', n) }, null, { label: 'Forget…', disabled: busy, run: () => askToForget(n) }])}><Icon name="dots" size={15} /></button>
+      <button className="net-text" title={say('wifi.showPasswordAllSettings')} onClick={() => showNetwork('details', n)}><b>{n.name}</b><small>{[n.label && say('wifi.savedAs', { label: n.label }), active ? '' : n.lastUsed ? say('wifi.lastUsed', { lastUsed: day(n.lastUsed) }) : say('wifi.neverUsed')].filter(Boolean).join(', ')}</small></button>
+      {active && <State good>{say('wifi.inUse')}</State>}
+      {!active && <button className="pill" disabled={busy} onClick={() => joinSaved(n)}>{say('wifi.join')}</button>}
+      <Switch on={n.auto} label={say('wifi.joinByItself2', { name: n.name })} onChange={(on) => void changeSaved(n, on ? 'auto' : 'manual')} />
+      <button className="round" aria-label={say('wifi.moreFor', { name: n.name })} onClick={(e) => showMenu(e, [{ label: say('wifi.passwordSettings'), run: () => showNetwork('details', n) }, { label: say('wifi.change'), disabled: busy, run: () => showNetwork('change', n) }, null, { label: say('wifi.forget'), disabled: busy, run: () => askToForget(n) }])}><Icon name="dots" size={15} /></button>
     </li>
   )
 }

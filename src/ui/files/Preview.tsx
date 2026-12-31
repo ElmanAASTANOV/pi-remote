@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { say } from '../../language'
 import type { Entry } from '../../backend'
 import { opensAs } from '../../files'
 import { useFolder } from '../../folders'
@@ -24,9 +25,10 @@ export function Preview({ folder, entry, as }: { folder: string; entry: Entry; a
   )
 }
 
-export function Inside({ path, as }: { path: string; as: string | null }) {
+/** "Folder with 3 items", once they are counted. */
+export function Inside({ kind, path, as }: { kind: string; path: string; as: string | null }) {
   const folder = useFolder(as, path)
-  return folder && <> with {folder.entries.length} {folder.entries.length === 1 ? 'item' : 'items'}</>
+  return folder ? say('preview.folderWith', { kind, n: folder.entries.length }) : kind
 }
 
 /** A quick look at the marked item, over everything. The space bar opens and closes it, and the arrow keys go on in the list. */
@@ -44,14 +46,14 @@ export function QuickLook({ folder, entry: e, as, close, open }: { folder: strin
   const isFolder = opensAs(e) === 'folder'
   return createPortal(
     <div className="fs-quick" onClick={close} onContextMenu={(x) => x.preventDefault()}>
-      <section role="dialog" aria-label={`Quick look at ${e.name}`} onClick={(x) => x.stopPropagation()} onMouseDown={(x) => x.preventDefault()}>
+      <section role="dialog" aria-label={say('preview.quickLook', { name: e.name })} onClick={(x) => x.stopPropagation()} onMouseDown={(x) => x.preventDefault()}>
         <header>
-          <button aria-label="Close" onClick={close}><Icon name="close" size={14} /></button>
+          <button aria-label={say('preview.close')} onClick={close}><Icon name="close" size={14} /></button>
           <b>{e.name}</b>
-          {canPeek(e) !== 'picture' && <button className="pill" onClick={() => { close(); open() }}>{isFolder ? 'Open' : 'Open in the editor'}</button>}
+          {canPeek(e) !== 'picture' && <button className="pill" onClick={() => { close(); open() }}>{isFolder ? say('preview.open') : say('preview.openEditor')}</button>}
         </header>
         <Preview folder={folder} entry={e} as={as} />
-        <footer>{kindOf(e).name}{isFolder ? <Inside path={joinPath(folder, e.name)} as={as} /> : `, ${bytes(e.size)}`}</footer>
+        <footer>{isFolder ? <Inside kind={kindOf(e).name} path={joinPath(folder, e.name)} as={as} /> : `${kindOf(e).name}, ${bytes(e.size)}`}</footer>
       </section>
     </div>,
     document.body,

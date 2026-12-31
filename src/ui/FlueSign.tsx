@@ -1,3 +1,4 @@
+import { rich, say } from '../language'
 import { useFlue } from '../flue'
 import { showInStore, useUpdateOf } from '../shop'
 import { Icon } from './icons'
@@ -15,5 +16,5 @@ export function FlueUpdate() {
   const newer = useUpdateOf('flue')
   if (!flue?.version || !newer) return null
   if (doing) return <p className="sm-strip fl-new" role="status"><span className="spinner" /><span>{doing.step}…</span></p>
-  return <p className="sm-strip fl-new"><Icon name="download" size={16} /><span><b>Flue {newer.version}</b> is here. This device has {flue.version}.</span><button onClick={() => showInStore('flue')}>Show in the Store</button></p>
+  return <p className="sm-strip fl-new"><Icon name="download" size={16} /><span>{rich('flueSign.flueHereDeviceHas', { version: newer.version, version2: flue.version })}</span><button onClick={() => showInStore('flue')}>{say('flueSign.showStore')}</button></p>
 }

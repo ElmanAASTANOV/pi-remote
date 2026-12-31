@@ -1,4 +1,5 @@
 /** What you can do with files, shared by the Files windows and the desktop. All of it shows on the screen at once. */
+import { say } from './language'
 import { backend, toSshError, type Entry, type SshError, type Trashed } from './backend'
 import { freeName, isWithin, joinPath, mountOf, nameProblem, opensAs, parentOf } from './files'
 import { edit, folderNow, knowNew, leaveTrash, moveKnown, newEntry, settledAt } from './folders'
@@ -6,20 +7,23 @@ import { placeRenamed } from './places'
 import { openInApp } from './programs'
 import { explain } from './ui/errors'
 import { ask, BAD_NEWS_STAYS, desktopFolder, fileName, filesChanged, onDevice, openApp, pathRenamed, tell, trustAgain, useApp, type Upload } from './store'
-import { CANT_KEEP, COMPUTER, localName } from './system'
+import { localName } from './system'
 
 const { getState: get, setState: set } = useApp
 type As = string | null
-const some = (names: string[]) => (names.length === 1 ? names[0]! : `${names.length} items`)
+/** For a text that names one item, and counts more than one. */
+const which = (names: string[]) => ({ n: names.length, name: names[0]! })
+const placeName = (path: string) => fileName(path) || say('actions.topFolder')
+const titleFor = (names: string[]) => (names.length === 1 ? names[0]! : say('actions.items', { n: names.length }))
 const everything = (all: { name: string; message: string }[]) => all.map((f) => `${f.name}: ${f.message}`).join('\n')
 
 export function openEntry(folder: string, e: Entry, as: As, goInto?: (path: string) => void) {
   const path = joinPath(folder, e.name)
   const kind = opensAs(e)
-  if (!e.usable) tell({ bad: true, text: "This name is not valid text, so the app can't open it." })
+  if (!e.usable) tell({ bad: true, text: say('actions.nameNotValidText') })
   else if (kind === 'folder') goInto ? goInto(path) : openApp('files', true, path, as)
   else if (kind === 'file') openInApp(path, e, as) || openApp('editor', false, path, as)
-  else tell({ bad: true, text: e.kind === 'link' ? `This link points to ${e.target}, which is not there.` : 'This is not a file you can open.' })
+  else tell({ bad: true, text: e.kind === 'link' ? say('actions.linkPointsWhichNot', { target: e.target }) : say('actions.notFileCanOpen') })
 }
 
 /** Returns what is wrong with the name, or null. If the device refuses later, a message says so. */
@@ -38,7 +42,7 @@ export function createItem(folder: string, type: 'file' | 'folder', name: string
     }),
   ).then(filesChanged, (e) => {
     forget()
-    tell({ bad: true, text: `${name} was not created. ${toSshError(e).message}` })
+    tell({ bad: true, text: say('actions.wasNotCreated', { name, message: toSshError(e).message }) })
     filesChanged()
   })
   return null
@@ -58,7 +62,7 @@ export function renameItem(folder: string, from: string, to: string, as: As): st
     pathRenamed(now, old)
     placeRenamed(device, folder, to, from)
     back()
-    tell({ bad: true, text: `${from} keeps its name. ${toSshError(e).message}` })
+    tell({ bad: true, text: say('actions.keepsName', { from, message: toSshError(e).message }) })
     filesChanged()
   })
   return null
@@ -87,21 +91,21 @@ export async function trashItems(folder: string, names: string[], as: As) {
       if (other.length) tell({ bad: true, text: everything(other) })
       else if (moved.length) {
         tell({
-          text: `Moved ${some(moved.map((m) => fileName(m.from)))} to the Trash.`,
-          action: { label: 'Put back', run: () => void putBack(moved, as, old) },
+          text: say('actions.movedTrash', which(moved.map((m) => fileName(m.from)))),
+          action: { label: say('actions.putBack'), run: () => void putBack(moved, as, old) },
         })
       }
       if (noTrash.length) {
         ask({
-          title: `Delete ${some(noTrash)} for good?`,
-          text: "It can't go to the Trash, because it is on another disk or the disk is full. You can't undo this.",
-          answers: [{ label: 'Delete for good', run: () => void deleteForever(folder, noTrash, as) }, { label: 'Keep' }],
+          title: say('actions.deleteGood', which(noTrash)),
+          text: say('actions.cantGoTrashBecause'),
+          answers: [{ label: say('actions.deleteGood2'), is: 'harm', run: () => void deleteForever(folder, noTrash, as) }, { label: say('actions.keep') }],
         })
       }
       return failed.map((f) => f.name)
     })
   } catch (e) {
-    tell({ bad: true, text: `Not deleted. ${toSshError(e).message}` })
+    tell({ bad: true, text: say('actions.notDeleted', { message: toSshError(e).message }) })
   }
   filesChanged()
 }
@@ -142,12 +146,12 @@ export async function sendItems(how: How, folder: string, names: string[], to: s
   // The one in the way may be the very folder the items come from. That one can't go to the Trash.
   const safe = !taken.some((n) => isWithin(folder, joinPath(to, n)))
   ask({
-    title: taken.length === 1 ? `${taken[0]} is already in ${fileName(to) || '/'}` : `${taken.length} of these are already in ${fileName(to) || '/'}`,
-    text: safe ? 'Replace moves the old ones to the Trash. Keep both gives the new ones a number.' : 'Keep both gives the new ones a number.',
+    title: say('actions.isAlreadyIn', { ...which(taken), to: fileName(to) || '/' }),
+    text: safe ? say('actions.replaceMovesOldOnes') : say('actions.keepBothGivesNew'),
     answers: [
-      { label: 'Cancel' },
-      ...(safe ? [{ label: 'Replace', run: () => void replace() }] : []),
-      { label: 'Keep both', run: () => void go(numbered()) },
+      { label: say('actions.cancel') },
+      ...(safe ? [{ label: say('actions.replace'), is: 'harm' as const, run: () => void replace() }] : []),
+      { label: say('actions.keepBoth'), run: () => void go(numbered()) },
     ],
   })
   async function replace() {
@@ -161,7 +165,7 @@ export async function sendItems(how: How, folder: string, names: string[], to: s
       const rest = same.filter(([n]) => !stayed.includes(n))
       if (rest.length) await go(rest)
     } catch (e) {
-      tell({ bad: true, text: `Nothing was ${how === 'move' ? 'moved' : 'copied'}. ${toSshError(e).message}` })
+      tell({ bad: true, text: say(how === 'move' ? 'actions.nothingWasMoved' : 'actions.nothingWasCopied', { message: toSshError(e).message }) })
       filesChanged()
     }
   }
@@ -197,8 +201,8 @@ async function carry(folder: string, to: string, items: [string, string][], as: 
     if (failed.length) tell({ bad: true, text: everything(failed) })
     else {
       tell({
-        text: mayUndo ? `Moved ${some(names)} to ${fileName(to) || 'the top folder'}.` : `Moved ${some(items.map((i) => i[1]))} back.`,
-        action: mayUndo ? { label: 'Undo', run: () => void carry(to, folder, moved.map(([a, b]) => [b, a]), as, false) } : undefined,
+        text: mayUndo ? say('actions.moved', { ...which(names), to: placeName(to) }) : say('actions.movedBack', which(items.map((i) => i[1]))),
+        action: mayUndo ? { label: say('actions.undo'), run: () => void carry(to, folder, moved.map(([a, b]) => [b, a]), as, false) } : undefined,
       })
     }
     return stayed.size ? { kind: 'remove', names: names.filter((n) => !stayed.has(n)) } : undefined
@@ -218,11 +222,11 @@ async function carry(folder: string, to: string, items: [string, string][], as: 
     const helper = error.helper ?? 'root'
     if (error.kind === 'denied' && as !== 'root') {
       ask({
-        title: `You may not move ${some(names)} there`,
-        text: helper === 'root' ? 'Only root can change one of these two folders.' : `One of these two folders belongs to ${helper}.`,
-        answers: [{ label: 'Cancel' }, { label: `Move as ${helper}`, run: () => void carry(folder, to, items, helper, mayUndo) }],
+        title: say('actions.mayNotMoveThere', which(names)),
+        text: helper === 'root' ? say('actions.onlyRootCanChange') : say('actions.oneTheseTwoFolders', { helper }),
+        answers: [{ label: say('actions.cancel') }, { label: say('actions.moveAs', { helper }), run: () => void carry(folder, to, items, helper, mayUndo) }],
       })
-    } else if (error.kind !== 'stopped') tell({ bad: true, text: `Nothing was moved. ${error.message}` })
+    } else if (error.kind !== 'stopped') tell({ bad: true, text: say('actions.nothingWasMoved', { message: error.message }) })
   }
   filesChanged()
 }
@@ -235,7 +239,7 @@ async function deleteForever(folder: string, names: string[], as: As) {
       return failed.map((f) => f.name)
     })
   } catch (e) {
-    tell({ bad: true, text: `Not deleted. ${toSshError(e).message}` })
+    tell({ bad: true, text: say('actions.notDeleted', { message: toSshError(e).message }) })
   }
   filesChanged()
 }
@@ -254,11 +258,11 @@ export async function putBack(items: Trashed[], as: As, old: Entry[] = []) {
     await leaveTrash(as, items.map((i) => i.trashName), async () => {
       const failed = await work
       const stayed = failed.map((f) => `${fileName(items.find((i) => i.trashName === f.name)?.from ?? f.name)}: ${f.message}`)
-      tell(failed.length ? { bad: true, text: `Still in the Trash. ${stayed.join('\n')}` } : { text: `Put ${some(items.map((i) => fileName(i.from)))} back.` })
+      tell(failed.length ? { bad: true, text: say('actions.stillTrash', { message: stayed.join('\n') }) } : { text: say('actions.putBack2', which(items.map((i) => fileName(i.from)))) })
       return failed.map((f) => f.name)
     })
   } catch (e) {
-    tell({ bad: true, text: `Still in the Trash. ${toSshError(e).message}` })
+    tell({ bad: true, text: say('actions.stillTrash', { message: toSshError(e).message }) })
   }
   filesChanged()
 }
@@ -266,20 +270,20 @@ export async function putBack(items: Trashed[], as: As, old: Entry[] = []) {
 /** Without names, empties the whole Trash. Always asks first. */
 export function askToEmpty(items: { trashName: string; from: string }[] | null, count: number, as: As) {
   ask({
-    title: items ? `Delete ${some(items.map((i) => fileName(i.from)))} for good?` : count === 1 ? 'Delete the item in the Trash for good?' : `Delete all ${count} items in the Trash for good?`,
-    text: "You can't undo this.",
+    title: items ? say('actions.deleteGood', which(items.map((i) => fileName(i.from)))) : say('actions.deleteAllItemsTrash', { n: count }),
+    text: say('actions.cantUndo'),
     answers: [
       {
-        label: 'Delete for good',
+        label: say('actions.deleteGood2'), is: 'harm',
         run: () => {
           tell(null) // it may still offer to put these back
           const names = items && items.map((i) => i.trashName)
           void leaveTrash(as, names, () => onDevice(as, (on) => backend.emptyTrash(on, names)))
-            .catch((e) => tell({ bad: true, text: `Not everything was deleted. ${toSshError(e).message}` }))
+            .catch((e) => tell({ bad: true, text: say('actions.notEverythingWasDeleted', { message: toSshError(e).message }) }))
             .finally(filesChanged)
         },
       },
-      { label: 'Keep' },
+      { label: say('actions.keep') },
     ],
   })
 }
@@ -299,12 +303,11 @@ function addCopy(folder: string, to: string, items: [string, string][], as: As, 
   if (!device) return
   const old = folderNow(as, folder)?.entries ?? []
   const names = items.map((i) => i[0])
-  const word = how === 'move' ? 'moved' : 'copied'
-  set((s) => ({ uploads: [...s.uploads, { id, kind: how, title: some(names), folder: to, as, sent: 0, total: 0, state: 'waiting', shown: false, message: null, retry: null }] }))
+  set((s) => ({ uploads: [...s.uploads, { id, kind: how, title: titleFor(names), folder: to, as, sent: 0, total: 0, state: 'waiting', shown: false, message: null, retry: null }] }))
   setTimeout(() => change(id, { shown: true }), 700)
   const listed = () => get().device === device && get().uploads.some((u) => u.id === id)
   const work = line.then(async (): Promise<ReadonlySet<string>> => {
-    if (!listed()) throw { kind: 'stopped', message: 'You stopped it' }
+    if (!listed()) throw { kind: 'stopped', message: say('actions.youStoppedIt') }
     change(id, { state: 'running' })
     await Promise.all([settledAt(folder), ...names.map((n) => settledAt(joinPath(folder, n)))])
     const request = { copy: id, folder, to, items, move: how === 'move', create: to === desktopFolder() }
@@ -317,8 +320,8 @@ function addCopy(folder: string, to: string, items: [string, string][], as: As, 
     else if (failed.length) tell({ bad: true, text: everything(failed) })
     else {
       tell({
-        text: mayUndo ? `${how === 'move' ? 'Moved' : 'Copied'} ${some(names)} to ${fileName(to) || 'the top folder'}.` : `Moved ${some(items.map((i) => i[1]))} back.`,
-        action: mayUndo ? { label: 'Undo', run: () => (how === 'move' ? addCopy(to, folder, done.map(([a, b]) => [b, a]), as, 'move', false) : void trashItems(to, done.map((i) => i[1]), as)) } : undefined,
+        text: mayUndo ? say(how === 'move' ? 'actions.moved' : 'actions.copied', { ...which(names), to: placeName(to) }) : say('actions.movedBack', which(items.map((i) => i[1]))),
+        action: mayUndo ? { label: say('actions.undo'), run: () => (how === 'move' ? addCopy(to, folder, done.map(([a, b]) => [b, a]), as, 'move', false) : void trashItems(to, done.map((i) => i[1]), as)) } : undefined,
       })
     }
     return stayed
@@ -334,14 +337,14 @@ function addCopy(folder: string, to: string, items: [string, string][], as: As, 
     const error = toSshError(e)
     hideUpload(id)
     if (error.kind === 'denied' && as !== 'root') offerAsRoot(names, error.helper)
-    else if (error.kind !== 'stopped') tell({ bad: true, text: `Nothing was ${word}. ${error.message}` })
+    else if (error.kind !== 'stopped') tell({ bad: true, text: say(how === 'move' ? 'actions.nothingWasMoved' : 'actions.nothingWasCopied', { message: error.message }) })
   }).then(() => get().device === device && filesChanged())
-  function offerAsRoot(which: string[], helper = 'root') {
-    const again = items.filter(([n]) => which.includes(n))
+  function offerAsRoot(refused: string[], helper = 'root') {
+    const again = items.filter(([n]) => refused.includes(n))
     ask({
-      title: `You may not ${how} ${some(which)}`,
-      text: helper === 'root' ? 'Only root may read or write all of it.' : `The folder belongs to ${helper}.`,
-      answers: [{ label: 'Cancel' }, { label: `${how === 'move' ? 'Move' : 'Copy'} as ${helper}`, run: () => addCopy(folder, to, again, helper, how, mayUndo) }],
+      title: say(how === 'move' ? 'actions.mayNotMove' : 'actions.mayNotCopy', which(refused)),
+      text: helper === 'root' ? say('actions.onlyRootMayRead') : say('actions.folderBelongs', { helper }),
+      answers: [{ label: say('actions.cancel') }, { label: say(how === 'move' ? 'actions.moveAs' : 'actions.copyAs', { helper }), run: () => addCopy(folder, to, again, helper, how, mayUndo) }],
     })
   }
 }
@@ -354,12 +357,12 @@ export async function startUpload(paths: string[], folder: string, as: As) {
   const taken = names.filter((n) => there.has(n))
   if (taken.length === 0) return addToLine(paths, folder, false, as)
   ask({
-    title: taken.length === 1 ? `${taken[0]} is already there` : `${taken.length} of these are already there`,
-    text: 'Replace moves the old ones to the Trash. Keep both gives the new ones a number.',
+    title: say('actions.alreadyThere', which(taken)),
+    text: say('actions.replaceMovesOldOnes'),
     answers: [
-      { label: 'Cancel' },
-      { label: 'Replace', run: () => addToLine(paths, folder, true, as) },
-      { label: 'Keep both', run: () => addToLine(paths, folder, false, as) },
+      { label: say('actions.cancel') },
+      { label: say('actions.replace'), is: 'harm', run: () => addToLine(paths, folder, true, as) },
+      { label: say('actions.keepBoth'), run: () => addToLine(paths, folder, false, as) },
     ],
   })
 }
@@ -368,7 +371,7 @@ function addToLine(paths: string[], folder: string, replace: boolean, as: As) {
   const id = newUpload()
   const device = get().device
   if (!device) return
-  set((s) => ({ uploads: [...s.uploads, { id, kind: 'upload', title: some(paths.map(localName)), folder, as, sent: 0, total: 0, state: 'waiting', shown: true, message: null, retry: null }] }))
+  set((s) => ({ uploads: [...s.uploads, { id, kind: 'upload', title: titleFor(paths.map(localName)), folder, as, sent: 0, total: 0, state: 'waiting', shown: true, message: null, retry: null }] }))
   const listed = () => get().device === device && get().uploads.some((u) => u.id === id)
   line = line.then(async () => {
     if (!listed()) return // stopped while waiting
@@ -393,9 +396,9 @@ function addToLine(paths: string[], folder: string, replace: boolean, as: As) {
 /** The folder belongs to somebody else, so offer to add the files in their name. */
 function offerUploadAs(paths: string[], folder: string, replace: boolean, helper: string) {
   ask({
-    title: `You may not add files to ${folder}`,
-    text: helper === 'root' ? 'Only root can. The files will belong to root.' : `It belongs to ${helper}. The files will belong to ${helper} too.`,
-    answers: [{ label: 'Cancel' }, { label: `Upload as ${helper}`, run: () => addToLine(paths, folder, replace, helper) }],
+    title: say('actions.mayNotAddFiles', { folder }),
+    text: helper === 'root' ? say('actions.onlyRootCanFiles') : say('actions.belongsFilesWillBelong', { helper }),
+    answers: [{ label: say('actions.cancel') }, { label: say('actions.uploadAs', { helper }), run: () => addToLine(paths, folder, replace, helper) }],
   })
 }
 
@@ -413,7 +416,7 @@ interface Download {
 /** Asks for a folder on this computer and puts them there. */
 export async function saveToMac(folder: string, entries: Entry[], as: As) {
   const all = entries.filter((e) => e.usable)
-  if (!all.length) return tell({ bad: true, text: "This name is not valid text, so the app can't save it." })
+  if (!all.length) return tell({ bad: true, text: say('actions.nameNotValidTextSo') })
   try {
     const to = await backend.chooseFolder()
     if (to) addDownload({ folder, names: all.map((e) => e.name), size: knownSize(all), to, as })
@@ -429,9 +432,9 @@ export function addDownload(what: Download) {
   const { folder, names, size, to, as, exact } = what
   const id = newUpload()
   const { device } = get()
-  const gone = () => exact?.done({ kind: 'stopped', message: 'You stopped it' })
+  const gone = () => exact?.done({ kind: 'stopped', message: say('actions.youStoppedIt') })
   if (!device) return gone()
-  set((s) => ({ uploads: [...s.uploads, { id, kind: 'download', title: some(names), folder: localName(to) || to, as, sent: 0, total: 0, state: 'waiting', shown: true, message: null, retry: null }] }))
+  set((s) => ({ uploads: [...s.uploads, { id, kind: 'download', title: titleFor(names), folder: localName(to) || to, as, sent: 0, total: 0, state: 'waiting', shown: true, message: null, retry: null }] }))
   line = line.then(async () => {
     if (get().device !== device || !get().uploads.some((u) => u.id === id)) return gone() // stopped while waiting
     change(id, { state: 'running' })
@@ -441,7 +444,7 @@ export function addDownload(what: Download) {
       const { paths, left_out } = await onDevice(as, (on) => backend.download(on, request, (sent, total) => change(id, { sent, total })))
       finished(id, paths)
       exact?.done(null)
-      if (left_out.length) tell({ bad: true, text: `Saved, but without ${some(left_out)}. ${CANT_KEEP}` })
+      if (left_out.length) tell({ bad: true, text: say('actions.savedButWithout', { ...which(left_out), why: say('word.cantKeep') }) })
     } catch (e) {
       const error = toSshError(e)
       exact?.done(error)
@@ -452,9 +455,9 @@ export function addDownload(what: Download) {
         hideUpload(id)
         const helper = error.helper ?? 'root'
         ask({
-          title: `You may not read ${some(names)}`,
-          text: helper === 'root' ? `Only root may read all of it. The copy on this ${COMPUTER} will belong to you.` : `It belongs to ${helper}. The copy on this ${COMPUTER} will belong to you.`,
-          answers: [{ label: 'Cancel' }, { label: `Save as ${helper}`, run: () => addDownload({ ...again, as: helper }) }],
+          title: say('actions.mayNotRead', which(names)),
+          text: helper === 'root' ? say('actions.onlyRootMayReadAll') : say('actions.belongsCopyWillBelong', { helper }),
+          answers: [{ label: say('actions.cancel') }, { label: say('actions.saveAs', { helper }), run: () => addDownload({ ...again, as: helper }) }],
         })
       } else failedFor(id, error, () => addDownload(again))
     }
@@ -465,7 +468,7 @@ export function addDownload(what: Download) {
 export function addWork<T>(what: Pick<Upload, 'kind' | 'title' | 'folder' | 'as' | 'shown'>, run: (id: number, progress: (sent: number, total: number) => void) => Promise<T>, pathsOf?: (result: T) => string[]): Promise<T> {
   const id = newUpload()
   const { device } = get()
-  const stopped = { kind: 'stopped', message: 'You stopped it' }
+  const stopped = { kind: 'stopped', message: say('actions.youStoppedIt') }
   if (!device) return Promise.reject(stopped)
   set((s) => ({ uploads: [...s.uploads, { ...what, id, sent: 0, total: 0, state: 'waiting', message: null, retry: null }] }))
   const work = line.then(async () => {
@@ -496,7 +499,7 @@ function failedFor(id: number, error: SshError, again: () => void) {
   const { device } = get()
   const problem = device ? explain(error, device) : null
   const untrusted = error.kind === 'hostKeyUnknown'
-  const message = untrusted ? 'The app no longer knows the key of this device. Trust it, then try again.' : problem?.known ? `${problem.title}. ${problem.advice}` : error.message
+  const message = untrusted ? say('actions.appNoLongerKnows') : problem?.known ? `${problem.title}. ${problem.advice}` : error.message
   change(id, { state: 'failed', message, retry: () => { hideUpload(id); again() } })
   setTimeout(() => hideUpload(id), BAD_NEWS_STAYS)
   if (untrusted) trustAgain()

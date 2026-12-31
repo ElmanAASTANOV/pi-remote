@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
+import { rich, say } from '../language'
 import { createItem, openEntry, renameItem, saveToMac, sendItems, startUpload, trashItems } from '../actions'
 import { arrange, type GroupKey } from '../arrange'
 import { backend, toSshError, type Entry, type SshError } from '../backend'
@@ -24,14 +25,18 @@ import { Columns, COLUMNS, Gallery, Icons, List, ListHead, type Shelf } from './
 import { Icon, ItemIcon } from './icons'
 import { NameBox } from './NameBox'
 import { Trash } from './Trash'
-import { COMPUTER, isCommand, keysHere } from '../system'
+import { isCommand, keysHere } from '../system'
 
-const GROUPS: { id: GroupKey; name: string }[] = [{ id: 'none', name: 'No groups' }, { id: 'kind', name: 'Kind' }, { id: 'modified', name: 'Date changed' }, { id: 'size', name: 'Size' }]
+const GROUPS: { id: GroupKey; name: string }[] = [{ id: 'none', name: say('files.noGroups') }, { id: 'kind', name: say('files.kind') }, { id: 'modified', name: say('files.dateChanged') }, { id: 'size', name: say('files.size') }]
 /** How many items are drawn at first. More come as you scroll, so that a folder with thousands opens at once. */
 const FIRST = 300
 
 /** A name being typed: for a new item, or for an existing one. */
 type Naming = { type: 'file' | 'folder' } | { type: 'rename'; from: string }
+
+/** The line below the files: how many there are, how many of them are chosen, and how much room is left. */
+const sayCount = (n: number, chosen: number, free: string | null | undefined) =>
+  chosen > 1 ? (free ? say('files.chosenOfFree', { chosen, n, free }) : say('files.chosenOf', { chosen, n })) : free ? say('files.itemsFree', { n, free }) : say('files.items', { n })
 
 export function Files({ win, active }: { win: Win; active: boolean }) {
   const info = useApp((s) => s.info!)
@@ -105,7 +110,7 @@ export function Files({ win, active }: { win: Win; active: boolean }) {
         }
         if (error.kind === 'missing' || error.kind === 'denied') {
           setBlocked(error)
-        } else setProblem(`Can't read ${wanted || 'the home folder'}. ${error.message}`)
+        } else setProblem(say('files.cantRead', { folder: wanted || say('files.homeFolder'), message: error.message }))
       },
     )
     return () => void (current = false)
@@ -195,14 +200,14 @@ export function Files({ win, active }: { win: Win; active: boolean }) {
     setPicked(pick([], NOTHING, e.name, 'one'))
     setQuick(true)
   }
-  const startRename = (e: Entry) => (e.usable ? setNaming({ type: 'rename', from: e.name }) : setProblem("This name is not valid text, so the app can't change it."))
+  const startRename = (e: Entry) => (e.usable ? setNaming({ type: 'rename', from: e.name }) : setProblem(say('files.nameNotValidText')))
   const startNew = (type: 'file' | 'folder') => {
     setPicked(NOTHING)
     setNaming({ type })
     list.current?.scrollTo({ top: 0 })
   }
   const toTrash = (entries: Entry[]) => {
-    if (entries.some((e) => !e.usable)) return setProblem("One of these names is not valid text, so the app can't delete it.")
+    if (entries.some((e) => !e.usable)) return setProblem(say('files.oneTheseNamesNot'))
     void trashItems(here, entries.map((e) => e.name), as)
   }
 
@@ -225,7 +230,7 @@ export function Files({ win, active }: { win: Win; active: boolean }) {
   const pasteHere = (move = false) => paste(here, as, move, mark)
   const duplicate = (all: Entry[]) => void sendItems('copy', here, usable(all), here, as, mark)
   const cut = clip?.cut && clip.folder === here ? clip.names : null
-  const upload = () => chooseHere('Folders go up with all that is in them.', async (paths) => { if (paths.length) await startUpload(paths, here, as) })
+  const upload = () => chooseHere(say('files.foldersGoUpWith'), async (paths) => { if (paths.length) await startUpload(paths, here, as) })
   const search = useRef<HTMLInputElement>(null)
   /** Letters typed one after the other go to the first name that starts with them. */
   const typed = useRef({ text: '', at: 0 })
@@ -274,7 +279,7 @@ export function Files({ win, active }: { win: Win; active: boolean }) {
       'cmd+shift+n': () => canWrite && startNew('folder'),
       'cmd+shift+.': flipHidden,
       'cmd+shift+h': () => go(''),
-      'cmd+shift+d': () => home && go(joinPath(home, 'Desktop')),
+      'cmd+shift+d': () => home && go(joinPath(home, say('files.desktop'))),
       'cmd+Backspace': () => canWrite && toTrash(chosen),
       'cmd+ArrowDown': () => entry && open(entry),
       'cmd+o': () => entry && open(entry),
@@ -301,36 +306,36 @@ export function Files({ win, active }: { win: Win; active: boolean }) {
 
   const pasteItems = (): MenuItem[] => [
     { label: pasteLabel(clip), icon: 'paste', keys: '⌘V', disabled: !canWrite || !clip, run: () => pasteHere() },
-    ...(clip && !clip.cut ? [{ label: 'Move here instead', keys: '⌥⌘V', disabled: !canWrite, run: () => pasteHere(true) }] : []),
+    ...(clip && !clip.cut ? [{ label: say('files.moveHereInstead'), keys: '⌥⌘V', disabled: !canWrite, run: () => pasteHere(true) }] : []),
   ]
   const itemItems = (all: Entry[]): MenuItem[] => {
     const one = all.length === 1 ? all[0]! : null
     const into = one && opensAs(one) === 'folder' && one.usable ? joinPath(here, one.name) : null
     return [
-      ...(one ? [{ label: 'Open', run: () => open(one) }, { label: 'Quick look', icon: 'eye' as const, keys: 'space', run: () => setQuick(true) }, ...(opensAs(one) === 'file' && one.usable && openerOf(one.name) ? [{ label: 'Open as text', run: () => openAsText(joinPath(here, one.name), as) }] : []), null] : []),
-      { label: all.length > 1 ? `Copy ${all.length} items` : 'Copy', icon: 'copy', keys: '⌘C', run: () => keep(all, false) },
-      { label: 'Cut', icon: 'cut', keys: '⌘X', disabled: !canWrite, run: () => keep(all, true) },
-      ...(into && clip ? [{ label: `Paste into “${one!.name}”`, icon: 'paste' as const, run: () => paste(into, as) }] : []),
-      { label: 'Duplicate', keys: '⌘D', disabled: !canWrite, run: () => duplicate(all) },
-      { label: `Save to this ${COMPUTER}…`, icon: 'download', run: () => void saveToMac(here, all, as) },
-      ...(all.every((e) => opensAs(e) === 'folder' && e.usable) ? [{ label: 'Add to sidebar', icon: 'plus' as const, run: () => addPins(all.map((e) => joinPath(here, e.name))) }] : []),
+      ...(one ? [{ label: say('files.open'), run: () => open(one) }, { label: say('files.quickLook'), icon: 'eye' as const, keys: 'space', run: () => setQuick(true) }, ...(opensAs(one) === 'file' && one.usable && openerOf(one.name) ? [{ label: say('files.openAsText'), run: () => openAsText(joinPath(here, one.name), as) }] : []), null] : []),
+      { label: all.length > 1 ? say('files.copyItems', { n: all.length }) : say('files.copy'), icon: 'copy', keys: '⌘C', run: () => keep(all, false) },
+      { label: say('files.cut'), icon: 'cut', keys: '⌘X', disabled: !canWrite, run: () => keep(all, true) },
+      ...(into && clip ? [{ label: say('files.pasteInto', { name: one!.name }), icon: 'paste' as const, run: () => paste(into, as) }] : []),
+      { label: say('files.duplicate'), keys: '⌘D', disabled: !canWrite, run: () => duplicate(all) },
+      { label: say('files.saveToThis'), icon: 'download', run: () => void saveToMac(here, all, as) },
+      ...(all.every((e) => opensAs(e) === 'folder' && e.usable) ? [{ label: say('files.addSidebar'), icon: 'plus' as const, run: () => addPins(all.map((e) => joinPath(here, e.name))) }] : []),
       null,
-      ...(one ? [{ label: 'Rename', keys: '↩', disabled: !canWrite, run: () => startRename(one) }] : []),
-      { label: all.length > 1 ? `Move ${all.length} items to Trash` : 'Move to Trash', icon: 'trash', keys: '⌘⌫', disabled: !canWrite, run: () => toTrash(all) },
+      ...(one ? [{ label: say('files.rename'), keys: '↩', disabled: !canWrite, run: () => startRename(one) }] : []),
+      { label: all.length > 1 ? say('files.moveItemsTrash', { n: all.length }) : say('files.moveTrash'), icon: 'trash', keys: '⌘⌫', disabled: !canWrite, run: () => toTrash(all) },
     ]
   }
   const newItems = (): MenuItem[] => [
-    { label: 'New folder', icon: 'newFolder', keys: '⇧⌘N', disabled: !canWrite, run: () => startNew('folder') },
-    { label: 'New file', icon: 'newFile', disabled: !canWrite, run: () => startNew('file') },
-    { label: `Add files or folders from this ${COMPUTER}…`, icon: 'upload', disabled: !canWrite, run: upload },
+    { label: say('files.newFolder'), icon: 'newFolder', keys: '⇧⌘N', disabled: !canWrite, run: () => startNew('folder') },
+    { label: say('files.newFile'), icon: 'newFile', disabled: !canWrite, run: () => startNew('file') },
+    { label: say('files.addFilesOrFolders'), icon: 'upload', disabled: !canWrite, run: upload },
   ]
-  const helperItems = (): MenuItem[] => (!canWrite && helper ? [null, { label: `Act as ${helper} here`, icon: 'key', run: () => actAs(helper) }] : [])
+  const helperItems = (): MenuItem[] => (!canWrite && helper ? [null, { label: say('files.actAsHere', { helper }), icon: 'key', run: () => actAs(helper) }] : [])
 
   function onMenu(e: MouseEvent, target: Entry | null) {
     // A right click on one of several marked items means all of them.
     const all = target && picked.names.has(target.name) ? chosen : target ? [target] : []
     if (all.length < 2) setPicked(target ? pick(order, NOTHING, target.name, 'one') : NOTHING)
-    showMenu(e, all.length ? [...itemItems(all), ...helperItems()] : [...newItems(), null, ...pasteItems(), null, { label: 'Add this folder to the sidebar', icon: 'plus', run: () => addPins([here]) }, { label: hidden ? 'Don’t show hidden files' : 'Show hidden files', keys: '⇧⌘.', run: flipHidden }, ...helperItems()])
+    showMenu(e, all.length ? [...itemItems(all), ...helperItems()] : [...newItems(), null, ...pasteItems(), null, { label: say('files.addFolderSidebar'), icon: 'plus', run: () => addPins([here]) }, { label: hidden ? say('files.dontShowHiddenFiles') : say('files.showHiddenFiles'), keys: '⇧⌘.', run: flipHidden }, ...helperItems()])
   }
   /** Opens a menu under its button. */
   const under = (items: () => MenuItem[]) => (e: MouseEvent<HTMLElement>) => {
@@ -338,21 +343,21 @@ export function Files({ win, active }: { win: Win; active: boolean }) {
     showMenu({ clientX: box.left, clientY: box.bottom + 4, preventDefault: () => e.preventDefault(), stopPropagation: () => e.stopPropagation() }, items())
   }
   const orderMenu = under(() => [
-    { head: 'Group by' },
+    { head: say('files.groupBy') },
     ...GROUPS.map((g) => ({ label: g.name, on: group === g.id, run: () => setView({ group: g.id }) })),
     null,
-    { head: 'Sort by' },
-    ...COLUMNS.map((c) => ({ label: c.name === 'Changed' ? 'Date changed' : c.name, on: sort.key === c.key, run: () => setView({ sort: { key: c.key, down: c.key === 'modified' || c.key === 'size' } }) })),
+    { head: say('files.sortBy') },
+    ...COLUMNS.map((c) => ({ label: c.key === 'modified' ? say('files.dateChanged') : c.name, on: sort.key === c.key, run: () => setView({ sort: { key: c.key, down: c.key === 'modified' || c.key === 'size' } }) })),
     null,
-    { label: 'The other way round', on: sort.down, run: () => setView({ sort: { ...sort, down: !sort.down } }) },
-    { label: 'Folders first', on: foldersFirst, run: () => useFilesView.setState({ foldersFirst: !foldersFirst }) },
+    { label: say('files.otherWayRound'), on: sort.down, run: () => setView({ sort: { ...sort, down: !sort.down } }) },
+    { label: say('files.foldersFirst'), on: foldersFirst, run: () => useFilesView.setState({ foldersFirst: !foldersFirst }) },
   ])
   const moreMenu = under(() => [
     ...newItems(), null,
-    ...(chosen.length ? itemItems(chosen).filter((i) => !(i && 'label' in i && i.label.startsWith('Paste'))) : []), ...(chosen.length ? [null] : []),
+    ...(chosen.length ? itemItems(chosen).filter((i) => !(i && 'label' in i && i.icon === 'paste')) : []), ...(chosen.length ? [null] : []),
     ...pasteItems(), null,
-    { label: 'Show hidden files', keys: '⇧⌘.', on: hidden, run: flipHidden },
-    { label: 'Show details', keys: '⌘I', on: details, run: () => useFilesView.setState({ details: !details }) },
+    { label: say('files.showHiddenFiles'), keys: '⇧⌘.', on: hidden, run: flipHidden },
+    { label: say('files.showDetails'), keys: '⌘I', on: details, run: () => useFilesView.setState({ details: !details }) },
   ])
 
   // ---- what the views show ----
@@ -377,7 +382,7 @@ export function Files({ win, active }: { win: Win; active: boolean }) {
       ? <NameBox start={e.name} finish={finishNaming} cancel={() => setNaming(null)} />
       : <span className="name"><span>{e.name}</span>{folder?.waiting.has(e.name) && <span className="spinner" />}</span>,
     fresh: naming && naming.type !== 'rename'
-      ? { type: naming.type, box: <NameBox fresh start={naming.type === 'file' ? 'untitled.txt' : 'untitled folder'} finish={finishNaming} cancel={() => setNaming(null)} /> }
+      ? { type: naming.type, box: <NameBox fresh start={say(naming.type === 'file' ? 'files.untitledFile' : 'files.untitledFolder')} finish={finishNaming} cancel={() => setNaming(null)} /> }
       : null,
   }
   const disks = mounted(info)
@@ -391,18 +396,18 @@ export function Files({ win, active }: { win: Win; active: boolean }) {
       <Sidebar here={inTrash ? TRASH : here} home={home} as={as} go={go} />
       <div className="files-main">
         <div className="toolbar fs-bar">
-          <button aria-label="Back" title={`Back (${keysHere('⌘[')})`} disabled={trail.at === 0} onClick={() => step(-1)}><Icon name="back" /></button>
-          <button aria-label="Forward" title={`Forward (${keysHere('⌘]')})`} disabled={trail.at === trail.paths.length - 1} onClick={() => step(1)}><Icon name="chevron" /></button>
+          <button aria-label={say('files.back')} title={say('files.back2', { keysHere: keysHere('⌘[') })} disabled={trail.at === 0} onClick={() => step(-1)}><Icon name="back" /></button>
+          <button aria-label={say('files.forward')} title={say('files.forward2', { keysHere: keysHere('⌘]') })} disabled={trail.at === trail.paths.length - 1} onClick={() => step(1)}><Icon name="chevron" /></button>
           {!inTrash && (
             <>
-              <button aria-label="Folder above" title={`Folder above (${keysHere('⌘↑')})`} disabled={here === '/'} onClick={() => go(parentOf(here), fileName(here))}><Icon name="up" /></button>
+              <button aria-label={say('files.folderAbove')} title={say('files.folderAbove2', { keysHere: keysHere('⌘↑') })} disabled={here === '/'} onClick={() => go(parentOf(here), fileName(here))}><Icon name="up" /></button>
               <span className="fs-busy">{loading && <span className="spinner" />}</span>
               <ViewSwitch view={view} setView={(next) => setView({ view: next })} />
-              <button className="fs-drop" aria-label="Group and sort" title="Group and sort" onClick={orderMenu}><Icon name="group" /><Icon name="chevron" size={9} /></button>
-              <button aria-label="New folder" title={`New folder (${keysHere('⇧⌘N')})`} disabled={!canWrite} onClick={() => startNew('folder')}><Icon name="newFolder" /></button>
-              <button aria-label="Move to Trash" title={`Move to Trash (${keysHere('⌘⌫')})`} disabled={!canWrite || !chosen.length} onClick={() => toTrash(chosen)}><Icon name="trash" /></button>
-              <button aria-label="Details" title={`Details (${keysHere('⌘I')})`} aria-pressed={details} onClick={() => useFilesView.setState({ details: !details })}><Icon name="panel" /></button>
-              <button aria-label="More" title="More" onClick={moreMenu}><Icon name="dots" /></button>
+              <button className="fs-drop" aria-label={say('files.groupSort')} title={say('files.groupSort')} onClick={orderMenu}><Icon name="group" /><Icon name="chevron" size={9} /></button>
+              <button aria-label={say('files.newFolder')} title={say('files.newFolder2', { keysHere: keysHere('⇧⌘N') })} disabled={!canWrite} onClick={() => startNew('folder')}><Icon name="newFolder" /></button>
+              <button aria-label={say('files.moveTrash')} title={say('files.moveTrash2', { keysHere: keysHere('⌘⌫') })} disabled={!canWrite || !chosen.length} onClick={() => toTrash(chosen)}><Icon name="trash" /></button>
+              <button aria-label={say('files.details')} title={say('files.details2', { keysHere: keysHere('⌘I') })} aria-pressed={details} onClick={() => useFilesView.setState({ details: !details })}><Icon name="panel" /></button>
+              <button aria-label={say('files.more')} title={say('files.more')} onClick={moreMenu}><Icon name="dots" /></button>
               <SearchBox box={search} needle={needle} setNeedle={(next) => { setNeedle(next); setPicked(NOTHING) }} leave={() => list.current?.focus()} />
             </>
           )}
@@ -410,31 +415,31 @@ export function Files({ win, active }: { win: Win; active: boolean }) {
         {as && (
           <p className={as === 'root' ? 'acting root' : 'acting'}>
             <Icon name="person" size={15} />
-            <span>You are acting as <b>{as}</b>{as === 'root' ? '. A wrong change here can stop the device from working.' : ', so new files belong to them.'}</span>
-            <button onClick={() => actAs(null)}>Back to {user}</button>
+            <span>{rich(as === 'root' ? 'files.wrongChangeHereCan' : 'files.soNewFilesBelong', { as })}</span>
+            <button onClick={() => actAs(null)}>{say('files.backTo', { user })}</button>
           </p>
         )}
-        {problem && <p className="problem strip" role="alert">{problem}<button aria-label="Hide message" onClick={() => setProblem(null)}><Icon name="close" size={13} /></button></p>}
+        {problem && <p className="problem strip" role="alert">{problem}<button aria-label={say('files.hideMessage')} onClick={() => setProblem(null)}><Icon name="close" size={13} /></button></p>}
         {inTrash ? (
           <Trash as={as} active={active} />
         ) : blocked ? (
           <div className="blocked" ref={list} tabIndex={0}>
             {blocked.kind === 'denied' ? <span className="fs-locked"><ItemIcon name={fileName(wanted)} drawing="folder" /><Icon name="lock" size={17} /></span> : <ItemIcon drawing="folder" />}
             {blocked.kind === 'missing' ? (
-              <><h3>This folder is no longer there</h3><button onClick={() => go('')}>Go to Home</button></>
+              <><h3>{say('files.folderNoLongerThere')}</h3><button onClick={() => go('')}>{say('files.goHome')}</button></>
             ) : (
               <>
-                <h3>{helper && helper !== 'root' ? `This folder belongs to ${helper}` : 'Only root can open this folder'}</h3>
-                <p>{actingUser} may not look inside.</p>
-                {helper && <button className="primary" autoFocus onClick={() => actAs(helper)}>Open as {helper}</button>}
-                {helper && helper !== 'root' && <button className="link" onClick={() => actAs('root')}>Open as root</button>}
+                <h3>{helper && helper !== 'root' ? say('files.folderBelongs', { helper }) : say('files.onlyRootCanOpen')}</h3>
+                <p>{say('files.mayNotLookInside', { actingUser })}</p>
+                {helper && <button className="primary" autoFocus onClick={() => actAs(helper)}>{say('files.openAs', { helper })}</button>}
+                {helper && helper !== 'root' && <button className="link" onClick={() => actAs('root')}>{say('files.openAsRoot')}</button>}
               </>
             )}
           </div>
         ) : (
           <>
             {view === 'list' && <ListHead sort={sort} setSort={(next) => setView({ sort: next })} />}
-            <div className={`fs-room as-${view}${view === 'columns' ? '' : ' list'}`} role="listbox" aria-multiselectable aria-label={`Files in ${here}`} tabIndex={0} ref={list} {...dropHere}
+            <div className={`fs-room as-${view}${view === 'columns' ? '' : ' list'}`} role="listbox" aria-multiselectable aria-label={say('files.filesIn', { here })} tabIndex={0} ref={list} {...dropHere}
               onClick={() => setPicked(NOTHING)} onContextMenu={(e) => onMenu(e, null)}
               onPointerDown={(e) => { if (!naming && (view === 'icons' || view === 'list')) lasso(e, e.currentTarget, (names, add) => setPicked((old) => ({ names: new Set(add ? [...old.names, ...names] : names), from: names[0] ?? null, at: null }))) }}>
               <div key={`${here}:${view}`} className={`fs-view ${way.current}`}>
@@ -443,25 +448,25 @@ export function Files({ win, active }: { win: Win; active: boolean }) {
                 {view === 'columns' && <Columns shelf={shelf} root={root} sort={sort} inside={inside} go={go} open={(at, e) => openEntry(at, e, as, go)} />}
                 {view === 'gallery' && <Gallery shelf={shelf} shown={inGallery} open={open} />}
               </div>
-              {!folder && loading && view !== 'columns' && <div className="reading"><span className="spinner" /> Reading {fileName(here) || 'the top folder'}…</div>}
+              {!folder && loading && view !== 'columns' && <div className="reading"><span className="spinner" /> {fileName(here) ? say('files.readingFolder', { name: fileName(here) }) : say('files.readingTop')}</div>}
               {folder && shown.length === 0 && !naming && (
                 <div className="fs-empty">
-                  {needle ? <><Icon name="search" size={34} /><h3>Nothing here is called “{needle}”</h3><p>The search looks at the names in this folder.</p></>
+                  {needle ? <><Icon name="search" size={34} /><h3>{say('files.nothingHereCalled', { needle })}</h3><p>{say('files.searchLooksNamesFolder')}</p></>
                     : <>
                         <ItemIcon drawing="folder" />
-                        <h3>{folder.entries.length ? 'Only hidden files' : 'This folder is empty'}</h3>
-                        {folder.entries.length ? <button className="pill" onClick={flipHidden}>Show them</button> : canWrite && <p>Drop files here, paste them, or add some from this {COMPUTER}.</p>}
+                        <h3>{folder.entries.length ? say('files.onlyHiddenFiles') : say('files.folderEmpty')}</h3>
+                        {folder.entries.length ? <button className="pill" onClick={flipHidden}>{say('files.showThem')}</button> : canWrite && <p>{say('files.dropFilesHerePaste')}</p>}
                       </>}
                 </div>
               )}
               {shown.length > most && view !== 'columns' && <More show={() => setMost((n) => n + 500)} />}
-              {folder?.more && <p className="empty">Only the first {folder.entries.length} items are shown.</p>}
+              {folder?.more && <p className="empty">{say('files.onlyFirstItemsAre', { n: folder.entries.length })}</p>}
             </div>
             <PathBar here={here} home={home} as={as} go={go} />
             <footer className="status fs-status">
-              <span>{!folder ? '' : `${chosen.length > 1 ? `${chosen.length} of ` : ''}${shown.length} ${shown.length === 1 ? 'item' : 'items'}${volume ? `, ${bytes(volume.free)} free` : ''}`}{cut && ` · ${cut.length} cut, paste to move`}</span>
-              {folder && !canWrite && helper && <span>{actingUser} can only read here <button onClick={() => actAs(helper)}>Act as {helper}</button></span>}
-              {view === 'icons' && <input type="range" aria-label="Size of the icons" title="Size of the icons" min={40} max={128} step={4} value={iconSize} onChange={(e) => useFilesView.setState({ iconSize: Number(e.target.value) })} />}
+              <span>{folder && sayCount(shown.length, chosen.length, volume && bytes(volume.free))}{cut && ` · ${say('files.cutPasteMove', { n: cut.length })}`}</span>
+              {folder && !canWrite && helper && <span>{rich('files.canOnlyReadHere', { actingUser, helper, link: (words) => <button onClick={() => actAs(helper)}>{words}</button> })}</span>}
+              {view === 'icons' && <input type="range" aria-label={say('files.sizeIcons')} title={say('files.sizeIcons')} min={40} max={128} step={4} value={iconSize} onChange={(e) => useFilesView.setState({ iconSize: Number(e.target.value) })} />}
             </footer>
           </>
         )}

@@ -1,4 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react'
+import { rich, say } from '../../language'
 import { addCertificate, readCertificate, SOON, type GivenCertificate } from '../../flue'
 import { openPage } from '../../https'
 import { deviceNow } from '../../manager'
@@ -14,9 +15,9 @@ export function Ring({ from, until }: { from: number; until: number }) {
   const left = daysLeft({ until }, now)
   const part = Math.min(1, Math.max(0, (until - now) / Math.max(1, until - from)))
   return (
-    <svg className={`ht-ring ${left < 7 ? 'bad' : left < SOON ? 'soon' : 'good'}`} viewBox="0 0 64 64" role="img" aria-label={left < 0 ? 'Ended' : `${left} days left`}>
+    <svg className={`ht-ring ${left < 7 ? 'bad' : left < SOON ? 'soon' : 'good'}`} viewBox="0 0 64 64" role="img" aria-label={left < 0 ? say('certificateParts.ended') : say('certificateParts.daysLeft', { left })}>
       <circle cx="32" cy="32" r="27" /><circle cx="32" cy="32" r="27" pathLength={100} strokeDasharray={`${part * 100} 100`} />
-      <text x="32" y="34">{left < 0 ? '0' : left > 999 ? '999+' : left}</text><text x="32" y="45">days</text>
+      <text x="32" y="34">{left < 0 ? '0' : left > 999 ? '999+' : left}</text><text x="32" y="45">{say('certificateParts.days')}</text>
     </svg>
   )
 }
@@ -27,10 +28,10 @@ export const Lock = ({ on }: { on: boolean }) => (
 )
 
 /** Says in words what the lock means, next to its switch. */
-export const Locked = ({ on, busy }: { on: boolean; busy: boolean }) => <span className={on && !busy ? 'ht-locked on' : 'ht-locked'}>{busy ? <span className="spinner" /> : <Lock on={on} />}{busy ? 'One moment…' : on ? 'Encrypted' : 'Not encrypted'}</span>
+export const Locked = ({ on, busy }: { on: boolean; busy: boolean }) => <span className={on && !busy ? 'ht-locked on' : 'ht-locked'}>{busy ? <span className="spinner" /> : <Lock on={on} />}{busy ? say('certificateParts.oneMoment') : on ? say('certificateParts.encrypted') : say('certificateParts.notEncrypted')}</span>
 
 export const Url = ({ url, children }: { url: string; children?: ReactNode }) => (
-  <p className="ht-url"><button className="link" title="Open in the browser" onClick={() => openPage(url)}>{url.startsWith('https://') ? <><Scheme on />{url.slice(8)}</> : url}</button><Copy text={url} />{children}</p>
+  <p className="ht-url"><button className="link" title={say('certificateParts.openBrowser')} onClick={() => openPage(url)}>{url.startsWith('https://') ? <><Scheme on />{url.slice(8)}</> : url}</button><Copy text={url} />{children}</p>
 )
 
 /** A certificate from elsewhere, for a name that is not at home. `host` is the address that waits for it. */
@@ -57,14 +58,14 @@ export function AddCertificate({ host, name: old = '', onClose }: { host?: strin
   }
   return (
     <form className="sm-card ht-own" onSubmit={(e) => { e.preventDefault(); void save() }}>
-      <p>{host ? <><b>{host}</b> is a name on the internet, so Flue can't make its certificate. Add the one you got from your provider.</> : 'For a name on the internet, such as example.com. Names at home need none, as Flue makes those itself.'}</p>
+      <p>{host ? <>{rich('certificateParts.nameInternetSoFlue', { host })}</> : say('certificateParts.nameInternetSuchAs')}</p>
       <button type="button" className="ht-drop" onClick={() => input.current!.click()}>
-        <Icon name={files ? 'check' : 'lock'} size={22} /><b>{files ? files.names.join(', ') : 'Choose the certificate and its key'}</b><small>{files ? 'Choose others' : 'Two files that end in .pem, .crt or .key, or one with both'}</small>
+        <Icon name={files ? 'check' : 'lock'} size={22} /><b>{files ? files.names.join(', ') : say('certificateParts.chooseCertificateKey')}</b><small>{files ? say('certificateParts.chooseOthers') : say('certificateParts.twoFilesEndPem')}</small>
       </button>
-      <input ref={input} type="file" multiple hidden accept=".pem,.crt,.cer,.key" aria-label="Certificate and key" onChange={(e) => { void take(e.target.files); e.target.value = '' }} />
-      {!host && !old && <label className="sm-row"><span>Name<small>To find it in the list</small></span><input className="sm-field" value={name} placeholder="my-domain" autoComplete="off" spellCheck={false} onChange={(e) => setName(e.target.value)} /></label>}
+      <input ref={input} type="file" multiple hidden accept=".pem,.crt,.cer,.key" aria-label={say('certificateParts.certificateKey')} onChange={(e) => { void take(e.target.files); e.target.value = '' }} />
+      {!host && !old && <label className="sm-row"><span>{say('certificateParts.name')}<small>{say('certificateParts.findList')}</small></span><input className="sm-field" value={name} placeholder="my-domain" autoComplete="off" spellCheck={false} onChange={(e) => setName(e.target.value)} /></label>}
       {wrong && <p className="sm-caution bad" role="alert"><Icon name="warning" size={16} /><span>{wrong}</span></p>}
-      <footer className="sm-launch-end"><button type="button" className="pill" onClick={() => onClose(null)}>Cancel</button><button className="sm-go fl-go" disabled={busy || !files || !name.trim() || !files.pem.includes('PRIVATE KEY-----')}>{busy ? 'Adding…' : host ? 'Add it and turn on https' : 'Add it'}</button></footer>
+      <footer className="sm-launch-end"><button type="button" className="pill" onClick={() => onClose(null)}>{say('certificateParts.cancel')}</button><button className="sm-go fl-go" disabled={busy || !files || !name.trim() || !files.pem.includes('PRIVATE KEY-----')}>{busy ? say('certificateParts.adding') : host ? say('certificateParts.addTurnHttps') : say('certificateParts.addIt')}</button></footer>
     </form>
   )
 }

@@ -1,3 +1,4 @@
+import { say } from '../language'
 /** Turns the folder sizes the device measured into what fills the disk. */
 
 export interface Share {
@@ -14,11 +15,11 @@ export interface Space {
 }
 
 const NAMES: Record<Share['id'], [string, string]> = {
-  system: ['System and programs', 'What came with the system and what you installed'],
-  homes: ['Home folders', 'Files of the people who use the device'],
-  data: ['Program data', 'Databases, containers and downloads of programs'],
-  logs: ['Logs', 'What programs wrote down about their work'],
-  rest: ['Other', 'All other folders, and what the app may not look into'],
+  system: [say('space.systemPrograms'), say('space.whatCameWithSystem')],
+  homes: [say('space.homeFolders'), say('space.filesPeopleWhoUse')],
+  data: [say('space.programData'), say('space.databasesContainersDownloadsPrograms')],
+  logs: [say('space.logs'), say('space.whatProgramsWroteDown')],
+  rest: [say('space.other'), say('space.allOtherFoldersWhat')],
 }
 
 const kindOf = (path: string): Share['id'] =>

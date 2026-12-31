@@ -1,3 +1,4 @@
+import { say } from '../language'
 /** Turns what the device says about its accounts into values. */
 
 export interface Person {
@@ -50,7 +51,7 @@ export function readPeople(text: string): People {
 
 /** What Linux allows as a user name everywhere. Null if it is fine. */
 export const nameProblem = (name: string, people: People | null): string | null =>
-  !/^[a-z_][a-z0-9_-]{0,31}$/.test(name) ? 'Use small letters, digits, - and _. Start with a letter.' : people?.all.some((p) => p.name === name) ? 'There is already a user with this name.' : null
+  !/^[a-z_][a-z0-9_-]{0,31}$/.test(name) ? say('users.useSmallLettersDigits') : people?.all.some((p) => p.name === name) ? say('users.thereAlreadyUserWith') : null
 
 /** A user name made from a full name: "Anna Weiß" becomes "anna". */
 export const suggestName = (about: string) =>

@@ -1,5 +1,6 @@
 /** The live side of the Service Manager: Stoker on the device, the list it sends and all you can do with a service. */
 import { create } from 'zustand'
+import { list, say, sentences } from './language'
 import { newUpload } from './actions'
 import { backend, newWatch, toSshError, type SshError, type StokerState } from './backend'
 import { chooseHere } from './choose'
@@ -104,11 +105,11 @@ export async function installStoker(): Promise<boolean> {
     await bring('stoker')
     const stoker = await backend.stokerState(id)
     set({ stoker, doing: null })
-    if (update) tell({ text: `Stoker is up to date (${stoker.version}).` })
+    if (update) tell({ text: say('services.stokerUpDate', { version: stoker.version }) })
   } catch (e) {
     set({ doing: null })
     if (update) {
-      refused(e, 'Could not update Stoker. ')
+      refused(e, say('services.couldNotUpdateStoker'))
       if (followed) void openServices()
     } else if (toSshError(e).kind !== 'stopped') set({ problem: toSshError(e).message })
     return false
@@ -124,9 +125,9 @@ const askToUpdate = (why = '', onYes?: () => void) =>
     const newest = entryOf('stoker')?.version
     if (!newest) return done(false)
     ask({
-      title: `Update Stoker from ${version} to ${newest}?`,
-      text: `${why}The app sends the new version to the device and starts it. Your services keep their settings, files and logs. Those that run now start again, one after the other.`,
-      answers: [{ label: 'Not now', run: () => done(false) }, { label: 'Update', run: () => { onYes?.(); void installStoker().then(done) } }],
+      title: say('services.updateStokerFrom', { version, newest }),
+      text: sentences(why, say('services.appSendsNewVersion')),
+      answers: [{ label: say('services.notNow'), is: 'safe', run: () => done(false) }, { label: say('services.update'), run: () => { onYes?.(); void installStoker().then(done) } }],
     })
   })
 
@@ -147,7 +148,7 @@ export async function askToRemoveStoker() {
       })
       set({ ...NOTHING })
       programGone('stoker', 'flue')
-      tell({ text: flue ? 'Stoker and Flue are gone from the device.' : 'Stoker is gone from the device.' })
+      tell({ text: flue ? say('services.stokerFlueAreGone') : say('services.stokerGoneFromDevice') })
     } catch (e) {
       refused(e)
     }
@@ -156,11 +157,11 @@ export async function askToRemoveStoker() {
   }
   const others = neededBy('stoker').filter((a) => a.id !== 'flue' && versionThere(a.id)).map((a) => a.name)
   const stops = [
-    count === 0 ? 'It keeps no app of yours running now.' : count === null ? 'Your services stop.' : count === 1 ? 'Your service stops.' : `Your ${count} services stop.`,
-    ...(flue ? ['Web addresses that Flue gives stop working.'] : []),
-    ...(others.length ? [`${others.join(' and ')} ${others.length === 1 ? 'needs' : 'need'} it too, and will not work without it.`] : []),
+    count === 0 ? say('services.keepsNoAppYours') : count === null ? say('services.servicesStop') : say('services.stopsRuns', { n: count }),
+    ...(flue ? [say('services.webAddressesFlueGives')] : []),
+    ...(others.length ? [say('services.needsItToo', { n: others.length, names: list(others) })] : []),
   ]
-  askToRemoveApp('Stoker', `${stops.join(' ')} All settings, logs and files stay.`, go, [...stops, `The settings, logs and files of all services${flue ? ', certificates and API keys' : ''} are gone for good.`], flue ? 'Flue' : undefined)
+  askToRemoveApp('Stoker', sentences(...stops, say('services.allSettingsLogsFiles')), go, [...stops, say(flue ? 'services.allGoneFlue' : 'services.allGone')], flue ? 'Flue' : undefined)
 }
 
 // ---- services ----
@@ -200,15 +201,15 @@ async function during(name: string, work: () => Promise<void>) {
 
 /** All visitors come through Flue, so the app asks before it goes away, even for a moment. */
 const mayChange = async (s: Service, what: 'start' | 'stop' | 'restart') => s.name !== FLUE || what === 'start' || guard(what === 'stop'
-  ? { title: 'Stop Flue?', button: 'Stop Flue', points: ['Nobody reaches your web addresses and websites until you start it again.', 'Your apps keep running.'] }
-  : { title: 'Restart Flue?', button: 'Restart Flue', points: ['Your web addresses and websites are away for a few seconds, and what somebody loads right now breaks off.', 'Your apps keep running.'] })
+  ? { title: say('services.stopFlue'), button: say('services.stopFlue2'), points: [say('services.nobodyReachesWebAddresses'), say('services.appsKeepRunning')] }
+  : { title: say('services.restartFlue'), button: say('services.restartFlue2'), points: [say('services.webAddressesWebsitesAre'), say('services.appsKeepRunning')] })
 
 export const change = async (s: Service, what: 'start' | 'stop' | 'restart') =>
   (await mayChange(s, what)) ? during(s.name, async () => {
     const now = await callStoker<Service>({ do: what, name: s.name }, !s.mine)
     learn(now)
     if (what === 'stop' || now.phase === 'running') return
-    tell({ bad: true, text: `${titleOf(s)} did not start. ${now.message ?? ''}`, action: { label: 'Show its log', run: () => { goTo({ at: 'service', name: s.name }); openApp('services') } } })
+    tell({ bad: true, text: say('services.didNotStart', { titleOf: titleOf(s), message: now.message ?? '' }), action: { label: say('services.showLog'), run: () => { goTo({ at: 'service', name: s.name }); openApp('services') } } })
   }) : undefined
 
 /** Stoker never deletes a folder that somebody chose. */
@@ -223,13 +224,13 @@ export function askToDelete(s: Service) {
       if (place.at === 'service' && place.name === s.name) goTo({ at: 'list' })
       set((now) => ({ list: now.list && { ...now.list, services: now.list.services.filter((o) => o.name !== s.name) } }))
     })
-  const running = s.phase === 'stopped' || s.phase === 'failed' ? '' : 'It stops first. '
+  const running = s.phase === 'stopped' || s.phase === 'failed' ? '' : say('services.stopsFirst')
   ask({
-    title: `Delete the service ${titleOf(s)}?`,
-    text: ownFolder(s) ? `${running}Its settings and log go. You can keep the files in ${s.dir}. If you delete them too, they are gone for good.` : `${running}Its settings and log go. The files in ${s.dir} stay.`,
+    title: say('services.deleteService', { titleOf: titleOf(s) }),
+    text: sentences(running, say(ownFolder(s) ? 'services.settingsLogGoCan' : 'services.settingsLogGoFiles', { dir: s.dir })),
     answers: ownFolder(s)
-      ? [{ label: 'Delete service and files', run: () => void go(true) }, { label: 'Delete service, keep files', run: () => void go(false) }, { label: 'Cancel' }]
-      : [{ label: 'Delete service', run: () => void go(false) }, { label: 'Cancel' }],
+      ? [{ label: say('services.deleteServiceFiles'), is: 'harm', run: () => void go(true) }, { label: say('services.deleteServiceKeepFiles'), is: 'harm', run: () => void go(false) }, { label: say('services.cancel') }]
+      : [{ label: say('services.deleteService2'), is: 'harm', run: () => void go(false) }, { label: say('services.cancel') }],
   })
 }
 
@@ -237,7 +238,7 @@ export function askToDelete(s: Service) {
 export async function portsInUse(ports: number[], name: string): Promise<PortUse[] | string> {
   if (ports.length === 0) return []
   const stoker = get().stoker
-  if (stoker?.version === '0.1.0') return `Stoker ${stoker.version} can't check ports. A newer version from the Store can.`
+  if (stoker?.version === '0.1.0') return say('services.stokerCantCheckPorts', { version: stoker.version })
   try {
     const uses = await callStoker<PortUse[]>({ do: 'ports', ports, name })
     const f = useFlue.getState().settings
@@ -247,14 +248,14 @@ export async function portsInUse(ports: number[], name: string): Promise<PortUse
       return holder === null ? [] : [{ ...u, by: holder ?? u.by, service: get().list?.services.some((s) => s.name === holder) ?? u.service }]
     })
   } catch (e) {
-    return `Could not check the ports. ${reason(e)}`
+    return say('services.couldNotCheckPorts', { reason: reason(e) })
   }
 }
 
 /** Who holds a port, in words. */
 export function holderOf(use: PortUse): string {
   const service = use.service ? get().list?.services.find((s) => s.name === use.by) : undefined
-  return service ? `your service ${titleOf(service)}` : use.by
+  return service ? say('services.yourService', { service: titleOf(service) }) : use.by
 }
 
 /** What is wrong with the ports of a config, or null. */
@@ -262,7 +263,7 @@ export async function portTrouble(config: ServiceConfig): Promise<string | null>
   const uses = await portsInUse([...config.ports, ...(config.copies ?? []), ...(config.forward ?? []).map((f) => f.from)], config.name)
   if (typeof uses === 'string') return null // Stoker looks again at the start
   const [taken] = uses
-  return taken ? `Port ${taken.port} is used by ${holderOf(taken)}.${taken.free ? ` ${taken.free} is free.` : ''}` : null
+  return taken ? taken.free ? say('services.portUsedByFree', { port: taken.port, holder: holderOf(taken), free: taken.free }) : say('services.portUsedBy', { port: taken.port, holder: holderOf(taken) }) : null
 }
 
 /** Offers an update if Stoker is too old for this config. Gives back why it can't be used, or null. */
@@ -270,12 +271,12 @@ async function tooOld(config: ServiceConfig, more: More, onYes?: () => void): Pr
   const { stoker } = get()
   const version = stoker?.version ?? ''
   if (more.times > 1 && /^0\.[01]\./.test(version)) {
-    if (await askToUpdate('Only the new version runs an app several times. ', onYes)) return null
-    return 'Several copies need a newer Stoker. The Store has it.'
+    if (await askToUpdate(say('services.onlyNewVersionRuns'), onYes)) return null
+    return say('services.severalCopiesNeedNewer')
   }
   if (!config.title || version !== '0.1.0') return null
-  if (await askToUpdate('Only the new version takes any name you like. ', onYes)) return null
-  return `This name needs a newer Stoker from the Store. The one on the device takes only small letters, digits and "-".`
+  if (await askToUpdate(say('services.onlyNewVersionTakes'), onYes)) return null
+  return say('services.nameNeedsNewerStoker')
 }
 
 export const configFor = (s: Service) => callStoker<ServiceConfig>({ do: 'get', name: s.name }, !s.mine)
@@ -305,7 +306,7 @@ async function withCopies(config: ServiceConfig, times: number): Promise<Service
   while (copies.length < times - 1) {
     // Only as many as are still missing. If one is taken, the next number gets its turn.
     const ports = near.splice(0, times - 1 - copies.length)
-    if (!ports.length) throw { kind: 'other', message: `There are not enough free ports after ${first}` } satisfies SshError
+    if (!ports.length) throw { kind: 'other', message: say('services.thereAreNotEnough', { first }) } satisfies SshError
     const uses = await callStoker<PortUse[]>({ do: 'ports', ports, name: config.name })
     copies.push(...ports.filter((p) => !uses.some((u) => u.port === p)))
   }
@@ -329,8 +330,8 @@ const throughFlue = (before: ServiceConfig | null, now: ServiceConfig, more: Mor
 /** Why the form can't go to the device as it is: Flue is missing or closed. */
 async function flueTrouble(config: ServiceConfig, before: ServiceConfig | null, more: More): Promise<string | null> {
   const fresh = (config.forward ?? []).filter((f) => !before?.forward?.some((o) => o.from === f.from && o.to === f.to))
-  if (knowsFlue() && !hasFlue()) return fresh.length || more.host || (more.times > 1 && !(before?.copies?.length)) ? 'Add Flue first. It leads visitors to your app and shares them between its copies.' : null
-  if (hasFlue() && !useFlue.getState().settings && !(await loadFlue(true))) return 'Flue changes its settings only with your password.'
+  if (knowsFlue() && !hasFlue()) return fresh.length || more.host || (more.times > 1 && !(before?.copies?.length)) ? say('services.addFlueFirstLeads') : null
+  if (hasFlue() && !useFlue.getState().settings && !(await loadFlue(true))) return say('services.flueChangesSettingsOnly')
   return null
 }
 
@@ -366,7 +367,7 @@ export async function saveChanges(s: Service, config: ServiceConfig, restart: bo
     if (fewer) await toStoker()
     await closeCopies(full, before)
     if (restart) await change(s, s.pid === null ? 'start' : 'restart')
-    else tell({ text: s.pid === null || sameRun(before, full) ? 'Saved.' : `Saved. ${titleOf(s)} takes the changes at its next start.` })
+    else tell({ text: s.pid === null || sameRun(before, full) ? say('services.saved') : say('services.savedTakesChangesNext', { titleOf: titleOf(s) }) })
     return null
   } catch (e) {
     return reason(e)
@@ -375,7 +376,7 @@ export async function saveChanges(s: Service, config: ServiceConfig, restart: bo
 
 const reason = (e: unknown) => {
   const error: SshError = toSshError(e)
-  return error.kind === 'stopped' ? 'Stopped.' : `${error.message.replace(/\.$/, '')}.`
+  return error.kind === 'stopped' ? say('services.stopped2') : `${error.message.replace(/\.$/, '')}.`
 }
 
 /** Sends new lines of a log until the function it gives back is called. `fresh` comes with the first lines after each start. */
@@ -436,10 +437,10 @@ export async function takeFiles(paths: string[]) {
   set({ looking: false })
 }
 
-export const chooseFiles = () => chooseHere('A Node app is a whole folder. A finished program can be a single file.', takeFiles, refused)
+export const chooseFiles = () => chooseHere(say('services.nodeAppWholeFolder'), takeFiles, refused)
 
 /** The step of a launch where Flue learns about the app. */
-export const THROUGH = 'Opening its address'
+export const THROUGH = say('services.openingAddress')
 export type Progress = (step: string, part: number | null) => void
 
 /** Sends files into the folder of a service, in the name of its user. Old ones with the same name go to the Trash. */
@@ -449,10 +450,10 @@ async function send(parcel: Parcel, config: ServiceConfig, progress: Progress) {
   // It has its own place on the screen, so it is not `shown`. Being in this list keeps the app from quitting in the middle.
   const upload: Upload = { id, kind: 'upload', title: titleOf(config), folder, as, sent: 0, total: 0, state: 'running', shown: false, message: null, retry: null }
   useApp.setState((s) => ({ uploads: [...s.uploads, upload] }))
-  progress('Uploading', 0)
+  progress(say('services.uploading'), 0)
   try {
     await onDevice(as, (on) =>
-      backend.upload(on, { upload: id, paths: parcel.paths, folder, create: !!config.dir, replace: true }, (sent, total) => progress('Uploading', total ? sent / total : 0)),
+      backend.upload(on, { upload: id, paths: parcel.paths, folder, create: !!config.dir, replace: true }, (sent, total) => progress(say('services.uploading'), total ? sent / total : 0)),
     )
     // Files from the web come without the right to run.
     if (config.runner === 'program') await onDevice(as, (on) => backend.setMode(on, joinPath(folder, config.entry), '755'))
@@ -467,7 +468,7 @@ export async function replaceFiles(s: Service, parcel: Parcel, progress: Progres
   try {
     await send(parcel, await configFor(s), progress)
     set({ parcel: null })
-    progress('Starting', null)
+    progress(say('services.starting'), null)
     await change(s, s.pid === null ? 'start' : 'restart')
     return null
   } catch (e) {
@@ -490,13 +491,13 @@ const undo = async () => {
 
 /** Sets a service up, sends its files and starts it. Can be called again after a failure. Gives back what went wrong, or null. */
 export async function launch(config: ServiceConfig, parcel: Parcel | null, progress: Progress, more: More = ONCE): Promise<string | null> {
-  const old = (await flueTrouble(config, made?.config ?? null, more)) ?? (await tooOld(config, more, () => progress('Updating Stoker', null)))
+  const old = (await flueTrouble(config, made?.config ?? null, more)) ?? (await tooOld(config, more, () => progress(say('services.updatingStoker'), null)))
   if (old) return old
   try {
     const there = hasFlue()
-    progress('Setting it up', null)
+    progress(say('services.settingUp'), null)
     if (config.runner === 'node' && !(await callStoker<{ node: string | null }>({ do: 'node', user: config.user })).node) {
-      return 'Node is not installed on this device. Install it first, for example with "sudo apt install nodejs" in the Terminal.'
+      return say('services.nodeNotInstalledDevice')
     }
     // Stoker keeps the name, user and folder of a service as they are.
     if (made && (made.config.name !== config.name || made.config.user !== config.user || (made.config.dir ?? null) !== (config.dir ?? null))) await undo()
@@ -517,9 +518,9 @@ export async function launch(config: ServiceConfig, parcel: Parcel | null, progr
       await send(parcel, saved, progress)
       made.parcel = parcel
     }
-    progress('Starting', null)
+    progress(say('services.starting'), null)
     const now = await callStoker<Service>({ do: 'restart', name: config.name })
-    if (now.phase !== 'running') return `${now.message ?? 'Its log may say why'}.`
+    if (now.phase !== 'running') return `${now.message ?? say('services.logMaySayWhy')}.`
     if (there) {
       progress(THROUGH, null)
       const refusal = await saveFlue(change)
@@ -537,12 +538,12 @@ export async function launch(config: ServiceConfig, parcel: Parcel | null, progr
 export function leaveForm() {
   if (!made) return goTo({ at: 'list' })
   ask({
-    title: `Keep ${titleOf(made.config)}?`,
-    text: 'It is on the device but does not run yet. If you keep it, you find it in the list.',
+    title: say('services.keep', { config: titleOf(made.config) }),
+    text: say('services.deviceButDoesNot'),
     answers: [
-      { label: 'Delete it', run: () => { goTo({ at: 'list' }); void undo().catch((e) => refused(e)) } },
-      { label: 'Go back' },
-      { label: 'Keep it', run: () => { made = null; goTo({ at: 'list' }) } },
+      { label: say('services.deleteIt'), is: 'harm', run: () => { goTo({ at: 'list' }); void undo().catch((e) => refused(e)) } },
+      { label: say('services.goBack') },
+      { label: say('services.keepIt'), run: () => { made = null; goTo({ at: 'list' }) } },
     ],
   })
 }
