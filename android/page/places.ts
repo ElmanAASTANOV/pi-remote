@@ -1,5 +1,6 @@
 /** Where the apps lie on the home screen of this phone, and which of them share a group. */
 import { create } from 'zustand'
+import { say } from '../../src/language'
 import { useThere } from '../../src/apps'
 import { useApp } from '../../src/store'
 import { ALL, fromStore, isApp, isOurs, kindOf, type AppId } from './apps'
@@ -25,7 +26,7 @@ export const isGroup = (id: string): id is GroupId => /^g\d+$/.test(id)
 /** Close to the thumb. The rows above are free. */
 export const FIRST: Layout = {
   at: { names: 5, logs: 6, store: 7, settings: 8, web: 9, schedule: 10, g0: 11, files: 12, monitor: 13, services: 14, terminal: 15 },
-  groups: { g0: { name: 'Safety', apps: ['backup', 'trash'] } },
+  groups: { g0: { name: say('look.safety'), apps: ['backup', 'trash'] } },
 }
 
 export const groupOf = (l: Layout, app: AppId) => (Object.keys(l.groups) as GroupId[]).find((g) => l.groups[g]!.apps.includes(app)) ?? null
@@ -80,7 +81,7 @@ export function join(before: Layout, app: AppId, onto: Item): Layout | null {
     const free = Array.from({ length: MOST_GROUPS }, (_, i): GroupId => `g${i}`).find((id) => !l.groups[id])
     if (!free) return null
     g = free
-    const name = kindOf(app) === kindOf(onto as AppId) ? kindOf(app) : 'My apps'
+    const name = kindOf(app) === kindOf(onto as AppId) ? kindOf(app) : say('services.myApps')
     l.groups[g] = { name, apps: [onto as AppId] }
     l.at[g] = l.at[onto]
     delete l.at[onto]
@@ -159,7 +160,7 @@ export function mend(kept: unknown): Layout {
   for (const [g, group] of Object.entries(groups ?? {})) {
     if (!isGroup(g) || !Array.isArray(group?.apps)) continue
     const apps = group.apps.filter((a): a is AppId => typeof a === 'string' && isApp(a) && !seen.has(a) && !!seen.add(a))
-    if (apps.length) l.groups[g] = { name: String(group.name || 'Group').slice(0, LONGEST_NAME), apps }
+    if (apps.length) l.groups[g] = { name: String(group.name || say('homeMenus.group')).slice(0, LONGEST_NAME), apps }
   }
   const lies = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) < PLACES && itemAt(l, n as number) === null
   for (const [item, n] of Object.entries(at)) {

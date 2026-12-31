@@ -1,5 +1,6 @@
 /** The files you opened last. This phone keeps them, for each device, so the device is not asked. */
 import { create } from 'zustand'
+import { say } from '../../src/language'
 import { parentOf } from '../../src/files'
 import { readFolder } from '../../src/folders'
 import { toSshError } from '../../src/backend'
@@ -25,8 +26,8 @@ export async function openAgain({ path, as }: Opened) {
     const entry = (await readFolder(as, folder)).entries.find((e) => e.name === fileName(path))
     if (entry) return open({ is: 'file', folder, entry, as }, 'files')
     change((old) => old.filter((o) => o.path !== path))
-    tell({ bad: true, text: `${fileName(path)} is no longer in ${folder}.` })
+    tell({ bad: true, text: say('lately.noLonger', { path: fileName(path), folder }) })
   } catch (e) {
-    tell({ bad: true, text: `Can't open ${fileName(path)}. ${toSshError(e).message}` })
+    tell({ bad: true, text: say('lately.cantOpen', { path: fileName(path), message: toSshError(e).message }) })
   }
 }

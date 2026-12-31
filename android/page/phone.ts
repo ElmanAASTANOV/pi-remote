@@ -72,7 +72,7 @@ let demoAllowed = false
 export async function newestVersion(): Promise<Newer | null> {
   if (!DEMO) return call('newest_version')
   await wait(700)
-  if (DEMO_UPDATE === 'offline') throw 'GitHub did not answer. Check if this phone is online, then try again.'
+  if (DEMO_UPDATE === 'offline') throw say('said.githubDidNotAnswer')
   return DEMO_UPDATE === null ? null : { version: '0.2.0', notes: 'A home screen with apps of its own\nGroups: drag one app onto another\nA control panel, a pull away from anywhere\nThe app updates itself', size: 17_942_952 }
 }
 export async function updateFacts(): Promise<UpdateFacts> {
@@ -104,7 +104,7 @@ const CHECK = 'owner-check'
 export const checksOwner = () => localStorage.getItem(CHECK) !== 'off'
 /** Turning it off takes the owner too. */
 export async function setChecksOwner(on: boolean): Promise<boolean> {
-  if (!on && !(await isOwner('To stop asking before dangerous changes'))) return false
+  if (!on && !(await isOwner(say('phone.stopAsking')))) return false
   localStorage.setItem(CHECK, on ? 'on' : 'off')
   return true
 }

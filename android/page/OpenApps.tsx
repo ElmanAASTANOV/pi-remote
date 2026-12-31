@@ -1,6 +1,7 @@
 /** The view of all open apps. It shows pictures of them, so none has to run for it. A swipe up ends an app. */
 import { useLayoutEffect, useRef, useState, type PointerEvent as Touch } from 'react'
 import { flushSync } from 'react-dom'
+import { say } from '../../src/language'
 import { ask, tell, useApp } from '../../src/store'
 import { nameOf, AppSign, type AppId } from './apps'
 import { sectionOf, topKey } from './App'
@@ -122,7 +123,7 @@ function Cards() {
     const unsaved = (useNav.getState().stacks[app] ?? []).some((p) => p.is === 'editor' && windows.some((w) => w.unsaved && w.path === p.path))
     if (!unsaved) return void go()
     slideTo(at.current)
-    ask({ title: 'A text is not saved', text: `If you end ${nameOf(app)} now, you lose your changes in it.`, answers: [{ label: 'Discard them', run: () => void go() }, { label: 'Go back' }] })
+    ask({ title: say('openApps.textNotSaved'), text: say('openApps.ifEndNowLose', { app: nameOf(app) }), answers: [{ label: say('openApps.discardThem'), run: () => void go() }, { label: say('services.goBack') }] })
   }
   const touch = {
     onPointerDown: (e: Touch<HTMLDivElement>) => {
@@ -164,7 +165,7 @@ function Cards() {
     if (d.kind === 'toss') { if (counts && (d.v < -0.5 || d.dy < -150)) toss(d.card); else slideTo(at.current) } else slideTo(Math.round(at.current - d.v * 0.9))
   }
   return (
-    <div ref={box} className="open-apps" role="dialog" aria-label="Open apps" {...touch} onClick={(e) => {
+    <div ref={box} className="open-apps" role="dialog" aria-label={say('home.openApps')} {...touch} onClick={(e) => {
       if (used.current) { used.current = false; return }
       if ((e.target as Element).closest('button')) return
       shut()
@@ -172,11 +173,11 @@ function Cards() {
       {order.map((app, i) => (
         <section key={app} className="open-app" data-app={app}>
           <h2><AppSign app={app} />{nameOf(app)}</h2>
-          <button className="open-picture-button" aria-label={`Show ${nameOf(app)}. Swipe up to end it`} onClick={() => { if (!used.current) void pick(i) }}><span className="open-picture" inert /></button>
+          <button className="open-picture-button" aria-label={say('openApps.showSwipeUpEnd', { app: nameOf(app) })} onClick={() => { if (!used.current) void pick(i) }}><span className="open-picture" inert /></button>
         </section>
       ))}
-      {!order.length && <p className="open-none">No app is open</p>}
-      {order.length > 0 && <button className="glass-pill" onClick={() => { const { windows } = useApp.getState(); if (windows.some((w) => w.unsaved)) return tell({ text: 'A text is not saved. End that app by itself.' }); cards().forEach((c, i) => void move(c, [{ transform: c.style.transform, opacity: 1 }, { transform: c.style.transform.replace('0px)', '-110%)'), opacity: 0 }], 300, IN, i * 50)); setTimeout(() => { order.forEach(endApp); shut() }, 300) }}>End all</button>}
+      {!order.length && <p className="open-none">{say('openApps.noAppOpen')}</p>}
+      {order.length > 0 && <button className="glass-pill" onClick={() => { const { windows } = useApp.getState(); if (windows.some((w) => w.unsaved)) return tell({ text: say('openApps.textNotSavedEnd') }); cards().forEach((c, i) => void move(c, [{ transform: c.style.transform, opacity: 1 }, { transform: c.style.transform.replace('0px)', '-110%)'), opacity: 0 }], 300, IN, i * 50)); setTimeout(() => { order.forEach(endApp); shut() }, 300) }}>{say('openApps.endAll')}</button>}
     </div>
   )
 }

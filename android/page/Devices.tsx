@@ -1,5 +1,6 @@
 /** The first page: your devices, and the form for a new one. */
 import { useEffect, useState, type FormEvent } from 'react'
+import { say } from '../../src/language'
 import { backend, toSshError, type Device, type DeviceForm } from '../../src/backend'
 import { ask, leaveNow, loadDevices, onDevice, openDevice, tell, useApp } from '../../src/store'
 import { useWallpaper } from '../../src/wallpaper'
@@ -25,13 +26,13 @@ export function Devices() {
   return (
     <main className="devices-page">
       <Scroll>
-        <div className="scene"><Picture id={wallpaper === 'own' ? 'dusk' : wallpaper} /><div className="scene-words"><Logo size={34} /><h1>Pi Remote</h1></div></div>
+        <div className="scene"><Picture id={wallpaper === 'own' ? 'dusk' : wallpaper} /><div className="scene-words"><Logo size={34} /><h1>{'Pi Remote'}</h1></div></div>
         <div className="over-scene">
           {listError && <p className="problem">{listError}</p>}
           {devices?.length === 0 && (
-            <section className="welcome"><h2>Your Pi, in your hand</h2><p>Add a Raspberry Pi or another Linux device that has SSH turned on. Nothing gets installed on it.</p></section>
+            <section className="welcome"><h2>{say('devices.piHand')}</h2><p>{say('devices.addRaspberryPiOr')}</p></section>
           )}
-          {!!devices?.length && <h2 className="head">Devices</h2>}
+          {!!devices?.length && <h2 className="head">{say('devices.devices')}</h2>}
           <ul className="device-list">
             {devices?.map((d) => {
               const mine = opening?.id === d.id
@@ -40,26 +41,26 @@ export function Devices() {
                 <li key={d.id} className={mine && problem ? 'failed' : ''}>
                   <button className="device" disabled={reading && !busy} onClick={() => !busy && void openDevice(d)}>
                     <span className={busy ? 'device-sign busy' : 'device-sign'}><Icon name="board" size={30} /></span>
-                    <span className="row-text"><b>{d.name}</b><small>{busy ? 'Connecting…' : `${d.user ? `${d.user}@` : ''}${d.address ?? d.target}${d.port ? `:${d.port}` : ''}`}</small></span>
+                    <span className="row-text"><b>{d.name}</b><small>{busy ? say('bluetooth.connecting') : `${d.user ? `${d.user}@` : ''}${d.address ?? d.target}${d.port ? `:${d.port}` : ''}`}</small></span>
                   </button>
-                  {busy ? <button className="text-button" onClick={leaveNow}>Stop</button> : <IconButton icon="gear" label={`Settings of ${d.name}`} onClick={() => setForm(d)} />}
+                  {busy ? <button className="text-button" onClick={leaveNow}>{say('devicePicker.stop')}</button> : <IconButton icon="gear" label={say('devicePicker.settingsOf', { name: d.name })} onClick={() => setForm(d)} />}
                   {mine && problem && losesAnswers(error!.message) && <Lost device={d} again={() => void openDevice(d)} />}
                   {mine && problem && !losesAnswers(error!.message) && (
                     <div className="device-problem" role="alert">
                       <b>{problem.title}</b><p>{problem.advice}</p>
                       {!problem.known && <pre>{error!.message}</pre>}
-                      <button className="soft" onClick={() => void openDevice(d)}>Try again</button>
+                      <button className="soft" onClick={() => void openDevice(d)}>{say('appWindow.tryAgain')}</button>
                     </div>
                   )}
                 </li>
               )
             })}
           </ul>
-          {!devices && <Spinner text="Reading your devices…" />}
-          {version && <button className="text-button version-line" onClick={() => setUpdates(true)}>Pi Remote {version}{news && `, ${news.version} is out`}</button>}
+          {!devices && <Spinner text={say('devices.readingDevices')} />}
+          {version && <button className="text-button version-line" onClick={() => setUpdates(true)}>{news ? say('devices.versionOut', { version, news: news.version }) : say('updateCard.piRemote', { version })}</button>}
         </div>
       </Scroll>
-      <footer className="thumb"><button className="strong wide" disabled={reading} onClick={() => setForm('new')}><Icon name="plus" size={22} /> Add a device</button></footer>
+      <footer className="thumb"><button className="strong wide" disabled={reading} onClick={() => setForm('new')}><Icon name="plus" size={22} /> {say('devices.addDevice')}</button></footer>
     </main>
   )
 }
@@ -74,7 +75,7 @@ export function Lost({ device, again }: { device: Device; again: () => void }) {
     try {
       await onDevice(device.user === 'root' ? null : 'root', stopMarks)
       buzz()
-      tell({ text: `${device.name} now gets through on every Wi-Fi.` })
+      tell({ text: say('devices.nowGetsThroughEvery', { name: device.name }) })
       again()
     } catch (e) {
       const { kind, message } = toSshError(e)
@@ -85,11 +86,11 @@ export function Lost({ device, again }: { device: Device; again: () => void }) {
   return (
     <div className="device-problem lost" role="alert">
       <span className="lost-way" aria-hidden="true"><Icon name="phone" size={24} /><i /><Icon name="wifi" size={22} /><i className="cut" /><Icon name="board" size={24} /></span>
-      <b>Your network loses its answers</b>
-      <p>{device.name} lets you in, but marks what it sends as background traffic, and this network drops that. The app can tell it to stop marking.</p>
-      <p>It takes the administrator password. If it doesn't help, the device takes the change back by itself.</p>
+      <b>{say('devices.networkLosesAnswers')}</b>
+      <p>{say('devices.letsButMarksWhat', { name: device.name })}</p>
+      <p>{say('devices.takesAdministratorPasswordIf')}</p>
       {problem && <p className="problem">{problem}</p>}
-      <div className="lost-do"><button className="strong" disabled={busy} onClick={() => void fix()}>{busy && <i className="spinner" />}{busy ? 'Fixing it…' : 'Fix it'}</button><button className="soft" disabled={busy} onClick={again}>Try again</button></div>
+      <div className="lost-do"><button className="strong" disabled={busy} onClick={() => void fix()}>{busy && <i className="spinner" />}{busy ? say('devices.fixingIt') : say('devices.fixIt')}</button><button className="soft" disabled={busy} onClick={again}>{say('appWindow.tryAgain')}</button></div>
     </div>
   )
 }
@@ -132,30 +133,30 @@ function DeviceForm({ device, onDone }: { device: Device | null; onDone: () => v
     }
   }
   const remove = () => ask({
-    title: `Remove ${device!.name} from this phone?`,
-    text: 'The device itself stays as it is. You can add it again at any time.',
-    answers: [{ label: 'Cancel' }, { label: 'Remove', run: () => void backend.removeDevice(device!.id).then(() => { useApp.setState({ device: null, error: null }); return loadDevices() }).then(onDone, failed) }],
+    title: say('devices.removeFromPhone', { name: device!.name }),
+    text: say('devices.deviceItselfStaysAs'),
+    answers: [{ label: say('actions.cancel') }, { label: say('devices.remove'), run: () => void backend.removeDevice(device!.id).then(() => { useApp.setState({ device: null, error: null }); return loadDevices() }).then(onDone, failed) }],
   })
-  const hint = kept && !typed ? 'A password is saved' : 'Empty: use the key of this phone'
+  const hint = kept && !typed ? say('devices.passwordSaved') : say('devices.emptyUseKeyPhone')
   return (
     <form className="form-page" onSubmit={(e) => void submit(e)}>
       <header className="bar">
-        <IconButton icon="close" label="Close" onClick={onDone} />
-        <div className="bar-title"><h1>{device ? device.name : 'Add a device'}</h1></div>
-        {device && <IconButton icon="trash" label="Remove this device" onClick={remove} />}
+        <IconButton icon="close" label={say('devices.close')} onClick={onDone} />
+        <div className="bar-title"><h1>{device ? device.name : say('devices.addDevice')}</h1></div>
+        {device && <IconButton icon="trash" label={say('devices.removeDevice')} onClick={remove} />}
       </header>
       <Scroll>
         <div className="fields">
-          <Field label="Address" kind="url" hint="raspberrypi.local" value={target} onChange={setTarget} focus={!device} required />
-          <div className="two"><Field label="User" hint="pi" value={user} onChange={setUser} /><Field label="Port" kind="numeric" hint="22" value={port} onChange={(t) => setPort(t.replace(/\D/g, ''))} /></div>
+          <Field label={say('devicePicker.address')} kind="url" hint="raspberrypi.local" value={target} onChange={setTarget} focus={!device} required />
+          <div className="two"><Field label={say('people.user')} hint="pi" value={user} onChange={setUser} /><Field label={say('devicePicker.port')} kind="numeric" hint="22" value={port} onChange={(t) => setPort(t.replace(/\D/g, ''))} /></div>
           <PasswordField value={password} hint={hint} onChange={(t) => { setPassword(t); setTyped(true) }} fetch={kept && !typed ? () => backend.savedPassword(device!.id).then((p) => setPassword(p ?? ''), failed) : undefined} />
-          {!device && password && <div className="line"><span>Keep it safe on this phone</span><Switch on={remember} label="Keep it safe on this phone" onChange={setRemember} /></div>}
-          {kept && !typed && <button type="button" className="text-button" onClick={() => { setPassword(''); setTyped(true) }}>Forget the saved password</button>}
-          <Field label="Name (optional)" hint="Living room Pi" value={name} onChange={setName} />
+          {!device && password && <div className="line"><span>{say('devices.keepSafePhone')}</span><Switch on={remember} label={say('devices.keepSafePhone')} onChange={setRemember} /></div>}
+          {kept && !typed && <button type="button" className="text-button" onClick={() => { setPassword(''); setTyped(true) }}>{say('devices.forgetSavedPassword')}</button>}
+          <Field label={say('devicePicker.nameOptional')} hint={say('devicePicker.livingRoomPi')} value={name} onChange={setName} />
           {problem && <p className="problem" role="alert">{problem}</p>}
         </div>
       </Scroll>
-      <footer className="thumb"><button className="strong wide" disabled={busy || !target.trim()}>{busy ? <Spinner text="One moment…" /> : device ? 'Save' : 'Add and connect'}</button></footer>
+      <footer className="thumb"><button className="strong wide" disabled={busy || !target.trim()}>{busy ? <Spinner text={say('certificateParts.oneMoment')} /> : device ? say('site.save') : say('devicePicker.addConnect')}</button></footer>
     </form>
   )
 }

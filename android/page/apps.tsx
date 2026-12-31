@@ -1,21 +1,22 @@
 /** The apps on the home screen, each with its sign. What the desktop puts into one window can be several apps here. */
 import type { ReactNode } from 'react'
+import { say } from '../../src/language'
 import { hasWindow, isThere, titleOfApp, useThere, windowsOf } from '../../src/apps'
 import { StoreIcon } from '../../src/ui/icons'
 
 const OURS = {
-  files: 'Files',
-  monitor: 'Monitor',
-  services: 'Services',
-  terminal: 'Terminal',
-  store: 'Store',
-  settings: 'Settings',
-  web: 'Web',
-  names: 'Names',
-  schedule: 'Schedule',
-  logs: 'Logs',
-  backup: 'Backup',
-  trash: 'Trash',
+  files: say('apps.files'),
+  monitor: say('monitor.monitor'),
+  services: say('tasks.services'),
+  terminal: say('apps.terminal'),
+  store: say('apps.store'),
+  settings: say('apps.settings'),
+  web: say('services.web'),
+  names: say('names.names'),
+  schedule: say('find.schedule'),
+  logs: say('pins.logs'),
+  backup: say('backup.backup'),
+  trash: say('desktop.trash'),
 } as const
 type Ours = keyof typeof OURS
 /** One of ours, or the id of an app from the Store. */
@@ -34,7 +35,7 @@ export function fromStore(there = useThere.getState()): string[] {
 }
 
 /** What a new group is called, by the kind of what is in it. */
-export const kindOf = (app: AppId) => (app === 'files' || app === 'backup' || app === 'trash' ? 'Files' : app === 'web' || app === 'names' ? 'Network' : 'System')
+export const kindOf = (app: AppId) => (app === 'files' || app === 'backup' || app === 'trash' ? say('apps.files') : app === 'web' || app === 'names' ? say('bluetooth.network') : say('monitor.system'))
 
 const SIGNS: Record<Ours, [top: string, low: string, drawing: ReactNode]> = {
   files: ['#e9a04a', '#c97a2a', <g strokeLinejoin="round"><path d="M13 22a4 4 0 0 1 4-4h9l5 5h16a4 4 0 0 1 4 4v3H13z" fill="#fbe3b8" /><rect x="13" y="26" width="38" height="22" rx="4" fill="#fff6e3" /></g>],

@@ -1,5 +1,6 @@
 /** The speed of the processor, the interfaces of the board and its pins. */
 import { useEffect, useState, type ReactNode } from 'react'
+import { list, rich, say, sentences } from '../../src/language'
 import type { Speed } from '../../src/backend'
 import { allowSwitching, followPins, loadHardware, setPin, setWay, useHardware, WAYS } from '../../src/hardware'
 import { HEADER, isFree, meaningOf, pinCount, type PinState, type WayName } from '../../src/probe/hardware'
@@ -11,6 +12,13 @@ import { Badge, Bar, Chips, Empty, Group, Scroll, Sheet, Spinner, SwitchRow, typ
 
 const SIGNS: Record<WayName, [IconName, Tint]> = { i2c: ['mesh', 'blue'], spi: ['gauge', 'violet'], onewire: ['heat', 'amber'], serial: ['cable', 'berry'], console: ['keyboard', 'slate'], camera: ['camera', 'teal'] }
 
+/** "Pin 11, output, high" */
+function sayPin(place: number, p: { way: string; high: boolean | null } | undefined) {
+  if (!p || p.way === 'off') return say('hardware.pin', { place })
+  const level = say(p.high ? 'hardware.high' : 'hardware.low')
+  return p.way === 'out' || p.way === 'in' ? say('hardware.pinAtWay', { place, way: say(p.way === 'out' ? 'hardware.wordOutput' : 'hardware.wordInput'), level }) : say('hardware.pinAt', { place, level })
+}
+
 export function HardwarePage() {
   const { hardware: h, problem, busy } = useHardware()
   useEffect(() => { void loadHardware(); void loadSpeed() }, [])
@@ -19,25 +27,25 @@ export function HardwarePage() {
   const speed = useSpeed((s) => s.speed)
   return (
     <>
-      <Bar title="Hardware" />
+      <Bar title={say('hardware.hardware')} />
       <Scroll onRefresh={() => Promise.all([loadHardware(), loadSpeed()])}>
         {problem && <p className="problem" role="alert">{problem}</p>}
         <SpeedCard />
-        {!h && !problem && <Spinner text="Looking at the board…" />}
-        {waits.length > 0 && <div className="strip"><p><b>{waits.map((w) => WAYS[w].name).join(', ')}</b> {waits.length === 1 ? 'changes' : 'change'} with the next restart.</p><button className="soft" onClick={askToRestart}>Restart</button></div>}
+        {!h && !problem && <Spinner text={say('hardware.lookingBoard')} />}
+        {waits.length > 0 && <div className="strip"><p>{rich('hardware.changeRestart', { n: waits.length, names: list(waits.map((w) => WAYS[w].name)) })}</p><button className="soft" onClick={askToRestart}>{say('power.restart2')}</button></div>}
         {ways.length > 0 && (
-          <Group title="Interfaces" note={h!.canSet ? 'Ready-made jobs for some of the pins' : 'To change them, the Pi needs raspi-config'}>
+          <Group title={say('hardware.interfaces')} note={h!.canSet ? say('hardware.readyMadeJobsSome') : say('hardware.changeThemPiNeeds')}>
             <div className="card list">
               {ways.map((w) => {
                 const { set, live } = h!.ways[w]!
                 const [icon, tint] = SIGNS[w]
-                return <SwitchRow key={w} lead={<Badge icon={icon} tint={tint} />} title={WAYS[w].name} note={set !== live ? `${set ? 'On' : 'Off'} after a restart` : `${WAYS[w].about}${w === 'onewire' && live && h!.oneWire.length ? `. ${h!.oneWire.length} found` : ''}`} on={set} busy={busy === w} disabled={!h!.canSet || busy !== null || (w === 'console' && !set && !h!.ways.serial?.set)} onChange={(to) => void setWay(w, to)} />
+                return <SwitchRow key={w} lead={<Badge icon={icon} tint={tint} />} title={WAYS[w].name} note={set !== live ? say(set ? 'hardware.onRestart' : 'hardware.offRestart') : w === 'onewire' && live && h!.oneWire.length ? say('hardware.found', { about: WAYS[w].about, n: h!.oneWire.length }) : WAYS[w].about} on={set} busy={busy === w} disabled={!h!.canSet || busy !== null || (w === 'console' && !set && !h!.ways.serial?.set)} onChange={(to) => void setWay(w, to)} />
               })}
             </div>
           </Group>
         )}
         {h?.hasPins && <Pins />}
-        {h && !h.hasPins && !ways.length && !speed && <Empty icon="cpu" title="Nothing to set here" text="This page needs a Raspberry Pi with Raspberry Pi OS." />}
+        {h && !h.hasPins && !ways.length && !speed && <Empty icon="cpu" title={say('hardware.nothingSetHere')} text={say('hardware.pageNeedsRaspberryPiWith')} />}
       </Scroll>
     </>
   )
@@ -56,17 +64,17 @@ function Pins() {
     const p = typeof at === 'number' ? pins?.get(at) : undefined
     const m = meaningOf(at, p)
     const high = p?.high === true || at === '3V3' || at === '5V'
-    const job = p?.job ? (m.tone === 'onewire' ? '1-Wire' : /^\d+$/.test(m.sign) ? `GPIO ${m.sign}` : m.sign) : typeof at === 'number' ? `GPIO ${at}` : m.name
+    const job = p?.job ? (m.tone === 'onewire' ? say('hardware.n1Wire') : /^\d+$/.test(m.sign) ? say('hardware.gpio', { sign: m.sign }) : m.sign) : typeof at === 'number' ? say('hardware.gpio2', { at }) : m.name
     return (
-      <button key={place} type="button" className={`pin ${m.tone}${high ? ' high' : ''}`} aria-label={`Pin ${place}, ${m.name}${p ? `, ${p.high ? 'high' : 'low'}` : ''}`} onClick={() => setChosen(place)}>
-        <span>{job}{p && isFree(p) && <small>{p.way === 'out' ? 'output' : 'input'}</small>}</span><i><b>{place}</b></i>
+      <button key={place} type="button" className={`pin ${m.tone}${high ? ' high' : ''}`} aria-label={say(!p ? 'hardware.pinLabel' : p.high ? 'hardware.pinHigh' : 'hardware.pinLow', { place, name: m.name })} onClick={() => setChosen(place)}>
+        <span>{job}{p && isFree(p) && <small>{say(p.way === 'out' ? 'hardware.wordOutput' : 'hardware.wordInput')}</small>}</span><i><b>{place}</b></i>
       </button>
     )
   }
   return (
-    <Group title="Pins" note={pins ? `Live from the board. ${free} are free` : 'Reading the pins…'}>
+    <Group title={say('hardware.pins')} note={pins ? say('hardware.liveFromBoardAre', { free }) : say('hardware.readingPins')}>
       {pinProblem && <p className="problem" role="alert">{pinProblem}</p>}
-      <div className="card list"><SwitchRow lead={<Badge icon={mayswitch ? 'warning' : 'lock'} tint={mayswitch ? 'brick' : 'slate'} />} title="Allow switching pins" note="A pin you switch acts at once" on={mayswitch} disabled={!pins} onChange={(to) => void allowSwitching(to)} /></div>
+      <div className="card list"><SwitchRow lead={<Badge icon={mayswitch ? 'warning' : 'lock'} tint={mayswitch ? 'brick' : 'slate'} />} title={say('hardware.allowSwitchingPins')} note={say('hardware.pinSwitchActsOnce2')} on={mayswitch} disabled={!pins} onChange={(to) => void allowSwitching(to)} /></div>
       <div className={pins ? 'card header' : 'card header dark'}>{Array.from({ length: count }, (_, i) => pin(i + 1))}</div>
       {chosen !== null && <Pin place={chosen} pins={pins} may={mayswitch} onClose={() => setChosen(null)} />}
     </Group>
@@ -81,14 +89,14 @@ function Pin({ place, pins, may, onClose }: { place: number; pins: Map<number, P
   return (
     <Sheet label={m.name} onClose={onClose}>
       <div className="sheet-form">
-        <header className="pin-head"><span className={`pin big ${m.tone}${p?.high || at === '3V3' || at === '5V' ? ' high' : ''}`}><i><b>{place}</b></i></span><div><h2>{m.name}</h2><small>Pin {place}{p && p.way !== 'off' && `, ${p.way === 'out' ? 'output, ' : p.way === 'in' ? 'input, ' : ''}${p.high ? 'high' : 'low'}`}</small></div></header>
+        <header className="pin-head"><span className={`pin big ${m.tone}${p?.high || at === '3V3' || at === '5V' ? ' high' : ''}`}><i><b>{place}</b></i></span><div><h2>{m.name}</h2><small>{sayPin(place, p)}</small></div></header>
         <p>{m.text}</p>
-        {can && !may && <p className="strip"><Icon name="lock" size={20} />Turn on “Allow switching pins” to change it.</p>}
+        {can && !may && <p className="strip"><Icon name="lock" size={20} />{say('hardware.turnAllowSwitchingPins')}</p>}
         {can && may && (
           <>
-            <Chips label="It is an" value={p.way === 'out' ? 'out' : 'in'} options={[{ value: 'in', name: 'Input', icon: 'enter' }, { value: 'out', name: 'Output', icon: 'leave' }]} onChange={(way) => way !== p.way && void setPin(p.gpio, way === 'out' ? ['out', 'low'] : ['in', p.pull ?? 'none'])} />
-            {p.way === 'out' ? <div className="card list"><SwitchRow title={p.high ? 'High, 3.3 volts' : 'Low, no voltage'} on={p.high === true} onChange={(to) => void setPin(p.gpio, ['out', to ? 'high' : 'low'])} /></div>
-              : <div><p className="label">When nothing is connected</p><Chips label="When nothing is connected" value={p.pull ?? 'none'} options={[{ value: 'up', name: 'Pull up' }, { value: 'down', name: 'Pull down' }, { value: 'none', name: 'Nothing' }]} onChange={(to) => void setPin(p.gpio, ['in', to])} /></div>}
+            <Chips label={say('hardware.itIsAn')} value={p.way === 'out' ? 'out' : 'in'} options={[{ value: 'in', name: say('hardware.input'), icon: 'enter' }, { value: 'out', name: say('hardware.output'), icon: 'leave' }]} onChange={(way) => way !== p.way && void setPin(p.gpio, way === 'out' ? ['out', 'low'] : ['in', p.pull ?? 'none'])} />
+            {p.way === 'out' ? <div className="card list"><SwitchRow title={p.high ? say('hardware.high33Volts') : say('hardware.lowNoVoltage')} on={p.high === true} onChange={(to) => void setPin(p.gpio, ['out', to ? 'high' : 'low'])} /></div>
+              : <div><p className="label">{say('hardware.whenNothingConnected')}</p><Chips label={say('hardware.whenNothingConnected')} value={p.pull ?? 'none'} options={[{ value: 'up', name: say('hardware.pullUp') }, { value: 'down', name: say('hardware.pullDown') }, { value: 'none', name: say('fileDetails.nothing') }]} onChange={(to) => void setPin(p.gpio, ['in', to])} /></div>}
           </>
         )}
       </div>
@@ -106,9 +114,9 @@ function SpeedCard() {
   return (
     <section className="hero amber">
       <Gauge part={s.mostPercent ? Math.max(0, (s.now / s.normal - 1) * 100) / s.mostPercent : 0} />
-      <h2>{s.now} MHz</h2>
-      <p>{trial ? 'On trial, until the next restart' : s.percent > 0 ? `${s.percent}% faster than normal` : s.obstacle ?? 'Normal speed for this model'}</p>
-      {can && <button className="soft" onClick={() => (trial ? void test() : useSpeed.setState({ open: true }))}><Icon name="gauge" size={20} />{trial ? 'Test and keep it' : s.percent > 0 ? 'Change the speed' : 'Speed it up'}</button>}
+      <h2>{say('speed.mhz', { now: s.now })}</h2>
+      <p>{trial ? say('hardware.trialUntilNextRestart') : s.percent > 0 ? say('speed.fasterThanNormal', { percent: s.percent }) : s.obstacle ?? say('hardware.normalSpeedModel')}</p>
+      {can && <button className="soft" onClick={() => (trial ? void test() : useSpeed.setState({ open: true }))}><Icon name="gauge" size={20} />{trial ? say('hardware.testKeep') : s.percent > 0 ? say('hardware.changeSpeed') : say('hardware.speedUp')}</button>}
     </section>
   )
 }
@@ -139,10 +147,10 @@ export function SpeedSheets() {
   if (!open || !speed) return null
   const seconds = testing ? Math.min(TEST_SECONDS, Math.max(0, (now - testing) / 1000)) : 0
   if (testing) return (
-    <Sheet label="Testing the speed" solid onClose={() => {}}><div className="sheet-form middle"><Gauge part={seconds / TEST_SECONDS} busy /><h2>Testing {speed.now} MHz</h2><p role="status">All cores work as hard as they can. The app checks their sums, the heat and the power.</p><p><b>{seconds < TEST_SECONDS ? `${Math.ceil(TEST_SECONDS - seconds)} seconds left` : 'Almost done'}</b></p></div></Sheet>
+    <Sheet label={say('speed.testingSpeed')} solid onClose={() => {}}><div className="sheet-form middle"><Gauge part={seconds / TEST_SECONDS} busy /><h2>{say('hardware.testingMhz', { now: speed.now })}</h2><p role="status">{say('speed.allCoresWorkAs')}</p><p><b>{seconds < TEST_SECONDS ? say('speed.secondsLeft', { TEST_SECONDS: Math.ceil(TEST_SECONDS - seconds) }) : say('speed.almostDone')}</b></p></div></Sheet>
   )
   if (result) return (
-    <Sheet label={result.title} onClose={close}><div className="sheet-form middle"><span className={result.good ? 'sheet-sign' : 'sheet-sign bad'}><Icon name={result.good ? 'check' : 'warning'} size={30} /></span><h2>{result.title}</h2><p role="status">{result.text}</p><div className="answers"><button className="strong" onClick={close}>Done</button></div></div></Sheet>
+    <Sheet label={result.title} onClose={close}><div className="sheet-form middle"><span className={result.good ? 'sheet-sign' : 'sheet-sign bad'}><Icon name={result.good ? 'check' : 'warning'} size={30} /></span><h2>{result.title}</h2><p role="status">{result.text}</p><div className="answers"><button className="strong" onClick={close}>{say('bluetooth.done')}</button></div></div></Sheet>
   )
   return <Choose speed={speed} />
 }
@@ -151,19 +159,19 @@ function Choose({ speed: s }: { speed: Speed }) {
   const [percent, setPercent] = useState(s.percent || s.mostPercent)
   const same = percent === s.percent
   return (
-    <Sheet label="Processor speed" onClose={close}>
+    <Sheet label={say('speed.processorSpeed')} onClose={close}>
       <div className="sheet-form">
-        <div className="middle"><Gauge part={percent / s.mostPercent} /><h2>{faster(s, percent)} MHz</h2><p>{percent ? `${percent}% faster than normal` : 'Normal speed'}</p></div>
-        <label className="slide"><span>Normal</span><input type="range" min={0} max={s.mostPercent} step={1} value={percent} aria-label="Speed" aria-valuetext={`${faster(s, percent)} MHz`} style={{ ['--part' as string]: `${(percent / s.mostPercent) * 100}%` }} onChange={(e) => setPercent(Number(e.target.value))} /><span>+{s.mostPercent}%</span></label>
+        <div className="middle"><Gauge part={percent / s.mostPercent} /><h2>{say('hardware.mhz', { faster: faster(s, percent) })}</h2><p>{percent ? say('speed.fasterThanNormal', { percent }) : say('hardware.normalSpeed')}</p></div>
+        <label className="slide"><span>{say('textSize.normal')}</span><input type="range" min={0} max={s.mostPercent} step={1} value={percent} aria-label={say('speed.speed')} aria-valuetext={`${faster(s, percent)} MHz`} style={{ ['--part' as string]: `${(percent / s.mostPercent) * 100}%` }} onChange={(e) => setPercent(Number(e.target.value))} /><span>+{s.mostPercent}%</span></label>
         <ul className="promises">
-          <Care icon="heat" title="It gets warmer">{s.heat !== null && `Now ${Math.round(s.heat)} °C. `}In a closed case, give it a heatsink. At 80 °C the chip slows itself down.</Care>
-          <Care icon="power" title="It needs a good power supply">If the power is weak, programs can crash and files can break.</Care>
-          <Care icon="refresh" title="First on trial">The device restarts with the new speed, and the app tests it for {TEST_SECONDS} seconds. It keeps it only if all goes well. If the device hangs, unplug it and plug it in again. It then starts at its old speed.</Care>
+          <Care icon="heat" title={say('speed.getsWarmer')}>{sentences(s.heat !== null && say('speed.nowHeat', { heat: Math.round(s.heat) }), say('speed.giveHeatsink'))}</Care>
+          <Care icon="power" title={say('speed.needsGoodPowerSupply')}>{say('speed.ifPowerWeakPrograms')}</Care>
+          <Care icon="refresh" title={say('speed.firstTrial')}>{say('hardware.deviceRestartsWithNew', { TEST_SECONDS })}</Care>
         </ul>
         {s.obstacle && percent > 0 && !same && <p className="problem">{s.obstacle}</p>}
         <div className="answers tall">
-          {percent === 0 ? <button className="strong" disabled={same} onClick={() => void sureOfSpeed(s.normal).then((yes) => { if (yes) void backToNormal() })}>Restart at normal speed</button> : <button className="strong" disabled={same || s.obstacle !== null} onClick={() => void sureOfSpeed(faster(s, percent)).then((yes) => { if (yes) void trySpeed(percent) })}>Restart and try it</button>}
-          <button className="soft" onClick={close}>Cancel</button>
+          {percent === 0 ? <button className="strong" disabled={same} onClick={() => void sureOfSpeed(s.normal).then((yes) => { if (yes) void backToNormal() })}>{say('speed.restartNormalSpeed')}</button> : <button className="strong" disabled={same || s.obstacle !== null} onClick={() => void sureOfSpeed(faster(s, percent)).then((yes) => { if (yes) void trySpeed(percent) })}>{say('speed.restartTry')}</button>}
+          <button className="soft" onClick={close}>{say('actions.cancel')}</button>
         </div>
       </div>
     </Sheet>

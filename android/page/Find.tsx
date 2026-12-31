@@ -1,5 +1,6 @@
 /** The search: apps, pages, settings, services, jobs, addresses and files. It comes from below, close to the thumb. */
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { say } from '../../src/language'
 import { nameOf, useFlue } from '../../src/flue'
 import { pinsOf, usePins } from '../../src/pins'
 import { describeSchedule } from '../../src/probe/cron'
@@ -17,29 +18,29 @@ import { Badge, IconButton, Next, type Tint } from './parts'
 
 interface Found { key: string; lead: ReactNode; title: string; note: string; words?: string; run: (from: Spot) => void }
 const page = (icon: IconName, tint: Tint, title: string, note: string, to: Page, words = ''): Found => ({ key: `page:${title}`, lead: <Badge icon={icon} tint={tint} />, title, note, words, run: (from) => open(to, undefined, from) })
-const watch = (icon: IconName, tint: Tint, title: string, to: MonitorPage, words: string): Found => ({ key: `watch:${title}`, lead: <Badge icon={icon} tint={tint} />, title, note: 'In Monitor', words, run: (from) => openMonitor(to, from) })
+const watch = (icon: IconName, tint: Tint, title: string, to: MonitorPage, words: string): Found => ({ key: `watch:${title}`, lead: <Badge icon={icon} tint={tint} />, title, note: say('find.inMonitor'), words, run: (from) => openMonitor(to, from) })
 
 const SETTINGS = [
-  page('wifi', 'blue', 'Wi-Fi and network', 'Networks in reach, addresses', { is: 'network' }, 'router dns ip password wlan'),
-  page('bluetooth', 'blue', 'Bluetooth', 'Speakers, keyboards and more', { is: 'bluetooth' }, 'headphones pair'),
+  page('wifi', 'blue', say('find.wiFiNetwork'), say('find.networksReachAddresses'), { is: 'network' }, say('find.routerDnsIpPassword')),
+  page('bluetooth', 'blue', say('bluetooth.bluetooth'), say('find.speakersKeyboardsMore'), { is: 'bluetooth' }, 'headphones pair'),
   page('vpn', 'green', 'VPN', 'WireGuard, OpenVPN, Tailscale', { is: 'vpn' }, 'zerotier tunnel'),
-  page('shield', 'berry', 'Firewall', 'Who may reach which port', { is: 'firewall' }, 'internet security'),
-  page('key', 'violet', 'SSH', 'Who may sign in, and how', { is: 'ssh' }, 'password port login'),
-  page('people', 'violet', 'Users', 'People and their rights', { is: 'users' }, 'accounts administrator password'),
-  page('storage', 'teal', 'Storage and disks', 'What takes up the room', { is: 'storage' }, 'usb eject format space'),
-  page('cpu', 'brick', 'Hardware', 'Speed, interfaces and pins', { is: 'hardware' }, 'gpio i2c spi camera overclock mhz'),
-  page('clock', 'amber', 'Date and time', 'Clock and time zone', { is: 'time' }, 'ntp'),
-  page('picture', 'violet', 'Wallpaper', 'The picture behind your apps', { is: 'wallpaper' }, 'background volcano harbour'),
-  page('halfMoon', 'slate', 'Look and safety', 'Light or dark, and your fingerprint', { is: 'look' }, 'theme night'),
-  page('download', 'green', 'App updates', 'New versions of Pi Remote', { is: 'updates' }, 'version github upgrade install'),
-  page('gear', 'slate', 'System services', 'What Linux runs by itself', { is: 'units' }, 'systemd units'),
-  page('log', 'teal', 'Log of the system', 'All that the device wrote down', { is: 'logs', unit: '' }, 'journal errors messages'),
-  page('lock', 'green', 'Secure addresses', 'https for your apps', { is: 'https' }, 'certificate tls'),
-  watch('heat', 'brick', 'Heat and processor', 'cpu', 'temperature cores cpu load fan'),
-  watch('gpu', 'violet', 'Graphics', 'gpu', 'gpu video screens hdmi 3d codec'),
-  watch('memory', 'teal', 'Memory', 'memory', 'ram swap'),
-  watch('list', 'teal', 'Processes', 'processes', 'programs tasks end kill'),
-  watch('network', 'teal', 'Traffic', 'network', 'download upload speed'),
+  page('shield', 'berry', say('gates.firewall'), say('find.whoMayReachWhich'), { is: 'firewall' }, 'internet security'),
+  page('key', 'violet', 'SSH', say('find.whoMaySignHow'), { is: 'ssh' }, say('find.passwordPortLogin')),
+  page('people', 'violet', say('userMenu.users'), say('find.peopleTheirRights'), { is: 'users' }, say('find.accountsAdministratorPassword')),
+  page('storage', 'teal', say('find.storageDisks'), say('find.whatTakesUpRoom'), { is: 'storage' }, say('find.usbEjectFormatSpace')),
+  page('cpu', 'brick', say('hardware.hardware'), say('find.speedInterfacesPins'), { is: 'hardware' }, say('find.gpioI2cSpiCamera')),
+  page('clock', 'amber', say('clock.dateTime'), say('find.clockTimeZone'), { is: 'time' }, 'ntp'),
+  page('picture', 'violet', say('looks.wallpaper'), say('find.pictureBehindApps'), { is: 'wallpaper' }, say('find.backgroundVolcanoHarbour')),
+  page('halfMoon', 'slate', say('find.lookSafety'), say('find.lightOrDarkFingerprint'), { is: 'look' }, 'theme night'),
+  page('download', 'green', say('find.appUpdates'), say('find.newVersionsPiRemote'), { is: 'updates' }, say('find.versionGithubUpgradeInstall')),
+  page('gear', 'slate', say('services.systemServices'), say('find.whatLinuxRunsBy'), { is: 'units' }, 'systemd units'),
+  page('log', 'teal', say('logs.logSystem'), say('find.allDeviceWroteDown'), { is: 'logs', unit: '' }, say('find.journalErrorsMessages')),
+  page('lock', 'green', say('find.secureAddresses'), say('find.httpsApps'), { is: 'https' }, 'certificate tls'),
+  watch('heat', 'brick', say('find.heatProcessor'), 'cpu', say('find.temperatureCoresCpuLoad')),
+  watch('gpu', 'violet', say('find.graphics'), 'gpu', say('find.gpuVideoScreensHdmi')),
+  watch('memory', 'teal', say('find.memory'), 'memory', 'ram swap'),
+  watch('list', 'teal', say('monitor.processes'), 'processes', say('find.programsTasksEndKill')),
+  watch('network', 'teal', say('find.traffic'), 'network', say('find.downloadUploadSpeed')),
 ]
 
 function useFound(words: string): { name: string; all: Found[] }[] {
@@ -56,13 +57,13 @@ function useFound(words: string): { name: string; all: Found[] }[] {
     const rank = (f: Found) => (f.title.toLowerCase().startsWith(parts[0] ?? '') ? 0 : ` ${f.title.toLowerCase()}`.includes(` ${parts[0]}`) ? 1 : 2)
     const only = (all: Found[], most: number) => (parts.length ? all.filter(fits).sort((a, b) => rank(a) - rank(b)) : all).slice(0, most)
     const folder = (path: string, name: string): Found => ({ key: `folder:${path}`, lead: <Badge icon="folder" tint="amber" />, title: name, note: path, run: (from) => open({ is: 'folder', path, as }, 'files', from) })
-    const folders = [...pins.map((p) => folder(p, p.slice(p.lastIndexOf('/') + 1) || 'Whole device')), ...(home ? [folder(`${home}/Documents`, 'Documents'), folder(`${home}/Downloads`, 'Downloads'), folder(`${home}/Pictures`, 'Pictures')] : []), folder('/etc', 'Configuration'), folder('/', 'Whole device')]
+    const folders = [...pins.map((p) => folder(p, p.slice(p.lastIndexOf('/') + 1) || say('files.wholeDevice'))), ...(home ? [folder(`${home}/Documents`, say('files.documents')), folder(`${home}/Downloads`, say('files.downloads')), folder(`${home}/Pictures`, say('kinds.pictures'))] : []), folder('/etc', say('pins.configuration')), folder('/', say('files.wholeDevice'))]
     return [
-      { name: 'Services', all: only((services ?? []).map((s) => ({ key: `service:${s.name}`, lead: <Badge icon="program" tint={s.phase === 'running' ? 'green' : s.phase === 'stopped' ? 'slate' : 'brick'} />, title: titleOf(s), note: phaseText(s), words: s.name, run: (from: Spot) => open({ is: 'service', name: s.name }, 'services', from) })), parts.length ? 8 : 3) },
-      { name: 'Addresses', all: only((flue?.site ?? []).map((s) => ({ key: `site:${s.host}`, lead: <Badge icon="network" tint="green" />, title: nameOf(s.host), note: 'A web address of this device', run: (from: Spot) => openApp('web', from) })), parts.length ? 8 : 2) },
-      { name: 'Folders', all: only([...new Map(folders.map((f) => [f.key, f])).values()], parts.length ? 6 : 2) },
-      { name: 'Settings and more', all: only(SETTINGS, parts.length ? 10 : 4) },
-      { name: 'Schedule', all: only(jobs.filter((j) => j.group === 'mine' || parts.length).map((j) => ({ key: `job:${j.id}`, lead: <Badge icon="clock" tint="amber" />, title: j.title, note: j.schedule ? describeSchedule(j.schedule) : j.when, words: j.command ?? '', run: (from: Spot) => openApp('schedule', from) })), parts.length ? 6 : 2) },
+      { name: say('tasks.services'), all: only((services ?? []).map((s) => ({ key: `service:${s.name}`, lead: <Badge icon="program" tint={s.phase === 'running' ? 'green' : s.phase === 'stopped' ? 'slate' : 'brick'} />, title: titleOf(s), note: phaseText(s), words: s.name, run: (from: Spot) => open({ is: 'service', name: s.name }, 'services', from) })), parts.length ? 8 : 3) },
+      { name: say('web.addresses'), all: only((flue?.site ?? []).map((s) => ({ key: `site:${s.host}`, lead: <Badge icon="network" tint="green" />, title: nameOf(s.host), note: say('find.webAddressDevice'), run: (from: Spot) => openApp('web', from) })), parts.length ? 8 : 2) },
+      { name: say('arrange.folders'), all: only([...new Map(folders.map((f) => [f.key, f])).values()], parts.length ? 6 : 2) },
+      { name: say('find.settingsMore'), all: only(SETTINGS, parts.length ? 10 : 4) },
+      { name: say('find.schedule'), all: only(jobs.filter((j) => j.group === 'mine' || parts.length).map((j) => ({ key: `job:${j.id}`, lead: <Badge icon="clock" tint="amber" />, title: j.title, note: j.schedule ? describeSchedule(j.schedule) : j.when, words: j.command ?? '', run: (from: Spot) => openApp('schedule', from) })), parts.length ? 6 : 2) },
     ].filter((g) => g.all.length)
   }, [words, services, flue, jobs, pins, as, home])
 }
@@ -97,7 +98,7 @@ export function FindLayer() {
     return () => { delete pulls.find }
   }, [])
   // Over the home screen it follows the finger, so it is there before you see it.
-  return <div ref={layer} className="find" inert={!on} role="dialog" aria-label="Search"><Search on={on} /></div>
+  return <div ref={layer} className="find" inert={!on} role="dialog" aria-label={say('bar.search')}><Search on={on} /></div>
 }
 
 function Search({ on }: { on: boolean }) {
@@ -114,8 +115,8 @@ function Search({ on }: { on: boolean }) {
   return (
     <>
       <form className="find-top" onSubmit={(e) => { e.preventDefault(); layerFirst(e.currentTarget.parentElement!) }}>
-        <label><Icon name="search" size={21} /><input ref={input} type="search" enterKeyHint="go" value={text} onChange={(e) => setText(e.target.value)} placeholder={`Search ${host}`} aria-label={`Search ${host}`} autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} /></label>
-        <IconButton icon="close" label="Close the search" className="round" onClick={() => (text ? setText('') : showFind(false))} />
+        <label><Icon name="search" size={21} /><input ref={input} type="search" enterKeyHint="go" value={text} onChange={(e) => setText(e.target.value)} placeholder={say('find.search', { host })} aria-label={say('find.search', { host })} autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} /></label>
+        <IconButton icon="close" label={say('find.closeSearch')} className="round" onClick={() => (text ? setText('') : showFind(false))} />
       </form>
       <div className="find-body">
         {apps.length > 0 && <div className="find-apps">{apps.map((app) => <button key={app} data-first onClick={go((from) => openApp(app, from))}><span className="sign"><AppSign app={app} /></span>{nameOfApp(app)}</button>)}</div>}
@@ -124,7 +125,7 @@ function Search({ on }: { on: boolean }) {
             <div className="card list">{g.all.map((f) => <button key={f.key} data-first className="row" onClick={go(f.run)}>{f.lead}<span className="row-text"><b>{f.title}</b><small>{f.note}</small></span><Next /></button>)}</div>
           </section>
         ))}
-        {!apps.length && !found.length && <p className="find-none">Nothing here is called “{words}”.</p>}
+        {!apps.length && !found.length && <p className="find-none">{say('find.nothingHereCalled', { words })}</p>}
       </div>
     </>
   )

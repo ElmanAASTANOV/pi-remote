@@ -1,5 +1,6 @@
 /** How the files of a folder look: as a list, as icons, or one large with the others in a strip below. */
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { say } from '../../src/language'
 import type { GroupKey, Group as Files } from '../../src/arrange'
 import type { Entry } from '../../src/backend'
 import { opensAs, type SortKey } from '../../src/files'
@@ -20,7 +21,7 @@ const day = (e: Entry) => {
 }
 export const noteOf = (e: Entry) => [opensAs(e) === 'folder' ? null : bytes(e.size), day(e)].filter(Boolean).join(', ')
 
-export const Ghosts = () => <ul className="ghosts" aria-label="Reading the folder">{[62, 44, 71, 38, 55, 66].map((w) => <li key={w}><i /><span style={{ width: `${w}%` }} /></li>)}</ul>
+export const Ghosts = () => <ul className="ghosts" aria-label={say('fileItems.readingFolder')}>{[62, 44, 71, 38, 55, 66].map((w) => <li key={w}><i /><span style={{ width: `${w}%` }} /></li>)}</ul>
 export const Ring = ({ on }: { on: boolean }) => <span className={on ? 'ring-mark on' : 'ring-mark'}>{on && <Icon name="check" size={16} />}</span>
 
 /** The sign of a file, or its picture if it is one. */
@@ -88,7 +89,7 @@ function Item({ e, shelf: { path, as, marked, waiting, tap, long, more } }: { e:
         <Thumb folder={path} entry={e} as={as} />
         <span className="row-text"><b>{e.name}</b><small>{noteOf(e)}</small></span>
       </button>
-      {!marked && <IconButton icon="dots" label={`More for ${e.name}`} onClick={() => more(e)} />}
+      {!marked && <IconButton icon="dots" label={say('store.moreFor', { name: e.name })} onClick={() => more(e)} />}
     </li>
   )
 }
@@ -118,9 +119,9 @@ export function Gallery({ path, as, groups, tap, more }: Shelf) {
   return (
     <div className="gallery">
       <div className="gallery-stage" ref={stage} onScroll={settle}>
-        {all.map((x, i) => <button key={x.name} aria-label={`Open ${x.name}`} tabIndex={i === here ? 0 : -1} onClick={() => tap(x)}>{near(i) && <Large folder={path} entry={x} as={as} fetch={i === here} />}</button>)}
+        {all.map((x, i) => <button key={x.name} aria-label={say('localNames.open', { name: x.name })} tabIndex={i === here ? 0 : -1} onClick={() => tap(x)}>{near(i) && <Large folder={path} entry={x} as={as} fetch={i === here} />}</button>)}
       </div>
-      <div className="gallery-name"><span className="row-text"><b>{e.name}</b><small>{here + 1} of {all.length}, {noteOf(e)}</small></span><IconButton icon="dots" label={`More for ${e.name}`} onClick={() => more(e)} /></div>
+      <div className="gallery-name"><span className="row-text"><b>{e.name}</b><small>{say('fileItems.of', { here: here + 1, n: all.length, noteOf: noteOf(e) })}</small></span><IconButton icon="dots" label={say('store.moreFor', { name: e.name })} onClick={() => more(e)} /></div>
       <div className="gallery-strip" ref={strip}>
         {all.map((x, i) => (
           <button key={x.name} aria-label={x.name} aria-current={i === here ? 'true' : undefined} onClick={() => stage.current!.scrollTo({ left: i * stage.current!.clientWidth, behavior: Math.abs(i - here) < 4 ? 'smooth' : 'instant' })}>
@@ -142,29 +143,29 @@ function Large({ folder, entry, as, fetch }: { folder: string; entry: Entry; as:
 
 // ---- how to show them
 
-const VIEWS: { value: View; name: string }[] = [{ value: 'list', name: 'List' }, { value: 'icons', name: 'Icons' }, { value: 'gallery', name: 'Gallery' }]
-const SORTS: { value: SortKey; name: string }[] = [{ value: 'name', name: 'Name' }, { value: 'modified', name: 'Date' }, { value: 'size', name: 'Size' }, { value: 'kind', name: 'Kind' }]
-const GROUPS: { value: GroupKey; name: string }[] = [{ value: 'none', name: 'Nothing' }, { value: 'modified', name: 'Date' }, { value: 'kind', name: 'Kind' }, { value: 'size', name: 'Size' }]
+const VIEWS: { value: View; name: string }[] = [{ value: 'list', name: say('processes.list') }, { value: 'icons', name: say('bar.icons') }, { value: 'gallery', name: say('bar.gallery') }]
+const SORTS: { value: SortKey; name: string }[] = [{ value: 'name', name: say('bluetooth.name') }, { value: 'modified', name: say('fileItems.date') }, { value: 'size', name: say('files.size') }, { value: 'kind', name: say('files.kind') }]
+const GROUPS: { value: GroupKey; name: string }[] = [{ value: 'none', name: say('fileDetails.nothing') }, { value: 'modified', name: say('fileItems.date') }, { value: 'kind', name: say('files.kind') }, { value: 'size', name: say('files.size') }]
 const [LEAST, MOST] = [56, 148]
 
 export function ViewSheet({ onClose }: { onClose: () => void }) {
   const { view, sort, group, foldersFirst, hidden, iconSize } = useFilesView()
   return (
-    <Sheet label="Show it as" onClose={onClose}>
+    <Sheet label={say('fileItems.showAs')} onClose={onClose}>
       <div className="sheet-form view-form">
-        <h2>Show it as</h2>
-        <Segments label="Show it as" value={view === 'columns' ? 'list' : view} options={VIEWS} onChange={(to) => useFilesView.setState({ view: to })} />
+        <h2>{say('fileItems.showAs')}</h2>
+        <Segments label={say('fileItems.showAs')} value={view === 'columns' ? 'list' : view} options={VIEWS} onChange={(to) => useFilesView.setState({ view: to })} />
         {view === 'icons' && (
-          <label className="slide"><Icon name="icons" size={16} /><input type="range" min={LEAST} max={MOST} step={4} value={iconSize} aria-label="Icon size" style={{ ['--part' as string]: `${((iconSize - LEAST) / (MOST - LEAST)) * 100}%` }} onChange={(e) => useFilesView.setState({ iconSize: Number(e.target.value) })} /><Icon name="icons" size={24} /></label>
+          <label className="slide"><Icon name="icons" size={16} /><input type="range" min={LEAST} max={MOST} step={4} value={iconSize} aria-label={say('fileItems.iconSize')} style={{ ['--part' as string]: `${((iconSize - LEAST) / (MOST - LEAST)) * 100}%` }} onChange={(e) => useFilesView.setState({ iconSize: Number(e.target.value) })} /><Icon name="icons" size={24} /></label>
         )}
-        <div><p className="label">Sort by</p>
-          <div className={sort.down ? 'sort-chips down' : 'sort-chips'}><Chips label="Sort by" value={sort.key} options={SORTS.map((s) => (s.value === sort.key ? { ...s, icon: 'up' as const } : s))}
+        <div><p className="label">{say('files.sortBy')}</p>
+          <div className={sort.down ? 'sort-chips down' : 'sort-chips'}><Chips label={say('files.sortBy')} value={sort.key} options={SORTS.map((s) => (s.value === sort.key ? { ...s, icon: 'up' as const } : s))}
             onChange={(key) => useFilesView.setState({ sort: { key, down: key === sort.key ? !sort.down : key === 'modified' || key === 'size' } })} /></div>
         </div>
-        <div><p className="label">Group by</p><Chips label="Group by" value={group} options={GROUPS} onChange={(to) => useFilesView.setState({ group: to })} /></div>
+        <div><p className="label">{say('files.groupBy')}</p><Chips label={say('files.groupBy')} value={group} options={GROUPS} onChange={(to) => useFilesView.setState({ group: to })} /></div>
         <div className="card list">
-          <SwitchRow title="Folders first" on={foldersFirst} onChange={(on) => useFilesView.setState({ foldersFirst: on })} />
-          <SwitchRow title="Show hidden files" on={hidden} onChange={(on) => useFilesView.setState({ hidden: on })} />
+          <SwitchRow title={say('files.foldersFirst')} on={foldersFirst} onChange={(on) => useFilesView.setState({ foldersFirst: on })} />
+          <SwitchRow title={say('desktopItems.showHiddenFiles')} on={hidden} onChange={(on) => useFilesView.setState({ hidden: on })} />
         </div>
       </div>
     </Sheet>

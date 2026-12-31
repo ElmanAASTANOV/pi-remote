@@ -6,6 +6,7 @@
 import { useEffect, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import { launchApp } from '../../src/shop'
+import { say } from '../../src/language'
 import { tell } from '../../src/store'
 import { isApp, isReady, nameOf, type AppId } from './apps'
 import { buzz } from './buzz'
@@ -22,13 +23,13 @@ const atRim = (x: number, y: number) => x < RIM.side || x > innerWidth - RIM.sid
 /** Puts an app into a group, and says so. */
 export function putTogether(app: AppId, onto: Item) {
   const next = join(usePlaces.getState(), app, onto)
-  if (!next) return tell({ text: `More than ${MOST_GROUPS} groups are hard to tell apart.` })
+  if (!next) return tell({ text: say('homeMenus.tooManyGroups', { most: MOST_GROUPS }) })
   arrange(next)
   const g = Object.values(next.groups).find((x) => x.apps.includes(app))
   const sign = document.querySelector(`.home [data-item="${Object.keys(next.groups).find((id) => next.groups[id as 'g0'] === g)}"] .sign`)
   void move(sign, [{ transform: 'scale(1.3)' }, { transform: 'none' }], 520, SPRING)
   buzz(14)
-  tell({ text: `${nameOf(app)} is in ${g!.name}.` })
+  tell({ text: say('homeMenus.isIn', { app: nameOf(app), group: g!.name }) })
 }
 
 /** A tap on an app, on a group, or on the one that another shall go to. */

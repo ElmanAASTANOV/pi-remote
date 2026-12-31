@@ -1,4 +1,5 @@
 /** The home screen: how the device does, and all apps. You lay them out as you like, also into groups. */
+import { say } from '../../src/language'
 import { useUpdates } from '../../src/shop'
 import { Activity, memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { explain } from '../../src/ui/errors'
@@ -64,7 +65,7 @@ export function Home({ active }: { active: boolean }) {
         <div className="home-trouble"><Trouble /></div>
         <div className="home-find">
           <button className="find-pill" onClick={() => { buzz(6); showFind(true) }}><Icon name="search" size={20} /><FindHint /></button>
-          <button className="glass-round" aria-label="Open apps" onClick={showRecents}><Stack /></button>
+          <button className="glass-round" aria-label={say('home.openApps')} onClick={showRecents}><Stack /></button>
         </div>
         <Icons />
       </div>
@@ -75,7 +76,7 @@ export function Home({ active }: { active: boolean }) {
 }
 const Stack = () => <svg width="21" height="21" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="6.5" width="10.5" height="10.5" rx="2.6" /><path d="M7 3.500h6.800A2.700 2.700 0 0 1 16.500 6.200V13" /></svg>
 const Controls = () => <svg width="24" height="24" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><rect x="2.8" y="3.8" width="14.4" height="5.4" rx="2.7" /><circle cx="14.300" cy="6.500" r=".9" /><rect x="2.800" y="11" width="14.400" height="5.400" rx="2.700" /><circle cx="5.700" cy="13.700" r=".9" /></svg>
-const FindHint = () => <>Search {useApp((s) => s.info!.host)}</>
+const FindHint = () => <>{say('home.search', { host: useApp((s) => s.info!.host) })}</>
 
 /** Asks the device only while the home screen is in sight. */
 function Readings() {
@@ -111,15 +112,15 @@ function Head() {
   const waits = login || hostKey
   const problem = error && !waits
   const on = info.bootedAt ? span(info.clock.now + (now - takenAt) - info.bootedAt) : null
-  const state = away ? (away.gone ? 'Starting again…' : 'Shutting its programs down…')
-    : waits ? 'Waits for you' : problem ? 'Not reachable' : !live ? (reading ? `Connecting, from ${age(now - takenAt)}` : `Last seen ${age(now - takenAt)}`)
-      : bad ? `${bad} ${bad === 1 ? 'service needs' : 'services need'} a look` : `All fine${on ? `, on for ${on}` : ''}`
+  const state = away ? (away.gone ? say('home.startingAgain') : say('home.shuttingProgramsDown'))
+    : waits ? say('home.waitsForYou') : problem ? say('home.notReachable') : !live ? (reading ? say('home.connectingFrom', { now: age(now - takenAt) }) : say('home.lastSeen', { now: age(now - takenAt) }))
+      : bad ? say('services.needLook', { n: bad }) : on ? say('home.allFineFor', { span: on }) : say('home.allFine')
   const tone = problem || away ? 'bad' : !live || bad || waits ? 'old' : 'good'
   return (
     <header className="home-head">
       <div><h1>{info.host}</h1><p role="status"><i className={`beat ${tone}`} /><span>{state}</span></p></div>
-      <button className="glass-round" aria-label="Control panel" onClick={() => showQuick(true)}><Controls /></button>
-      <button className="me-round" aria-label={`${me.name}, who uses the app now`} onClick={() => open({ is: 'users' })}><Avatar name={me.name} about={me.about} size={42} /></button>
+      <button className="glass-round" aria-label={say('home.controlPanel')} onClick={() => showQuick(true)}><Controls /></button>
+      <button className="me-round" aria-label={say('home.whoUsesAppNow', { name: me.name })} onClick={() => open({ is: 'users' })}><Avatar name={me.name} about={me.about} size={42} /></button>
     </header>
   )
 }
@@ -141,7 +142,7 @@ function Gauge({ name, amount, unit = '%', part, high = 0.9, to }: { name: strin
     void move(wave.current, [{ transform: 'none' }, { transform: 'translateX(-50%)' }], 2600, 'cubic-bezier(.2, .5, .5, 1)')
   }, [full])
   return (
-    <button className={bad ? 'cup high' : 'cup'} style={{ '--part': full } as CSSProperties} aria-label={`${name}: ${off || shown === null ? 'no reading' : shown + unit}${bad ? ', high' : ''}. Show more`} onClick={() => { buzz(8); openMonitor(to) }}>
+    <button className={bad ? 'cup high' : 'cup'} style={{ '--part': full } as CSSProperties} aria-label={say(bad ? 'home.showsHigh' : 'home.showsNow', { name, value: off || shown === null ? say('home.noReading') : shown + unit })} onClick={() => { buzz(8); openMonitor(to) }}>
       <span className="drop"><i className="water"><svg ref={wave} viewBox="0 0 200 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 7q25-9 50 0t50 0 50 0 50 0V100H0z" /></svg></i>
         {shown === null ? <b>–</b> : <b className="rolls" style={{ '--n': shown } as CSSProperties}><small>{unit}</small></b>}</span>
       {name}
@@ -159,10 +160,10 @@ function Gauges() {
   const full = disk ? disk.used / (disk.used + disk.free) : null
   return (
     <div className="cups">
-      <Gauge name="Processor" amount={now?.cpu == null ? null : now.cpu * 100} part={now?.cpu ?? null} to="cpu" />
-      <Gauge name="Memory" amount={used && used * 100} part={used} to="memory" />
-      <Gauge name="Storage" amount={full && full * 100} part={full} to="storage" />
-      <Gauge name="Heat" amount={heat} unit="°" part={heat === null ? null : heat / 85} high={0.88} to="cpu" />
+      <Gauge name={say('about.processor')} amount={now?.cpu == null ? null : now.cpu * 100} part={now?.cpu ?? null} to="cpu" />
+      <Gauge name={say('home.memory')} amount={used && used * 100} part={used} to="memory" />
+      <Gauge name={say('monitor.storage')} amount={full && full * 100} part={full} to="storage" />
+      <Gauge name={say('home.heat')} amount={heat} unit="°" part={heat === null ? null : heat / 85} high={0.88} to="cpu" />
     </div>
   )
 }
@@ -173,7 +174,7 @@ function Trouble() {
   if (!error || !device || away || login || hostKey) return null
   if (losesAnswers(error.message)) return <section className="home-problem"><Lost device={device} again={() => void refresh()} /></section>
   const problem = explain(error, device)
-  return <section className="home-problem" role="alert"><b>{problem.title}</b><p>{problem.advice}</p><button className="strong" disabled={reading} onClick={() => void refresh()}>{reading && <i className="spinner" />}Try again</button></section>
+  return <section className="home-problem" role="alert"><b>{problem.title}</b><p>{problem.advice}</p><button className="strong" disabled={reading} onClick={() => void refresh()}>{reading && <i className="spinner" />}{say('appWindow.tryAgain')}</button></section>
 }
 
 // ---- the apps
@@ -223,7 +224,7 @@ const Sign = memo(function Sign({ item, place, name, apps, count, waits }: { ite
   if (isGroup(item)) drawing = <span className="group-sign">{all.slice(0, 4).map((a) => <AppSign key={a} app={a} />)}</span>
   else drawing = <AppSign app={all[0]!} />
   return (
-    <button className={waits ? 'app waits' : 'app'} data-item={item} data-apps={apps} style={cell(place)} aria-label={`${isGroup(item) ? `Group ${name}, ${all.length} apps` : name}${count ? `, ${count} to look at` : ''}`} aria-haspopup={isGroup(item) ? 'dialog' : undefined}>
+    <button className={waits ? 'app waits' : 'app'} data-item={item} data-apps={apps} style={cell(place)} aria-label={isGroup(item) ? (count ? say('home.groupAppsNews', { name, n: all.length, news: count }) : say('home.groupApps', { name, n: all.length })) : count ? say('home.appNews', { name, n: count }) : name} aria-haspopup={isGroup(item) ? 'dialog' : undefined}>
       <span className="sign">{drawing}{count > 0 && <i className="count">{count}</i>}</span>
       {place < DOCK && <span className="app-name">{name}</span>}
     </button>

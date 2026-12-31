@@ -4,7 +4,7 @@ import { useEffect, type ReactNode } from 'react'
 import { useMonitor } from '../../src/monitor'
 import { gapsIn, leaveFlue, openFlue, useFlue } from '../../src/flue'
 import { setPorts } from '../../src/firewall'
-import { list as allOf } from '../../src/language'
+import { list as allOf, say } from '../../src/language'
 import { placesOf } from '../../src/probe/firewall'
 import { paceText, type FlueSettings } from '../../src/probe/flue'
 import type { Runner, Service } from '../../src/probe/services'
@@ -42,7 +42,7 @@ export function UpdateStrip() {
   const newer = useUpdateOf('flue')
   if (!flue?.version || !newer) return null
   if (doing) return <p className="strip" role="status"><i className="spinner" /><span>{doing.step}…</span></p>
-  return <div className="strip"><p><b>Flue {newer.version} is here</b><small>This device has {flue.version}. Nobody notices the change.</small></p><button className="soft" onClick={() => open({ is: 'store-app', id: 'flue' }, 'store')}>Show</button></div>
+  return <div className="strip"><p><b>{say('webParts.flueHere', { version: newer.version })}</b><small>{say('webParts.deviceHasNobodyNotices', { version: flue.version })}</small></p><button className="soft" onClick={() => open({ is: 'store-app', id: 'flue' }, 'store')}>{say('dockApps.show')}</button></div>
 }
 
 /** What the firewall should do about Flue. With `only`, it looks just at those ports. */
@@ -50,11 +50,10 @@ export function WallHints({ f, apps, only }: { f: FlueSettings; apps: Service[];
   const wall = useWall(JSON.stringify([f.site, f.forward]))
   if (!wall?.on) return null
   const { shut, past } = gapsIn(wall, f, apps, only)
-  const ports = (list: number[]) => `${list.length === 1 ? 'port' : 'ports'} ${allOf(list)}`
   return (
     <>
-      {shut.length > 0 && <div className="problem" role="alert">The firewall keeps visitors away from {ports(shut)}.<button className="soft" onClick={() => void setPorts(shut.map((port) => ({ port, open: placesOf(wall).filter((p) => p !== 'internet') })))}>Open for home</button></div>}
-      {past.length > 0 && <div className="strip"><p>Visitors can still get past Flue at {ports(past)}.</p><button className="soft" onClick={() => void setPorts(past.map((port) => ({ port, open: [] })))}>{past.length === 1 ? 'Close it' : 'Close them'}</button></div>}
+      {shut.length > 0 && <div className="problem" role="alert">{say('web.firewallKeepsVisitorsAway', { n: shut.length, ports: allOf(shut) })}<button className="soft" onClick={() => void setPorts(shut.map((port) => ({ port, open: placesOf(wall).filter((p) => p !== 'internet') })))}>{say('flue.openHome')}</button></div>}
+      {past.length > 0 && <div className="strip"><p>{say('web.visitorsCanStillGet', { n: past.length, ports: allOf(past) })}</p><button className="soft" onClick={() => void setPorts(past.map((port) => ({ port, open: [] })))}>{past.length === 1 ? say('firewall.closeIt') : say('serviceReach.closeThem')}</button></div>}
     </>
   )
 }
@@ -68,7 +67,7 @@ export function Linked({ ways, blank, off = false, loose = false, label, childre
     <>
       <span className={w.safe ? 'leads-sign safe' : 'leads-sign'}><Icon name={w.icon} size={20} /></span>
       <span className="row-text"><b>{w.name}</b><small>{w.note}</small></span>
-      {(w.dead || w.pace !== undefined) && <span className={w.dead ? 'leads-pace bad' : w.pace ? 'leads-pace on' : 'leads-pace'}>{w.dead ? 'No answer' : w.pace ? paceText(w.pace) : 'Quiet'}</span>}
+      {(w.dead || w.pace !== undefined) && <span className={w.dead ? 'leads-pace bad' : w.pace ? 'leads-pace on' : 'leads-pace'}>{w.dead ? say('bluetooth.noAnswer') : w.pace ? paceText(w.pace) : say('webParts.quiet')}</span>}
     </>
   )
   return (

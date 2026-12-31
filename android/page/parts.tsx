@@ -1,6 +1,7 @@
 /** The pieces all pages are made of. Everything you tap is at least 48 dots high and wide. */
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent as Touch, type ReactNode, type TouchEvent } from 'react'
 import { create } from 'zustand'
+import { say } from '../../src/language'
 import { Icon, type IconName } from '../../src/ui/icons'
 import { usePageVisible, useReadings } from '../../src/pace'
 import { tell } from '../../src/store'
@@ -25,14 +26,14 @@ export const IsFirst = createContext(false)
 /** The way to the home screen from the first page of an app. A long press shows all open apps. */
 export function HomeButton() {
   const press = usePress(() => { buzz(6); goHome() }, showRecents)
-  return <button type="button" className="icon-button round" aria-label="Home screen. Hold it for the open apps" {...press}><Icon name="icons" size={21} /></button>
+  return <button type="button" className="icon-button round" aria-label={say('parts.homeScreenHoldOpen')} {...press}><Icon name="icons" size={21} /></button>
 }
 
 /** The strip at the top of a page. The first page of an app leads to the home screen, all others back. */
 export function Bar({ title, note, onBack = back, children }: { title: ReactNode; note?: ReactNode; /** For a page that no app holds. */ onBack?: (() => void) | undefined; children?: ReactNode }) {
   return (
     <header className="bar">
-      {useContext(IsFirst) ? <HomeButton /> : <IconButton icon="back" label="Back" className="round" onClick={onBack} />}
+      {useContext(IsFirst) ? <HomeButton /> : <IconButton icon="back" label={say('devicePicker.back')} className="round" onClick={onBack} />}
       <div className="bar-title"><h1>{title}</h1>{note && <small>{note}</small>}</div>
       {children}
     </header>
@@ -159,11 +160,11 @@ export const Empty = ({ icon, title, text, children }: { icon: IconName; title: 
 )
 
 /** In place of readings, as long as the device is away. */
-export const Restarting = () => <div className="turns"><Empty icon="refresh" title="Restarting" text="The numbers start again once the device answers." /></div>
+export const Restarting = () => <div className="turns"><Empty icon="refresh" title={say('backend.restarting')} text={say('parts.numbersStartAgainOnce')} /></div>
 
-export function copy(text: string, what = 'Copied') {
+export function copy(text: string, what = say('parts.copied')) {
   buzz()
-  void navigator.clipboard.writeText(text).then(() => tell({ text: `${what}.` }), () => tell({ bad: true, text: 'The phone did not let the app copy.' }))
+  void navigator.clipboard.writeText(text).then(() => tell({ text: `${what}.` }), () => tell({ bad: true, text: say('parts.phoneDidNotLet') }))
 }
 
 // ---- a tap and a long press
@@ -254,8 +255,8 @@ export function NameSheet({ title, start = '', button, onClose, check }: { title
     <Sheet label={title} onClose={onClose}>
       <form className="sheet-form" onSubmit={(e) => { e.preventDefault(); const w = check(name.trim()); if (w) setWrong(w); else onClose() }}>
         <h2>{title}</h2>
-        <Field label="Name" value={name} onChange={(v) => { setName(v); setWrong(null) }} focus problem={wrong} mark={start.lastIndexOf('.') > 0 ? start.lastIndexOf('.') : undefined} />
-        <div className="answers"><button type="button" className="soft" onClick={onClose}>Cancel</button><button className="strong">{button}</button></div>
+        <Field label={say('bluetooth.name')} value={name} onChange={(v) => { setName(v); setWrong(null) }} focus problem={wrong} mark={start.lastIndexOf('.') > 0 ? start.lastIndexOf('.') : undefined} />
+        <div className="answers"><button type="button" className="soft" onClick={onClose}>{say('actions.cancel')}</button><button className="strong">{button}</button></div>
       </form>
     </Sheet>
   )
@@ -285,11 +286,11 @@ export function Field({ label, value, onChange, kind = 'text', hint, focus, prob
   )
 }
 
-export function PasswordField({ label = 'Password', value, onChange, hint, focus, fetch }: { label?: string; value: string; onChange: (text: string) => void; hint?: string; focus?: boolean; /** Gets the saved one before it shows. */ fetch?: () => Promise<void> }) {
+export function PasswordField({ label = say('devicePicker.password'), value, onChange, hint, focus, fetch }: { label?: string; value: string; onChange: (text: string) => void; hint?: string; focus?: boolean; /** Gets the saved one before it shows. */ fetch?: () => Promise<void> }) {
   const [shown, setShown] = useState(false)
   return (
     <Field label={label} value={value} onChange={onChange} hint={hint} focus={focus} kind={shown ? 'text' : 'password'}
-      end={(value || fetch) && <button type="button" className="peek" aria-pressed={shown} onClick={() => { if (!shown) void fetch?.(); setShown(!shown) }}>{shown ? 'Hide' : 'Show'}</button>} />
+      end={(value || fetch) && <button type="button" className="peek" aria-pressed={shown} onClick={() => { if (!shown) void fetch?.(); setShown(!shown) }}>{shown ? say('parts.hide') : say('dockApps.show')}</button>} />
   )
 }
 
@@ -322,7 +323,7 @@ export function Facts({ facts }: { facts: Fact[] }) {
   return (
     <dl className="facts">
       {facts.filter(([, v]) => v !== null && v !== undefined && v !== false && v !== '').map(([k, v, copies], i) => (
-        <div key={`${k}${i}`}><dt>{k}</dt><dd>{copies && typeof v === 'string' ? <button type="button" className="copies" aria-label={`Copy ${v}`} onClick={() => copy(v)}>{v}<Icon name="copy" size={16} /></button> : v}</dd></div>
+        <div key={`${k}${i}`}><dt>{k}</dt><dd>{copies && typeof v === 'string' ? <button type="button" className="copies" aria-label={say('vpn.copy', { name: v })} onClick={() => copy(v)}>{v}<Icon name="copy" size={16} /></button> : v}</dd></div>
       ))}
     </dl>
   )
@@ -341,7 +342,7 @@ export function Trial({ until, text }: { until: number | null; text: string }) {
   return (
     <div className="trial" role="status">
       <span><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" /><circle key={until} className="run" cx="18" cy="18" r="15" /></svg><b>{Math.max(0, Math.ceil((until - now) / 1000))}</b></span>
-      <p><b>{text}</b><small>If not, the device takes the change back by itself.</small></p>
+      <p><b>{text}</b><small>{say('ssh.ifNotDeviceTakes')}</small></p>
     </div>
   )
 }
@@ -390,10 +391,10 @@ export function FormSheet({ title, text, sign, button, other, off, wait = 0, sta
         {children}
         {problem && <p className="problem" role="alert">{problem}</p>}
         <div className={other ? 'answers tall' : 'answers'}>
-          {!other && <button type="button" className="soft" onClick={onClose}>Cancel</button>}
-          <button className="strong" value="main" disabled={off || left > 0 || busy !== null}>{busy === 'main' && <i className="spinner" />}{left ? `${button} in ${left}` : button}</button>
+          {!other && <button type="button" className="soft" onClick={onClose}>{say('actions.cancel')}</button>}
+          <button className="strong" value="main" disabled={off || left > 0 || busy !== null}>{busy === 'main' && <i className="spinner" />}{left ? say('guard.in', { button, left }) : button}</button>
           {other && <button className="soft" value="other" disabled={off || left > 0 || busy !== null}>{busy === 'other' && <i className="spinner" />}{other}</button>}
-          {other && <button type="button" className="text-button" onClick={onClose}>Cancel</button>}
+          {other && <button type="button" className="text-button" onClick={onClose}>{say('actions.cancel')}</button>}
         </div>
       </form>
     </Sheet>
@@ -405,7 +406,7 @@ export function LongField({ label, value, onChange, hint, rows = 4, focus, onPas
   return (
     <div className="field long">
       <label><span>{label}</span><textarea rows={rows} value={value} placeholder={hint} autoFocus={focus} autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(e) => onChange(e.target.value)} /></label>
-      {onPaste && <button type="button" className="peek" onClick={onPaste}>Paste</button>}
+      {onPaste && <button type="button" className="peek" onClick={onPaste}>{say('clipboard.paste')}</button>}
     </div>
   )
 }
