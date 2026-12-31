@@ -283,6 +283,7 @@ From version 0.9.0 on, each release has `Pi-Remote.apk` for phones with Android 
 - Backups lie in the app's own part of the phone. If you remove the app, they go too.
 - Home, System Monitor and Services read the Pi every 1, 2, 5, 10 or 30 seconds, or pause. One choice counts for all of them. The app reads only what you look at, and nothing while it is out of sight.
 - Pull down on the home screen for the control panel, or tap its button. A tap on a tile switches it, and a long press opens its page. Pull up to search. These start in the middle of the screen, since its edges belong to Android.
+- It speaks English, German and Azerbaijani, and at first the language of the phone. You choose another one under Settings, "Look and safety".
 - The wallpapers stand still. Under Settings, Wallpaper you can let the large scenes move and show what the Pi does. That takes more battery, and an older phone may get slow.
 - Hold an app to move it. Drop it on another app to make a group. In an open group, hold an app and drag it out, or tap "Take out".
 - What can do harm says what stops, and waits 10 seconds before you can confirm it, such as restarting, stopping a service, or turning off Wi-Fi, Bluetooth, the firewall or SSH. What can cut you off takes a long press after that. Then the app asks for your fingerprint or the code of the phone. You can turn the fingerprint off under Settings, "Look and safety".
@@ -335,6 +336,7 @@ The page is [`site/index.html`](site/index.html), with its styles in [`site/styl
 | Use a picture of yours as the wallpaper | Settings, Appearance, "Add your picture…" |
 | Get a new version of the app | The app looks for one when it starts, and asks. To let it update by itself, turn that on in the message or in Settings, App updates |
 | Change the wallpaper or the text size, choose light or dark | Settings, Appearance. A right-click on the desktop also opens it |
+| Use the app in German or Azerbaijani | Settings, Appearance, Language. At first the app takes the language of your computer. What the device itself says, such as logs, stays in English |
 | Join a Wi-Fi network | Click the Wi-Fi sign in the menu bar, or Settings, Network. "Search" there looks for new ones. On many devices only root may do that, so the app asks for your password once |
 | Change the address, user, port or saved password of a device | The pen next to it in the list of devices |
 | See the Wi-Fi password and all settings, or change them | Settings, Network. For other saved networks, click the name in the list |
@@ -617,6 +619,18 @@ Settings, Firewall decides who gets in at each port of the Pi, and where its app
 | `pnpm site` | Build the landing page with the demo, and show it at http://127.0.0.1:1422/pi-remote/ |
 | `SITE_URL=https://example.com/pi-remote pnpm site:build` | Only build it, for that address. `dist-site` then holds all a web server needs |
 
+### Texts and languages
+
+No text stands in the code. Each has a name, and the names are the same in all languages: `src/texts/en.ts`, `de.ts` and `az.ts`. Both apps use them. A text that a language does not have yet shows in English.
+
+- Add the English text to `src/texts/en.ts`, and show it with `say('files.moved', { n, to })` from `src/language.ts`. `rich` does the same for a text with bold words or links in it.
+- Write whole sentences with their values in them. Don't put a sentence together from parts, because the order of words differs between languages.
+- A text with a number has forms: `{ one: '{n} file', other: '{n} files' }`. Forms can also differ between `mac`, `linux`, `windows` and `phone`.
+- Numbers, sizes, dates and lists go through `digits`, `count`, `dates` and `list`, so that they follow the language.
+- The Rust part, the Android part and the scripts on the device send the name of a text and its values, see `src-tauri/src/said.rs`. The app makes the sentence.
+- To see what is still in the code or has too little room, run `localStorage.language = 'test'` in the console of the demo and load it again. This made-up language marks each text and makes it a third longer.
+- `pnpm test` fails if a text in the code has no name, if a name is not in use, or if a translation lost one of its values.
+
 ## Publish a new version
 
 A push changes nothing for people who use the app. They get a new version only from a release. There are two ways to start one, and GitHub does the rest:
@@ -699,6 +713,7 @@ Their WireGuard, Tailscale and ZeroTier are made up as well. A WireGuard file wh
 - `src/pace.ts`: how often a page reads whose facts change seldom, on the desktop and the phone. It reads only while somebody can see the page
 - `src-tauri/src/own.rs`, `link.rs`, `process.rs`, `find.rs` and `shells.rs`: the SSH client inside the app, for Windows and the phone
 - `src-tauri/src/keychain.rs`: saves passwords in the Mac's keychain, the keyring of Linux or the Credential Manager of Windows
+- `src/language.ts` and `src/texts`: the languages, see [Texts and languages](#texts-and-languages)
 - `src-tauri/src/system.rs` and `src/system.ts`: what Mac, Linux and Windows do differently
 - `src-tauri/src/tools/`: the small scripts behind the pages of Service Manager, one file each
 - `src-tauri/src/login.rs`: keeps the password to sign in with and hands it to `ssh`
