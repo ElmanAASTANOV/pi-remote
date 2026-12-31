@@ -111,7 +111,7 @@ export async function setChecksOwner(on: boolean): Promise<boolean> {
 /** Asks for the finger, face or code of the owner. A phone without a lock can't ask, so there it goes on. */
 export async function isOwner(why: string): Promise<boolean> {
   if (DEMO || !checksOwner()) return true
-  return (await call<string>('owner', { why }).catch(() => 'no')) !== 'no'
+  return (await call<string>('owner', { title: say('phone.isItYou'), why }).catch(() => 'no')) !== 'no'
 }
 
 declare global {

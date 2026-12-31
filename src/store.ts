@@ -428,13 +428,13 @@ export function whenSafe(what: keyof typeof LEAVES, go: () => void) {
 }
 
 /** Shows the app in this language. For that the page loads again, and the open windows come back. */
-export function chooseLanguage(to: LanguageChoice, changed: () => void) {
+export function chooseLanguage(to: LanguageChoice, changed: () => void, inTerminal = get().windows.some((w) => w.app === 'terminal')) {
   const go = () => {
     if (keepLanguage(to)) location.reload()
     changed()
   }
   if (languageFor(to) === LANGUAGE) return go()
-  if (isBusy(get()) || !get().windows.some((w) => w.app === 'terminal')) return whenSafe('language', go)
+  if (isBusy(get()) || !inTerminal) return whenSafe('language', go)
   ask({ title: say('store.changeLanguage'), text: say('store.languageTerminal'), answers: [{ label: say('store.cancel') }, { label: say('store.change'), run: go }] })
 }
 

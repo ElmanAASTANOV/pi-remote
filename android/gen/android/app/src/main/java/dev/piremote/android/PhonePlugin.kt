@@ -49,6 +49,9 @@ private const val NONCE = 12
 class TextArgs { var text: String = "" }
 
 @InvokeArg
+class OwnerArgs { var title: String = ""; var why: String = "" }
+
+@InvokeArg
 class PickArgs { var folder: Boolean = false; var to: String = "" }
 
 @InvokeArg
@@ -148,10 +151,10 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
 
   @Command
   fun owner(invoke: Invoke) {
-    val why = invoke.parseArgs(TextArgs::class.java).text
+    val asked = invoke.parseArgs(OwnerArgs::class.java)
     if (!activity.getSystemService(KeyguardManager::class.java).isDeviceSecure) return invoke.resolve(answer("none"))
     activity.runOnUiThread {
-      val prompt = BiometricPrompt.Builder(activity).setTitle("Is it you?").setDescription(why)
+      val prompt = BiometricPrompt.Builder(activity).setTitle(asked.title).setDescription(asked.why)
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) prompt.setAllowedAuthenticators(Authenticators.BIOMETRIC_WEAK or Authenticators.DEVICE_CREDENTIAL)
       else @Suppress("DEPRECATION") prompt.setDeviceCredentialAllowed(true)
       prompt.build().authenticate(CancellationSignal(), activity.mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
@@ -169,7 +172,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
       activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(invoke.parseArgs(TextArgs::class.java).text)))
       invoke.resolve(JSObject())
     } catch (e: Exception) {
-      invoke.reject("No app on this phone opens web pages")
+      invoke.reject(said("said.noAppOpensWeb"))
     }
   }
 
@@ -234,7 +237,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
   private fun <T> online(what: () -> T): T = try {
     what()
   } catch (e: IOException) {
-    throw if (e.javaClass == IOException::class.java) e else IOException("GitHub did not answer. Check if this phone is online, then try again.")
+    throw if (e.javaClass == IOException::class.java) e else IOException(said("said.githubDidNotAnswer"))
   }
 
   @Command
@@ -254,7 +257,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     try {
       startActivityForResult(invoke, Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${activity.packageName}")), "allowed")
     } catch (e: Exception) {
-      invoke.reject("This phone has no such page. Look for “Install unknown apps” in its settings.")
+      invoke.reject(said("said.noSuchPhonePage"))
     }
   }
 
@@ -272,7 +275,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     try {
       startActivityForResult(invoke, what, "picked")
     } catch (e: Exception) {
-      invoke.reject("This phone has no app to choose files with")
+      invoke.reject(said("said.noAppChoosesFiles"))
     }
   }
 
@@ -309,7 +312,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
   }
 
   private fun copyFile(from: Uri, to: File): File {
-    val input = files.openInputStream(from) ?: throw IOException("The phone did not hand over ${to.name}")
+    val input = files.openInputStream(from) ?: throw IOException(said("said.phoneDidNotHandOver", "name" to to.name))
     input.use { source -> to.outputStream().use { source.copyTo(it, 1 shl 16) } }
     return to
   }
@@ -346,7 +349,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
       put(MediaStore.Downloads.RELATIVE_PATH, folder)
       put(MediaStore.Downloads.IS_PENDING, 1)
     }
-    val place = files.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, about) ?: throw IOException("The phone did not take ${file.name}")
+    val place = files.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, about) ?: throw IOException(said("said.phoneDidNotTake", "name" to file.name))
     try {
       files.openOutputStream(place)!!.use { out -> file.inputStream().use { it.copyTo(out, 1 shl 16) } }
       files.update(place, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)

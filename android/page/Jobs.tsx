@@ -113,7 +113,7 @@ function Day({ mine, cron, now }: { mine: Task[]; cron: Job[]; now: number }) {
   return (
     <section className="card day" role="img" aria-label={say('scheduled.jobsNext24Hours', { value: lanes.map((l) => say('scheduled.jobTimes', { title: l.title, n: l.runs.length })).join('; ') })}>
       {lanes.map((l, i) => <div key={`${l.title}${i}`} className={TONES[i]}><small>{l.title}</small><span>{l.runs.length > 60 ? <s /> : l.runs.map((r) => <i key={r} style={{ left: `${r * 100}%` }} />)}</span></div>)}
-      <p><u style={{ left: 0 }}>{say('wifiFacts.now')}</u>{hours.filter((h) => h.left > 0.1).map((h) => <u key={h.left} style={{ left: `${h.left * 100}%` }}>{String(h.name).padStart(2, '0')}:00</u>)}</p>
+      <p><u style={{ left: 0 }}>{say('wifiFacts.now')}</u>{hours.filter((h) => h.left > 0.13).map((h) => <u key={h.left} style={{ left: `${h.left * 100}%` }}>{String(h.name).padStart(2, '0')}:00</u>)}</p>
     </section>
   )
 }

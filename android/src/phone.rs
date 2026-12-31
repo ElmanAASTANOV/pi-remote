@@ -20,6 +20,12 @@ pub struct Phone;
 struct Text<'a> {
     text: &'a str,
 }
+
+#[derive(Serialize)]
+struct Owner<'a> {
+    title: &'a str,
+    why: &'a str,
+}
 #[derive(Deserialize)]
 struct Answer {
     text: String,
@@ -148,8 +154,8 @@ impl Phone {
     }
 
     /// Asks for the finger, face or code of the owner: "yes", "no", or "none" if this phone has no lock.
-    pub fn owner(&self, why: &str) -> Result<String, String> {
-        self.ask::<Answer>("owner", Text { text: why }).map(|a| a.text)
+    pub fn owner(&self, title: &str, why: &str) -> Result<String, String> {
+        self.ask::<Answer>("owner", Owner { title, why }).map(|a| a.text)
     }
 
     /// The text at an address on the web.

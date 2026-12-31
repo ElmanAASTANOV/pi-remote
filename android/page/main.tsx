@@ -22,7 +22,8 @@ import { Safe } from '../../src/ui/Safe'
 import { useVpn } from '../../src/vpn'
 import { loadWallpaper, useWallpaper } from '../../src/wallpaper'
 import { App } from './App'
-import { watchBackGesture } from './nav'
+import { comesBack } from './Look'
+import { open, watchBackGesture } from './nav'
 import { awake, keepClearOfBars } from './phone'
 import { watchLook } from './theme'
 import { startUpdates, useUpdates } from './versions'
@@ -55,8 +56,10 @@ void startUpdates()
 void loadWallpaper()
 void watchBackGesture()
 void loadDevices().then(async () => {
-  if (!import.meta.env.VITE_DEMO) return
-  const name = await backend.autoOpen()
-  const device = useApp.getState().devices?.find((d) => d.name === name)
-  if (device) await openDevice(device)
+  const [id, name] = [comesBack(), import.meta.env.VITE_DEMO ? await backend.autoOpen() : null]
+  const device = useApp.getState().devices?.find((d) => (id ? d.id === id : d.name === name))
+  if (!device) return
+  const opened = openDevice(device)
+  if (id) open({ is: 'look' })
+  await opened
 })
