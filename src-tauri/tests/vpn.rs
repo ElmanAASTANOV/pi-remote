@@ -168,7 +168,7 @@ fn openvpn_connects_to_a_true_server() {
         pi.tool(&pi.root, "vpn", &["down", &unit("Good")], "").unwrap();
         add("Bad", "anna\nwrong", 1195);
         let e = pi.fails("vpn", &["up", &unit("Bad")], "");
-        assert!(e.contains("did not take the user name or the password") && !e.contains("wrong"), "{e}");
+        assert!(e.contains("said.serverDidNotTake") && !e.contains("wrong"), "{e}");
         // Nobody answers there.
         add("Nobody", "\n", 1196);
         assert!(pi.fails("vpn", &["up", &unit("Nobody")], "").contains("said.serverDidNotAnswer"));
