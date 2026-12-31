@@ -226,8 +226,18 @@ pub struct Entry {
     pub color: Option<String>,
     #[serde(default)]
     pub points: Vec<String>,
+    /// The same in other languages, by their id. The page takes the one of the user.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub texts: BTreeMap<String, Translation>,
     #[serde(default)]
     pub pictures: BTreeMap<String, AppFile>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct Translation {
+    pub about: String,
+    pub points: Vec<String>,
+    pub changes: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -710,10 +720,13 @@ mod tests {
     }
 
     #[test]
-    fn hands_on_the_category_and_ignores_what_only_a_newer_version_knows() {
+    fn hands_on_the_category_and_the_texts_and_ignores_what_only_a_newer_version_knows() {
         let (text, key) = signed(&list(1, "tasks").replace("\"about\"", "\"category\":\"games\",\"later\":[1],\"about\""));
         let page = serde_json::to_value(&open_list(&text, &key).unwrap().apps[0]).unwrap();
         assert_eq!((page["category"].as_str(), page.get("later")), (Some("games"), None));
+        let german = serde_json::json!({ "about": "Eine Tafel", "points": ["Zieh Karten"], "changes": ["Neu"] });
+        let (text, key) = signed(&list(1, "tasks").replace("\"about\"", &format!("\"texts\":{{\"de\":{german}}},\"about\"")));
+        assert_eq!(serde_json::to_value(&open_list(&text, &key).unwrap().apps[0]).unwrap()["texts"]["de"], german);
         let (text, key) = signed(&list(1, "tasks"));
         assert!(serde_json::to_value(&open_list(&text, &key).unwrap().apps[0]).unwrap().get("category").is_none());
     }

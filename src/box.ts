@@ -7,7 +7,7 @@
  * - Nothing is read while nobody sees the window. Saving always goes through.
  * - What several apps want to know at the same moment is read once.
  */
-import { say } from './language'
+import { LANGUAGE, say } from './language'
 import { backend, newWatch, toSshError, type Asked, type SshError, type Target } from './backend'
 import { chooseFile, give, givenTo, mayUse, wholePath } from './appFiles'
 import { useThere, type StoreApp } from './apps'
@@ -147,7 +147,7 @@ export class Box {
     const device = { name: useApp.getState().info?.host ?? '', model: model ?? null, chip: useThere.getState().machine, memory: memory?.total ?? 0, user: guest.user, home: guest.home, phone: guest.phone }
     frame.setAttribute('sandbox', 'allow-scripts allow-forms')
     // It has to be there before the frame is, or the page inside never gets it.
-    frame.name = JSON.stringify({ kit: 1, device, vars: guest.vars, kept: keptOf(this.keptKey), ...(guest.opened && { opened: guest.opened }) })
+    frame.name = JSON.stringify({ kit: 1, language: LANGUAGE === 'test' ? 'en' : LANGUAGE, device, vars: guest.vars, kept: keptOf(this.keptKey), ...(guest.opened && { opened: guest.opened }) })
     addEventListener('message', this.greet)
   }
 
@@ -314,7 +314,7 @@ export class Box {
       }
       case 'tell': return this.tell(text(r.text, 1000), !!r.bad, r.button === undefined ? undefined : text(r.button, 60))
       case 'menu': return this.menu(r)
-      case 'question': return this.question(text(r.title, 200), text(r.text, 2000), r.answers)
+      case 'question': return this.question(text(r.title, 200), text(r.text, 2000), r.answers, r.safe)
       default: throw refusal('invalid', say('box.piRemoteKnowsNo', { value: String(r.do).slice(0, 40) }))
     }
   }
@@ -414,11 +414,13 @@ export class Box {
       const stop = useApp.subscribe((s) => { if (s.notice !== notice) { stop(); setTimeout(() => done(false)) } }) // a click comes first
     })
   }
-  private question(title: string, words: string, answers: unknown) {
+  private question(title: string, words: string, answers: unknown, safe: unknown) {
     const labels = Array.isArray(answers) ? answers.slice(0, 3).map((a) => text(a, 60)) : []
     if (!labels.length) throw refusal('invalid', say('box.questionNeedsAnswers'))
+    // An app that does not say which one is safe speaks English.
+    const isSafe = (label: string, i: number) => (typeof safe === 'number' ? i === safe : /^(Cancel|Go back|Keep|Not now)$/.test(label))
     return new Promise<number | null>((done) => {
-      const question = { title, text: words, answers: labels.map((label, i) => ({ label, ...(/^(Cancel|Go back|Keep|Not now)$/.test(label) && { is: 'safe' as const }), run: () => done(i) })) }
+      const question = { title, text: words, answers: labels.map((label, i) => ({ label, ...(isSafe(label, i) && { is: 'safe' as const }), run: () => done(i) })) }
       ask(question)
       const stop = useApp.subscribe((s) => { if (s.question !== question) { stop(); setTimeout(() => done(null)) } })
       this.takeFocus()

@@ -42,6 +42,8 @@ export interface StoreApp {
   /** How the Store shows it: its colour, such as #4d5bd1, what it is good for, and what it looks like. Not known to a device. */
   color?: string
   points?: string[]
+  /** What stands above in other languages, by their id. An older list has none. */
+  texts?: Record<string, { about: string; points: string[]; changes: string[] }>
   pictures?: Partial<Record<'light' | 'dark', { name: string; size: number; sha256: string }>>
   files?: Record<string, { name: string; size: number; sha256: string }>
 }

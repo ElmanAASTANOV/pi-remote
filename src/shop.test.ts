@@ -20,7 +20,7 @@ vi.mock('./backend', async (original) => ({
 
 import { say } from './language'
 import { useThere, type StoreApp } from './apps'
-import { categoryOf, checkForUpdates, choiceOf, lookAtStore, updateOf, useShop } from './shop'
+import { categoryOf, checkForUpdates, choiceOf, inWordsOf, lookAtStore, updateOf, useShop } from './shop'
 import { useApp } from './store'
 
 const MINUTE = 60_000
@@ -42,6 +42,12 @@ test('an open Store asks again after a minute, the rest of the app after half a 
   expect([web.asked, updateOf('tasks')]).toEqual([1, null])
   await lookAtStore(false, MINUTE)
   expect([web.asked, updateOf('tasks')?.version]).toEqual([2, '0.1.2'])
+})
+
+test('an app shows in the language of the user, or in English', () => {
+  const app = { id: 'tasks', name: 'Tasks', about: 'A board', points: ['Drag'], changes: ['New'], texts: { de: { about: 'Eine Tafel', points: ['Zieh'], changes: ['Neu'] } } } as unknown as StoreApp
+  expect(inWordsOf(app, 'de')).toMatchObject({ name: 'Tasks', about: 'Eine Tafel', points: ['Zieh'], changes: ['Neu'] })
+  expect(inWordsOf(app, 'az')).toMatchObject({ about: 'A board', points: ['Drag'] })
 })
 
 test('the button always asks, and says if there is nothing new', async () => {
