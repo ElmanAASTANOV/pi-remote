@@ -1,6 +1,6 @@
 #!/bin/sh
 # Starts a new version. GitHub builds, signs and publishes it: see .github/workflows/release.yml.
-#   pnpm release patch|minor|major [what is new, one line each]
+#   pnpm release patch|minor|major [what is new, one line each, below ## Added, Changed, Fixed, Removed or Security]
 #   pnpm release this [what is new]     publishes the number that is in package.json already
 # Without a text, the titles of the commits since the last version say what is new.
 set -eu

@@ -23,7 +23,7 @@ on:
         type: choice
         options: [patch, minor, major, this]
       notes:
-        description: What is new. Without it, the titles of the commits
+        description: What is new, below titles such as "## Added" and "## Fixed". Without it, the titles of the commits
         type: string
 
 permissions:
