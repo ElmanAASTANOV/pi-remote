@@ -399,6 +399,7 @@ The Store has apps that you can add to your Pi: Tasks, Database Viewer, Webhook 
 - Its page shows the three steps: the download, the way to the Pi, and setting it up there. Its sign shows at once too, pale and with a ring that says how far it is. If the connection breaks, the app waits and tries again. If it does not get through, a click tries once more.
 - The apps lie on the Pi, in `/usr/local/lib/pi-remote/apps`. So each computer and phone that opens this Pi has them.
 - A number on the sign of the Store says how many have a newer version. "Update all" gets them. The Store looks for new versions when you open it, and "Check for updates" looks at once.
+- Each app is marked with a category: Services, Productivity or Developer tools. The buttons above the apps show only those of one category.
 - Click an app to see its page: a picture, what it is good for, what it may do, its size and what is new. "Open" and "Remove" are at the top.
 - If an app needs another one, both pages say so. Flue needs Stoker: "Get" on Flue brings both, and removing Stoker removes Flue too. The app asks before it does either.
 - You remove every app there, and in the same way. What you made with it stays. For Stoker and Flue you can choose to delete that too, and then the app asks once more. In all other places, "Show in the Store" leads to that page.

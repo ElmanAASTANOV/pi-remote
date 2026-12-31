@@ -36,6 +36,8 @@ export interface StoreApp {
   /** Belongs to exactly the files of its window. */
   sum?: string
   changes?: string[]
+  /** What it is for, such as services. An older list has none. Not known to a device. */
+  category?: string
   /** How the Store shows it: its colour, such as #4d5bd1, what it is good for, and what it looks like. Not known to a device. */
   color?: string
   points?: string[]

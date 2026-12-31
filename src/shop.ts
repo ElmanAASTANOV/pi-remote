@@ -148,6 +148,20 @@ export const useStoreList = () => useEffect(() => {
   return () => { for (const when of ['online', 'focus']) removeEventListener(when, look) }
 }, [])
 
+// ---- what they are for
+
+/** An app says in its app.toml to which of these it belongs. */
+const CATEGORIES = [{ value: 'services', name: 'Services' }, { value: 'productivity', name: 'Productivity' }, { value: 'developer', name: 'Developer tools' }]
+/** Null for an app that has none, or one that only a newer Pi Remote knows. */
+export const categoryOf = (app: Pick<StoreApp, 'category'>) => CATEGORIES.find((c) => c.value === app.category) ?? null
+/** What the Store offers to choose from, and the apps to show. There is no choice if all apps are of one kind. */
+export function choiceOf(list: StoreApp[], chosen: string) {
+  const some = CATEGORIES.filter((c) => list.some((a) => a.category === c.value))
+  const choices = some.length > 1 ? [{ value: '', name: 'All apps' }, ...some] : []
+  const value = choices.some((c) => c.value === chosen) ? chosen : ''
+  return { choices, value, apps: value ? list.filter((a) => a.category === value) : list }
+}
+
 // ---- how they look
 
 /** Where the pages of this app take its colour from. */
