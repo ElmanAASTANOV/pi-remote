@@ -65,7 +65,7 @@ export function handOverFromHere(app: string, name: string, window: number, from
   const go = async () => {
     try {
       const [got] = await addWork({ kind: 'upload', title: file, folder: home, as, shown: true }, (upload, progress) => onDevice(as, (on) => backend.upload(on, { upload, paths: [from], folder: home, create: false, replace: false }, progress)))
-      if (got) handOver(app, window, `${home}/${got}`, as)
+      if (got && useApp.getState().device === device) handOver(app, window, `${home}/${got}`, as)
     } catch (e) {
       const { kind, message } = toSshError(e)
       if (kind !== 'stopped') ask({ title: `${file} did not get to ${device.name}`, text: message, answers: [{ label: 'OK' }] })
@@ -82,8 +82,10 @@ export function handOverFromHere(app: string, name: string, window: number, from
 
 /** Asks for a folder on this computer and saves it there. False if the user did not want it after all. */
 export async function saveAnswer(asked: Asked, name: string, as: As): Promise<boolean> {
+  const { device } = useApp.getState()
   const to = await backend.chooseFolder()
-  if (!to) return false
+  // Whoever went to another device meanwhile does not want it from there.
+  if (!to || useApp.getState().device !== device) return false
   try {
     await addWork({ kind: 'download', title: name, folder: localName(to) || to, as, shown: true }, (upload, progress) => onDevice(as, (on) => backend.appSave(on, { upload, asked, to, name }, (got) => progress(got, 0))), (path) => [path])
     return true
