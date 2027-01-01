@@ -114,7 +114,7 @@ export function tiesOf(app: StoreApp, list: StoreApp[], there: There) {
 }
 const nameOf = (id: string) => entryOf(id)?.name ?? titleOfApp(id)
 
-const chip = (machine: string) => (machine === 'aarch64' ? 'arm64' : /^armv[678]l$/.test(machine) ? 'arm' : null)
+const chip = (machine: string) => (machine === 'aarch64' ? 'arm64' : /^armv[678]l$/.test(machine) ? 'arm' : machine === 'x86_64' ? 'amd64' : null)
 /** Why an app can't run here, or null. */
 export function whyNot(app: StoreApp, machine = useThere.getState().machine, version = get().version): string | null {
   if (version && isNewer(app['pi-remote'], version)) return say('shop.needsPiRemote', { app: app['pi-remote'] })

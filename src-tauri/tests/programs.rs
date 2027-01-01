@@ -1,5 +1,7 @@
 //! Apps from the Store that bring a program: tools, which run for one question, and services, which Stoker runs. The apps here
 //! are made up, and their programs are small scripts. If test/store has real ones, those run too.
+//! All of the Store on a machine of its own, such as Debian in QEMU on another processor. Everything on it may get lost:
+//! PI_REMOTE_VM=2250 cargo test --test programs -- --ignored    (its port of SSH on 127.0.0.1)
 
 mod common;
 
@@ -72,7 +74,7 @@ fn make(id: &str, kind: &str, version: &str, program: Option<&str>, more: Value)
     }
     let package = all.into_inner().unwrap().finish().unwrap();
     let file = json!({ "name": format!("{id}-{version}.tar.gz"), "size": package.len(), "sha256": hex(&package) });
-    entry["files"] = json!({ "arm": file, "arm64": file });
+    entry["files"] = json!({ "arm": file, "arm64": file, "amd64": file });
     Made { entry, package }
 }
 
@@ -290,6 +292,45 @@ fn the_real_apps_work() {
         b.ssh.store_remove(&me, id).unwrap();
     }
     assert!(b.ssh.store_there(&pi).unwrap().apps.is_empty());
+    assert_eq!(on_pi_user(&b, &pi), "");
+}
+
+#[test]
+#[ignore = "needs a machine of its own"]
+fn all_of_the_store_runs_there() {
+    let b = Bench::new("all");
+    let port = std::env::var("PI_REMOTE_VM").expect("PI_REMOTE_VM is the port of its SSH");
+    let config = std::fs::read_to_string(b.dir.join("config")).unwrap();
+    std::fs::write(b.dir.join("config"), config.replace("Host fake-pi\n", "Host vm\n").replace("Port 2222", &format!("Port {port}"))).unwrap();
+    let pi = b.trusted("vm");
+    let me = root(&pi, None);
+    let store = Store::new(b.dir.join("store"), "x/", &Shelf::key(), Box::new(Shelf));
+    let state = b.ssh.stoker_state(&pi).unwrap();
+    assert!(state.problem.is_none(), "{state:?}");
+    let flue = |d: &Device, program: &pi_remote::store::Staged| b.ssh.flue_take(d, program, 80, 443, &[]);
+    store.get(&b.ssh, &me, &Job::default(), "stoker", None, &|_| ()).unwrap();
+    store.get(&b.ssh, &me, &Job::default(), "flue", Some(&flue), &|_| ()).unwrap();
+    let apps = store.list(false).unwrap().apps;
+    for app in apps.iter().filter(|a| a.kind != "system") {
+        store.get(&b.ssh, &me, &Job::default(), &app.id, None, &|_| ()).unwrap_or_else(|e| panic!("{}: {e:?}", app.id));
+        if app.kind == "service" {
+            b.ssh.stoker_call(&me, &json!({ "do": "start", "name": app.id })).unwrap();
+        }
+        println!("{} {} is there", app.id, app.version);
+    }
+    std::thread::sleep(Duration::from_secs(10));
+    let there = b.ssh.store_there(&pi).unwrap();
+    assert_eq!((there.apps.len(), there.programs.len()), (apps.len() - 2, 2), "{there:?}");
+    let list = b.ssh.stoker_call(&me, &json!({ "do": "list" })).unwrap();
+    println!("{} {list:#}", there.machine);
+    for app in apps.iter().filter(|a| a.kind == "service") {
+        let port = on_spare(&b, &pi, &format!("\nstoker list | grep -i {}; curl -s -o /dev/null -w '%{{http_code}}' http://127.0.0.1:{}/", app.id, app.service.as_ref().unwrap().port));
+        println!("{port}");
+        assert!(!port.ends_with("000"), "{} does not answer", app.id);
+    }
+    for app in apps.iter().filter(|a| a.kind != "system") {
+        b.ssh.store_remove(&me, &app.id).unwrap();
+    }
     assert_eq!(on_pi_user(&b, &pi), "");
 }
 

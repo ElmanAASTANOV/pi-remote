@@ -7,7 +7,7 @@ const said = (name: string, values = '') => `\x0e${name}${values}\x0f`
 test('a name with values becomes a sentence, also inside of another text', () => {
   expect(heard(said('said.nameTooLong'))).toBe(say('said.nameTooLong'))
   expect(heard(said('said.usesPort', '\x1fby=a=b\x1fport=80') + '\n')).toBe(`${say('said.usesPort', { by: 'a=b', port: '80' })}\n`)
-  expect(heard(said('said.partsForAnotherSystem', '\x1fn=1\x1fparts=x'))).toBe(say('said.partsForAnotherSystem', { n: 1, parts: 'x' }))
+  expect(heard(said('said.partsForAnotherSystem', '\x1fn=1\x1fparts=x\x1fchip=ARM'))).toBe(say('said.partsForAnotherSystem', { n: 1, parts: 'x', chip: 'ARM' }))
 })
 
 test('a value may be a sentence, and an empty one leaves no space behind', () => {

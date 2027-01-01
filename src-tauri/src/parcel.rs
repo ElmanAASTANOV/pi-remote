@@ -53,6 +53,9 @@ enum Kind {
 
 const ARM: u16 = 40;
 const ARM64: u16 = 183;
+/// Intel and AMD, 32-bit and 64-bit. A 64-bit system there runs both.
+const X86: u16 = 3;
+const X86_64: u16 = 62;
 
 fn kind(bytes: &[u8]) -> Kind {
     match bytes {
@@ -113,11 +116,18 @@ fn arm_generation(bytes: &[u8]) -> Option<u8> {
 
 /// Why a device with this processor, as `uname -m` names it, can't run such a file.
 fn misfit(kind: &Kind, device: &str) -> Option<String> {
-    let target = if device == "aarch64" { "64-bit ARM Linux (aarch64)" } else if device == "armv6l" { "ARMv6 Linux (arm-unknown-linux-gnueabihf or -musleabihf)" } else { "32-bit ARM Linux (armv7)" };
+    let target = match device {
+        "aarch64" => "64-bit ARM Linux (aarch64)",
+        "x86_64" => "64-bit Intel and AMD Linux (x86_64)",
+        "armv6l" => "ARMv6 Linux (arm-unknown-linux-gnueabihf or -musleabihf)",
+        _ => "32-bit ARM Linux (armv7)",
+    };
     let what = match kind {
         Kind::Mac => said!("said.programForMac").to_string(),
         Kind::Windows => said!("said.programForWindows").into(),
         Kind::Linux { machine: ARM64, .. } if device == "aarch64" => return None,
+        Kind::Linux { machine: X86 | X86_64, .. } if device == "x86_64" => return None,
+        Kind::Linux { .. } if device == "x86_64" => said!("said.linuxProgramForAnother").into(),
         Kind::Linux { machine: ARM64, .. } => said!("said.programFor64Bit").into(),
         Kind::Linux { machine: ARM, arm: Some(built), .. } => {
             let has = if device == "armv6l" { 6 } else { 8 };
@@ -262,7 +272,7 @@ pub fn look_at(paths: &[PathBuf], device: &str) -> Result<Parcel, SshError> {
         }
     }
     if !foreign.is_empty() {
-        parcel.warnings.push(said!("said.partsForAnotherSystem", n = foreign.len(), parts = foreign.join(", ")));
+        parcel.warnings.push(said!("said.partsForAnotherSystem", n = foreign.len(), parts = foreign.join(", "), chip = if device == "x86_64" { "Intel/AMD" } else { "ARM" }));
     }
     let stem = |path: &Path| path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     parcel.name = package.as_ref().and_then(|p| p["name"].as_str()).map(as_name).filter(|n| !n.is_empty()).unwrap_or_else(|| {
@@ -468,7 +478,7 @@ mod tests {
         assert!(found.warnings[0].contains("said.packageNeedsModules"));
         let app = Folder::new("foreign").with("server.js", "").with("node_modules/@img/sharp/build/sharp.node", MAC).with("node_modules/ok/a.node", linux(2, ARM64));
         let found = app.look("aarch64");
-        assert!(found.warnings.len() == 1 && found.warnings[0].contains("said.partsForAnotherSystem") && found.warnings[0].contains("=@img/sharp\u{f}"), "{:?}", found.warnings);
+        assert!(found.warnings.len() == 1 && found.warnings[0].contains("said.partsForAnotherSystem") && found.warnings[0].contains("=@img/sharp\u{1f}chip=ARM\u{f}"), "{:?}", found.warnings);
     }
 
     #[test]
@@ -481,6 +491,9 @@ mod tests {
         assert!(problem("pi").is_none() && problem("run.sh").is_none());
         assert_eq!((found.name.as_str(), found.entries.len()), ("my-app", 4));
         assert!(app.look("armv6l").entries.iter().find(|e| e.path == "pi").unwrap().problem.is_some());
+        let found = app.look("x86_64");
+        let problem = |name: &str| found.entries.iter().find(|e| e.path == name).unwrap().problem.clone();
+        assert!(problem("pc").is_none() && problem("pi").unwrap().contains("said.linuxProgramForAnother") && problem("mac").unwrap().contains("x86_64"));
     }
 
     #[test]

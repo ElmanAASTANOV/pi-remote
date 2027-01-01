@@ -20,7 +20,7 @@ vi.mock('./backend', async (original) => ({
 
 import { say } from './language'
 import { useThere, type StoreApp } from './apps'
-import { categoryOf, checkForUpdates, choiceOf, inWordsOf, lookAtStore, updateOf, useShop } from './shop'
+import { categoryOf, checkForUpdates, choiceOf, inWordsOf, lookAtStore, updateOf, useShop, whyNot } from './shop'
 import { useApp } from './store'
 
 const MINUTE = 60_000
@@ -74,4 +74,15 @@ test('offers the categories that have apps, and all apps if there is nothing to 
   expect([categoryOf(list[3]!)?.name, categoryOf(list[4]!), categoryOf(list[5]!)]).toEqual([say('store.games'), null, null])
   // A list from before there were categories.
   expect(choiceOf([app('tasks'), app('flue')], 'services')).toEqual({ choices: [], value: '', apps: [app('tasks'), app('flue')] })
+})
+
+test('an app runs where there is a build for the processor', () => {
+  const file = { name: 'x', sha256: '', size: 1 }
+  const app = (files: StoreApp['files']) => ({ id: 'x', name: 'X', version: '0.1.0', type: 'tool', 'pi-remote': '0.20.0', needs: [], may: [], files }) as unknown as StoreApp
+  const [all, old, window] = [app({ arm: file, arm64: file, amd64: file }), app({ arm: file, arm64: file }), app({ all: file })]
+  for (const machine of ['armv6l', 'armv7l', 'aarch64']) expect(whyNot(old, machine, '0.30.0')).toBeNull()
+  expect(whyNot(all, 'x86_64', '0.30.0')).toBeNull()
+  expect(whyNot(old, 'x86_64', '0.30.0')).toBe(say('shop.doesNotRunDevice'))
+  expect(whyNot(all, 'i686', '0.30.0')).toBe(say('shop.doesNotRunDevice'))
+  expect(whyNot(window, 'i686', '0.30.0')).toBeNull()
 })
