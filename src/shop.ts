@@ -154,7 +154,7 @@ export const useStoreList = () => useEffect(() => {
 // ---- what they are for
 
 /** An app says in its app.toml to which of these it belongs. */
-const CATEGORIES = [{ value: 'services', name: say('store.services') }, { value: 'productivity', name: say('store.productivity') }, { value: 'developer', name: say('store.developerTools') }]
+const CATEGORIES = [{ value: 'services', name: say('store.services') }, { value: 'productivity', name: say('store.productivity') }, { value: 'developer', name: say('store.developerTools') }, { value: 'games', name: say('store.games') }]
 /** Null for an app that has none, or one that only a newer Pi Remote knows. */
 export const categoryOf = (app: Pick<StoreApp, 'category'>) => CATEGORIES.find((c) => c.value === app.category) ?? null
 /** What the Store offers to choose from, and the apps to show. There is no choice if all apps are of one kind. */

@@ -5383,6 +5383,7 @@ export const en = {
   'store.services': 'Services',
   'store.productivity': 'Productivity',
   'store.developerTools': 'Developer tools',
+  'store.games': 'Games',
   'store.appsComeFromGithubSigned': 'Apps come from GitHub, signed. This phone gets them and brings them over, so the device needs no internet.',
   'store.stopGetting2': '{says}. Stop getting {name}',
   'store.storeHasNoSuch': 'The Store has no such app',

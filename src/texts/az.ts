@@ -5385,6 +5385,7 @@ export const az: Texts = {
   'store.services': 'Xidmətlər',
   'store.productivity': 'Məhsuldarlıq',
   'store.developerTools': 'Tərtibatçı alətləri',
+  'store.games': 'Oyunlar',
   'store.appsComeFromGithubSigned': 'Proqramlar GitHub-dan imzalı gəlir. Bu telefon onları alıb cihaza gətirir, ona görə cihaza internet lazım deyil.',
   'store.stopGetting2': '{says}. {name} endirilməsini dayandır',
   'store.storeHasNoSuch': 'Mağazada belə proqram yoxdur',

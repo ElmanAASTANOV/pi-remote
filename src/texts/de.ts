@@ -5385,6 +5385,7 @@ export const de: Texts = {
   'store.services': 'Dienste',
   'store.productivity': 'Produktivität',
   'store.developerTools': 'Entwicklertools',
+  'store.games': 'Spiele',
   'store.appsComeFromGithubSigned': 'Apps kommen signiert von GitHub. Dieses Telefon holt sie und bringt sie hinüber, darum braucht das Gerät kein Internet.',
   'store.stopGetting2': '{says}. {name} nicht mehr laden',
   'store.storeHasNoSuch': 'Diese App hat der Store nicht',
