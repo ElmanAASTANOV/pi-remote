@@ -187,6 +187,9 @@ pub struct Service {
     /// The one it would like. If somebody has it, it gets another one.
     pub port: u16,
     pub memory_limit_mb: u32,
+    /// Whether it may run several times at once. An app that does not say so can't.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub copies: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

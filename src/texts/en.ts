@@ -4252,6 +4252,7 @@ export const en = {
   'serviceCopies.visitors': 'Visitors',
   'serviceCopies.copies': 'Copies',
   'serviceCopies.appWithOnePort': 'For an app with one port',
+  'serviceCopies.appRunsOnce': 'This app runs only once',
   'serviceCopies.ifOneFailsOr': 'If one fails or restarts, the others go on',
   'serviceCopies.withTwoOrMore': 'With two or more, a restart leaves no gap',
   'serviceCopies.oneLess': 'One less',

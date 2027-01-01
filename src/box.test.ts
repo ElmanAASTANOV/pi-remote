@@ -39,7 +39,9 @@ vi.mock('./backend', () => ({
     stokerCall: (on: { as: string | null }, request: { do: string }) => {
       if (request.do === 'start') phase = 'running'
       if (request.do === 'stop') phase = 'stopped'
-      const mine = { name: 'bell', phase, message: null, ports: [8095], forward: [] }
+      if (request.do === 'save') saved.push(request)
+      if (request.do === 'get') return work(`stoker get as ${on.as}`, config)
+      const mine = { name: 'bell', dir: '/usr/local/lib/pi-remote/apps/bell', phase, message: null, ports: [8095], forward: [], ...(copies && { copies }) }
       return work(`stoker ${request.do} as ${on.as}`, request.do === 'list' ? { services: [mine], broken: [] } : mine)
     },
     setUnsaved() {}, listFolder: () => new Promise(() => {}), listTrash: () => new Promise(() => {}),
@@ -47,9 +49,13 @@ vi.mock('./backend', () => ({
 }))
 let folder: string | null = '/Users/me/Desktop'
 let phase = 'stopped'
+let copies: { port: number; phase: string }[] | null = null
+const config = { name: 'bell', runner: 'program', entry: 'program', args: [], user: 'app-bell', dir: '/usr/local/lib/pi-remote/apps/bell', ports: [8095], restart: 'on-failure', autostart: false, memory_limit_mb: 24, stop_seconds: 10, forward: [], env: {}, copies: [8096] }
+const saved: object[] = []
 let chooses = () => {}
 const { Box } = await import('./box')
-const { opensFile } = await import('./apps')
+const { opensFile, runsOnce, useThere } = await import('./apps')
+const { saveChanges, useServices } = await import('./services')
 const { give } = await import('./appFiles')
 const { useApp } = await import('./store')
 type Guest = ConstructorParameters<typeof Box>[1]
@@ -78,6 +84,8 @@ beforeEach(() => {
   streams.clear()
   folder = '/Users/me/Desktop'
   phase = 'stopped'
+  copies = null
+  useThere.setState({ apps: [] })
   useApp.setState({ device: { id: 'pi', name: 'pi', target: 'pi', user: null, port: null, source: 'saved' }, info: { user: 'pi', host: 'pi' } as never, uploads: [], live: false, as: null, home: '/home/pi' })
   asked.length = 0
   most = 0
@@ -243,6 +251,40 @@ test('a service says how it is, and only root starts it', async () => {
   expect(await to('start')).toMatchObject({ running: true })
   expect(await to('stop')).toMatchObject({ running: false })
   expect(asked).toEqual(['stoker list as null', 'stoker start as root', 'stoker list as null', 'stoker stop as root'])
+})
+
+test('an app that can run several times hears how many do, and leads to that setting', async () => {
+  const bell = { ...app('bell', [], 'service'), service: { port: 8095, memory_limit_mb: 24, copies: true } }
+  const { ask } = open('bell', [], {}, 'service')
+  const state = async () => { const a = ask('service', { to: 'state' }); await pass(1500); return (await a).ok }
+  copies = [{ port: 8095, phase: 'running' }, { port: 8096, phase: 'waiting' }]
+  expect(await state()).not.toHaveProperty('instances')
+  useThere.setState({ apps: [bell] })
+  expect(await state()).toMatchObject({ instances: { up: 1, all: 2 } })
+  copies = null
+  expect(await state()).toMatchObject({ instances: { up: 0, all: 1 } })
+  void ask('service', { to: 'instances' })
+  await pass(200)
+  expect(useServices.getState().place).toEqual({ at: 'service', name: 'bell', show: 'copies' })
+})
+
+test('only an app that says so gets more copies, and any can have fewer', async () => {
+  const [once, more] = [app('bell', [], 'service'), { ...app('bell', [], 'service'), service: { port: 8095, memory_limit_mb: 24, copies: true } }]
+  const of = '/usr/local/lib/pi-remote/apps/'
+  expect([runsOnce(`${of}bell`, [once]), runsOnce(`${of}bell`, [more]), runsOnce(`${of}other`, [more]), runsOnce('/var/lib/stoker/apps/bell', [once])]).toEqual([true, false, true, false])
+  const s = { name: 'bell', dir: `${of}bell`, mine: true, ports: [8095], pid: null } as never
+  const save = async (times: number, apps: (typeof once)[]) => {
+    useThere.setState({ apps })
+    saved.length = 0
+    const { copies: _, ...rest } = config
+    const answer = saveChanges(s, { ...rest, ...(times > 1 && { copies: Array.from({ length: times - 1 }, (_, i) => 8096 + i) }) } as never, false, { times, balance: 'turns' })
+    await pass(1500)
+    return [await answer, saved.length]
+  }
+  // It has two already.
+  expect(await save(3, [once])).toEqual(['This app runs only once', 0])
+  expect(await save(1, [once])).toEqual([null, 1])
+  expect(await save(3, [more])).toEqual([null, 1])
 })
 
 test('a file that comes early waits for the page, and several endings can be chosen from', async () => {

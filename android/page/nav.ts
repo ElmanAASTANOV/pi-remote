@@ -281,7 +281,7 @@ openWindows((app, path, as) => {
     useShop.setState({ page: null })
     return open({ is: 'store-app', id: page }, 'store')
   }
-  if (app === 'services') place.at === 'service' ? open({ is: 'service', name: place.name }, 'services') : openApp('services')
+  if (app === 'services') place.at === 'service' ? open({ is: place.show ? 'service-settings' : 'service', name: place.name }, 'services') : openApp('services')
   if (app === 'settings') open(SETTINGS[useApp.getState().settingsPage] ?? { is: 'look' }, 'settings')
   if (app === 'editor' && path) open({ is: 'editor', path, as })
   if (app === 'monitor') openMonitor(useMonitor.getState().page)

@@ -4254,6 +4254,7 @@ export const az: Texts = {
   'serviceCopies.visitors': 'Ziyarətçilər',
   'serviceCopies.copies': 'Nüsxələr',
   'serviceCopies.appWithOnePort': 'Bir portu olan proqram üçün',
+  'serviceCopies.appRunsOnce': 'Bu proqram yalnız bir nüsxədə işləyir',
   'serviceCopies.ifOneFailsOr': 'Biri dayansa və ya yenidən başlasa, digərləri davam edir',
   'serviceCopies.withTwoOrMore': 'İki və daha çox olanda yenidən başlatma fasilə yaratmır',
   'serviceCopies.oneLess': 'Biri az',

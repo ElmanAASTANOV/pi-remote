@@ -2,6 +2,7 @@
 import { say } from '../../src/language'
 import { useUpdateOf } from '../../src/shop'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { runsOnce, useThere } from '../../src/apps'
 import { backend, toSshError } from '../../src/backend'
 import { askToStart, openFor } from '../../src/firewall'
 import { addFlue, knowsFlue, openSite, unlock, useFlue } from '../../src/flue'
@@ -11,7 +12,7 @@ import { PLACES, placesOf, toggled, whoIn, type Place } from '../../src/probe/fi
 import { BALANCES, hostTrouble, urlOf, type Balance } from '../../src/probe/flue'
 import { APPS_FOLDER, configOf, draftOf, idFor, MOST_COPIES, movePort, newDraft, sameRun, titleOf, type Draft, type Parcel, type Runner, type Service } from '../../src/probe/services'
 import { useWayIn } from '../../src/reach'
-import { goTo, holderOf, launch, leaveForm, madeName, openUrl, portTrouble, replaceFiles, saveChanges, setupOf, stopSending, takeFiles, THROUGH, useServices, webAddress, webHost } from '../../src/services'
+import { goTo, holderOf, launch, leaveForm, madeName, openUrl, portTrouble, replaceFiles, saveChanges, setupOf, showPart, stopSending, takeFiles, THROUGH, useServices, webAddress, webHost } from '../../src/services'
 import { ask, tell, useApp } from '../../src/store'
 import { Icon, type IconName } from '../../src/ui/icons'
 import { Fan } from '../../src/ui/ServiceCopies'
@@ -94,6 +95,10 @@ function Ports({ draft: d, set, service, host }: { draft: Draft; set: (part: Par
     const [look, word] = state(port)
     return <div className={`port-end ${look}`}><Field label={label} kind="decimal" value={value} hint={hint} onChange={change} /><small role="status">{word || '\u00a0'}</small></div>
   }
+  const once = useThere((s) => runsOnce(d.dir, s.apps))
+  const part = useServices((s) => s.place.at === 'service' && s.place.show)
+  const row = useRef<HTMLDivElement>(null)
+  useEffect(() => showPart(row.current), [part])
   const times = (to: number) => { buzz(6); set({ times: Math.min(MOST_COPIES, Math.max(1, to)) }) }
   const front = from > 0 || names.size > 0
   const clear = state(own)[0] === 'good' && (!from || state(from)[0] === 'good')
@@ -117,8 +122,8 @@ function Ports({ draft: d, set, service, host }: { draft: Draft; set: (part: Par
       {led && !names.size && service && settings && own > 0 && <TextButton onClick={() => void openSite({ host: null, app: service })}>{say('service.giveWebAddress')}</TextButton>}
       {knowsFlue() && (
         <div className="card">
-          <div className="stepper-row"><span className="row-text full"><b>{say('serviceCopies.copies')}</b><small>{!single ? say('serviceCopies.appWithOnePort') : many ? say('serviceCopies.ifOneFailsOr') : say('serviceCopies.withTwoOrMore')}</small></span>
-            <span className="steps-by"><button type="button" aria-label={say('serviceCopies.oneLess')} disabled={d.times <= 1} onClick={() => times(d.times - 1)}>−</button><output key={d.times} aria-live="polite">{d.times}</output><button type="button" aria-label={say('serviceCopies.oneMore')} disabled={!single || d.times >= MOST_COPIES} onClick={() => times(d.times + 1)}>+</button></span></div>
+          <div className="stepper-row" ref={row}><span className="row-text full"><b>{say('serviceCopies.copies')}</b><small>{once ? say('serviceCopies.appRunsOnce') : !single ? say('serviceCopies.appWithOnePort') : many ? say('serviceCopies.ifOneFailsOr') : say('serviceCopies.withTwoOrMore')}</small></span>
+            <span className="steps-by"><button type="button" aria-label={say('serviceCopies.oneLess')} disabled={d.times <= 1} onClick={() => times(d.times - 1)}>−</button><output key={d.times} aria-live="polite">{d.times}</output><button type="button" aria-label={say('serviceCopies.oneMore')} disabled={once || !single || d.times >= MOST_COPIES} onClick={() => times(d.times + 1)}>+</button></span></div>
         </div>
       )}
       {many && (

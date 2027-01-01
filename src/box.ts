@@ -301,6 +301,7 @@ export class Box {
         if (app.type !== 'service') throw refusal('invalid', say('box.noService', { name: app.name }))
         const to = text(r.to, 20)
         if (to === 'address') return service.address(app, this.guest.phone)
+        if (to === 'instances') return service.instances(app)
         if (to !== 'state' && to !== 'start' && to !== 'stop') throw refusal('invalid', say('box.serviceCanOnlyStart'))
         // It acts as the one who signed in, or as root, whoever this window belongs to.
         return this.line(to !== 'state', () => this.away() ?? service[to](app))
