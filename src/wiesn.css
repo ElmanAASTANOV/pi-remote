@@ -1,0 +1,45 @@
+/* The wallpaper Oktoberfest: day in the light look, night in the dark one. living.ts sets how strong each part is, from 0 to 1, and moves the animations. */
+.wiesn {
+  --cpu: .5; --heat: .05; --lava: 0; --read: .5; --write: .3; --down: .6; --up: .5; --mem: .6; --swap: 0; --gpu: .4; /* for the small picture */
+  --far: 1740px;
+  --sky1: #4a9ad0; --sky2: #93c9e4; --sky3: #cfe7ea; --sky4: #f7ead0; --ground1: #dcc49e; --ground2: #b4966f; --town: #c9d2d6; --lit: #8796a0; --church: #b9a58c; --tree1: #5d9a68; --tree2: #4b8c5e; --track: #9fb2c4;
+  --rim: #fff; --rim2: #c9d6e2; --legs: #8fa3b8; --chain: #6f8090; --pane: #6f8ea0; --mug: #e9f4f8; --string: #5a6470; --crowd1: #9a7f70; --crowd2: #54485c;
+}
+.wiesn.tall { --far: 920px; }
+.wiesn .wi-night { visibility: hidden; }
+@media (prefers-color-scheme: dark) {
+  .wiesn {
+    --sky1: #0e1638; --sky2: #2a2a63; --sky3: #6b3f74; --sky4: #d0705c; --ground1: #8a4f4c; --ground2: #2b1d3a; --town: #332a5c; --lit: #ffcf85; --church: #3a3068; --tree1: #2a2550; --tree2: #231f47; --track: #5b4a86;
+    --rim: #e9ecf8; --rim2: #aab2d6; --legs: #c9cfe6; --chain: #e6e0f0; --pane: #ffd27a; --mug: #a9b4dc; --string: #1a1433; --crowd1: #3d2547; --crowd2: #1c1330;
+  }
+  .wiesn .wi-night { visibility: inherit; }
+  .wiesn .wi-day { visibility: hidden; }
+}
+
+/* the Ferris wheel: processor and heat. The lights: graphics chip */
+.wi-wheel { animation: wi-wheel 120s linear infinite; } .wi-level { animation: wi-level 120s linear infinite; }
+@keyframes wi-wheel { to { transform: rotate(360deg); } }
+@keyframes wi-level { to { transform: rotate(-360deg); } }
+.wi-heat { opacity: calc(var(--heat) * .75); }
+.wi-shine { opacity: calc(.6 + var(--gpu) * .4); }
+
+/* the mug: memory */
+.wi-beer { transform: translateY(calc((1 - var(--mem)) * 118px)); }
+.wi-foam { opacity: clamp(0, var(--swap) * 5, 1); }
+
+/* the swing carousel: disk */
+.wi-chain { animation: wi-chain 6s cubic-bezier(.37, 0, .63, 1) infinite alternate; } .wi-seat { animation: wi-seat 6s cubic-bezier(.37, 0, .63, 1) infinite alternate; }
+@keyframes wi-chain { from { transform: scaleX(1); } to { transform: scaleX(-1); } }
+@keyframes wi-seat { from { transform: translateX(186px); } to { transform: translateX(-186px); } }
+
+/* the roller coaster: download comes, upload goes */
+.wi-lane { opacity: clamp(0, (var(--level) - .08) * 6, 1); } .wi-lane[data-of=down] { --level: var(--down); } .wi-lane[data-of=up] { --level: var(--up); }
+.wi-come { animation: wi-come 26s linear infinite; } .wi-go { animation: wi-go 26s linear infinite; }
+@keyframes wi-come { from { transform: translateX(var(--far)); } to { transform: translateX(-140px); } }
+@keyframes wi-go { from { transform: translateX(-140px); } to { transform: translateX(var(--far)); } }
+
+/* the crowd sways, and the lights blink */
+.wi-cheer { animation: wi-cheer 1.9s ease-in-out infinite alternate; }
+@keyframes wi-cheer { from { transform: translate(-5px, 3px); } to { transform: translate(5px, -4px); } }
+.wi-blink { animation: wi-blink 1.2s ease-in-out infinite alternate; }
+@keyframes wi-blink { 0%, 40% { opacity: 1; } 100% { opacity: .35; } }

@@ -17,6 +17,10 @@ export const LIVING = [
   { id: 'harbour', name: say('wallpaper.harbour') },
   { id: 'station', name: say('wallpaper.spaceStation') },
   { id: 'motherboard', name: say('wallpaper.motherboard') },
+  { id: 'baku', name: say('wallpaper.baku') },
+  { id: 'munich', name: say('wallpaper.munich') },
+  { id: 'park', name: say('wallpaper.olympicPark') },
+  { id: 'wiesn', name: say('wallpaper.oktoberfest') },
 ] as const
 
 export type LivingId = (typeof LIVING)[number]['id']

@@ -1,0 +1,18 @@
+/* What the towns share, see ui/scenery.tsx. */
+.town-drift { animation: town-drift 60s ease-in-out infinite alternate; }
+@keyframes town-drift { to { transform: translateX(90px); } }
+.town-shine { animation: town-shine 5s ease-in-out infinite alternate; }
+@keyframes town-shine { from { transform: translateX(-9px); } to { transform: translateX(9px); } }
+.town-bob { animation: town-bob 3.1s ease-in-out infinite alternate; }
+@keyframes town-bob { from { transform: translateY(3px) rotate(-1.6deg); } to { transform: translateY(-3px) rotate(1.6deg); } }
+.town-twinkle { animation: town-twinkle 2.4s ease-in-out infinite alternate; }
+@keyframes town-twinkle { from { opacity: .95; } to { opacity: .25; } }
+.town-glide { animation: town-glide 19s ease-in-out infinite alternate; } .town-flap { animation: town-flap 1.4s ease-in-out infinite alternate; }
+@keyframes town-glide { 0% { transform: translate(-110px, 16px); } 50% { transform: translate(20px, -22px); } 100% { transform: translate(150px, 8px); } }
+@keyframes town-flap { from { transform: scaleY(1.15); } to { transform: scaleY(-.3); } }
+
+/* fireworks: the processor is busy for long. Things in the air can't stand still */
+.town-fireworks { opacity: clamp(0, var(--lava) * 4, 1); }
+.town-burst { animation: town-burst 3.6s linear infinite; }
+@keyframes town-burst { 0% { transform: scale(.05); opacity: 0; animation-timing-function: cubic-bezier(.1, .7, .3, 1); } 8% { opacity: 1; } 45% { transform: scale(1); opacity: 1; } 75%, 100% { transform: scale(1.12) translateY(10px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .town-fireworks { opacity: 0; } }

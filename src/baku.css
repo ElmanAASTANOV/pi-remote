@@ -1,0 +1,58 @@
+/* The wallpaper Baku: day in the light look, night in the dark one. living.ts sets how strong each part is, from 0 to 1, and moves the animations. */
+.baku {
+  --cpu: .34; --heat: .05; --lava: 0; --read: .3; --write: .3; --down: .6; --up: .5; --mem: .6; --swap: 0; --gpu: .4; /* for the small picture */
+  --sky1: #3c93cf; --sky2: #82c0e1; --sky3: #c4e0e8; --sky4: #e6eade; --sky5: #f6ecd6; --sea1: #9fd0cf; --sea2: #62abb8; --sea3: #256f8c; --gleam: #e4f4f6; --gleam2: #fff3da;
+  --hill1: #5f9468; --hill2: #7aa878; --hill3: #a9bfa6; --tree1: #4f8a5e; --tree2: #3f7853; --tv: #e6e4e0; --town1: #d2b894; --town2: #e0cfb4; --town3: #cdd3d2; --lit: #8a7f78; --shore: #fff4dc; --quay: #cdbb9c;
+  --tower1: #dff0ee; --tower2: #a5cbcc; --tower3: #6fa3ab; --tower4: #4d838f; --tower-side: #3f7480; --tower-line: #1f5563; --edge: #fff; --dark: #122c40;
+  --house: #ecc98a; --house-side: #b98a50; --house-lit: #7d5c40; --house-dark: #6b4c38; --house-rim: #fff0cc;
+  --glass: #6ea6c8; --glass-side: #2f6489; --glass-in: #3b7196; --glass-line: #2b5f84; --glass-lit: #effaff; --glass-rim: #eaf7fb; --terrace: #c9dde2; --fill: #ffd98c;
+  --maiden1: #f5cf8f; --maiden2: #d9a262; --maiden3: #a06a3e; --maiden-side: #a8703f; --maiden-line: #8f5a34; --maiden-top: #f6d9a0; --maiden-hole: #4b2c26;
+  --wheel: #fff; --wheel-legs: #b9c6d2; --rail: #f1ebdd; --rail-top: #fffaf0; --ground: #dccdae; --seam: #bca985; --leaf1: #2f7d55; --leaf2: #3d8f60; --palm: #8a6a4c; --bush: #2f6b4a; --pole: #4a5a66;
+  --sail1: #fff; --sail2: #f2a65a; --hull: #2f4f66;
+  --burn: clamp(0, calc((var(--cpu) - .35) * 5), 1); /* by day the lights come on when there is work */
+}
+.baku .bk-night { visibility: hidden; }
+@media (prefers-color-scheme: dark) {
+  .baku {
+    --sky1: #0a1130; --sky2: #1c2858; --sky3: #573f74; --sky4: #b85f63; --sky5: #ee9a62; --sea1: #8a5068; --sea2: #37386a; --sea3: #0a1230; --gleam: #8fb8ff; --gleam2: #f3bd7c;
+    --hill1: #151b40; --hill2: #1a2049; --hill3: #1f2450; --tree1: #18204a; --tree2: #101736; --tv: #39447c; --town1: #10163a; --town2: #1a2149; --town3: #1c2450; --lit: #ffcf85; --shore: #f6b56c; --quay: #232a58;
+    --tower1: #1b2452; --tower2: #161e48; --tower3: #131a3f; --tower4: #10163a; --tower-side: #0b0f2a; --tower-line: #0b0f2a; --edge: #a3aedb; --dark: #0b0f2a;
+    --house: #94694c; --house-side: #4b3040; --house-lit: #ffdf98; --house-dark: #4a2f38; --house-rim: #ffe0a2;
+    --glass: #2b4a86; --glass-side: #101a42; --glass-in: #1b2c5e; --glass-line: #0c1438; --glass-lit: #ffe3a0; --glass-rim: #9fc4ff; --terrace: #35508c; --fill: #ffc76a;
+    --maiden1: #e9b27a; --maiden2: #b87850; --maiden3: #6e4440; --maiden-side: #6b4546; --maiden-line: #5a3437; --maiden-top: #e2ab76; --maiden-hole: #3a2233;
+    --wheel: #c9d3ff; --wheel-legs: #55639a; --rail: #39406f; --rail-top: #4a5284; --ground: #0d1330; --seam: #242c58; --leaf1: #123a4a; --leaf2: #123448; --palm: #1f2145; --bush: #0b2030; --pole: #2b3363;
+    --sail1: #f6e6d6; --sail2: #e8a45c; --hull: #0c1230; --burn: 1;
+  }
+  .baku .bk-night { visibility: inherit; }
+  .baku .bk-day { visibility: hidden; }
+}
+
+/* the Flame Towers: processor and heat */
+.bk-burn { opacity: var(--burn); }
+.bk-tongues { transform: scaleY(calc(.5 + var(--cpu) * .6 + var(--lava) * .35)); }
+.bk-lick { animation: bk-lick 2.6s ease-in-out infinite alternate; }
+@keyframes bk-lick { from { transform: scaleY(.84); } to { transform: scaleY(1.1); } }
+.bk-dim { opacity: calc(1 - var(--lava) * .9); }
+.bk-glow { opacity: calc(var(--burn) * (.2 + var(--cpu) * .55)); }
+.bk-red { opacity: calc(var(--burn) * (.45 + var(--cpu) * .55)); }
+.bk-heat { opacity: calc(var(--heat) * .8); }
+
+/* the Crescent: memory. Its edge turns red when memory runs over. The windows next to it: the graphics chip */
+.bk-fill { transform-origin: 0 -8px; transform: scaleY(var(--mem)); opacity: .8; }
+.bk-full { opacity: var(--swap); }
+.bk-work { opacity: calc(.3 + var(--gpu) * .7); }
+
+/* the Ferris wheel: disk */
+.bk-wheel { animation: bk-wheel 90s linear infinite; }
+@keyframes bk-wheel { to { transform: rotate(360deg); } }
+
+/* the boats: download comes, upload goes */
+.bk-lane { opacity: clamp(0, (var(--level) - .08) * 6, 1); } .bk-lane[data-of=down] { --level: var(--down); } .bk-lane[data-of=up] { --level: var(--up); }
+.bk-come { animation: bk-come 44s linear infinite; } .bk-go { animation: bk-go 44s linear infinite; }
+@keyframes bk-come { from { transform: translateX(var(--in)); } to { transform: translateX(-120px); } }
+@keyframes bk-go { from { transform: translateX(-120px); } to { transform: translateX(var(--out)); } }
+.baku { --in: 2180px; --out: 3960px; } .baku.tall { --in: 950px; --out: 1650px; }
+
+/* the palms */
+.bk-sway { animation: bk-sway 3.8s ease-in-out infinite alternate; }
+@keyframes bk-sway { from { transform: rotate(-3deg); } to { transform: rotate(3.5deg); } }

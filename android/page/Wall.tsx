@@ -8,7 +8,7 @@ import { useGlance } from './glance'
 import { levelsFrom } from './scene'
 
 /** What lies in the middle of the screen, in parts of the width of the drawing. */
-const MIDDLE: Record<Exclude<WallpaperId, 'own'>, number> = { volcano: .414, harbour: .809, station: .466, motherboard: .5, dusk: .689, forest: .318, sea: .541, berry: .392, plain: .5 }
+const MIDDLE: Record<Exclude<WallpaperId, 'own'>, number> = { volcano: .414, harbour: .809, station: .466, motherboard: .5, baku: .36, munich: .47, park: .5, wiesn: .69, dusk: .689, forest: .318, sea: .541, berry: .392, plain: .5 }
 /** These are dark at any time of day, so what lies on them is light. Under a picture of your own there is a shade. */
 const DARK: WallpaperId[] = ['harbour', 'station', 'motherboard', 'berry', 'own']
 export const isDarkWall = (id: WallpaperId, dark: boolean) => dark || DARK.includes(id)
