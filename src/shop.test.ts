@@ -65,13 +65,13 @@ test('the button always asks, and says if there is nothing new', async () => {
 
 test('offers the categories that have apps, and all apps if there is nothing to choose', () => {
   const app = (id: string, category?: string) => ({ id, category }) as StoreApp
-  const list = [app('flue', 'services'), app('tasks', 'productivity'), app('stoker', 'services'), app('chess', 'games'), app('old')]
+  const list = [app('flue', 'services'), app('tasks', 'productivity'), app('stoker', 'services'), app('picraft', 'games'), app('songs', 'music'), app('old')]
   const ids = (chosen: string, of = list) => choiceOf(of, chosen).apps.map((a) => a.id)
-  expect(choiceOf(list, '').choices.map((c) => c.name)).toEqual([say('store.allApps'), say('store.services'), say('store.productivity')])
-  expect([ids('services'), ids('productivity')]).toEqual([['flue', 'stoker'], ['tasks']])
+  expect(choiceOf(list, '').choices.map((c) => c.name)).toEqual([say('store.allApps'), say('store.services'), say('store.productivity'), say('store.games')])
+  expect([ids('services'), ids('productivity'), ids('games')]).toEqual([['flue', 'stoker'], ['tasks'], ['picraft']])
   // One that is unknown here, or none at all, shows only under all apps.
-  expect([ids(''), ids('games'), ids('developer')]).toEqual(Array(3).fill(list.map((a) => a.id)))
-  expect([categoryOf(list[0]!)?.name, categoryOf(list[3]!), categoryOf(list[4]!)]).toEqual([say('store.services'), null, null])
+  expect([ids(''), ids('music'), ids('developer')]).toEqual(Array(3).fill(list.map((a) => a.id)))
+  expect([categoryOf(list[3]!)?.name, categoryOf(list[4]!), categoryOf(list[5]!)]).toEqual([say('store.games'), null, null])
   // A list from before there were categories.
   expect(choiceOf([app('tasks'), app('flue')], 'services')).toEqual({ choices: [], value: '', apps: [app('tasks'), app('flue')] })
 })

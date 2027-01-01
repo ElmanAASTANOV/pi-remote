@@ -226,7 +226,7 @@ const Sign = memo(function Sign({ item, place, name, apps, count, waits }: { ite
   return (
     <button className={waits ? 'app waits' : 'app'} data-item={item} data-apps={apps} style={cell(place)} aria-label={isGroup(item) ? (count ? say('home.groupAppsNews', { name, n: all.length, news: count }) : say('home.groupApps', { name, n: all.length })) : count ? say('home.appNews', { name, n: count }) : name} aria-haspopup={isGroup(item) ? 'dialog' : undefined}>
       <span className="sign">{drawing}{count > 0 && <i className="count">{count}</i>}</span>
-      {place < DOCK && <span className="app-name">{name}</span>}
+      {place < DOCK && <span className={`app-name${name.length > 12 ? ' long' : ''}`}>{name}</span>}
     </button>
   )
 })
