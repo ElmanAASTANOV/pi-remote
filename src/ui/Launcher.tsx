@@ -66,7 +66,7 @@ function Glass() {
         {apps.length > 0 ? (
           <div className="la-grid">
             {apps.map((app, i) => (
-              <button key={app} className={words && i === 0 ? 'first' : ''} style={{ animationDelay: `${30 + i * 18}ms` }} onClick={() => go(() => launchApp(app))} onPointerDown={(e) => carryApp(e, app)}
+              <button key={app} className={words && i === 0 ? 'first' : ''} style={{ animationDelay: `${30 + i * 9}ms` }} onClick={() => go(() => launchApp(app))} onPointerDown={(e) => carryApp(e, app)}
                 onContextMenu={(e) => showMenu(e, menuOf(app, closeLauncher))}><span className="la-sign"><AppIcon app={app} />{app === 'store' && updates > 0 && <b className="st-count">{updates}</b>}</span><span>{titleOfApp(app)}</span></button>
             ))}
           </div>
