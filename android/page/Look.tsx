@@ -12,7 +12,7 @@ import { useShells } from './Terminal'
 import { chooseLook, useLook, type Look } from './theme'
 import { Scenery, setWallMoves, wallMoves } from './Wall'
 
-const SHOWS: Record<LivingId, string> = { volcano: say('look.smokesMoreWhenProcessor'), harbour: say('look.shipsComeGoWith'), station: say('look.lightsUpWithWhat'), motherboard: say('look.showsHeatChip') }
+const SHOWS: Record<LivingId, string> = { volcano: say('look.smokesMoreWhenProcessor'), harbour: say('look.shipsComeGoWith'), station: say('look.lightsUpWithWhat'), motherboard: say('look.showsHeatChip'), baku: say('look.fireRunsUpTowers'), munich: say('look.lightClimbsTower'), park: say('look.lightClimbsTower'), wiesn: say('look.wheelTurnsFaster') }
 
 /** These drawings are large. One after the other, they keep nobody waiting. */
 function useOneByOne(all: number) {

@@ -1,6 +1,6 @@
 /**
  * The living side of the wallpapers that show what the device does right now: reads it, and moves the drawings in
- * ui/Volcano.tsx, ui/Harbour.tsx, ui/Station.tsx and ui/Board.tsx.
+ * ui/Volcano.tsx, ui/Harbour.tsx, ui/Station.tsx, ui/Board.tsx, ui/Baku.tsx, ui/Munich.tsx and ui/Wiesn.tsx.
  */
 import { create } from 'zustand'
 import { useMonitor } from './monitor'

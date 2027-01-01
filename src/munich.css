@@ -1,0 +1,54 @@
+/* The wallpapers Munich and Olympic Park: day in the light look, evening in the dark one. living.ts sets how strong each part is, from 0 to 1, and moves the animations. */
+.munich {
+  --cpu: .6; --heat: .05; --lava: 0; --read: .3; --write: .3; --down: .6; --up: .5; --mem: .6; --swap: 0; --gpu: 0; /* for the small picture */
+  --in: 1720px; --out: 3360px;
+  --sky1: #3f8fc0; --sky2: #8ac3dd; --sky3: #c3e0e4; --sky4: #e2e9de; --sky5: #f7ead0; --lake1: #b4dcdc; --lake2: #62afbc; --lake3: #2b7590; --gleam: #fff; --shore: #fff;
+  --rock: #8fabc4; --rock-side: #7592b0; --snow: #fff; --snow-side: #c9dae9; --hill: #8fb59a; --bank: #79b57c; --front: #3f8257; --tree1: #5d9a68; --tree2: #4b8c5e; --tree3: #2b6547; --fir1: #22593f; --fir2: #2f7050; --trunk: #5d4a3a; --bush: #1f5039;
+  --dom-a: #b4644c; --dom-b: #8c4638; --dom-trim: #e6c9a4; --dom-hole: #4a2a2b; --dom-dome: #7fb5a0; --dom-dome2: #548c7c; --dom-roof: #c8553c; --dom-roof2: #9c3d30;
+  --hall-a: #cfc4ae; --hall-b: #a3967f; --hall-hole: #4d4a4c; --hall-dome: #7b8a83; --hall-dome2: #5c6b66;
+  --tower: #e4e2dc; --tower-side: #a9b2ba; --rings: #e8b23c; --tent1: #fff; --tent2: #dceef0; --tent3: #a9d0d8; --tent4: #8fbfcb; --dim: #5f9db0; --frame: #33586a;
+}
+.munich.tall { --in: 680px; --out: 1220px; }
+.munich .mu-night { visibility: hidden; }
+@media (prefers-color-scheme: dark) {
+  .munich {
+    --sky1: #1d3a5c; --sky2: #4f6f8c; --sky3: #c99a92; --sky4: #f6b583; --sky5: #ffd9a2; --lake1: #f0b48a; --lake2: #8d8796; --lake3: #234763; --gleam: #ffdc98; --shore: #ffe3b4;
+    --rock: #8d88aa; --rock-side: #76739a; --snow: #ffe3cc; --snow-side: #c6adb8; --hill: #5f7f78; --bank: #35604f; --front: #234a3f; --tree1: #3c6c58; --tree2: #2f5a4a; --tree3: #274c42; --fir1: #1b3f37; --fir2: #2b5a4a; --trunk: #2f2c30; --bush: #17332e;
+    --dom-a: #865050; --dom-b: #6b3c43; --dom-trim: #a7938a; --dom-hole: #ffd488; --dom-dome: #638688; --dom-dome2: #466b70; --dom-roof: #934646; --dom-roof2: #76373e;
+    --hall-a: #8b838a; --hall-b: #71696f; --hall-hole: #ffd488; --hall-dome: #5a6271; --hall-dome2: #485060;
+    --tower: #d8cfc8; --tower-side: #8f8f9c; --rings: #ffdf8c; --tent1: #eaf4f2; --tent2: #c3dbda; --tent3: #8fb9bf; --tent4: #6f9ea8; --dim: #3c5666; --frame: #6e4a38;
+  }
+  .munich .mu-night { visibility: inherit; }
+  .munich .mu-day { visibility: hidden; }
+}
+
+/* the Olympic Tower: processor and heat */
+.mu-halo { opacity: calc(var(--cpu) * .9); }
+.mu-rings { opacity: calc(.5 + var(--cpu) * .5); }
+.mu-run { opacity: calc(.35 + var(--cpu) * .65); }
+.mu-climb { animation: mu-climb 8s linear infinite; }
+@keyframes mu-climb { from { transform: translateY(40px); } to { transform: translateY(-470px); } }
+.mu-heat { opacity: calc(var(--heat) * .75); }
+
+/* the halls: memory. The lake covers its bank when memory runs over */
+.mu-fill { transform-origin: 0 776px; transform: scaleY(calc(.06 + var(--mem) * .94)); }
+.mu-flood { opacity: clamp(0, var(--swap) * 4, 1); transform-origin: 0 100%; transform-box: fill-box; transform: scaleY(var(--swap)); }
+.mu-fill-wide { transform-origin: 0 764px; }
+/* a show of light on the tents: graphics chip */
+.mu-show { opacity: calc(var(--gpu) * .45); }
+
+/* the clocks: disk. The left one reads, the right one writes */
+.mu-hand { animation: mu-hand 12s linear infinite; }
+@keyframes mu-hand { to { transform: rotate(360deg); } }
+
+.mu-pedal { animation: mu-pedal 20s ease-in-out infinite alternate; }
+@keyframes mu-pedal { from { transform: translateX(-90px); } to { transform: translateX(120px); } }
+
+/* the swans: download comes, upload goes */
+.mu-lane { opacity: clamp(0, (var(--level) - .08) * 6, 1); } .mu-lane[data-of=down] { --level: var(--down); } .mu-lane[data-of=up] { --level: var(--up); }
+.mu-come { animation: mu-come 63s linear infinite; } .mu-go { animation: mu-go 63s linear infinite; }
+@keyframes mu-come { from { transform: translateX(var(--in)); } to { transform: translateX(-80px); } }
+@keyframes mu-go { from { transform: translateX(-80px); } to { transform: translateX(var(--out)); } }
+
+.mu-float { animation: mu-float 32s ease-in-out infinite alternate; }
+@keyframes mu-float { from { transform: translate(-70px, 14px); } 50% { transform: translate(10px, -14px); } to { transform: translate(90px, 6px); } }
