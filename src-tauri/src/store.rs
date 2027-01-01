@@ -333,6 +333,7 @@ pub fn chip(machine: &str) -> Option<&'static str> {
     match machine {
         "aarch64" => Some("arm64"),
         "armv6l" | "armv7l" | "armv8l" => Some("arm"),
+        "x86_64" => Some("amd64"),
         _ => None,
     }
 }
@@ -369,7 +370,7 @@ impl Entry {
 
     fn file(&self, machine: &str) -> Result<&AppFile, SshError> {
         let file = self.files.get("all").or_else(|| self.files.get(chip(machine)?));
-        file.ok_or_else(|| SshError::other(said!("said.runsOnRaspberryPis", name = self.name, machine = machine)))
+        file.ok_or_else(|| SshError::other(said!("said.notForThisProcessor", name = self.name, machine = machine)))
     }
 }
 
@@ -771,6 +772,7 @@ mod tests {
         let sum = "b".repeat(64);
         let there = read_there(&format!("@machine armv6l\n{{\"id\":\"tasks\",\"sum\":\"{sum}\"}}\n\n{{\"id\":\"../x\",\"sum\":\"{sum}\"}}\nnonsense\n@stoker 0.2.2\n"));
         assert_eq!((there.machine.as_str(), there.apps.len()), ("armv6l", 1));
+        assert_eq!(["armv7l", "aarch64", "x86_64", "i686"].map(chip), [Some("arm"), Some("arm64"), Some("amd64"), None]);
         assert_eq!(there.programs.get("stoker").map(String::as_str), Some("0.2.2"));
     }
 

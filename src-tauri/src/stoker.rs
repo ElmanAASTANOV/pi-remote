@@ -86,7 +86,7 @@ fn read_state(text: &str) -> State {
     let machine = value("machine ").unwrap_or_default();
     let version = value("version ");
     let problem = if chip(&machine).is_none() {
-        Some(said!("said.stokerRunsOnRaspberry", machine = machine))
+        Some(said!("said.stokerNotForThisProcessor", machine = machine))
     } else if !has("systemd") {
         Some(said!("said.stokerNeedsSystemdWhich").into())
     } else {
@@ -195,7 +195,8 @@ mod tests {
         assert_eq!(there.version.as_deref(), Some("0.0.9"));
         let fresh = read_state("machine aarch64\nsystemd\n");
         assert!(!fresh.running && fresh.version.is_none() && fresh.problem.is_none());
-        assert!(read_state("machine x86_64\nsystemd\n").problem.unwrap().contains("x86_64"));
+        assert!(read_state("machine x86_64\nsystemd\n").problem.is_none());
+        assert!(read_state("machine riscv64\nsystemd\n").problem.unwrap().contains("riscv64"));
         assert!(read_state("machine aarch64\n").problem.unwrap().contains("said.stokerNeedsSystemdWhich"));
     }
 

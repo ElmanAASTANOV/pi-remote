@@ -25,7 +25,7 @@
 
 Pi Remote is a light app for Mac, Linux and Windows that opens a macOS style desktop for a Raspberry Pi. For [Android](#android) there is an app that works like a phone: a home screen with apps, a control panel and settings. Your computer or phone draws everything. The Pi only runs small shell scripts, and nothing gets installed on it, unless you use a feature that needs it. The [Store](#store) has apps to add. To keep your own apps running, [Stoker](#service-manager-and-stoker), a small program, comes from there onto the Pi. To give them web addresses, [Flue](#web-addresses-and-flue), a small web server, goes next to it. For the [firewall](#firewall), it puts a script and a systemd service there, and each [timer or startup script](#the-other-pages) you make is a script with a systemd service of its own. Connecting only reads. Files, users, networks and processes change only when you say so.
 
-It also works with other Linux machines you reach over SSH. Debian and systems made from it fit best. Stoker, Flue and the firewall need systemd, and Stoker and Flue also need an ARM processor, so they do not run on a PC.
+It also works with other Linux machines you reach over SSH. Debian and systems made from it fit best. Stoker, Flue and the firewall need systemd. Apps from the Store run on ARM and on 64-bit Intel and AMD, so a PC or a server at home works too.
 
 > [!NOTE]
 > This is an early build. It has been tested mostly on Debian 12 and 13 in containers that act like a Pi, and so far only a little on a real Pi Zero W. The versions for Linux and Windows are new: the Linux one has been tried against such containers, the Windows one has been built but never run on a real Windows. The Android app is new too, and has run on one real phone and on virtual ones so far. This page speaks of the Mac. [Linux and Windows](#linux-and-windows) and [Android](#android) say what is different there.
@@ -470,8 +470,8 @@ Webhook Catcher comes from the [Store](#store) and needs Stoker. It helps you to
 
 Service Manager keeps your own apps running on the Pi. When you open it the first time, it leads you to the [Store](#store) to get Stoker, a small program written in Rust that starts your apps with the Pi and starts them again when they fail.
 
-- It needs a Raspberry Pi or another ARM device, 32-bit or 64-bit, with systemd.
-- It runs Node apps and finished programs, from Rust, Go or C for example. Nothing is built on the Pi: a Node app arrives with its `node_modules`, a program is built for the Pi's chip. The app warns you about files that were made for a Mac or another chip.
+- It needs systemd, and a Raspberry Pi, another ARM device (32-bit or 64-bit) or a PC with a 64-bit Intel or AMD processor.
+- It runs Node apps and finished programs, from Rust, Go or C for example. Nothing is built on the Pi: a Node app arrives with its `node_modules`, a program is built for the chip of the device. The app warns you about files that were made for a Mac or another chip.
 - For Node apps, Node has to be on the Pi already. Install it with `sudo apt install nodejs`, for example. Stoker also finds it if the user of the service got it with nvm or Volta.
 - Give a service any name you like, and change it later. Stoker makes the name of its folder from the first one.
 - Each service has its own folder in `/var/lib/stoker/apps`, a user it runs as, arguments, variables, a memory limit and a log.
@@ -692,6 +692,7 @@ It puts the key and its password into `~/.tauri/pi-remote-android.p12` and `~/.t
 | `pnpm check` | Types |
 | `pnpm test` | Reading the device's answers, the System Monitor's sums and process tree, Wi-Fi, Bluetooth, VPNs and their files, users, disks, kinds, order and groups of files, favourites, the folder map, changes that wait for the device, cron schedules, permissions, line ends |
 | `PI_REMOTE_VM=2250 pnpm test:ssh --test firewall -- --ignored` | Where apps may go, and a restart with the firewall on. Docker can't do that, so it takes a machine of its own, such as Debian in QEMU, with its SSH on this port of the Mac. Everything on it may get lost |
+| `PI_REMOTE_VM=2250 pnpm test:ssh --test programs -- --ignored` | That all apps of the Store install, run and go again on a machine of its own, such as Debian for Intel and AMD in QEMU. Everything on it may get lost |
 | `node scripts/get-store.mjs`, `pnpm fake-pi`, then `pnpm test:ssh` | SSH, host keys, signing in with a password, the terminal, file actions, copies to another disk, Trash, uploads, downloads, backups, acting as others, live readings, logs, ending processes, Wi-Fi, users, date and time, restarting, Bluetooth, VPNs, the processor speed, the firewall, Stoker and Flue, against the mock Pis. `far_away` puts a line with 400 ms delay in between and counts the trips. `connections` counts how many connections the app opens. It empties the Trash on `fake-pi` |
 | `pnpm --dir android test:ssh` | The same against the SSH client of the phone app, and that it gets through a network that loses answers |
 | `test/box/run` | Tries to break out of the closed box that app windows run in, on this computer: first with the box left open, to prove that the test notices. `test/box/run-android` does it on a phone. Its app is one of its own |
