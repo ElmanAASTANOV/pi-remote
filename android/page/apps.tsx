@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { say } from '../../src/language'
 import { hasWindow, isThere, titleOfApp, useThere, windowsOf } from '../../src/apps'
 import { StoreIcon } from '../../src/ui/icons'
+import { SteelGear } from '../../src/ui/SteelGear'
 
 const OURS = {
   files: say('apps.files'),
@@ -41,7 +42,7 @@ export const kindOf = (app: AppId) => (app === 'files' || app === 'disks' || app
 const SIGNS: Record<Ours, [top: string, low: string, drawing: ReactNode]> = {
   files: ['#e9a04a', '#c97a2a', <g strokeLinejoin="round"><path d="M13 22a4 4 0 0 1 4-4h9l5 5h16a4 4 0 0 1 4 4v3H13z" fill="#fbe3b8" /><rect x="13" y="26" width="38" height="22" rx="4" fill="#fff6e3" /></g>],
   monitor: ['#2c4552', '#182730', <g fill="none" strokeLinecap="round" strokeLinejoin="round"><path d="M12 23h40M12 33h40M12 43h40" stroke="#ffffff1f" strokeWidth="1.6" /><path d="M12 38h8l5-15 8 24 6-17 4 8h9" stroke="#5fd0d6" strokeWidth="4" /></g>],
-  settings: ['#708893', '#4b606b', <g stroke="#fff" strokeWidth="4" strokeLinecap="round"><path d="M15 21h34M15 32h34M15 43h34" opacity=".55" /><g fill="#fff" stroke="none"><circle cx="40" cy="21" r="5.5" /><circle cx="23" cy="32" r="5.5" /><circle cx="35" cy="43" r="5.5" /></g></g>],
+  settings: ['#4d5762', '#1f252c', <SteelGear />],
   services: ['#9a4032', '#66241c', <g strokeLinejoin="round"><path d="M34 11c2 8-5 11-9 17-4 5.5-5 9-5 12a12.5 12.5 0 0 0 25 0c0-5-2.5-8.5-4.5-12-1 3-2.5 4.5-4.5 5.5 1.5-8 1-16-2-22.5z" fill="#f2a65a" /><path d="M32.5 34c1 4-5 6-5 11a5.2 5.2 0 0 0 10.4 0c0-4-3.4-6-5.4-11z" fill="#fff1d6" /></g>],
   terminal: ['#22323e', '#0d161d', <g fill="none" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round"><path d="m17 22 10 9-10 9" stroke="#f2a65a" /><path d="M32 42h14" stroke="#e8eef2" /></g>],
   disks: ['#6f97e6', '#3d64b8', <g><rect x="13" y="14" width="38" height="17" rx="5" fill="#fff" fillOpacity=".95" /><rect x="13" y="34" width="38" height="17" rx="5" fill="#fff" fillOpacity=".62" /><path d="M20 22.500h16M20 42.500h9" stroke="#3d64b8" strokeWidth="4" strokeLinecap="round" /><circle cx="44" cy="22.5" r="2.7" fill="#2fae84" /><circle cx="44" cy="42.5" r="2.7" fill="#2fae84" /></g>],

@@ -116,7 +116,7 @@ function DockPicture({ mode }: { mode: DockMode }) {
     <svg className={`thumb dock-play ${mode}`} viewBox="0 0 136 68" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
       <rect className="sky" width="136" height="86" /><path className="hill" d="M0 44c30-14 56 4 84-6s36-6 52-2v32H0z" />
       <g className="pane"><rect width="84" height="38" rx="5" /><path className="lines" d="M9 17h26M9 24h40M9 31h18" /><circle cx="7" cy="7" r="2" fill="#ee6a5f" /><circle cx="13" cy="7" r="2" fill="#f5bd4f" /><circle cx="19" cy="7" r="2" fill="#61c454" /></g>
-      <g className="bar"><rect x="38" y="50" width="60" height="14" rx="5" />{['#d98d3a', '#3f8f94', '#5d7480', '#e0705a'].map((c, i) => <rect key={c} x={42.5 + i * 13.5} y="52.5" width="9.5" height="9" rx="2.6" style={{ fill: c }} />)}</g>
+      <g className="bar"><rect x="38" y="50" width="60" height="14" rx="5" />{['#d98d3a', '#3f8f94', '#3a444d', '#e0705a'].map((c, i) => <rect key={c} x={42.5 + i * 13.5} y="52.5" width="9.5" height="9" rx="2.6" style={{ fill: c }} />)}</g>
       {mode !== 'always' && <path className="hand" d="M0 0v11l3-2.6 2 4.4 2-.9-2-4.3h4z" />}
     </svg>
   )

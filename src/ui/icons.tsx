@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type { Entry } from '../backend'
 import { kindOf, kindOfName, type Drawing } from '../kinds'
 import { isBuiltIn, pictureOf, useThere, type AppName } from '../apps'
+import { GraphiteTile, SteelGear } from './SteelGear'
 
 const line = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
 
@@ -148,7 +149,7 @@ export function AppIcon({ app }: { app: AppName }) {
   if (!isBuiltIn(app)) return <StoreIcon id={app} />
   return (
     <svg className={`app-icon ${app}`} viewBox="0 0 64 64" aria-hidden="true">
-      <rect className="plate" x="3" y="3" width="58" height="58" rx="14" />
+      {app === 'settings' ? <GraphiteTile /> : <rect className="plate" x="3" y="3" width="58" height="58" rx="14" />}
       {app === 'files' && (
         <g strokeLinejoin="round"><path d="M13 22a4 4 0 0 1 4-4h9l5 5h16a4 4 0 0 1 4 4v3H13z" fill="#fbe3b8" /><rect x="13" y="26" width="38" height="22" rx="4" fill="#fff6e3" /></g>
       )}
@@ -172,12 +173,7 @@ export function AppIcon({ app }: { app: AppName }) {
           <path d="M20 22.500h16M20 42.500h9" stroke="#3d64b8" strokeWidth="4" strokeLinecap="round" /><circle cx="44" cy="22.5" r="2.7" fill="#2fae84" /><circle cx="44" cy="42.5" r="2.7" fill="#2fae84" />
         </g>
       )}
-      {app === 'settings' && (
-        <g stroke="#fff" strokeWidth="4" strokeLinecap="round">
-          <path d="M15 21h34M15 32h34M15 43h34" opacity=".55" />
-          <g fill="#fff" stroke="none"><circle cx="40" cy="21" r="5.5" /><circle cx="23" cy="32" r="5.5" /><circle cx="35" cy="43" r="5.5" /></g>
-        </g>
-      )}
+      {app === 'settings' && <SteelGear />}
       {app === 'services' && (
         <g strokeLinejoin="round">
           <path d="M34 11c2 8-5 11-9 17-4 5.5-5 9-5 12a12.5 12.5 0 0 0 25 0c0-5-2.5-8.5-4.5-12-1 3-2.5 4.5-4.5 5.5 1.5-8 1-16-2-22.5z" fill="#f2a65a" />
