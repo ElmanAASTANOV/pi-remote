@@ -477,6 +477,7 @@ Service Manager keeps your own apps running on the Pi. When you open it the firs
 - Each service has its own folder in `/var/lib/stoker/apps`, a user it runs as, arguments, variables, a memory limit and a log.
 - It can pass a port on, such as 80 to 3000. This works for TCP. With Flue on the Pi, Flue does this instead. The form checks while you type if somebody else uses a port, and offers a free one.
 - It can run up to 20 copies of a service. Each copy has a port of its own, and Flue shares the visitors between them. You see what each copy uses.
+- An app from the Store runs only once, unless its author says that it can do more, as Bulud and Ulduz can. Two instances of the others would send each message twice, for example, or not know what the other one did. The windows of Bulud and Ulduz show how many run, and "Change" there leads to this setting.
 - A service with a port shows its address, such as `http://raspberrypi.local:3000`, ready to copy.
 - It shows CPU, memory, network and disk of each service. If the device can't count the network of a single service, the app shows "–".
 - "My apps" lists only services that Stoker runs. "System services" shows those of systemd.

@@ -1,8 +1,10 @@
+import { useEffect, useRef } from 'react'
 import { say, sentences } from '../language'
 import { useFlue } from '../flue'
 import { BALANCES, balanceOf, waysTo, type Balance } from '../probe/flue'
 import { copyPorts, MOST_COPIES, phaseText, shortSpan, type Draft, type Service } from '../probe/services'
-import { change, useServices } from '../services'
+import { change, showPart, useServices } from '../services'
+import { runsOnce, useThere } from '../apps'
 import { bytes } from '../format'
 import { useApp } from '../store'
 import type { Tone } from './Chart'
@@ -26,11 +28,15 @@ export function Copies({ draft: d, set }: { draft: Draft; set: (part: Partial<Dr
   const own = d.ports.split(/[\s,]+/).filter(Boolean).map(Number)
   const single = own.length === 1 && own[0]! > 0
   const many = d.times > 1
+  const once = useThere((s) => runsOnce(d.dir, s.apps))
+  const part = useServices((s) => s.place.at === 'service' && s.place.show)
+  const row = useRef<HTMLDivElement>(null)
+  useEffect(() => showPart(row.current), [part])
   const go = (times: number) => set({ times: Math.min(MOST_COPIES, Math.max(1, times)) })
   return (
     <>
-      <div className="sm-row"><span>{say('serviceCopies.copies')}<small>{!single ? say('serviceCopies.appWithOnePort') : many ? say('serviceCopies.ifOneFailsOr') : say('serviceCopies.withTwoOrMore')}</small></span>
-        <div className="fl-step"><button type="button" aria-label={say('serviceCopies.oneLess')} disabled={d.times <= 1} onClick={() => go(d.times - 1)}>−</button><output key={d.times}>{d.times}</output><button type="button" aria-label={say('serviceCopies.oneMore')} disabled={!single || d.times >= MOST_COPIES} onClick={() => go(d.times + 1)}>+</button></div></div>
+      <div className="sm-row" ref={row}><span>{say('serviceCopies.copies')}<small>{once ? say('serviceCopies.appRunsOnce') : !single ? say('serviceCopies.appWithOnePort') : many ? say('serviceCopies.ifOneFailsOr') : say('serviceCopies.withTwoOrMore')}</small></span>
+        <div className="fl-step"><button type="button" aria-label={say('serviceCopies.oneLess')} disabled={d.times <= 1} onClick={() => go(d.times - 1)}>−</button><output key={d.times}>{d.times}</output><button type="button" aria-label={say('serviceCopies.oneMore')} disabled={once || !single || d.times >= MOST_COPIES} onClick={() => go(d.times + 1)}>+</button></div></div>
       {many && (
         <>
           <div className="fl-balance" role="radiogroup" aria-label={say('serviceCopies.howVisitorsAreShared')}>

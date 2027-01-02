@@ -24,6 +24,8 @@ const NONE: Sample[] = []
 /** One service: how it does, what it uses, its log as it is written, and its settings. */
 export function ServicePage({ service: s }: { service: Service }) {
   const [tab, setTab] = useState<'now' | 'settings'>('now')
+  const show = useServices((x) => x.place.at === 'service' && x.place.show)
+  useEffect(() => { if (show) setTab('settings') }, [show])
   const { parcel, looking } = useServices()
   const history = useServices((x) => x.history)
   const copies = (s.copies?.length ?? 0) > 1 ? s.copies! : []

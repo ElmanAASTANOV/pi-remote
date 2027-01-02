@@ -2,15 +2,16 @@
 import { list, say } from './language'
 import { addWork } from './actions'
 import { give } from './appFiles'
-import { hasProgram, opensFile, useThere, type StoreApp } from './apps'
+import { hasProgram, opensFile, runsOnce, useThere, type StoreApp } from './apps'
 import { backend, toSshError, type Asked, type Entry } from './backend'
 import { opensAs } from './files'
 import { hasFirewall, loadFirewall, setPorts, useFirewall } from './firewall'
-import { addressesOf, hasFlue, loadFlue, openSite, useFlue } from './flue'
+import { addressesOf, loadFlue, openSite, useFlue } from './flue'
+import { goToPage } from './manager'
 import { doorsIn, placesOf } from './probe/firewall'
 import { waysTo } from './probe/flue'
 import { copyPorts, type Service, type ServiceList } from './probe/services'
-import { callStoker, useServices, webAddress } from './services'
+import { callStoker, goTo, useServices, webAddress } from './services'
 import { showInStore, useShop, versionThere, whyNot } from './shop'
 import { ask, focusWindow, onDevice, openApp, useApp } from './store'
 import { localName } from './system'
@@ -98,7 +99,7 @@ export async function saveAnswer(asked: Asked, name: string, as: As): Promise<bo
 
 // ---- services
 
-export interface ServiceState { running: boolean; problem: string | null; addresses: string[] }
+export interface ServiceState { running: boolean; problem: string | null; addresses: string[]; /** How often it runs and how often it should. Only for an app that can run several times. */ instances?: { up: number; all: number } }
 
 async function serviceOf(app: StoreApp): Promise<Service> {
   const { services } = await callStoker<ServiceList>({ do: 'list' })
@@ -117,8 +118,11 @@ async function known() {
   return now?.addresses ?? null
 }
 async function stateOf(s: Service): Promise<ServiceState> {
-  const running = s.phase === 'running'
-  return { running, problem: running || s.phase === 'stopped' ? null : (s.message ?? say('programs.endedWillBeTried')), addresses: addressesOf(s, await known(), webAddress).map((a) => a.url) }
+  const all = s.copies?.length ? s.copies : [s]
+  const instances = runsOnce(s.dir, useThere.getState().apps) ? {} : { instances: { up: all.filter((c) => c.phase === 'running').length, all: all.length } }
+  // While one of them starts again, the others go on.
+  const running = all.some((c) => c.phase === 'running')
+  return { running, problem: running || s.phase === 'stopped' ? null : (s.message ?? say('programs.endedWillBeTried')), addresses: addressesOf(s, await known(), webAddress).map((a) => a.url), ...instances }
 }
 
 /** Long enough for a program that can't start to say so. */
@@ -135,14 +139,28 @@ export const service = {
   async stop(app: StoreApp) {
     return stateOf(await callStoker<Service>({ do: 'stop', name: app.id }, true))
   },
-  /** Opens the form for a web address that leads to it. Without Flue, its page in the Store tells what it is good for. */
+  /** Opens its settings in Service Manager, at how often it runs. */
+  instances(app: StoreApp) {
+    goToPage('apps')
+    goTo({ at: 'service', name: app.id, show: 'copies' })
+    openApp('services')
+  },
+  /** Opens the page Web at its address, or at the form for a new one. Without Flue, its page in the Store tells what it is good for. */
   async address(app: StoreApp, phone: boolean) {
     if (!versionThere('flue')) return showInStore('flue')
     const list = await callStoker<ServiceList>({ do: 'list' })
-    useServices.setState((s) => ({ list: s.list ?? list }))
-    if (!phone) openApp('services')
-    if (!hasFlue()) await loadFlue(true)
-    await openSite({ host: null, app: app.id })
+    // The one that is there may be from before the app came.
+    useServices.setState((s) => ({ list: s.list?.services.some((x) => x.name === app.id) ? s.list : list }))
+    if (!phone) {
+      goToPage('web')
+      openApp('services')
+    }
+    if (!useFlue.getState().settings && !(await loadFlue(true))) return
+    const [mine, f] = [list.services.find((s) => s.name === app.id), useFlue.getState().settings]
+    // The one for all names is no address of its own.
+    const sites = mine && f ? waysTo(f, copyPorts(mine)).flatMap((w) => (w.at === 'site' && w.site.host !== '*' ? [w.site.host] : [])) : []
+    // With several, the page shows them all. A phone has only the form, and there the first one is the one that shows in the app.
+    if (sites.length < 2 || phone) await openSite(sites.length ? { host: sites[0]! } : { host: null, app: app.id })
   },
 }
 

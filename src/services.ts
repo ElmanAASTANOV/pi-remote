@@ -2,6 +2,7 @@
 import { create } from 'zustand'
 import { list, say, sentences } from './language'
 import { newUpload } from './actions'
+import { runsOnce, useThere } from './apps'
 import { backend, newWatch, toSshError, type SshError, type StokerState } from './backend'
 import { chooseHere } from './choose'
 import { joinPath } from './files'
@@ -16,7 +17,7 @@ import { ask, onDevice, openApp, tell, useApp, type Upload } from './store'
 
 const TRY_AGAIN = 4000
 
-export type Place = { at: 'list' } | { at: 'new'; host?: string } | { at: 'service'; name: string }
+export type Place = { at: 'list' } | { at: 'new'; host?: string } | { at: 'service'; name: string; /** Its settings, at how often it runs. */ show?: 'copies' }
 
 interface State {
   /** Null until the device told. */
@@ -55,6 +56,13 @@ useApp.subscribe((now, before) => {
 
 export function goTo(place: Place) {
   set({ place, parcel: null })
+}
+/** For the part of a page that `show` names, once it is there. Brings it into view, one time. */
+export function showPart(part: HTMLElement | null) {
+  const { place } = get()
+  if (!part || place.at !== 'service' || !place.show) return
+  set({ place: { at: 'service', name: place.name } })
+  part.scrollIntoView({ block: 'center' })
 }
 
 // ---- Stoker itself ----
@@ -347,6 +355,8 @@ export async function saveChanges(s: Service, config: ServiceConfig, restart: bo
   if (old) return old
   try {
     const before = await configFor(s)
+    // Fewer are fine, for an app that got them before somebody looked after this.
+    if (more.times > 1 + (before.copies?.length ?? 0) && runsOnce(s.dir, useThere.getState().apps)) return say('serviceCopies.appRunsOnce')
     const wrong = await flueTrouble(config, before, more)
     if (wrong) return wrong
     const full = await withCopies(config, more.times)

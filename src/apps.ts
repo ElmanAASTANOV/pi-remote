@@ -32,7 +32,8 @@ export interface StoreApp {
   window?: { size: [number, number] }
   /** Endings of files that it opens, such as db. */
   opens?: string[]
-  service?: { port: number; memory_limit_mb: number }
+  /** Only with `copies` it may run several times at once. */
+  service?: { port: number; memory_limit_mb: number; copies?: boolean }
   /** An SVG. */
   icon: string
   /** Belongs to exactly the files of its window. */
@@ -73,6 +74,10 @@ export const NOTHING_THERE: There = { machine: '', apps: [], programs: {} }
 export const useThere = create<There & { known: boolean; coming: Record<string, Coming> }>(() => ({ ...NOTHING_THERE, known: false, coming: {} }))
 
 export const hasProgram = (app: Pick<StoreApp, 'type'>) => app.type === 'tool' || app.type === 'service'
+/** Where the Store puts an app. Stoker knows its program by this folder. */
+const STORE_FOLDER = '/usr/local/lib/pi-remote/apps/'
+/** Whether a service is from the Store and can't run several times at once. Only its author knows, and the version on the device counts. */
+export const runsOnce = (dir: string, apps: StoreApp[]) => dir.startsWith(STORE_FOLDER) && !apps.find((a) => dir === STORE_FOLDER + a.id)?.service?.copies
 export const hasWindow = (app: Pick<StoreApp, 'type'>) => app.type === 'window' || hasProgram(app)
 export const opensFile = (app: Pick<StoreApp, 'opens'>, name: string) => !!app.opens?.some((end) => name.toLowerCase().endsWith(`.${end}`) && name.length > end.length + 1)
 export const windowsOf = (there: Pick<There, 'apps'>) => there.apps.filter((a) => hasWindow(a) && a.sum)

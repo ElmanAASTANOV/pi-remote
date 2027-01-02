@@ -4254,6 +4254,7 @@ export const de: Texts = {
   'serviceCopies.visitors': 'Besucher',
   'serviceCopies.copies': 'Kopien',
   'serviceCopies.appWithOnePort': 'Für eine App mit einem Port',
+  'serviceCopies.appRunsOnce': 'Diese App läuft nur einmal',
   'serviceCopies.ifOneFailsOr': 'Fällt eine aus oder startet neu, laufen die anderen weiter',
   'serviceCopies.withTwoOrMore': 'Mit zwei oder mehr gibt es beim Neustart keine Lücke',
   'serviceCopies.oneLess': 'Eine weniger',
