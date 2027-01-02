@@ -30,6 +30,8 @@ Repairs come with a new version of the app. A repair of an app from the Store, s
 | The password for `sudo` | Only in memory, until you disconnect or quit |
 | Wi-Fi passwords and those of users on the device | Not kept by the app. They go to the device as input, not in a command line |
 | VPN keys and passwords | Not kept by the app. They go to the device as input. There they are in `/etc/NetworkManager/system-connections`, `/etc/wireguard` or `/etc/openvpn/client`, readable only by root, not encrypted. The app never reads them back |
+| The sign-in to Cloudflare | Only in the memory of the device, in `/run/pi-remote-tunnel`, readable only by root, for up to an hour or until you sign out. It may change the tunnels of your account and the DNS of the domain you chose |
+| The key of the Cloudflare Tunnel | `/etc/pi-remote/tunnel/tunnel.json` on the device, readable by root and by the user the tunnel runs as, not encrypted. It can only run this one tunnel |
 | The device list and the last values read | `~/Library/Application Support/dev.piremote.desktop`, on Linux `~/.local/share/dev.piremote.desktop`, on Windows `%APPDATA%\dev.piremote.desktop`, readable only by you, not encrypted. The values include cron lines, also those of other users if `sudo` needs no password, with any password written in them |
 | Backups | In the folder `backups` next to the device list, or in the folder you choose, readable only by you, not encrypted. They hold what the backup read on the device, with its keys and passwords. A disk formatted for Windows can't keep others out |
 | The variables of a service | `/etc/stoker/services` on the device, readable only by root, not encrypted |
@@ -40,14 +42,24 @@ The app itself contacts only GitHub, to look for new versions of itself and of t
 
 The app signs in as your user. It uses `sudo` in these cases:
 
-- **You change something that takes root**, such as users, Wi-Fi, VPNs, the date, the firewall, the processor speed, Stoker, services of the system, jobs, disks or the cron jobs of another user, or you click "Act as root" or "Open as…" in a window.
-- **By itself, only to read, if your `sudo` needs no password.** When it connects, it reads the cron jobs of all users. The System Monitor reads all processes, the Wi-Fi page starts a search for networks, the firewall page reads how many visitors were sent away, and the names and state of the VPNs are read.
+- **You change something that takes root**, such as users, Wi-Fi, VPNs, the Cloudflare Tunnel, the date, the firewall, the processor speed, Stoker, services of the system, jobs, disks or the cron jobs of another user, or you click "Act as root" or "Open as…" in a window.
+- **By itself, only to read, if your `sudo` needs no password.** When it connects, it reads the cron jobs of all users. The System Monitor reads all processes, the Wi-Fi page starts a search for networks, the firewall page reads how many visitors were sent away, and the names and state of the VPNs and of the Cloudflare Tunnel are read.
 - **For a backup**, if root is open to the app. It only reads. After you made the first one, a daily one starts by itself while the app is connected. You can turn that off. Putting files back takes a click.
 - **For Bluetooth**, if the device does not let your user do it.
 
 With a `sudo` that needs no password, anybody who gets into your account on the device is root there, with or without this app.
 
 A VPN file can hold commands that run as root when it connects. The app leaves these out and shows you which. Whoever runs the VPN server can still see and change traffic that goes through it, so add only files you trust.
+
+## Apps on the internet
+
+A Cloudflare Tunnel makes an app public on purpose. Everybody can open it then, so what protects it is its own password.
+
+- The firewall of the device does not stop these visitors. They come through the tunnel, which the device opens from the inside.
+- https ends at Cloudflare, so Cloudflare can read and change what goes through.
+- The app refuses SSH on any port, and everything that is not a website. It warns you if it sees no page to sign in on, but it can't judge how safe an app is.
+- `cloudflared` runs as a user of its own, `pi-remote-tunnel`, that can change nothing on the device. It comes from Cloudflare, and the device checks it against the checksum that Cloudflare gives out. An update comes once a day by itself.
+- Deleting the sign-in on the device does not take it back at Cloudflare. You can do that on your profile page there, under API Tokens.
 
 Take care when you act as root in a folder that belongs to somebody you don't trust. They can change it while the app works in it. "Open as" that user instead.
 
@@ -93,4 +105,4 @@ It is off until you turn it on. The [README](README.md#firewall) says how it wor
 
 - The app installs a new version only if it is signed with the project's own update key.
 - It is not signed with an Apple Developer account or checked by Apple, and the one for Windows has no certificate either. For the first download you rely on GitHub.
-- Apps come from the [Store](#apps-from-the-store), and so do Stoker and Flue. They reach the device over SSH, and it downloads nothing for them.
+- Apps come from the [Store](#apps-from-the-store), and so do Stoker and Flue. They reach the device over SSH, and it downloads nothing for them. Only Cloudflare's program for a tunnel is different: the device gets it from Cloudflare's releases on GitHub, once you set up a tunnel.

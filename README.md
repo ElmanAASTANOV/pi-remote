@@ -23,7 +23,7 @@
   </picture>
 </p>
 
-Pi Remote is a light app for Mac, Linux and Windows that opens a macOS style desktop for a Raspberry Pi. For [Android](#android) there is an app that works like a phone: a home screen with apps, a control panel and settings. Your computer or phone draws everything. The Pi only runs small shell scripts, and nothing gets installed on it, unless you use a feature that needs it. The [Store](#store) has apps to add. To keep your own apps running, [Stoker](#service-manager-and-stoker), a small program, comes from there onto the Pi. To give them web addresses, [Flue](#web-addresses-and-flue), a small web server, goes next to it. For the [firewall](#firewall), it puts a script and a systemd service there, and each [timer or startup script](#the-other-pages) you make is a script with a systemd service of its own. Connecting only reads. Files, users, networks and processes change only when you say so.
+Pi Remote is a light app for Mac, Linux and Windows that opens a macOS style desktop for a Raspberry Pi. For [Android](#android) there is an app that works like a phone: a home screen with apps, a control panel and settings. Your computer or phone draws everything. The Pi only runs small shell scripts, and nothing gets installed on it, unless you use a feature that needs it. The [Store](#store) has apps to add. To keep your own apps running, [Stoker](#service-manager-and-stoker), a small program, comes from there onto the Pi. To give them web addresses, [Flue](#web-addresses-and-flue), a small web server, goes next to it. For the [firewall](#firewall), it puts a script and a systemd service there, and each [timer or startup script](#the-other-pages) you make is a script with a systemd service of its own. To make an app [public through Cloudflare](#public-addresses-with-cloudflare-tunnel), Cloudflare's own program goes there. Connecting only reads. Files, users, networks and processes change only when you say so.
 
 It also works with other Linux machines you reach over SSH. Debian and systems made from it fit best. Stoker, Flue and the firewall need systemd. Apps from the Store run on ARM and on 64-bit Intel and AMD, so a PC or a server at home works too.
 
@@ -351,9 +351,11 @@ The page is [`site/index.html`](site/index.html), with its styles in [`site/styl
 | Pair headphones, a keyboard or another Bluetooth device | Settings, Bluetooth. Put the device in pairing mode, then click "Search" and "Pair…" |
 | Pair a phone from the phone | Settings, Bluetooth, "Let a phone find it". Then choose the device in the phone's Bluetooth settings and compare the code. The device hides again after three minutes |
 | Connect, rename or forget a Bluetooth device | Settings, Bluetooth. Click the device |
-| Connect the device to a VPN, or see which one it uses | Settings, VPN. The menu bar shows the one in use, and its panel has the same switches. On the phone, the control panel shows and switches it |
-| Add a VPN | Settings, VPN, "Add VPN…". Choose the WireGuard or OpenVPN file you got, or type the number of a ZeroTier network |
-| Let the device connect a VPN at each start | Settings, VPN. Connect it, then choose "Connect at each start" in the "…" menu next to it |
+| Connect the device to a VPN, or see which one it uses | Settings, VPN & tunnels. The menu bar shows the one in use, and its panel has the same switches. On the phone, the control panel shows and switches it |
+| Add a VPN | Settings, VPN & tunnels, "Add…". Choose the WireGuard or OpenVPN file you got, or type the number of a ZeroTier network |
+| Let the device connect a VPN at each start | Settings, VPN & tunnels. Connect it, then choose "Connect at each start" in the "…" menu next to it |
+| Open an app from anywhere under your own domain | Settings, VPN & tunnels, "Set up…". Install Cloudflare's program, sign in, choose the app and its name. Your domain has to be managed by Cloudflare. [More about it](#public-addresses-with-cloudflare-tunnel) |
+| Pause or remove a public address, or look if it works from outside | Settings, VPN & tunnels, the "…" menu next to it |
 | Choose who may use a port | Settings, Firewall. Turn it on, click an app, and open or close it for your home network, Tailscale and the internet. Tailscale only shows up if the Pi has it |
 | Choose where an app may go by itself | Settings, Firewall. Click the app, then "Out". This works for services of Service Manager and of systemd |
 | Open a port that no app in the list has | Settings, Firewall, "New rule" |
@@ -589,6 +591,22 @@ System services, Scheduled, At startup, Certificates and Logs work without Stoke
 - https away from home goes through `tailscale serve`. Only your own devices in Tailscale can open the address. Your network has to allow https once, and the app shows the page for it. The plain address stays.
 - For https at home, see [Web addresses and Flue](#web-addresses-and-flue).
 
+## Public addresses with Cloudflare Tunnel
+
+Settings, VPN & tunnels makes an app on the device public under your own domain, such as `music.example.com`. The device opens a tunnel to Cloudflare, and Cloudflare brings visitors through it, with https. No port of your router opens, and the firewall can stay as it is.
+
+- You need a free account at Cloudflare and a domain that Cloudflare manages.
+- The device downloads Cloudflare's program `cloudflared`, about 40 MB, from Cloudflare's own releases, and compares its checksum. It gets the right one for the board, also for a Pi Zero or Pi 1. Once a day it looks for a newer version. If that one does not connect, the old one comes back.
+- You sign in on the page of Cloudflare in your browser. The app never sees your password. The device keeps the sign-in in memory for up to an hour, so adding or removing an address later may ask you to sign in again. Pausing one never does.
+- Only apps with a page for the browser can be public, and never SSH. The app opens the page first and warns you, more strongly if it sees nothing to sign in on. It can't tell for sure whether an app is safe.
+- If your domain already uses the name, the app asks before it replaces that DNS entry.
+- A name has one part in front of the domain, since the free certificate of Cloudflare covers no more: `music.example.com`, but not `my.music.example.com`.
+- The tunnel starts again with the device. The page shows if it is connected, and "Check from outside" opens an address once as a visitor would.
+- Removing an address also deletes its DNS entry, if you are signed in and Cloudflare allows it. If not, the page shows which entry to delete by hand.
+- The tunnel needs port 7844 to the outside. Some networks at work or in a hotel block it.
+- For the app, all visitors come from the device itself. Their real address is in the header `CF-Connecting-IP`.
+- A tunnel that you set up by hand shows up too, but only to see.
+
 ## Dangerous changes
 
 Some changes can break the Pi or lock you out: to turn off SSH or the firewall, stop a system service, format a disk, delete a user, and more. For these, a window says what will happen, and its button works only after 10 seconds. What nobody can bring back also wants a name typed in. Then the Pi asks for your password, if it has one for root.
@@ -714,6 +732,8 @@ Their Bluetooth is a stand-in for BlueZ, the Bluetooth service of Linux: it hear
 
 Their WireGuard, Tailscale and ZeroTier are made up as well. A WireGuard file whose server is `cut.example.com` cuts the Mac off, so the device disconnects by itself, and one with `gone.example.com` never connects. OpenVPN is the real one, and its test starts a server next to it.
 
+Cloudflare is made up too: `test/fake-pi/cloudflared` stands in for its program, its sign-in, its DNS and its visitors, so no test needs an account.
+
 ## Where things are
 
 - `src-tauri/src/probe.sh`: the script that runs on the device at connect
@@ -736,6 +756,7 @@ Their WireGuard, Tailscale and ZeroTier are made up as well. A WireGuard file wh
 - `src-tauri/src/users.rs`: the accounts on the device
 - `src-tauri/src/bluetooth.rs`: finds, pairs and connects Bluetooth devices
 - `src/vpn.ts`, `src/vpnWords.ts`, `src/probe/vpn.ts` and `src/ui/settings/VpnPage.tsx`: the VPNs. The page of the phone is `android/page/Vpn.tsx`. `src/probe/vpnFile.ts` reads the files, and `src-tauri/src/tools/vpn*.sh` do the work on the device
+- `src/tunnel.ts`, `src/tunnelWords.ts`, `src/probe/tunnel.ts`, `src/ui/TunnelSheet.tsx` and `src/ui/settings/Tunnel.tsx`: the Cloudflare Tunnel. The phone has `android/page/Tunnel.tsx`, and `src-tauri/src/tools/tunnel*.sh` do the work on the device
 - `src/living.ts`, `src/ui/Living.tsx` and `src/living.css`: what the wallpapers that show the device share. It reads the device with `src-tauri/src/tools/pulse.sh` and moves the drawings, `src/ui/Volcano.tsx`, `src/ui/Harbour.tsx`, `src/ui/Station.tsx`, `src/ui/Board.tsx`, `src/ui/Baku.tsx`, `src/ui/Munich.tsx` (also the Olympic Park) and `src/ui/Wiesn.tsx`, each with its own `.css`. The last three share `src/ui/scenery.tsx`
 - `src-tauri/src/speed.rs`: tries, tests and keeps a new processor speed
 - `src-tauri/src/clock.rs`: the date, time and time zone of the device
@@ -806,7 +827,7 @@ Their WireGuard, Tailscale and ZeroTier are made up as well. A WireGuard file wh
 - Counting what takes up the space reads the size of every file on the main disk once, with low priority. The result stays until you disconnect or click "Count again".
 - The time in the menu bar is the device's own. If its clock differs from your Mac's by more than half a minute, the panel behind it says so. Most Pis have no clock that goes on without power, so leave "Set from the internet" on if the device is online. After a change of the time zone the app starts cron again. Other programs may need a restart to follow.
 - Bluetooth needs BlueZ 5 on the device, which Raspberry Pi OS has. The device is hidden from others until you let a phone find it. Then the app shows who wants to pair and asks you. For headphones and speakers, the Pi also needs a program that plays sound over Bluetooth, such as PipeWire. Bluetooth that you turn off stays off after a restart.
-- The VPN page is about the device and not about your Mac. It works with WireGuard, OpenVPN, Tailscale and ZeroTier. Other tunnels show up too, but only to see. The device needs the program for each, and the page shows the line that installs it. WireGuard needs none if the device uses NetworkManager.
+- The VPN part of the page is about the device and not about your Mac. It works with WireGuard, OpenVPN, Tailscale and ZeroTier. Other tunnels show up too, but only to see. The device needs the program for each, and the page shows the line that installs it. WireGuard needs none if the device uses NetworkManager.
 - Connecting or disconnecting a VPN runs on trial. If your Mac can't reach the device any more, the device takes it back by itself within a minute. On a phone, keep the app open meanwhile: Android may pause it in the background, and then the device takes the change back too. The VPN through which your Mac comes in can't be turned off here. "Connect at each start" can only be chosen while the VPN is connected, because the app then knows that you still get in.
 - From a WireGuard or OpenVPN file the app takes only the settings for the connection. It leaves out commands that the file would run on the device, and tells you which. The app does not use DNS servers that an OpenVPN server sends.
 - The processor speed goes up by 5% at most, needs root, and is for Raspberry Pis only. The app does not touch the voltage. It says no if the device is too warm, if its power is weak, or if somebody set the speed by hand. The new speed first runs on trial: the Pi restarts with it once, and the app tests it for 20 seconds under full load. Only if all goes well does the app write it to `config.txt`. If the Pi hangs on trial, unplug it and plug it in again, and it starts at its old speed. To go back, move the slider to Normal and click "Restart at normal speed".
