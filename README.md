@@ -356,6 +356,7 @@ The page is [`site/index.html`](site/index.html), with its styles in [`site/styl
 | Let the device connect a VPN at each start | Settings, VPN & tunnels. Connect it, then choose "Connect at each start" in the "…" menu next to it |
 | Open an app from anywhere under your own domain | Settings, VPN & tunnels, "Set up…". Install Cloudflare's program, sign in, choose the app and its name. Your domain has to be managed by Cloudflare. [More about it](#public-addresses-with-cloudflare-tunnel) |
 | Pause or remove a public address, or look if it works from outside | Settings, VPN & tunnels, the "…" menu next to it |
+| See how much your public apps are used | Settings, VPN & tunnels, the chart below "Public addresses" |
 | Choose who may use a port | Settings, Firewall. Turn it on, click an app, and open or close it for your home network, Tailscale and the internet. Tailscale only shows up if the Pi has it |
 | Choose where an app may go by itself | Settings, Firewall. Click the app, then "Out". This works for services of Service Manager and of systemd |
 | Open a port that no app in the list has | Settings, Firewall, "New rule" |
@@ -607,6 +608,14 @@ Settings, VPN & tunnels makes an app on the device public under your own domain,
 - For the app, all visitors come from the device itself. Their real address is in the header `CF-Connecting-IP`.
 - A tunnel that you set up by hand shows up too, but only to see.
 
+The page also shows how much your public apps are used, by hour for a day and by day for a month: requests, and the data sent and received, for all addresses or one.
+
+- The device counts with nftables in the kernel, and only what comes through the tunnel. Visitors from your home network are not in it. It doesn't record who visits or what they open.
+- The numbers are written down once an hour, to spare the SD card, and go after a month. If the power fails, those of the last hour are lost.
+- Bots count too, and one page often takes several requests. What Cloudflare answers from its own cache never reaches the device, so it is not in it.
+- For an app that only speaks https, the device counts the data but not the requests. The same is true for systems older than Debian 12. Two addresses of the same port count for the first one.
+- If nothing counts yet, for example since the device has no nftables, the page offers "Start counting" and installs what is missing.
+
 ## Dangerous changes
 
 Some changes can break the Pi or lock you out: to turn off SSH or the firewall, stop a system service, format a disk, delete a user, and more. For these, a window says what will happen, and its button works only after 10 seconds. What nobody can bring back also wants a name typed in. Then the Pi asks for your password, if it has one for root.
@@ -756,7 +765,7 @@ Cloudflare is made up too: `test/fake-pi/cloudflared` stands in for its program,
 - `src-tauri/src/users.rs`: the accounts on the device
 - `src-tauri/src/bluetooth.rs`: finds, pairs and connects Bluetooth devices
 - `src/vpn.ts`, `src/vpnWords.ts`, `src/probe/vpn.ts` and `src/ui/settings/VpnPage.tsx`: the VPNs. The page of the phone is `android/page/Vpn.tsx`. `src/probe/vpnFile.ts` reads the files, and `src-tauri/src/tools/vpn*.sh` do the work on the device
-- `src/tunnel.ts`, `src/tunnelWords.ts`, `src/probe/tunnel.ts`, `src/ui/TunnelSheet.tsx` and `src/ui/settings/Tunnel.tsx`: the Cloudflare Tunnel. The phone has `android/page/Tunnel.tsx`, and `src-tauri/src/tools/tunnel*.sh` do the work on the device
+- `src/tunnel.ts`, `src/tunnelWords.ts`, `src/probe/tunnel.ts`, `src/probe/traffic.ts`, `src/ui/Traffic.tsx`, `src/ui/TunnelSheet.tsx` and `src/ui/settings/Tunnel.tsx`: the Cloudflare Tunnel. The phone has `android/page/Tunnel.tsx`, and `src-tauri/src/tools/tunnel*.sh` do the work on the device
 - `src/living.ts`, `src/ui/Living.tsx` and `src/living.css`: what the wallpapers that show the device share. It reads the device with `src-tauri/src/tools/pulse.sh` and moves the drawings, `src/ui/Volcano.tsx`, `src/ui/Harbour.tsx`, `src/ui/Station.tsx`, `src/ui/Board.tsx`, `src/ui/Baku.tsx`, `src/ui/Munich.tsx` (also the Olympic Park) and `src/ui/Wiesn.tsx`, each with its own `.css`. The last three share `src/ui/scenery.tsx`
 - `src-tauri/src/speed.rs`: tries, tests and keeps a new processor speed
 - `src-tauri/src/clock.rs`: the date, time and time zone of the device
