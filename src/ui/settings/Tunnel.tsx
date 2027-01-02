@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { say } from '../../language'
 import type { PublicName, Tunnel } from '../../probe/tunnel'
 import { showMenu } from '../../store'
-import { askToRemoveName, askToRemoveTunnel, checkName, forgetLeft, loadTitles, openCloudflare, openLink, openPublic, openTunnelSteps, setPaused, setTunnel, signOut, startCounting, useTunnel } from '../../tunnel'
+import { askToRemoveName, askToRemoveTunnel, checkName, forgetLeft, loadTitles, openCloudflare, openLink, openPublic, openTunnelSteps, setPaused, setTunnel, showStats, signOut, startCounting, useTunnel } from '../../tunnel'
 import { isBad, sayBusy, sayName, sayToday, sayTunnel, sayVisit } from '../../tunnelWords'
 import { Icon } from '../icons'
 import { Choice } from '../Monitor'
@@ -87,6 +87,7 @@ function Line({ n, t }: { n: PublicName; t: Tunnel }) {
         <small className={doing || !visit ? undefined : visit === 'works' ? 'vp-good' : 'vp-bad'}>{doing ? sayBusy(doing) : [visit && sayVisit(visit), sayToday(traffic, n, t.names)].filter(Boolean).join(', ')}</small>
       </span>
       {doing && <span className="spinner" />}
+      {traffic?.counts && <button className="round" title={say('traffic.stats')} aria-label={say('traffic.statsFor', { name: n.name })} onClick={() => showStats(n.name)}><Icon name="gauge" size={16} /></button>}
       <button className="pill" disabled={!n.on || t.state === 'off'} onClick={() => openPublic(n.name)}>{say('tunnel.open')}</button>
       <button className="round" aria-label={say('vpn.moreFor', { name: n.name })} onClick={(e) => showMenu(e, [
         { label: say('tunnel.copyAddress'), run: () => void navigator.clipboard.writeText(`https://${n.name}`) },

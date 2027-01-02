@@ -5840,6 +5840,18 @@ export const de: Texts = {
   'traffic.startTitle': 'Sieh, wie viel deine Apps genutzt werden',
   'traffic.startText': 'Das Gerät zählt ab jetzt Anfragen und Daten jeder Adresse. Es hält nicht fest, wer kommt oder was jemand öffnet.',
   'traffic.start': 'Zählung starten',
+  'traffic.stats': 'Statistik',
+  'traffic.statsFor': 'Statistik für {name}',
+  'traffic.yesterday': 'Gestern',
+  'traffic.week': '7 Tage',
+  'traffic.month': '30 Tage',
+  'traffic.busiest': 'Stärkster Tag',
+  'traffic.onDay': '{day}: {much}',
+  'traffic.perDay': 'Im Schnitt pro Tag',
+  'traffic.much': { one: '{n} Anfrage, {data}', other: '{n} Anfragen, {data}' },
+  'traffic.share': 'Anteil an den Daten aller Adressen',
+  'traffic.twin': 'Diese Adresse führt zum selben Port wie {name}. Was über beide kommt, zählt dort.',
+  'traffic.close': 'Fertig',
 
   // units
   'units.endedWithError': 'Er endete mit Fehler {code}',

@@ -11,6 +11,7 @@ import { UpdateCard } from './UpdateCard'
 import { Wallpaper } from './Wallpaper'
 import { BluetoothSheet } from './BluetoothSheet'
 import { FirewallSheet } from './FirewallSheet'
+import { StatsSheet } from './StatsSheet'
 import { TunnelSheet } from './TunnelSheet'
 import { VpnSheet } from './VpnSheet'
 import { WifiSheet } from './WifiSheet'
@@ -28,6 +29,7 @@ export function App() {
       <BluetoothSheet />
       <VpnSheet />
       <TunnelSheet />
+      <StatsSheet />
       <FirewallSheet />
       <PickSheet />
       <PasswordSheet />

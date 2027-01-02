@@ -70,3 +70,4 @@
 .tn-ready h3 { display: flex; align-items: center; gap: 6px; overflow-wrap: anywhere; } .tn-ready p { margin: 0; line-height: 1.5; }
 .tn-ready.not { background: var(--hover); box-shadow: none; } .tn-ready.not .su-check { background: linear-gradient(#ef8d3a, #cf6415); box-shadow: none; }
 .group.tn-traffic { padding: 15px 18px; }
+.sheet.tn-stats { width: calc(560 * var(--px)); gap: 16px; max-height: calc(100vh - 40px); overflow: auto; } .tn-stats > header { display: grid; gap: 2px; overflow-wrap: anywhere; } .tn-stats > header small { color: var(--dim); }

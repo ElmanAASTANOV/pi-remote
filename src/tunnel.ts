@@ -28,8 +28,10 @@ interface State {
   titles: Record<number, string>
   /** What went through to each app. Null until it is read, or if only root may see it. */
   traffic: Traffic | null
+  /** The address whose statistics are open. */
+  stats: string | null
 }
-const NOTHING: State = { tunnel: null, reading: false, problem: null, busy: null, adding: false, link: null, visits: {}, titles: {}, traffic: null }
+const NOTHING: State = { tunnel: null, reading: false, problem: null, busy: null, adding: false, link: null, visits: {}, titles: {}, traffic: null, stats: null }
 export const useTunnel = create<State>(() => NOTHING)
 const { getState: get, setState: set } = useTunnel
 const here = () => useApp.getState().device
@@ -88,6 +90,9 @@ export async function loadTraffic(now = false) {
   const traffic = await onDevice(asRoot ? admin() : null, (on) => backend.tool(on, 'tunnel-traffic', [String(ahead + 1440)])).then((out) => readTraffic(out, ahead), () => null)
   if (traffic && here()?.id === device.id) set({ traffic })
 }
+/** Opens the statistics of an address, or closes them. */
+export const showStats = (name: string | null) => set({ stats: name })
+
 /** Tunnels from before do not count yet. */
 export async function startCounting() {
   if ((await change('count', null, () => run('tunnel-count'))) !== null) await loadTraffic(true)

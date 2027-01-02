@@ -1,8 +1,8 @@
-/** How much the public apps of the device are used: one card for both apps, with their own buttons. */
+/** How much the public apps of the device are used: one card and one view for both apps, with their own buttons. */
 import { useState, type ComponentType } from 'react'
-import { bytes } from '../format'
+import { bytes, whole } from '../format'
 import { count, dates, list, say } from '../language'
-import { amounts, began, sum, type Amount, type Span, type Traffic } from '../probe/traffic'
+import { amounts, began, statsOf, sum, type Amount, type Span, type Traffic } from '../probe/traffic'
 import type { PublicName } from '../probe/tunnel'
 import { Icon } from './icons'
 
@@ -11,7 +11,7 @@ const DAY = dates({ day: 'numeric', month: 'short', timeZone: 'UTC' })
 const HOUR = dates({ hour: '2-digit', minute: '2-digit' })
 const SPANS: { value: Span; name: string }[] = [{ value: 'hours', name: say('traffic.hours') }, { value: 'days', name: say('traffic.days') }]
 
-export function TrafficCard({ traffic: t, names, Choice }: { traffic: Traffic; names: PublicName[]; Choice: Choice }) {
+export function TrafficCard({ traffic: t, names, Choice, inside = false }: { traffic: Traffic; names: PublicName[]; Choice: Choice; /** It stands below the name of its only address. */ inside?: boolean }) {
   const [span, setSpan] = useState<Span>('hours')
   const [chosen, setChosen] = useState('')
   const [looked, setLooked] = useState<number | null>(null)
@@ -41,7 +41,7 @@ export function TrafficCard({ traffic: t, names, Choice }: { traffic: Traffic; n
           <label className="tr-which"><span>{one ? one.name : say('traffic.all')}</span><Icon name="chevron" size={13} />
             <select aria-label={say('traffic.which')} value={one?.name ?? ''} onChange={(e) => setChosen(e.target.value)}><option value="">{say('traffic.all')}</option>{names.map((n) => <option key={n.name}>{n.name}</option>)}</select>
           </label>
-        ) : <b className="tr-which">{names[0]?.name}</b>}
+        ) : !inside && <b className="tr-which">{names[0]?.name}</b>}
         <Choice label={say('traffic.span')} value={span} options={SPANS} onChange={(s) => { setSpan(s); setLooked(null) }} />
       </header>
       <dl>
@@ -55,5 +55,31 @@ export function TrafficCard({ traffic: t, names, Choice }: { traffic: Traffic; n
       <p className="tr-axis" aria-hidden="true"><span>{when(all[0]!.at)}</span><b>{looked !== null ? tell(looked) : nobody ? say('traffic.nobody') : '\u00a0'}</b><span>{say(span === 'hours' ? 'traffic.now' : 'traffic.todayShort')}</span></p>
       <small>{[say('traffic.note'), !known.length ? say('traffic.onlyData') : unknown.length ? say('traffic.without', { names: list(unknown) }) : ''].filter(Boolean).join(' ')}</small>
     </section>
+  )
+}
+
+/** All numbers of one address. */
+export function TrafficStats({ traffic: t, name: n, names, Choice }: { traffic: Traffic; name: PublicName; names: PublicName[]; Choice: Choice }) {
+  const twin = n.on ? names.find((o) => o.on && o.port === n.port) : undefined
+  const s = statsOf(t, n.name, names.map((o) => o.name))
+  const known = s.month.asks !== null
+  const much = (a: Amount) => (a.asks === null ? bytes(a.from + a.to) : say('traffic.much', { n: a.asks, data: bytes(a.from + a.to) }))
+  const facts = [
+    s.busiest && { name: say('traffic.busiest'), value: say('traffic.onDay', { day: DAY.format(began('days', s.busiest.at)), much: much(s.busiest.amount) }) },
+    s.busiest && { name: say('traffic.perDay'), value: much(s.perDay) },
+    s.share !== null && { name: say('traffic.share'), value: whole(s.share * 100) },
+  ].filter((f) => !!f)
+  return (
+    <div className="tr-stats">
+      {twin && twin.name !== n.name && <p>{say('traffic.twin', { name: twin.name })}</p>}
+      <TrafficCard traffic={t} names={[n]} Choice={Choice} inside />
+      <table>
+        <thead><tr><td />{known && <th scope="col">{say('traffic.requests')}</th>}<th scope="col">{say('traffic.sent')}</th><th scope="col">{say('traffic.received')}</th></tr></thead>
+        <tbody>{([['traffic.todayShort', s.today], ['traffic.yesterday', s.yesterday], ['traffic.week', s.week], ['traffic.month', s.month]] as const).map(([label, a]) => (
+          <tr key={label}><th scope="row">{say(label)}</th>{known && <td>{count(a.asks ?? 0)}</td>}<td>{bytes(a.to)}</td><td>{bytes(a.from)}</td></tr>
+        ))}</tbody>
+      </table>
+      {facts.length > 0 && <dl>{facts.map((f) => <div key={f.name}><dt>{f.name}</dt><dd>{f.value}</dd></div>)}</dl>}
+    </div>
   )
 }

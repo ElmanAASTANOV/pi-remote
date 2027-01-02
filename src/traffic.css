@@ -12,3 +12,8 @@
 .tr-axis { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: -8px 0 0; font-size: .92em; color: var(--dim); font-variant-numeric: tabular-nums; }
 .tr-axis b { flex: 1; min-height: 1.4em; text-align: center; font-weight: 550; color: var(--text); } .tr-card > small { line-height: 1.45; color: var(--dim); }
 @media (prefers-reduced-motion: reduce) { .tr-bars u { transition: none; } }
+.tr-card header:not(:has(.tr-which)) { justify-content: flex-end; }
+.tr-stats { display: grid; gap: 16px; }
+.tr-stats table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; } .tr-stats :is(th, td) { padding: 7px 0 7px 12px; text-align: right; } .tr-stats :is(th, td):first-child { padding-left: 0; text-align: left; }
+.tr-stats thead th { font-weight: 500; font-size: .92em; color: var(--dim); } .tr-stats tbody tr { border-top: 1px solid var(--rule); } .tr-stats tbody th { font-weight: 550; }
+.tr-stats > dl { display: grid; gap: 7px; margin: 0; } .tr-stats > dl div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; } .tr-stats > dl dt { color: var(--dim); } .tr-stats > dl dd { margin: 0; font-weight: 550; }

@@ -5838,6 +5838,18 @@ export const en = {
   'traffic.startTitle': 'See how much your apps are used',
   'traffic.startText': 'The device counts requests and data of each address from now on. It doesn\'t record who visits or what they open.',
   'traffic.start': 'Start counting',
+  'traffic.stats': 'Statistics',
+  'traffic.statsFor': 'Statistics for {name}',
+  'traffic.yesterday': 'Yesterday',
+  'traffic.week': '7 days',
+  'traffic.month': '30 days',
+  'traffic.busiest': 'Busiest day',
+  'traffic.onDay': '{day}: {much}',
+  'traffic.perDay': 'Average per day',
+  'traffic.much': { one: '{n} request, {data}', other: '{n} requests, {data}' },
+  'traffic.share': 'Share of the data of all addresses',
+  'traffic.twin': 'This address leads to the same port as {name}. What comes through both counts there.',
+  'traffic.close': 'Done',
 
   // units
   'units.endedWithError': 'It ended with error {code}',

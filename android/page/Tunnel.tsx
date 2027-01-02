@@ -2,12 +2,12 @@
 import { useEffect } from 'react'
 import { rich, say } from '../../src/language'
 import type { PublicName, Tunnel } from '../../src/probe/tunnel'
-import { checkName, closeTunnelSteps, forgetLeft, loadTitles, openCloudflare, openLink, openPublic, openTunnelSteps, setPaused, setTunnel, signOut, startCounting, useTunnel, useTunnelSteps, type TunnelSteps } from '../../src/tunnel'
+import { checkName, closeTunnelSteps, forgetLeft, loadTitles, openCloudflare, openLink, openPublic, openTunnelSteps, setPaused, setTunnel, showStats, signOut, startCounting, useTunnel, useTunnelSteps, type TunnelSteps } from '../../src/tunnel'
 import { DOING, isBad, sayBusy, sayName, sayToday, sayTunnel, sayVisit, STEPS } from '../../src/tunnelWords'
 import { Icon } from '../../src/ui/icons'
-import { TrafficCard } from '../../src/ui/Traffic'
+import { TrafficCard, TrafficStats } from '../../src/ui/Traffic'
 import { askToRemoveName, askToRemoveTunnel } from './careful'
-import { copy, Field, FormSheet, Group, Row, Segments, showActions, Switch } from './parts'
+import { copy, Field, FormSheet, Group, Row, Segments, Sheet, showActions, Switch } from './parts'
 
 export function PublicAddresses() {
   const { tunnel: t, problem, link, adding, traffic, busy } = useTunnel()
@@ -29,7 +29,20 @@ export function PublicAddresses() {
       ] })} />)}</div></Group>}
       {t.others.length > 0 && <div className="card list tn-others">{t.others.map((o) => <Row key={o.unit ?? ''} title={o.unit?.replace('.service', '') ?? 'cloudflared'} note={[say(o.on ? 'tunnel.otherRuns' : 'tunnel.otherStands'), o.names.join(', '), say('vpn.onlySee2')].filter(Boolean).join(', ')} lead={<span className="row-sign"><Icon name="cloud" size={22} /></span>} />)}</div>}
       {adding && <Steps />}
+      <Stats />
     </>
+  )
+}
+
+/** How much one address is used. */
+function Stats() {
+  const { stats, tunnel: t, traffic, titles } = useTunnel()
+  const n = t?.names.find((o) => o.name === stats)
+  if (!t || !n || !traffic?.counts) return null
+  return (
+    <Sheet label={say('traffic.statsFor', { name: n.name })} onClose={() => showStats(null)}>
+      <div className="tn-stats"><h2>{n.name}</h2><p>{sayName(n, t, titles[n.port] ?? t.ports.find((p) => p.port === n.port)?.program)}</p><TrafficStats key={n.name} traffic={traffic} name={n} names={t.names} Choice={Segments} /></div>
+    </Sheet>
   )
 }
 
@@ -63,6 +76,7 @@ function Line({ n, t }: { n: PublicName; t: Tunnel }) {
   const open = n.on && t.state !== 'off'
   const visit = open ? visits[n.name] : undefined
   const more = () => showActions({ title: n.name, lead: <span className="row-sign"><Icon name="network" size={24} /></span>, items: [
+    ...(traffic?.counts ? [{ label: say('traffic.stats'), icon: 'gauge' as const, run: () => showStats(n.name) }] : []),
     { label: say('tunnel.open'), icon: 'open', disabled: !open, run: () => openPublic(n.name) },
     { label: say('tunnel.copyAddress'), icon: 'copy', run: () => copy(`https://${n.name}`, say('https.addressCopied')) },
     { label: say('tunnel.checkOutside'), icon: 'eye', disabled: !!busy || !open, run: () => void checkName(n) },

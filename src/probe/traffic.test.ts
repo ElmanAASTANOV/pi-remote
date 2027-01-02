@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { amounts, readTraffic, sum, today } from './traffic'
+import { amounts, readTraffic, statsOf, sum, today } from './traffic'
 
 const now = Date.UTC(2027, 0, 2, 23, 30) / 1000
 const hour = Math.floor(now / 3600)
@@ -28,4 +28,15 @@ test('the day is that of the user', () => {
 test('a device that does not count, and one that only tells root', () => {
   expect(readTraffic('off\n', 0)!.counts).toBe(false)
   expect(readTraffic('hidden\n', 0)).toBeNull()
+})
+
+test('the statistics of one address', () => {
+  const t = readTraffic([`now ${now}`, `d ${day} a 4 0 400`, `d ${day - 1} a 10 0 1000`, `d ${day - 3} a 6 0 600`, `d ${day - 9} a 20 0 2000`, `d ${day - 40} a 99 0 9999`, `d ${day} b - 0 4000`].join('\n'), 0)!
+  const s = statsOf(t, 'a', ['a', 'b'])
+  expect([s.today.asks, s.yesterday.asks, s.week.asks, s.month.asks]).toEqual([4, 10, 20, 40])
+  expect(s.busiest).toEqual({ at: day - 9, amount: { asks: 20, from: 0, to: 2000 } })
+  expect(s.perDay).toEqual({ asks: 4, from: 0, to: 400 })
+  expect(s.share).toBe(0.5)
+  expect(statsOf(t, 'b', ['a', 'b']).busiest?.at).toBe(day)
+  expect(statsOf(t, 'c', ['c'])).toMatchObject({ busiest: null, share: null, perDay: { asks: 0, from: 0, to: 0 } })
 })

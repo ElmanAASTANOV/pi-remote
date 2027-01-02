@@ -5840,6 +5840,18 @@ export const az: Texts = {
   'traffic.startTitle': 'Tətbiqlərinizdən nə qədər istifadə olunduğunu görün',
   'traffic.startText': 'Cihaz bundan sonra hər ünvanın sorğularını və məlumat həcmini sayır. Kimin gəldiyini və nə açdığını qeyd etmir.',
   'traffic.start': 'Saymağa başla',
+  'traffic.stats': 'Statistika',
+  'traffic.statsFor': '{name} üçün statistika',
+  'traffic.yesterday': 'Dünən',
+  'traffic.week': '7 gün',
+  'traffic.month': '30 gün',
+  'traffic.busiest': 'Ən sıx gün',
+  'traffic.onDay': '{day}: {much}',
+  'traffic.perDay': 'Gündə orta hesabla',
+  'traffic.much': '{n} sorğu, {data}',
+  'traffic.share': 'Bütün ünvanların məlumatında payı',
+  'traffic.twin': 'Bu ünvan {name} ilə eyni porta aparır. Hər ikisindən gələnlər orada sayılır.',
+  'traffic.close': 'Hazırdır',
 
   // units
   'units.endedWithError': '{code} xətası ilə bitdi',
