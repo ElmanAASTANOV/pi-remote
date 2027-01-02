@@ -65,6 +65,8 @@ without "$name" $dir/left
 domain=$(cat $login/domain 2>/dev/null); [ -n "$domain" ] || domain=${name#*.}
 grep -q '^domain ' $dir/about || echo "domain $domain" >> $dir/about
 echo "$name $scheme $port on" >> $dir/addresses || say said.diskDeviceFullOr
+# Without nftables nothing counts, and the app offers to get it.
+count_on
 apply
 settled 45 || echo waits
 exit 0

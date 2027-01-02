@@ -180,6 +180,8 @@ const TOOLS: &[(&str, &str, &[Is])] = &[
     ("tunnel", include_str!("tools/tunnel.sh"), &[OneOf(&["on", "off", "pause", "resume", "remove", "forget"]), Maybe(&Public)]),
     ("tunnel-remove", include_str!("tools/tunnel-remove.sh"), &[]),
     ("tunnel-check", include_str!("tools/tunnel-check.sh"), &[Public]),
+    ("tunnel-count", include_str!("tools/tunnel-count.sh"), &[]),
+    ("tunnel-traffic", include_str!("tools/tunnel-traffic.sh"), &[Number]),
     ("names-facts", include_str!("tools/names-facts.sh"), &[]),
     ("names-near", include_str!("tools/names-near.sh"), &[]),
     ("name-ask", include_str!("tools/name-ask.sh"), &[HomeName]),

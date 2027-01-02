@@ -174,7 +174,7 @@ export type ToolName =
   | 'hw-facts' | 'hw-set' | 'pins' | 'pin-set'
   | 'ssh-facts' | 'ssh-port' | 'ssh-set' | 'ssh-marks' | 'ssh-user' | 'ssh-power' | 'ssh-key' | 'ssh-key-remove'
   | 'vpn-facts' | 'vpn' | 'vpn-add' | 'vpn-remove' | 'vpn-signin'
-  | 'tunnel-facts' | 'tunnel-install' | 'tunnel-signin' | 'tunnel-look' | 'tunnel-add' | 'tunnel' | 'tunnel-remove' | 'tunnel-check'
+  | 'tunnel-facts' | 'tunnel-install' | 'tunnel-signin' | 'tunnel-look' | 'tunnel-add' | 'tunnel' | 'tunnel-remove' | 'tunnel-check' | 'tunnel-count' | 'tunnel-traffic'
   | 'names-facts' | 'names-near' | 'name-ask' | 'name-set' | 'host-name' | 'domain-look'
 
 /** What this computer finds under a name. No addresses mean that nobody answers. */

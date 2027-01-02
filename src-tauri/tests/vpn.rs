@@ -278,6 +278,39 @@ fn a_tunnel_makes_apps_public_and_takes_it_back() {
         pi.sh("systemctl stop open");
         assert_eq!(root("tunnel-check", &["music.example.com"]), "no app\n");
 
+        // What the tunnel brings is counted for each app. Somebody at home who opens the same app is not.
+        pi.sh("systemctl reset-failed open 2>/dev/null; systemd-run -q --unit open python3 -m http.server -d /srv/open 4533; n=0; until ss -Hltn | grep -q ':4533 '; do sleep .2; n=$((n + 1)); [ $n -lt 50 ]; done");
+        let visit = |who: &str, times: u32| pi.sh(&format!("id=$(id -u {who}); for i in $(seq {times}); do setpriv --reuid $id --clear-groups /usr/bin/curl -s -o /dev/null http://localhost:4533/; done"));
+        let traffic = |letter: &str| {
+            let out = root("tunnel-traffic", &["1440"]);
+            let sum = |n: usize| out.lines().filter(|l| l.starts_with(letter) && l.contains(" music.example.com ")).map(|l| l.split(' ').nth(n).unwrap().parse::<u64>().unwrap()).sum::<u64>();
+            (sum(3), sum(4), sum(5))
+        };
+        visit("pi", 3);
+        assert_eq!(traffic("d"), (0, 0, 0));
+        visit("pi-remote-tunnel", 7);
+        let (asks, from, to) = traffic("d");
+        assert!(asks == 7 && from > 700 && to > 700 && traffic("h") == (asks, from, to), "{asks} {from} {to}");
+        // It stays over a pause, a new start and an emptied nftables, and is on the card then.
+        root("tunnel", &["pause", "music.example.com"]);
+        root("tunnel", &["resume", "music.example.com"]);
+        visit("pi-remote-tunnel", 2);
+        pi.sh("systemctl start pi-remote-tunnel-count; nft flush ruleset; systemctl start pi-remote-tunnel-count");
+        visit("pi-remote-tunnel", 1);
+        assert_eq!(traffic("d").0, 10);
+        assert!(pi.sh("stat -c %a /var/lib/pi-remote/tunnel-traffic; systemctl is-active pi-remote-tunnel-count.timer") == "600\nactive");
+        // What is older than a month goes.
+        pi.sh("f=/var/lib/pi-remote/tunnel-traffic; { echo \"$(($(date +%s) / 3600 * 3600 - 86400 * 40)) music.example.com 5 5 5\"; cat $f; } > $f.x; mv $f.x $f");
+        pi.sh("systemctl start pi-remote-tunnel-count");
+        assert_eq!(traffic("d").0, 10);
+        // A tunnel from before could not count yet.
+        pi.sh("systemctl disable -q --now pi-remote-tunnel-count.timer; rm -r /usr/local/lib/pi-remote/tunnel-count /etc/systemd/system/pi-remote-tunnel.service.d; systemctl daemon-reload; nft flush ruleset");
+        assert_eq!(root("tunnel-traffic", &["1440"]), "off\n");
+        root("tunnel-count", &[]);
+        visit("pi-remote-tunnel", 1);
+        assert_eq!(traffic("d").0, 11);
+        pi.sh("systemctl stop open");
+
         // Without internet systemd still says "active".
         pi.sh("touch /opt/cf/offline");
         assert!(facts().contains("@state active enabled\n@lines 0"));
@@ -313,6 +346,6 @@ fn a_tunnel_makes_apps_public_and_takes_it_back() {
 
         assert_eq!(root("tunnel-remove", &[]), "");
         assert_eq!(pi.sh("cat /opt/cf/dns.json /opt/cf/tunnels.json"), "[]{}");
-        assert_eq!(pi.sh("ls -d /etc/pi-remote/tunnel /run/pi-remote-tunnel /usr/local/lib/pi-remote/* /etc/systemd/system/pi-remote-tunnel* 2>/dev/null; id pi-remote-tunnel 2>/dev/null; systemctl is-active cloudflared"), "active");
+        assert_eq!(pi.sh("ls -d /etc/pi-remote/tunnel /run/pi-remote-tunnel /usr/local/lib/pi-remote/* /etc/systemd/system/pi-remote-tunnel* /var/lib/pi-remote/tunnel-traffic /run/pi-remote-tunnel-ports* 2>/dev/null; nft list tables | grep tunnel; id pi-remote-tunnel 2>/dev/null; systemctl is-active cloudflared"), "active");
     });
 }
