@@ -277,6 +277,7 @@ fn a_tunnel_makes_apps_public_and_takes_it_back() {
         root("tunnel", &["resume", "music.example.com"]);
         pi.sh("systemctl stop open");
         assert_eq!(root("tunnel-check", &["music.example.com"]), "no app\n");
+        assert!(root("tunnel-speed", &["music.example.com"]).starts_with("answer -\n"));
 
         // What the tunnel brings is counted for each app. Somebody at home who opens the same app is not.
         pi.sh("systemctl reset-failed open 2>/dev/null; systemd-run -q --unit open python3 -m http.server -d /srv/open 4533; n=0; until ss -Hltn | grep -q ':4533 '; do sleep .2; n=$((n + 1)); [ $n -lt 50 ]; done");
@@ -287,6 +288,12 @@ fn a_tunnel_makes_apps_public_and_takes_it_back() {
             (sum(3), sum(4), sum(5))
         };
         visit("pi", 3);
+        // To measure how fast the app is doesn't count as a visit either.
+        let speed = root("tunnel-speed", &["music.example.com"]);
+        let value = |k: &str| speed.lines().find_map(|l| l.strip_prefix(k)).unwrap_or_else(|| panic!("no {k}in {speed}")).split(' ').next().unwrap().parse::<f64>().unwrap();
+        assert!(speed.lines().filter(|l| l.starts_with("answer ")).count() == 5 && value("answer ") < 2.0 && value("cpu ") < 100.0, "{speed}");
+        assert!(value("memory ") > 3e6 && value("memory ") < value("total ") && speed.ends_with("way 18.5\nerrors 3 1204\n"), "{speed}");
+        assert!(pi.tool(&pi.me, "tunnel-speed", &["music.example.com"], "").unwrap().contains("way 18.5"));
         assert_eq!(traffic("d"), (0, 0, 0));
         visit("pi-remote-tunnel", 7);
         let (asks, from, to) = traffic("d");

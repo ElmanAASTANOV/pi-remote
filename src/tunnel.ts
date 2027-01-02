@@ -7,6 +7,7 @@ import { say } from './language'
 import { admin } from './manager'
 import { doorsOf, titleOf, type ServiceList } from './probe/services'
 import { fullName, isDomain, isLabel, labelFrom, mayBePublic, readLook, readTunnel, readVisit, type Look, type PublicName, type Tunnel, type Visit } from './probe/tunnel'
+import { readSpeed, type Speed } from './probe/speed'
 import { readTraffic, type Traffic } from './probe/traffic'
 import { callStoker } from './services'
 import { ask, onDevice, tell, useApp } from './store'
@@ -30,8 +31,10 @@ interface State {
   traffic: Traffic | null
   /** The address whose statistics are open. */
   stats: string | null
+  /** How fast that address is. Null while it is measured, and "failed" if the device did not tell. */
+  speed: Speed | 'failed' | null
 }
-const NOTHING: State = { tunnel: null, reading: false, problem: null, busy: null, adding: false, link: null, visits: {}, titles: {}, traffic: null, stats: null }
+const NOTHING: State = { tunnel: null, reading: false, problem: null, busy: null, adding: false, link: null, visits: {}, titles: {}, traffic: null, stats: null, speed: null }
 export const useTunnel = create<State>(() => NOTHING)
 const { getState: get, setState: set } = useTunnel
 const here = () => useApp.getState().device
@@ -91,7 +94,20 @@ export async function loadTraffic(now = false) {
   if (traffic && here()?.id === device.id) set({ traffic })
 }
 /** Opens the statistics of an address, or closes them. */
-export const showStats = (name: string | null) => set({ stats: name })
+export function showStats(name: string | null) {
+  set({ stats: name, speed: null })
+  if (name) void measure()
+}
+let measured = 0
+/** Asks the app behind the open address a few times. That shows up in its log, so it only happens when somebody looks. */
+export async function measure() {
+  const { stats: name } = get()
+  if (!name) return
+  const turn = ++measured
+  set({ speed: null })
+  const speed = await onDevice(asRoot ? admin() : null, (on) => backend.tool(on, 'tunnel-speed', [name])).then(readSpeed, () => 'failed' as const)
+  if (turn === measured && get().stats === name) set({ speed })
+}
 
 /** Tunnels from before do not count yet. */
 export async function startCounting() {

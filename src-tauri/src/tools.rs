@@ -182,6 +182,7 @@ const TOOLS: &[(&str, &str, &[Is])] = &[
     ("tunnel-check", include_str!("tools/tunnel-check.sh"), &[Public]),
     ("tunnel-count", include_str!("tools/tunnel-count.sh"), &[]),
     ("tunnel-traffic", include_str!("tools/tunnel-traffic.sh"), &[Number]),
+    ("tunnel-speed", include_str!("tools/tunnel-speed.sh"), &[Public]),
     ("names-facts", include_str!("tools/names-facts.sh"), &[]),
     ("names-near", include_str!("tools/names-near.sh"), &[]),
     ("name-ask", include_str!("tools/name-ask.sh"), &[HomeName]),

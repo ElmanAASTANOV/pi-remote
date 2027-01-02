@@ -364,7 +364,7 @@ export function demoTools(passwordGiven: () => boolean, opened: (folder: string)
         else ssh.keys = ssh.keys.filter((k) => k[0] !== b)
         return ''
       case 'vpn-facts': case 'vpn': case 'vpn-add': case 'vpn-remove': case 'vpn-signin': return vpn(on, name, args, input)
-      case 'tunnel-facts': case 'tunnel-install': case 'tunnel-signin': case 'tunnel-look': case 'tunnel-add': case 'tunnel': case 'tunnel-remove': case 'tunnel-check': case 'tunnel-count': case 'tunnel-traffic': return tunnel(on, name, args, input)
+      case 'tunnel-facts': case 'tunnel-install': case 'tunnel-signin': case 'tunnel-look': case 'tunnel-add': case 'tunnel': case 'tunnel-remove': case 'tunnel-check': case 'tunnel-count': case 'tunnel-traffic': case 'tunnel-speed': return tunnel(on, name, args, input)
       case 'wifi-off': return '' // see demoPeople.ts
       case 'https-facts': return safeText(isRoot(on))
       case 'https':

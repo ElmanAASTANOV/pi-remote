@@ -1,9 +1,11 @@
 /** How much the public apps of the device are used: one card and one view for both apps, with their own buttons. */
 import { useState, type ComponentType } from 'react'
-import { bytes, whole } from '../format'
+import { bytes, percent, whole } from '../format'
 import { count, dates, list, say } from '../language'
 import { amounts, began, statsOf, sum, type Amount, type Span, type Traffic } from '../probe/traffic'
+import type { Speed } from '../probe/speed'
 import type { PublicName } from '../probe/tunnel'
+import { measure, useTunnel } from '../tunnel'
 import { Icon } from './icons'
 
 type Choice = ComponentType<{ label: string; value: Span; options: { value: Span; name: string }[]; onChange: (value: Span) => void }>
@@ -80,6 +82,36 @@ export function TrafficStats({ traffic: t, name: n, names, Choice }: { traffic: 
         ))}</tbody>
       </table>
       {facts.length > 0 && <dl>{facts.map((f) => <div key={f.name}><dt>{f.name}</dt><dd>{f.value}</dd></div>)}</dl>}
+      <SpeedNow />
     </div>
+  )
+}
+
+const ms = (n: number) => say('speed.ms', { n: Math.max(1, Math.round(n)) })
+interface Fact { name: string; value: string; more?: string; bad?: boolean }
+function speedFacts(s: Speed): Fact[] {
+  const a = s.answer
+  const facts: (Fact | null | false)[] = [
+    a === 'none' ? { name: say('speed.answer'), value: say('speed.noAnswer'), bad: true } : a && { name: say('speed.answer'), value: ms(a.middle), more: say('speed.between', { least: ms(a.least), most: ms(a.most) }) },
+    s.way !== null && { name: say('speed.way'), value: ms(s.way) },
+    s.cpu !== null && { name: say('speed.processor'), value: say('speed.ofOneCore', { percent: percent(s.cpu) }) },
+    s.memory !== null && { name: say('speed.memory'), value: bytes(s.memory), ...(s.total && { more: say('speed.ofDevice', { percent: percent((s.memory / s.total) * 100) }) }) },
+    s.errors && { name: say('speed.errors'), value: say('speed.errorsOf', { bad: count(s.errors.bad), all: count(s.errors.all) }) },
+  ]
+  return facts.filter((f) => !!f)
+}
+const ROWS = [say('speed.answer'), say('speed.way'), say('speed.processor'), say('speed.memory'), say('speed.errors')]
+/** How fast the open address is right now, and what its app uses. */
+function SpeedNow() {
+  const speed = useTunnel((s) => s.speed)
+  // The rows are there from the start, so that nothing moves when the numbers come.
+  const facts: Fact[] = !speed ? ROWS.map((name) => ({ name, value: '…' })) : speed === 'failed' ? [] : speedFacts(speed)
+  return (
+    <section className="tr-speed" aria-busy={!speed}>
+      <header><h3>{say('speed.title')}</h3><button type="button" disabled={!speed} onClick={() => void measure()}>{say(speed ? 'speed.again' : 'speed.measuring')}</button></header>
+      {facts.length > 0 && <dl>{facts.map((f) => <div key={f.name}><dt>{f.name}</dt><dd className={f.bad ? 'tr-bad' : undefined}>{f.value}{f.more && <small>{f.more}</small>}</dd></div>)}</dl>}
+      {speed && !facts.length && <p role="alert">{say('speed.failed')}</p>}
+      <small>{say('speed.note')}</small>
+    </section>
   )
 }

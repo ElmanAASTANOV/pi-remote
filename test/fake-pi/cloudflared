@@ -75,6 +75,9 @@ def run():
     online = lambda: 0 if (CF / 'offline').exists() else 4
     class Ready(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
+            if self.path == '/metrics':
+                self.send_response(200); self.end_headers()
+                return self.wfile.write(b'# TYPE quic_client_smoothed_rtt gauge\nquic_client_smoothed_rtt{conn_index="0"} 17\nquic_client_smoothed_rtt{conn_index="1"} 20\ncloudflared_tunnel_total_requests 1.204e+03\ncloudflared_tunnel_request_errors 3\n')
             self.send_response(200 if online() else 503); self.end_headers()
             self.wfile.write(json.dumps({'status': 200, 'readyConnections': online(), 'connectorId': 'x'}, separators=(',', ':')).encode())
         def log_message(self, *_): pass

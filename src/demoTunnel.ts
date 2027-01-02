@@ -30,6 +30,13 @@ export function demoTunnel(needsRoot: (on: Target) => [SshError['kind'], string]
     if (name === 'tunnel-facts') return facts()
     if (name === 'tunnel-traffic') return counts ? demoTraffic(names.map((n) => n.split(' ')[0]!), Number(args[0]) - 1440) : 'off\n'
     const [a = '', b = '', c = '', d = ''] = args
+    if (name === 'tunnel-speed') {
+      await wait(1200)
+      const way = on && how !== 'lost' && how !== 'gone' ? 'way 17.6\nerrors 3 4871\n' : ''
+      if (a.startsWith('plants')) return `cpu 0.3\nmemory 61000000\ntotal 512000000\nanswer 0.021\nanswer 0.019\nanswer 0.024\nanswer 0.034\nanswer 0.020\n${way}`
+      if (a.startsWith('nas')) return `answer -\n${way}`
+      return `cpu 2.4\nmemory 84000000\ntotal 512000000\nanswer 0.0094\nanswer 0.0081\nanswer 0.0123\nanswer 0.0088\nanswer 0.0310\n${way}`
+    }
     if (name === 'tunnel-check') {
       await wait(1500)
       const n = names.find((x) => x.startsWith(`${a} `))

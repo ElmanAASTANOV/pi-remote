@@ -608,7 +608,7 @@ Settings, VPN & tunnels makes an app on the device public under your own domain,
 - For the app, all visitors come from the device itself. Their real address is in the header `CF-Connecting-IP`.
 - A tunnel that you set up by hand shows up too, but only to see.
 
-The page also shows how much your public apps are used, by hour for a day and by day for a month: requests, and the data sent and received, for all addresses or one. Each address has a view of its own with today, yesterday, 7 and 30 days, its busiest day and the average.
+The page also shows how much your public apps are used, by hour for a day and by day for a month: requests, and the data sent and received, for all addresses or one. Each address has a view of its own with today, yesterday, 7 and 30 days, its busiest day and the average. It also measures how fast the app answers on the device, how long the way to Cloudflare and back takes, and how much processor and memory the app uses. For that the device asks the app up to five times when you open the view, which shows up in the log of the app.
 
 - The device counts with nftables in the kernel, and only what comes through the tunnel. Visitors from your home network are not in it. It doesn't record who visits or what they open.
 - The numbers are written down once an hour, to spare the SD card, and go after a month. If the power fails, those of the last hour are lost.
@@ -765,7 +765,7 @@ Cloudflare is made up too: `test/fake-pi/cloudflared` stands in for its program,
 - `src-tauri/src/users.rs`: the accounts on the device
 - `src-tauri/src/bluetooth.rs`: finds, pairs and connects Bluetooth devices
 - `src/vpn.ts`, `src/vpnWords.ts`, `src/probe/vpn.ts` and `src/ui/settings/VpnPage.tsx`: the VPNs. The page of the phone is `android/page/Vpn.tsx`. `src/probe/vpnFile.ts` reads the files, and `src-tauri/src/tools/vpn*.sh` do the work on the device
-- `src/tunnel.ts`, `src/tunnelWords.ts`, `src/probe/tunnel.ts`, `src/probe/traffic.ts`, `src/ui/Traffic.tsx`, `src/ui/StatsSheet.tsx`, `src/ui/TunnelSheet.tsx` and `src/ui/settings/Tunnel.tsx`: the Cloudflare Tunnel. The phone has `android/page/Tunnel.tsx`, and `src-tauri/src/tools/tunnel*.sh` do the work on the device
+- `src/tunnel.ts`, `src/tunnelWords.ts`, `src/probe/tunnel.ts`, `src/probe/traffic.ts`, `src/probe/speed.ts`, `src/ui/Traffic.tsx`, `src/ui/StatsSheet.tsx`, `src/ui/TunnelSheet.tsx` and `src/ui/settings/Tunnel.tsx`: the Cloudflare Tunnel. The phone has `android/page/Tunnel.tsx`, and `src-tauri/src/tools/tunnel*.sh` do the work on the device
 - `src/living.ts`, `src/ui/Living.tsx` and `src/living.css`: what the wallpapers that show the device share. It reads the device with `src-tauri/src/tools/pulse.sh` and moves the drawings, `src/ui/Volcano.tsx`, `src/ui/Harbour.tsx`, `src/ui/Station.tsx`, `src/ui/Board.tsx`, `src/ui/Baku.tsx`, `src/ui/Munich.tsx` (also the Olympic Park) and `src/ui/Wiesn.tsx`, each with its own `.css`. The last three share `src/ui/scenery.tsx`
 - `src-tauri/src/speed.rs`: tries, tests and keeps a new processor speed
 - `src-tauri/src/clock.rs`: the date, time and time zone of the device
