@@ -42,7 +42,7 @@ export function demoTunnel(needsRoot: (on: Target) => [SshError['kind'], string]
         if (a === 'forget') { signedAt = 0; return '' }
         if (signed()) return ''
         signedAt = Date.now() + 7000
-        return 'https://dash.cloudflare.com/argotunnel?demo\n'
+        return 'https://dash.cloudflare.com/argotunnel?aud=&callback=https%3A%2F%2Flogin.cloudflareaccess.org%2Fdemo%3D\n'
       case 'tunnel-look': return b === '' && Number(a) === 9001 ? 'scheme http\nlogin no\ntitle Door bell\n' : Number(a) === 22 ? fail('This port is SSH') : 'scheme http\nlogin yes\ntitle Sign in\n'
       case 'tunnel-add':
         if (how === 'taken' && d === 'no') return 'taken\n'
