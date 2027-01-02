@@ -9,6 +9,7 @@
  * ?firewall=on starts with the firewall on, =home without Tailscale, =ufw with another one in charge, =fails refuses new rules,
  * ?apps=none has no app from the Store yet, =old an older Tasks, ?store=offline can't reach the Store,
  * ?vpn=none has no VPN, =on starts connected, =cut cuts the Mac off, =via comes in over Tailscale, =signin has to sign in there, =silent gets no answer,
+ * ?tunnel=on has apps on the internet through Cloudflare, =lost has no internet, and more in demoTunnel.ts,
  * ?macbuttons leaves room for the Mac's window buttons, which the website draws,
  * ?clock=wrong gives the device a clock that is late and set by hand,
  * ?wallpaper=<id> starts with that wallpaper on an empty desktop,

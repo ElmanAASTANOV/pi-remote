@@ -364,8 +364,8 @@ export function useCountdown(seconds: number) {
 }
 
 /** A form in a sheet. `run` gets the button that was pressed and gives back what is wrong, or null when all is done. */
-export function FormSheet({ title, text, sign, button, other, off, wait = 0, start = null, onClose, run, children }: {
-  title: string; text?: ReactNode; sign?: ReactNode; button: string; other?: string; off?: boolean; /** Seconds before the button works. */ wait?: number; /** What was wrong before it opened. */ start?: string | null
+export function FormSheet({ title, text, sign, button, leave = say('actions.cancel'), other, off, wait = 0, start = null, onClose, run, children }: {
+  title: string; text?: ReactNode; sign?: ReactNode; button: string; /** The button that closes it. */ leave?: string; other?: string; off?: boolean; /** Seconds before the button works. */ wait?: number; /** What was wrong before it opened. */ start?: string | null
   onClose: () => void; /** False keeps it open without a word. */ run: (button: string) => string | null | undefined | void | false | Promise<string | null | undefined | void | false>; children?: ReactNode
 }) {
   const [problem, setProblem] = useState(start)
@@ -391,7 +391,7 @@ export function FormSheet({ title, text, sign, button, other, off, wait = 0, sta
         {children}
         {problem && <p className="problem" role="alert">{problem}</p>}
         <div className={other ? 'answers tall' : 'answers'}>
-          {!other && <button type="button" className="soft" onClick={onClose}>{say('actions.cancel')}</button>}
+          {!other && <button type="button" className="soft" onClick={onClose}>{leave}</button>}
           <button className="strong" value="main" disabled={off || left > 0 || busy !== null}>{busy === 'main' && <i className="spinner" />}{left ? say('guard.in', { button, left }) : button}</button>
           {other && <button className="soft" value="other" disabled={off || left > 0 || busy !== null}>{busy === 'other' && <i className="spinner" />}{other}</button>}
           {other && <button type="button" className="text-button" onClick={onClose}>{say('actions.cancel')}</button>}

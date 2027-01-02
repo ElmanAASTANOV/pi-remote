@@ -27,7 +27,7 @@ export function Settings() {
       { id: 'about', name: say('settings.about'), icon: 'board', tint: 'teal', shown: true },
       { id: 'network', name: say('settings.network'), icon: 'network', tint: 'blue', shown: info.network !== null },
       { id: 'bluetooth', name: say('settings.bluetooth'), icon: 'bluetooth', tint: 'indigo', shown: true },
-      { id: 'vpn', name: 'VPN', icon: 'vpn', tint: 'green', shown: true },
+      { id: 'vpn', name: say('tunnel.title'), icon: 'vpn', tint: 'green', shown: true },
       { id: 'storage', name: say('settings.storage'), icon: 'storage', tint: 'amber', shown: info.volumes.length + info.disks.length > 0 },
       { id: 'hardware', name: say('settings.hardware'), icon: 'cpu', tint: 'lime', shown: true },
       { id: 'firewall', name: say('settings.firewall'), icon: 'shield', tint: 'brick', shown: hasFirewall() },

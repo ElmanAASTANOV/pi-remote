@@ -23,7 +23,7 @@ const watch = (icon: IconName, tint: Tint, title: string, to: MonitorPage, words
 const SETTINGS = [
   page('wifi', 'blue', say('find.wiFiNetwork'), say('find.networksReachAddresses'), { is: 'network' }, say('find.routerDnsIpPassword')),
   page('bluetooth', 'blue', say('bluetooth.bluetooth'), say('find.speakersKeyboardsMore'), { is: 'bluetooth' }, 'headphones pair'),
-  page('vpn', 'green', 'VPN', 'WireGuard, OpenVPN, Tailscale', { is: 'vpn' }, 'zerotier tunnel'),
+  page('vpn', 'green', say('tunnel.title'), 'WireGuard, Tailscale, Cloudflare', { is: 'vpn' }, say('tunnel.findWords')),
   page('shield', 'berry', say('gates.firewall'), say('find.whoMayReachWhich'), { is: 'firewall' }, 'internet security'),
   page('key', 'violet', 'SSH', say('find.whoMaySignHow'), { is: 'ssh' }, say('find.passwordPortLogin')),
   page('people', 'violet', say('userMenu.users'), say('find.peopleTheirRights'), { is: 'users' }, say('find.accountsAdministratorPassword')),

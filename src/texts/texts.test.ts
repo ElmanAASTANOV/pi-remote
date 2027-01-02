@@ -12,7 +12,7 @@ const files = ['src', 'android/page'].flatMap((dir) => readdirSync(path.join(roo
 const code = new Map(files.map((f) => [f, readFileSync(path.join(root, f), 'utf8')]))
 
 /** Names of things, which are the same in every language. */
-const NAMES = /^(Bluetooth|SSH|VPN|GPU|CPU|RAM|DNS|IP|IPv6|PID|UDP|TCP|SPI|SSID|Stoker|Flue|Tailscale|WireGuard|OpenVPN|ZeroTier|Pi Remote|GitHub|FAT32|exFAT|NAME|Berlin|Minecraft|MQTT|Home Assistant|Pi-hole DNS|[\w.-]+\.(local|com)|my-domain|pi|Raspberry Pi .*)$/
+const NAMES = /^(Bluetooth|SSH|VPN|GPU|CPU|RAM|DNS|IP|IPv6|PID|UDP|TCP|SPI|SSID|Stoker|Flue|Tailscale|WireGuard|Cloudflare Tunnel|OpenVPN|ZeroTier|Pi Remote|GitHub|FAT32|exFAT|NAME|Berlin|Minecraft|MQTT|Home Assistant|Pi-hole DNS|[\w.-]+\.(local|com)|my-domain|pi|Raspberry Pi .*)$/
 /** Attributes and properties with words that somebody reads. */
 const READ = /^(aria-label|title|placeholder|label|alt|about|note|text|name|button|hint|says|points)$/
 /** A sentence that nobody sees in the app, but the programs of the device, the log or another part of the code. */

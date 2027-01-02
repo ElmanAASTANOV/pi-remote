@@ -6,25 +6,29 @@ import { askToRemove, connect, disconnect, loadVpns, openLink, setAuto, signIn, 
 import { canSwitch, factsOf, isOn, mainOf, missing as missingIn, sayState, sayWay, SIGNS, sorted } from '../../vpnWords'
 import { Icon } from '../icons'
 import { useSeen } from '../Monitor'
+import { loadTunnel, openTunnelSteps, useTunnel } from '../../tunnel'
 import { Copy, Page, Switch } from './parts'
+import { PublicAddresses } from './Tunnel'
 
-/** The VPNs of the device and the networks it is in. This is about the device, not about this computer. */
+/** The VPNs of the device, the networks it is in, and its apps on the internet. This is about the device, not about this computer. */
 export function VpnPage() {
   const { vpns, problem, link } = useVpn()
   const seen = useSeen('settings')
-  useEffect(() => { if (seen) void loadVpns() }, [seen])
+  const signing = useTunnel((s) => s.link !== null && !s.adding)
+  const fits = useTunnel((s) => s.tunnel?.fits)
+  useEffect(() => { if (seen) { void loadVpns(); void loadTunnel() } }, [seen])
   // Sooner while somebody signs in elsewhere.
   useEffect(() => {
     if (!seen) return
-    const timer = setInterval(() => { if (!useVpn.getState().busy) void loadVpns() }, link ? 3000 : 10_000)
+    const timer = setInterval(() => { if (!useVpn.getState().busy) void loadVpns(); if (!useTunnel.getState().busy) void loadTunnel() }, link || signing ? 3000 : 10_000)
     return () => clearInterval(timer)
-  }, [link, seen])
+  }, [link, signing, seen])
   const on = connected(vpns)
   const { own, nets } = sorted(vpns)
   return (
-    <Page icon="vpn" tint="green" title="VPN"
+    <Page icon="vpn" tint="green" title={say('tunnel.title')}
       about={!vpns ? say('vpn.reading') : on.length === 0 ? say('vpn.notConnected') : on.length === 1 ? say('vpn.connectedTo', { name: on[0]!.name }) : say('vpn.connectedNetworks', { n: on.length })}
-      actions={vpns && <button className="pill" onClick={() => useVpn.setState({ adding: true })}><Icon name="plus" size={13} /> {say('vpn.addVpn2')}</button>}>
+      actions={vpns && <button className="pill" onClick={(e) => (fits ? showMenu(e, [{ label: say('vpn.addVpn2'), run: addVpn }, { label: say('tunnel.addTunnel'), run: () => void openTunnelSteps() }]) : addVpn())}><Icon name="plus" size={13} /> {say('tunnel.add')}</button>}>
       {problem && <p className="problem" role="alert">{problem}</p>}
       {!vpns && !problem && <div className="reading"><span className="spinner" /> {say('vpn.askingDeviceAboutVpns')}</div>}
       {vpns && <Hero on={on} />}
@@ -33,10 +37,13 @@ export function VpnPage() {
       {link && <SignIn link={link} />}
       {vpns && vpns.all.length === 0 && <p className="bt-none">{say('vpn.deviceHasNoVpn')}</p>}
       {vpns?.hidden && <p className="note vp-hidden"><span>{say('vpn.deviceShowsSomeVpns')}</span><button className="pill" onClick={() => void loadVpns(true)}>{say('vpn.showAll')}</button></p>}
+      {vpns && <PublicAddresses />}
       {vpns && <Missing vpns={vpns} />}
     </Page>
   )
 }
+
+const addVpn = () => useVpn.setState({ adding: true })
 
 /** The way from the device through the tunnel. */
 function Hero({ on }: { on: Vpn[] }) {
