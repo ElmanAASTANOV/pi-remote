@@ -1,0 +1,93 @@
+#!/usr/bin/python3
+"""A made-up cloudflared and, under the name `curl`, a made-up Cloudflare. It speaks as the real 2026.12.2 does.
+
+/opt/cf holds how it is: dns.json has the entries of example.com, `signed-in` lets the sign-in go through, `offline` cuts the
+tunnel off, `no-dns` keeps the sign-in from deleting entries, and `broken` makes a download that does not run.
+"""
+import hashlib, http.server, json, os, pathlib, re, socket, subprocess, sys, time, uuid
+CF, TOKEN, ZONE, ACCOUNT = pathlib.Path('/opt/cf'), 'SECRET-SIGN-IN', 'a' * 32, 'b' * 32
+args, me = sys.argv[1:], pathlib.Path(sys.argv[0]).name
+def load(name, none): return json.loads((CF / name).read_text()) if (CF / name).exists() else none
+def save(name, value): (CF / name).write_text(json.dumps(value))
+def after(flag): return args[args.index(flag) + 1]
+def fail(text): print(text, file=sys.stderr); sys.exit(1)
+
+def curl():
+    url = next((a for a in reversed(args) if a.startswith('https://')), '')
+    if 'update.argotunnel.com' in url:
+        if (CF / 'offline').exists(): sys.exit(6)
+        what = file()
+        print(json.dumps({'version': '2026.12.3' if (CF / 'newer').exists() else '2026.12.2', 'url': 'https://github.com/cloudflare/cloudflared/releases/download/x/' + url.split('arch=')[1], 'checksum': 'f' * 64 if (CF / 'damaged').exists() else hashlib.sha256(what).hexdigest()}, separators=(',', ':')), end='')
+    elif 'github.com' in url:
+        (CF / 'asked').write_text(url.rsplit('/', 1)[1])
+        pathlib.Path(after('-o')).write_bytes(file())
+    elif 'api.cloudflare.com' in url:
+        if sys.stdin.read() != f'header = "Authorization: Bearer {TOKEN}"\n' or TOKEN in ' '.join(args): return print('{"success":false}')
+        dns = load('dns.json', [])
+        if '/dns_records' not in url: return print(json.dumps({'result': {'id': ZONE, 'name': 'example.com', 'owner': {'name': None}}, 'success': True}))
+        if (CF / 'no-dns').exists(): return print('{"success": false, "errors": [{"code": 10000, "message": "Authentication error"}]}')
+        if '-X' in args and after('-X') == 'DELETE': save('dns.json', [d for d in dns if d['id'] != url.rsplit('/', 1)[1]])
+        q = dict(p.split('=') for p in url.split('?')[1].split('&')) if '?' in url else {}
+        print(json.dumps({'result': [d for d in dns if q and d['name'] == q['name'] and d['content'] == q['content']], 'success': True}))
+    elif '--doh-url' in args:
+        name = url.split('/')[2]
+        entry = next((d for d in load('dns.json', []) if d['name'] == name), None)
+        if not entry: print('000', end=''); sys.exit(6)
+        config = pathlib.Path('/etc/pi-remote/tunnel/config.yml').read_text()
+        rule = re.search(f'hostname: "{name}"\n    service: (\\S+)', config)
+        print('404' if not rule else '503' if rule[1].startswith('http_status') else subprocess.run(['/usr/bin/curl', '-s', '-k', '-o', '/dev/null', '-w', '%{http_code}', rule[1]], capture_output=True, text=True).stdout.replace('000', '502'), end='')
+    else: os.execv('/usr/bin/curl', ['curl', *args])
+def file(): return b'#!/bin/sh\nexit 132\n' if (CF / 'broken').exists() else (CF / 'program').read_bytes() + (b'# newer\n' if (CF / 'newer').exists() else b'')
+
+def login():
+    print('Please open the following URL and log in with your Cloudflare account:\n\nhttps://dash.cloudflare.com/argotunnel?aud=&callback=https%3A%2F%2Flogin.cloudflareaccess.org%2Fdemo%3D\n\nLeave cloudflared running to download the cert automatically.', file=sys.stderr, flush=True)
+    while not (CF / 'signed-in').exists(): time.sleep(.2)
+    import base64
+    to = pathlib.Path(os.environ['HOME']) / '.cloudflared'
+    to.mkdir(mode=0o700)
+    body = base64.encodebytes(json.dumps({'zoneID': ZONE, 'accountID': load('account.json', ACCOUNT), 'apiToken': TOKEN}, separators=(',', ':')).encode()).decode()
+    (to / 'cert.pem').write_text(f'-----BEGIN ARGO TUNNEL TOKEN-----\n{body}-----END ARGO TUNNEL TOKEN-----\n')
+def need():
+    if not pathlib.Path(os.environ.get('TUNNEL_ORIGIN_CERT', '-')).exists(): fail('Cannot find a valid certificate')
+def create():
+    need()
+    tunnels, name = load('tunnels.json', {}), args[-1]
+    if name in tunnels.values(): fail('failed to create tunnel: Create Tunnel API call failed: tunnel with name already exists')
+    id = str(uuid.uuid4())
+    save('tunnels.json', {**tunnels, id: name})
+    pathlib.Path(after('--credentials-file')).write_text(json.dumps({'AccountTag': load('account.json', ACCOUNT), 'TunnelSecret': 'SECRET-TUNNEL', 'TunnelID': id, 'Endpoint': ''}, separators=(',', ':')))
+    print(f'Tunnel credentials written.\n\nCreated tunnel {name} with id {id}')
+def route():
+    need()
+    id, name, dns = args[-2], args[-1], load('dns.json', [])
+    if not name.endswith('example.com'): name += '.example.com'
+    old, to = next((d for d in dns if d['name'] == name), None), f'{id}.cfargotunnel.com'
+    if old and old['content'] != to and '--overwrite-dns' not in args: fail('Failed to add route: code: 1003, reason: An A, AAAA, or CNAME record with that host already exists.')
+    same = old and old['content'] == to
+    save('dns.json', [d for d in dns if d is not old] + [{'id': uuid.uuid4().hex, 'name': name, 'type': 'CNAME', 'content': to}])
+    print(f'2027-01-02T10:00:00Z INF {f"{name} is already configured to route to your tunnel" if same else f"Added CNAME {name} which will route to this tunnel"} tunnelID={id}', file=sys.stderr)
+def delete():
+    need()
+    save('tunnels.json', {k: v for k, v in load('tunnels.json', {}).items() if k != args[-1]})
+def run():
+    config = dict(l.split(': ', 1) for l in pathlib.Path(after('--config')).read_text().splitlines() if re.match(r'^[a-z-]+: ', l))
+    json.loads(pathlib.Path(config['credentials-file']).read_text())
+    online = lambda: 0 if (CF / 'offline').exists() else 4
+    class Ready(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200 if online() else 503); self.end_headers()
+            self.wfile.write(json.dumps({'status': 200, 'readyConnections': online(), 'connectorId': 'x'}, separators=(',', ':')).encode())
+        def log_message(self, *_): pass
+    server = http.server.HTTPServer(('127.0.0.1', int(config['metrics'].split(':')[1])), Ready)
+    server.timeout = .3
+    told = False
+    while True:
+        server.handle_request()
+        if online() and not told:
+            told = True
+            socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM).sendto(b'READY=1', os.environ['NOTIFY_SOCKET'].replace('@', '\0', 1))
+
+if me == 'curl': curl()
+elif args == ['--version']: print('cloudflared version 2026.12.2')
+elif args[-1] == 'run': run()
+else: {'login': login, 'create': create, 'route': route, 'delete': delete}[args[1]]()

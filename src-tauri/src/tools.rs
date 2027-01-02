@@ -18,6 +18,7 @@ const SETTLE: &str = concat!(include_str!("tools/common.sh"), include_str!("tool
 const DISKS: &str = include_str!("tools/disk-common.sh");
 const HARDWARE: &str = include_str!("tools/hw-common.sh");
 const VPNS: &str = include_str!("tools/vpn-common.sh");
+const TUNNEL: &str = include_str!("tools/tunnel-common.sh");
 const MOST_INPUT: usize = 256 * 1024;
 
 /// What a value may be.
@@ -54,6 +55,8 @@ enum Is {
     HomeName,
     /// `photos.example.com`
     Domain,
+    /// The same without a star, for one address on the internet
+    Public,
     /// `192.168.1.8`
     Address,
     /// `Family photos`: what a shared folder is called in the network
@@ -105,6 +108,7 @@ impl Is {
             // Somebody may have put names with more parts into the list by hand. Those can still go.
             HomeName => value.ends_with(".local") && Domain.fits(value),
             Domain => value.len() <= 253 && value.contains('.') && value.strip_prefix("*.").unwrap_or(value).split('.').all(|part| Host.fits(&part.replace('_', "a"))),
+            Public => !value.contains(['*', '_']) && !value.ends_with(".local") && Domain.fits(value),
             Address => value.parse::<std::net::Ipv4Addr>().is_ok(),
             Share => value.chars().count() <= 40 && value.trim() == value && value.chars().next().is_some_and(char::is_alphanumeric) && value.chars().all(|c| c.is_alphanumeric() || " ._-".contains(c)) && !value.ends_with('.'),
             Folder => value.starts_with('/') && Line.fits(value),
@@ -168,6 +172,14 @@ const TOOLS: &[(&str, &str, &[Is])] = &[
     ("vpn-add", include_str!("tools/vpn-add.sh"), &[OneOf(&["nm", "wg-quick", "openvpn"]), VpnName]),
     ("vpn-remove", include_str!("tools/vpn-remove.sh"), &[Vpn]),
     ("vpn-signin", include_str!("tools/vpn-signin.sh"), &[]),
+    ("tunnel-facts", include_str!("tools/tunnel-facts.sh"), &[]),
+    ("tunnel-install", include_str!("tools/tunnel-install.sh"), &[]),
+    ("tunnel-signin", include_str!("tools/tunnel-signin.sh"), &[OneOf(&["ask", "forget"])]),
+    ("tunnel-look", include_str!("tools/tunnel-look.sh"), &[Port]),
+    ("tunnel-add", include_str!("tools/tunnel-add.sh"), &[Public, Port, OneOf(&["http", "https"]), YES]),
+    ("tunnel", include_str!("tools/tunnel.sh"), &[OneOf(&["on", "off", "pause", "resume", "remove", "forget"]), Maybe(&Public)]),
+    ("tunnel-remove", include_str!("tools/tunnel-remove.sh"), &[]),
+    ("tunnel-check", include_str!("tools/tunnel-check.sh"), &[Public]),
     ("names-facts", include_str!("tools/names-facts.sh"), &[]),
     ("names-near", include_str!("tools/names-near.sh"), &[]),
     ("name-ask", include_str!("tools/name-ask.sh"), &[HomeName]),
@@ -200,7 +212,7 @@ fn find(name: &str, args: &[String]) -> Result<String, SshError> {
     if let Some((_, value)) = takes.iter().zip(args).find(|(is, value)| !is.fits(value)) {
         return Err(SshError::other(said!("said.deviceCantTakeHere", value = value.chars().take(60).collect::<String>())));
     }
-    Ok([COMMON, match name { "hw-facts" | "hw-set" => HARDWARE, "disk" | "disk-facts" | "disk-health" => DISKS, "vpn" | "vpn-facts" | "vpn-add" | "vpn-remove" => VPNS, _ => "" }, script].concat())
+    Ok([COMMON, match name { "hw-facts" | "hw-set" => HARDWARE, "disk" | "disk-facts" | "disk-health" => DISKS, "vpn" | "vpn-facts" | "vpn-add" | "vpn-remove" => VPNS, _ if name.starts_with("tunnel") => TUNNEL, _ => "" }, script].concat())
 }
 
 impl Ssh {
@@ -371,6 +383,11 @@ mod tests {
         for (name, ip) in [("nas", "192.168.1.8"), ("nas.lan", "192.168.1.8"), (".local", "192.168.1.8"), ("nas.local", "192.168.1"), ("nas.local", "192.168.1.8 x"), ("nas.local", "::1"), ("n as.local", "192.168.1.8")] {
             assert!(!ok("name-set", &["", name, ip]), "{name} {ip}");
         }
+        assert!(ok("tunnel-add", &["music.example.co.uk", "4533", "http", "no"]) && ok("tunnel", &["off", ""]) && ok("tunnel", &["pause", "example.com"]));
+        for bad in ["", "music", "*.example.com", "_a.example.com", "music.local", "Music.example.com", "a b.example.com", "a.example.com\non", "a\".example.com", "-a.example.com", "a..com", "$(x).example.com"] {
+            assert!(!ok("tunnel-add", &[bad, "4533", "http", "no"]), "{bad}");
+        }
+        assert!(!ok("tunnel-add", &["a.example.com", "0", "http", "no"]) && !ok("tunnel-add", &["a.example.com", "80", "ssh", "no"]) && !ok("tunnel-look", &["80;"]));
         assert!(ok("ssh-port", &["port", "65535"]) && ok("ssh-key-remove", &["remove", "SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU"]));
         for bad in ["0", "022", "65536", "+22", "", "2 2"] {
             assert!(!ok("ssh-port", &["port", bad]), "{bad}");
