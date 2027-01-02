@@ -1,4 +1,4 @@
-/** The VPNs of the device, and the networks it shares with your other devices. Not those of this phone. */
+/** The VPNs of the device, the networks it shares with your other devices, and its apps on the internet. Not those of this phone. */
 import { useRef, useState, type RefObject } from 'react'
 import { rich, say } from '../../src/language'
 import { askToRemoveVpn, switchVpn } from './careful'
@@ -8,8 +8,10 @@ import { tell } from '../../src/store'
 import { Icon } from '../../src/ui/icons'
 import { addVpn, joinZeroTier, loadVpns, openLink, setAuto, signIn, useVpn } from '../../src/vpn'
 import { canSwitch, carries, factsOf, isOn, lacks, lacksDns, mainOf, missing, sayState, sayWay, SIGNS, sorted } from '../../src/vpnWords'
+import { loadTraffic, loadTunnel, openTunnelSteps, useTunnel } from '../../src/tunnel'
 import { pasted } from './phone'
 import { Bar, copy, Facts, Field, FormSheet, Group, PasswordField, Row, Scroll, showActions, Spinner, Switch, TextButton, useEvery } from './parts'
+import { PublicAddresses } from './Tunnel'
 
 const MOST = 200_000
 type Adding = { file: VpnFile; name: string } | 'zerotier' | null
@@ -17,7 +19,8 @@ type Adding = { file: VpnFile; name: string } | 'zerotier' | null
 export function VpnPage() {
   const { vpns, problem, link, busy } = useVpn()
   // Sooner while somebody signs in elsewhere.
-  useEvery(() => { if (!useVpn.getState().busy) return loadVpns() }, link ? 3 : 10)
+  const signing = useTunnel((s) => s.link !== null && !s.adding)
+  useEvery(() => Promise.all([!useVpn.getState().busy && loadVpns(), !useTunnel.getState().busy && loadTunnel().then(() => loadTraffic())]), link || signing ? 3 : 10)
   const [adding, setAdding] = useState<Adding>(null)
   const input = useRef<HTMLInputElement>(null)
   const { own, nets } = sorted(vpns)
@@ -34,8 +37,8 @@ export function VpnPage() {
   }
   return (
     <>
-      <Bar title="VPN" />
-      <Scroll onRefresh={() => loadVpns()}>
+      <Bar title={say('tunnel.title')} />
+      <Scroll onRefresh={() => Promise.all([loadVpns(), loadTunnel().then(() => loadTraffic(true))])}>
         {problem && <p className="problem" role="alert">{problem}</p>}
         {!vpns ? !problem && <Spinner text={say('vpn.askingDeviceAboutVpns')} /> : <Hero on={connected(vpns)} />}
         {link && <SignIn link={link} />}
@@ -43,13 +46,14 @@ export function VpnPage() {
         {nets.length > 0 && <Group title={say('vpn.virtualNetworks')} note={say('vpn.ownDevicesWhereverThey')}><List all={nets} /></Group>}
         {vpns?.all.length === 0 && <p className="footnote">{say('vpn.deviceHasNoVpn')}</p>}
         {vpns?.hidden && <Group title={say('files.more')} note={say('vpn.deviceShowsSomeVpns')} action={<TextButton onClick={() => void loadVpns(true)}>{say('https.showAll')}</TextButton>}>{null}</Group>}
+        {vpns && <PublicAddresses />}
         {lacking.length > 0 && (
           <Group title={say('vpn.moreKinds')} note={say('vpn.deviceLacksProgramThese')}>
             <div className="card list">{lacking.map((m) => <Row key={m.name} title={m.name} note={<code>{m.line}</code>} end={<span className="next"><Icon name="copy" size={18} /></span>} onClick={() => copy(m.line, say('about.lineCopied'))} />)}</div>
           </Group>
         )}
       </Scroll>
-      {vpns && <button className="fab wide" disabled={!!busy} onClick={() => chooseWay(input, take, () => setAdding('zerotier'))}><Icon name="plus" size={26} />{say('vpn.addVpn3')}</button>}
+      {vpns && <button className="fab wide" disabled={!!busy} onClick={() => chooseWay(input, take, () => setAdding('zerotier'))}><Icon name="plus" size={26} />{say('tunnel.add2')}</button>}
       <input ref={input} type="file" hidden aria-label={say('vpn.fileVpn')} onChange={(e) => { void choose(e.target.files?.[0]); e.target.value = '' }} />
       {adding === 'zerotier' ? <Join onClose={() => setAdding(null)} /> : adding && <Add {...adding} onClose={() => setAdding(null)} />}
     </>
@@ -57,11 +61,12 @@ export function VpnPage() {
 }
 
 const chooseWay = (input: RefObject<HTMLInputElement | null>, take: (text: string, from: string) => void, join: () => void) => showActions({
-  title: say('vpn.addVpn'), note: say('vpn.getFileFromVpnCompany'),
+  title: say('tunnel.addWhat'), note: say('vpn.getFileFromVpnCompany'),
   items: [
     { label: say('vpn.chooseFile2'), icon: 'file', note: say('vpn.confWireguardOvpnOpenvpn'), run: () => input.current?.click() },
     { label: say('vpn.pasteText'), icon: 'copy', note: say('vpn.copyAllFirst'), run: () => void pasted().then((text) => take(text.slice(0, MOST), ''), () => tell({ bad: true, text: say('terminal.phoneDidNotLet') })) },
     ...(useVpn.getState().vpns?.has.includes('zerotier-cli') ? [{ label: say('vpn.joinZerotierNetwork'), icon: 'mesh' as const, note: say('vpn.withNumber'), run: join }] : []),
+    ...(useTunnel.getState().tunnel?.fits ? [{ label: 'Cloudflare Tunnel', icon: 'cloud' as const, note: say('tunnel.invite'), run: () => void openTunnelSteps() }] : []),
   ],
 })
 

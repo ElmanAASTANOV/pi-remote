@@ -642,9 +642,15 @@ fn save_new(folder: &std::path::Path, name: &str, text: &str) -> Result<PathBuf,
     Err(SshError::other(said!("said.downloadsHoldsTooMany")))
 }
 
-/// The front page of a device, or the page where Tailscale asks its owner to allow https. A device could make up any other link.
+/// Where cloudflared sends its owner to sign in. What follows is the key of this one sign-in.
+const CLOUDFLARE: &str = "https://dash.cloudflare.com/argotunnel?aud=&callback=https%3A%2F%2Flogin.cloudflareaccess.org%2F";
+
+/// The front page of a device, or a page to sign in on at Tailscale or Cloudflare. A device could make up any other link.
 fn may_open(address: &str) -> bool {
     let plain = |s: &str, more: &[u8]| !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || more.contains(&b));
+    if let Some(key) = address.strip_prefix(CLOUDFLARE) {
+        return plain(key, b"-_%");
+    }
     match address.strip_prefix("https://login.tailscale.com/") {
         Some(page) => plain(page, b"/?=&-_."),
         None => address.strip_prefix("http://").or(address.strip_prefix("https://")).is_some_and(|host| plain(host, b".-:[]")),
@@ -1384,10 +1390,12 @@ fn leave(handle: &AppHandle) {
 mod tests {
     #[test]
     fn opens_only_front_pages() {
-        for good in ["http://pi.local:3000", "http://[fe80::1]:80", "https://pi.tail1.ts.net:8443", "https://login.tailscale.com/f/serve?node=n1_a"] {
+        for good in ["http://pi.local:3000", "http://[fe80::1]:80", "https://pi.tail1.ts.net:8443", "https://login.tailscale.com/f/serve?node=n1_a", "https://dash.cloudflare.com",
+            "https://dash.cloudflare.com/argotunnel?aud=&callback=https%3A%2F%2Flogin.cloudflareaccess.org%2FrxQ_a-B%3D"] {
             assert!(super::may_open(good), "{good}");
         }
-        for bad in ["", "http://", "file:///etc/passwd", "https://pi.local/x?y=1", "https://login.tailscale.com/a b", "https://login.tailscale.com.evil.org/f"] {
+        for bad in ["", "http://", "file:///etc/passwd", "https://pi.local/x?y=1", "https://login.tailscale.com/a b", "https://login.tailscale.com.evil.org/f", "https://dash.cloudflare.com/profile/api-tokens",
+            "https://dash.cloudflare.com/argotunnel?aud=&callback=https%3A%2F%2Fevil.org%2Fa", "https://dash.cloudflare.com/argotunnel?aud=&callback=https%3A%2F%2Flogin.cloudflareaccess.org%2Fa&b=c"] {
             assert!(!super::may_open(bad), "{bad}");
         }
     }

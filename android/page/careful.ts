@@ -15,6 +15,7 @@ import { titleOf, type Service } from '../../src/probe/services'
 import { isForeign, type Vpn } from '../../src/probe/vpn'
 import { askToDelete as deleteService, change, useServices } from '../../src/services'
 import { askForAdmin, isActive, isHarmless, losses, useApp, type Answer } from '../../src/store'
+import * as tunnel from '../../src/tunnel'
 import * as vpn from '../../src/vpn'
 import * as wifi from '../../src/wifi'
 import { clearLayers } from './layers'
@@ -114,6 +115,8 @@ export async function switchVpn(v: Vpn, on: boolean) {
     helps: { title: say('careful.comesBackByItself'), note: say('careful.ifPhoneCantReach') },
   })) await vpn.disconnect(v)
 }
+export const askToRemoveName = slow(tunnel.askToRemoveName)
+export const askToRemoveTunnel = slow(tunnel.askToRemoveTunnel)
 export const askToRemoveVpn = hard(vpn.askToRemove, () => ({ icon: 'trash', keep: say('services.keepIt') }))
 
 /** Only the network in use says "Forget it": without it, the phone may no longer reach the device. */

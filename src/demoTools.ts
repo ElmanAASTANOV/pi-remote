@@ -1,5 +1,6 @@
 /** A made-up system for the pages of Service Manager. It keeps what you change until the page loads again. */
 import type { Backend, SshError, Target } from './backend'
+import { demoTunnel } from './demoTunnel'
 import { demoVpn } from './demoVpn'
 
 const failWith = (kind: SshError['kind'], message: string) => Promise.reject({ kind, message } satisfies SshError)
@@ -205,6 +206,7 @@ export function demoTools(passwordGiven: () => boolean, opened: (folder: string)
   ].join('\n')}\n`
 
   const vpn = demoVpn(needsRoot)
+  const tunnel = demoTunnel(needsRoot)
 
   const tool: Backend['tool'] = async (on, name, args, input) => {
     await wait(140)
@@ -362,6 +364,7 @@ export function demoTools(passwordGiven: () => boolean, opened: (folder: string)
         else ssh.keys = ssh.keys.filter((k) => k[0] !== b)
         return ''
       case 'vpn-facts': case 'vpn': case 'vpn-add': case 'vpn-remove': case 'vpn-signin': return vpn(on, name, args, input)
+      case 'tunnel-facts': case 'tunnel-install': case 'tunnel-signin': case 'tunnel-look': case 'tunnel-add': case 'tunnel': case 'tunnel-remove': case 'tunnel-check': case 'tunnel-count': case 'tunnel-traffic': case 'tunnel-speed': return tunnel(on, name, args, input)
       case 'wifi-off': return '' // see demoPeople.ts
       case 'https-facts': return safeText(isRoot(on))
       case 'https':

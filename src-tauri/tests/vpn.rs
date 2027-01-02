@@ -213,3 +213,146 @@ fn tailscale_and_zerotier() {
         assert_eq!(pi.trials(), "0");
     });
 }
+
+/// Cloudflare and its program are made up, see test/fake-pi/cloudflared. The rest is true: systemd, the websites and SSH.
+#[test]
+fn a_tunnel_makes_apps_public_and_takes_it_back() {
+    both("tunnel", |pi| {
+        let root = |name: &str, args: &[&str]| pi.tool(&pi.root, name, args, "").unwrap();
+        let fails = |name: &str, args: &[&str]| pi.fails(name, args, "");
+        let facts = || root("tunnel-facts", &[]);
+        let sign_in = || {
+            assert_eq!(root("tunnel-signin", &["ask"]), "https://dash.cloudflare.com/argotunnel?aud=&callback=https%3A%2F%2Flogin.cloudflareaccess.org%2Fdemo%3D\n");
+            pi.sh("touch /opt/cf/signed-in; n=0; until [ -s /run/pi-remote-tunnel/.cloudflared/cert.pem ]; do sleep .2; n=$((n + 1)); [ $n -lt 50 ]; done; rm /opt/cf/signed-in");
+        };
+        pi.sh("mkdir -p /opt/cf; echo '[{\"id\":\"cccccccccccccccccccccccccccccccc\",\"name\":\"www.example.com\",\"content\":\"192.0.2.1\"}]' > /opt/cf/dns.json");
+        for to in ["/opt/cf/program", "/usr/local/bin/curl"] {
+            docker(&["cp", "-q", concat!(env!("CARGO_MANIFEST_DIR"), "/../test/fake-pi/cloudflared"), &format!("{}:{to}", pi.spare.0)]);
+        }
+        pi.sh("mkdir -p /srv/open /srv/login; echo '<title>My music</title>' > /srv/open/index.html; echo '<input type=\"password\">' > /srv/login/index.html
+            systemd-run -q --unit open python3 -m http.server -d /srv/open 4533; systemd-run -q --unit login python3 -m http.server -d /srv/login 8096
+            systemd-run -q --unit mute python3 -c 'import socket, time; s = socket.create_server((\"127.0.0.1\", 5432)); time.sleep(9999)'
+            n=0; until [ $(ss -Hltn | grep -cE ':(4533|8096|5432) ') = 3 ]; do sleep .2; n=$((n + 1)); [ $n -lt 50 ]; done");
+
+        assert!(!facts().contains("@program") && !facts().contains("@domain"));
+        assert_eq!(pi.tool(&pi.me, "tunnel-install", &[], "").unwrap_err().kind, ErrorKind::Denied);
+        for (how, says) in [("offline", "said.tunnelNoDownload"), ("damaged", "said.tunnelDamaged"), ("broken", "said.tunnelNotForBoard")] {
+            pi.sh(&format!("touch /opt/cf/{how}"));
+            assert!(fails("tunnel-install", &[]).contains(says), "{how}");
+            pi.sh(&format!("rm /opt/cf/{how}; [ -z \"$(ls /usr/local/lib/pi-remote | grep cloudflared)\" ]"));
+        }
+        assert!(fails("tunnel-signin", &["ask"]).contains("said.tunnelNoProgram"));
+        root("tunnel-install", &[]);
+        assert!(facts().contains("@program 2026.12.2") && pi.sh("systemctl is-active pi-remote-tunnel-update.timer") == "active");
+
+        // Only websites, and never SSH, whatever its port.
+        assert_eq!(root("tunnel-look", &["4533"]), "scheme http\nlogin no\ntitle My music\n");
+        assert!(root("tunnel-look", &["8096"]).contains("login yes"));
+        assert!(fails("tunnel-look", &["22"]).contains("said.tunnelNeverSsh") && fails("tunnel-look", &["5432"]).contains("said.tunnelNoWebsite"));
+
+        assert!(fails("tunnel-add", &["music.example.com", "4533", "http", "no"]).contains("said.tunnelSignInFirst"));
+        sign_in();
+        assert!(facts().contains("@signed example.com"), "{}", facts());
+        assert!(fails("tunnel-add", &["ssh.example.com", "22", "http", "no"]).contains("said.tunnelNeverSsh"));
+        assert_eq!(root("tunnel-add", &["music.example.com", "4533", "http", "no"]), "");
+        let now = facts();
+        assert!(now.contains("@state active enabled") && now.contains("@lines 4") && now.contains("music.example.com http 4533 on") && now.contains("@domain example.com"), "{now}");
+        assert_eq!(root("tunnel-check", &["music.example.com"]), "yes 200\n");
+        assert!(fails("tunnel-add", &["music.example.com", "8096", "http", "no"]).contains("said.tunnelHasName"));
+
+        // Nothing secret gets out, and the program runs as nobody in particular.
+        let all = format!("{now}{}", pi.facts(&pi.root));
+        assert!(!all.contains("SECRET") && !pi.sh("cat /etc/pi-remote/tunnel/config.yml; ps -eo args; journalctl --no-pager").contains("SECRET"));
+        assert_eq!(pi.sh("stat -c '%a %U %G' /etc/pi-remote/tunnel/tunnel.json /run/pi-remote-tunnel; ps -o user:20= -p $(systemctl show -p MainPID --value pi-remote-tunnel)"), "640 root pi-remote-tunnel\n700 root root\npi-remote-tunnel");
+
+        // A name that leads elsewhere stays, unless somebody says otherwise. One of another domain leaves nothing behind.
+        assert!(root("tunnel-add", &["www.example.com", "8096", "http", "no"]) == "taken\n" && pi.sh("cat /opt/cf/dns.json").contains("192.0.2.1"));
+        assert!(fails("tunnel-add", &["a.other.net", "8096", "http", "no"]).contains("said.tunnelOtherDomain"));
+        assert!(!pi.sh("cat /opt/cf/dns.json").contains("other.net") && !facts().contains("other.net"));
+        root("tunnel-add", &["www.example.com", "8096", "http", "yes"]);
+
+        root("tunnel", &["pause", "music.example.com"]);
+        assert!(facts().contains("music.example.com http 4533 off"));
+        assert_eq!(root("tunnel-check", &["music.example.com"]) + &root("tunnel-check", &["www.example.com"]), "yes 503\nyes 200\n");
+        root("tunnel", &["resume", "music.example.com"]);
+        pi.sh("systemctl stop open");
+        assert_eq!(root("tunnel-check", &["music.example.com"]), "no app\n");
+        assert!(root("tunnel-speed", &["music.example.com"]).starts_with("answer -\n"));
+
+        // What the tunnel brings is counted for each app. Somebody at home who opens the same app is not.
+        pi.sh("systemctl reset-failed open 2>/dev/null; systemd-run -q --unit open python3 -m http.server -d /srv/open 4533; n=0; until ss -Hltn | grep -q ':4533 '; do sleep .2; n=$((n + 1)); [ $n -lt 50 ]; done");
+        let visit = |who: &str, times: u32| pi.sh(&format!("id=$(id -u {who}); for i in $(seq {times}); do setpriv --reuid $id --clear-groups /usr/bin/curl -s -o /dev/null http://localhost:4533/; done"));
+        let traffic = |letter: &str| {
+            let out = root("tunnel-traffic", &["1440"]);
+            let sum = |n: usize| out.lines().filter(|l| l.starts_with(letter) && l.contains(" music.example.com ")).map(|l| l.split(' ').nth(n).unwrap().parse::<u64>().unwrap()).sum::<u64>();
+            (sum(3), sum(4), sum(5))
+        };
+        visit("pi", 3);
+        // To measure how fast the app is doesn't count as a visit either.
+        let speed = root("tunnel-speed", &["music.example.com"]);
+        let value = |k: &str| speed.lines().find_map(|l| l.strip_prefix(k)).unwrap_or_else(|| panic!("no {k}in {speed}")).split(' ').next().unwrap().parse::<f64>().unwrap();
+        assert!(speed.lines().filter(|l| l.starts_with("answer ")).count() == 5 && value("answer ") < 2.0 && value("cpu ") < 100.0, "{speed}");
+        assert!(value("memory ") > 3e6 && value("memory ") < value("total ") && speed.ends_with("way 18.5\nerrors 3 1204\n"), "{speed}");
+        assert!(pi.tool(&pi.me, "tunnel-speed", &["music.example.com"], "").unwrap().contains("way 18.5"));
+        assert_eq!(traffic("d"), (0, 0, 0));
+        visit("pi-remote-tunnel", 7);
+        let (asks, from, to) = traffic("d");
+        assert!(asks == 7 && from > 700 && to > 700 && traffic("h") == (asks, from, to), "{asks} {from} {to}");
+        // It stays over a pause, a new start and an emptied nftables, and is on the card then.
+        root("tunnel", &["pause", "music.example.com"]);
+        root("tunnel", &["resume", "music.example.com"]);
+        visit("pi-remote-tunnel", 2);
+        pi.sh("systemctl start pi-remote-tunnel-count; nft flush ruleset; systemctl start pi-remote-tunnel-count");
+        visit("pi-remote-tunnel", 1);
+        assert_eq!(traffic("d").0, 10);
+        assert!(pi.sh("stat -c %a /var/lib/pi-remote/tunnel-traffic; systemctl is-active pi-remote-tunnel-count.timer") == "600\nactive");
+        // What is older than a month goes.
+        pi.sh("f=/var/lib/pi-remote/tunnel-traffic; { echo \"$(($(date +%s) / 3600 * 3600 - 86400 * 40)) music.example.com 5 5 5\"; cat $f; } > $f.x; mv $f.x $f");
+        pi.sh("systemctl start pi-remote-tunnel-count");
+        assert_eq!(traffic("d").0, 10);
+        // A tunnel from before could not count yet.
+        pi.sh("systemctl disable -q --now pi-remote-tunnel-count.timer; rm -r /usr/local/lib/pi-remote/tunnel-count /etc/systemd/system/pi-remote-tunnel.service.d; systemctl daemon-reload; nft flush ruleset");
+        assert_eq!(root("tunnel-traffic", &["1440"]), "off\n");
+        root("tunnel-count", &[]);
+        visit("pi-remote-tunnel", 1);
+        assert_eq!(traffic("d").0, 11);
+        pi.sh("systemctl stop open");
+
+        // Without internet systemd still says "active".
+        pi.sh("touch /opt/cf/offline");
+        assert!(facts().contains("@state active enabled\n@lines 0"));
+        pi.sh("rm /opt/cf/offline");
+        root("tunnel", &["off", ""]);
+        assert!(facts().contains("@state inactive disabled"));
+        root("tunnel", &["on", ""]);
+
+        // A newer version comes by itself. One that does not run never takes the place of one that does.
+        pi.sh("touch /opt/cf/newer; systemctl start pi-remote-tunnel-update");
+        assert!(facts().contains("@program 2026.12.3") && facts().contains("@lines 4"));
+        pi.sh("rm /opt/cf/newer; touch /opt/cf/broken; systemctl start pi-remote-tunnel-update || true; rm /opt/cf/broken");
+        assert!(facts().contains("@program 2026.12.3") && facts().contains("@lines 4"));
+
+        assert_eq!(root("tunnel", &["remove", "music.example.com"]), "");
+        assert!(!pi.sh("cat /opt/cf/dns.json").contains("music"));
+        // Without the right to delete the entry, or without a sign-in, the app remembers what is left.
+        pi.sh("touch /opt/cf/no-dns");
+        assert_eq!(root("tunnel", &["remove", "www.example.com"]), "left www.example.com\n");
+        let now = facts();
+        assert!(now.contains("@left\nwww.example.com") && now.contains("@state inactive disabled"), "{now}");
+        pi.sh("rm /opt/cf/no-dns");
+        assert_eq!(root("tunnel", &["remove", "www.example.com"]), "");
+        root("tunnel-add", &["music.example.com", "8096", "http", "no"]);
+        root("tunnel-signin", &["forget"]);
+        assert!(!facts().contains("@signed") && pi.sh("ls /run") .lines().all(|l| l != "pi-remote-tunnel"));
+        sign_in();
+
+        // Somebody else's tunnel is only there to see.
+        pi.sh("mkdir -p /etc/cloudflared; printf 'ingress:\\n  - hostname: old.example.org\\n    service: http://localhost:1\\n' > /etc/cloudflared/config.yml
+            printf '[Service]\\nExecStart=/bin/sleep 9999\\n' > /etc/systemd/system/cloudflared.service; systemctl daemon-reload; systemctl start cloudflared");
+        assert!(facts().contains("@other cloudflared.service active\nold.example.org\n"));
+
+        assert_eq!(root("tunnel-remove", &[]), "");
+        assert_eq!(pi.sh("cat /opt/cf/dns.json /opt/cf/tunnels.json"), "[]{}");
+        assert_eq!(pi.sh("ls -d /etc/pi-remote/tunnel /run/pi-remote-tunnel /usr/local/lib/pi-remote/* /etc/systemd/system/pi-remote-tunnel* /var/lib/pi-remote/tunnel-traffic /run/pi-remote-tunnel-ports* 2>/dev/null; nft list tables | grep tunnel; id pi-remote-tunnel 2>/dev/null; systemctl is-active cloudflared"), "active");
+    });
+}

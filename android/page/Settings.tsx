@@ -40,7 +40,7 @@ export function SettingsHome() {
     [
       ['wifi', 'blue', say('find.wiFiNetwork'), wifi && !wifi.on ? say('wifiMenu.off') : (wifi?.active?.name ?? info.network?.wifi?.name ?? say('find.networksReachAddresses')), { is: 'network' }],
       ['bluetooth', 'blue', say('settings.bluetooth'), bluetooth?.adapter ? (!bluetooth.adapter.on ? say('wifiMenu.off') : used ? say('settings.connected', { used }) : say('wifiMenu.on')) : say('find.speakersKeyboardsMore'), { is: 'bluetooth' }],
-      ['vpn', 'green', 'VPN', on || 'WireGuard, OpenVPN, Tailscale', { is: 'vpn' }],
+      ['vpn', 'green', say('tunnel.title'), on || 'WireGuard, Tailscale, Cloudflare', { is: 'vpn' }],
     ],
     [
       ['shield', 'berry', say('settings.firewall'), wall ? (wall.on ? say('settings.portsOpen', { n: doorsIn(wall).filter((d) => d.open.length > 0 || d.fixed.length > 0).length }) : wall.other ? say('quick.by', { other: wall.other }) : say('wifiMenu.off')) : say('find.whoMayReachWhich'), { is: 'firewall' }],
