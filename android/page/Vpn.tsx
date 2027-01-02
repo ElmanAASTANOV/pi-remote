@@ -8,7 +8,7 @@ import { tell } from '../../src/store'
 import { Icon } from '../../src/ui/icons'
 import { addVpn, joinZeroTier, loadVpns, openLink, setAuto, signIn, useVpn } from '../../src/vpn'
 import { canSwitch, carries, factsOf, isOn, lacks, lacksDns, mainOf, missing, sayState, sayWay, SIGNS, sorted } from '../../src/vpnWords'
-import { loadTunnel, openTunnelSteps, useTunnel } from '../../src/tunnel'
+import { loadTraffic, loadTunnel, openTunnelSteps, useTunnel } from '../../src/tunnel'
 import { pasted } from './phone'
 import { Bar, copy, Facts, Field, FormSheet, Group, PasswordField, Row, Scroll, showActions, Spinner, Switch, TextButton, useEvery } from './parts'
 import { PublicAddresses } from './Tunnel'
@@ -20,7 +20,7 @@ export function VpnPage() {
   const { vpns, problem, link, busy } = useVpn()
   // Sooner while somebody signs in elsewhere.
   const signing = useTunnel((s) => s.link !== null && !s.adding)
-  useEvery(() => Promise.all([!useVpn.getState().busy && loadVpns(), !useTunnel.getState().busy && loadTunnel()]), link || signing ? 3 : 10)
+  useEvery(() => Promise.all([!useVpn.getState().busy && loadVpns(), !useTunnel.getState().busy && loadTunnel().then(() => loadTraffic())]), link || signing ? 3 : 10)
   const [adding, setAdding] = useState<Adding>(null)
   const input = useRef<HTMLInputElement>(null)
   const { own, nets } = sorted(vpns)
@@ -38,7 +38,7 @@ export function VpnPage() {
   return (
     <>
       <Bar title={say('tunnel.title')} />
-      <Scroll onRefresh={() => Promise.all([loadVpns(), loadTunnel()])}>
+      <Scroll onRefresh={() => Promise.all([loadVpns(), loadTunnel().then(() => loadTraffic(true))])}>
         {problem && <p className="problem" role="alert">{problem}</p>}
         {!vpns ? !problem && <Spinner text={say('vpn.askingDeviceAboutVpns')} /> : <Hero on={connected(vpns)} />}
         {link && <SignIn link={link} />}

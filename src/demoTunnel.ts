@@ -1,6 +1,6 @@
 /**
  * A made-up Cloudflare Tunnel for the demo. ?tunnel=on has three addresses, =lost has no internet, =gone was deleted at Cloudflare, =ready has the
- * program and the sign-in, =left has an entry to delete by hand, =other has one that somebody set up, =taken finds the name in use, =none does not fit.
+ * program and the sign-in, =left has an entry to delete by hand, =other has one that somebody set up, =taken finds the name in use, =old does not count its traffic yet, =none does not fit.
  */
 import type { Backend, SshError, Target } from './backend'
 
@@ -9,13 +9,14 @@ const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
 
 export function demoTunnel(needsRoot: (on: Target) => [SshError['kind'], string] | null) {
   const how = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('tunnel')
-  const has = /^(on|lost|gone|left)$/.test(how ?? '')
+  const has = /^(on|lost|gone|left|old)$/.test(how ?? '')
   let program = has || how === 'ready' || how === 'taken'
   let signedAt = how === 'ready' || how === 'taken' ? 1 : 0
   let tunnel = has
   let on = has
   let names = has ? ['music.example.com http 9001 on', 'plants.example.com http 3000 on', 'nas.example.com https 8443 off'] : []
   let left = how === 'left' ? ['photos.example.com'] : []
+  let counts = how !== 'old'
   const signed = () => signedAt > 0 && Date.now() > signedAt
   const facts = () => [
     ...(how === 'none' ? ['@board no'] : []), ...(program ? ['@program 2026.12.2'] : []),
@@ -27,6 +28,7 @@ export function demoTunnel(needsRoot: (on: Target) => [SshError['kind'], string]
 
   const tool: Backend['tool'] = async (to, name, args) => {
     if (name === 'tunnel-facts') return facts()
+    if (name === 'tunnel-traffic') return counts ? demoTraffic(names.map((n) => n.split(' ')[0]!), Number(args[0]) - 1440) : 'off\n'
     const [a = '', b = '', c = '', d = ''] = args
     if (name === 'tunnel-check') {
       await wait(1500)
@@ -37,6 +39,7 @@ export function demoTunnel(needsRoot: (on: Target) => [SshError['kind'], string]
     if (no) return fail(no[1], no[0])
     await wait(name === 'tunnel-install' ? 2500 : 900)
     switch (name) {
+      case 'tunnel-count': counts = true; return ''
       case 'tunnel-install': program = true; return ''
       case 'tunnel-signin':
         if (a === 'forget') { signedAt = 0; return '' }
@@ -65,4 +68,28 @@ export function demoTunnel(needsRoot: (on: Target) => [SshError['kind'], string]
     return ''
   }
   return tool
+}
+
+/** A month of visitors: more in the evening and at the weekend. What is asked through https stays unknown. */
+function demoTraffic(names: string[], ahead: number): string {
+  const now = Math.floor(Date.now() / 1000)
+  const hour = Math.floor(now / 3600)
+  const out = [`now ${now}`]
+  names.forEach((name, i) => {
+    if (i > 2) return
+    const days = new Map<number, [number, number, number]>()
+    for (let h = hour - 24 * 31; h <= hour; h++) {
+      const local = h + ahead / 60
+      const clock = ((local % 24) + 24) % 24
+      const wave = Math.max(0, Math.sin(((clock - 7) / 17) * Math.PI)) * (1 + (Math.floor(local / 24) % 7 > 4 ? 0.6 : 0)) * (0.55 + 0.45 * Math.sin(h * 12.9898 + i * 4))
+      const asks = Math.round(wave * [64, 22, 9][i]!)
+      const [from, to] = [asks * 900, asks * [310_000, 24_000, 90_000][i]!]
+      const day = Math.floor((h * 60 + ahead) / 1440)
+      const sum = days.get(day) ?? [0, 0, 0]
+      days.set(day, [sum[0] + asks, sum[1] + from, sum[2] + to])
+      if (asks && h > hour - 50) out.push(`h ${h} ${name} ${i === 2 ? '-' : asks} ${from} ${to}`)
+    }
+    for (const [day, [asks, from, to]] of days) out.push(`d ${day} ${name} ${i === 2 ? '-' : asks} ${from} ${to}`)
+  })
+  return out.join('\n')
 }

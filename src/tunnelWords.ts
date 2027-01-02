@@ -1,11 +1,13 @@
 /** How both apps speak about the Cloudflare Tunnel. */
 import { say } from './language'
+import { bytes } from './format'
+import { today, type Traffic } from './probe/traffic'
 import type { PublicName, Tunnel, Visit } from './probe/tunnel'
 import type { TunnelChange, TunnelDoing, TunnelStep } from './tunnel'
 
 const BUSY: Record<TunnelChange, string> = {
   on: say('vpnWords.connecting'), off: say('vpnWords.disconnecting'), pause: say('tunnel.pausing'), resume: say('tunnel.resuming'), remove: say('vpnWords.removing'),
-  removeAll: say('vpnWords.removing'), check: say('tunnel.checking'), signIn: say('tunnel.askingCloudflare'), signOut: say('tunnel.signingOut'),
+  removeAll: say('vpnWords.removing'), check: say('tunnel.checking'), signIn: say('tunnel.askingCloudflare'), signOut: say('tunnel.signingOut'), count: say('tunnel.startsCounting'),
 }
 export const sayBusy = (what: TunnelChange) => BUSY[what]
 
@@ -37,3 +39,11 @@ export const sayName = (n: PublicName, t: Tunnel, title: string | undefined) => 
 
 export const STEPS: { id: TunnelStep; name: string }[] = [{ id: 'install', name: say('tunnel.stepInstall') }, { id: 'signIn', name: say('tunnel.stepSignIn') }, { id: 'address', name: say('tunnel.stepAddress') }, { id: 'done', name: say('tunnel.stepCheck') }]
 export const DOING: Record<TunnelDoing, string> = { install: say('tunnel.installing'), signIn: say('tunnel.askingCloudflare'), look: say('tunnel.looking'), add: say('tunnel.adding'), check: say('tunnel.checking') }
+
+/** What came to one address today, for its line in the list. Of two with the same port, the first one has the numbers of both. */
+export function sayToday(t: Traffic | null, n: PublicName, names: PublicName[]): string {
+  if (!t?.counts || (n.on && names.find((o) => o.on && o.port === n.port)?.name !== n.name)) return ''
+  const { asks, from, to } = today(t, n.name)
+  if (!from && !to) return n.on ? say('traffic.nobodyToday') : ''
+  return asks === null ? say('traffic.dataToday', { data: bytes(from + to) }) : say('traffic.today', { n: asks, data: bytes(from + to) })
+}

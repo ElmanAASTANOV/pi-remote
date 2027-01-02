@@ -7,10 +7,11 @@ import { say } from './language'
 import { admin } from './manager'
 import { doorsOf, titleOf, type ServiceList } from './probe/services'
 import { fullName, isDomain, isLabel, labelFrom, mayBePublic, readLook, readTunnel, readVisit, type Look, type PublicName, type Tunnel, type Visit } from './probe/tunnel'
+import { readTraffic, type Traffic } from './probe/traffic'
 import { callStoker } from './services'
 import { ask, onDevice, tell, useApp } from './store'
 
-export type TunnelChange = 'on' | 'off' | 'pause' | 'resume' | 'remove' | 'removeAll' | 'check' | 'signIn' | 'signOut'
+export type TunnelChange = 'on' | 'off' | 'pause' | 'resume' | 'remove' | 'removeAll' | 'check' | 'signIn' | 'signOut' | 'count'
 interface State {
   tunnel: Tunnel | null
   reading: boolean
@@ -25,8 +26,10 @@ interface State {
   visits: Record<string, Visit>
   /** What Stoker calls the apps at these ports. */
   titles: Record<number, string>
+  /** What went through to each app. Null until it is read, or if only root may see it. */
+  traffic: Traffic | null
 }
-const NOTHING: State = { tunnel: null, reading: false, problem: null, busy: null, adding: false, link: null, visits: {}, titles: {} }
+const NOTHING: State = { tunnel: null, reading: false, problem: null, busy: null, adding: false, link: null, visits: {}, titles: {}, traffic: null }
 export const useTunnel = create<State>(() => NOTHING)
 const { getState: get, setState: set } = useTunnel
 const here = () => useApp.getState().device
@@ -37,10 +40,13 @@ const CLOUDFLARE = 'https://dash.cloudflare.com'
 let asRoot = false
 /** What waits for the sign-in. */
 let then: (() => void) | null = null
+/** When the traffic was read last. Summing up a month is work for a small device, so that happens less often than the rest. */
+let countedAt = 0
 useApp.subscribe((now, before) => {
   if (now.device?.id === before.device?.id) return
   asRoot = false
   then = null
+  countedAt = 0
   set(NOTHING)
 })
 
@@ -71,6 +77,20 @@ export async function loadTunnel(root = asRoot): Promise<boolean> {
   } finally {
     if (here()?.id === device.id) set({ reading: false })
   }
+}
+
+/** What went through the tunnel. Without `now` at most twice a minute. Nothing else waits for it, so a failure stays quiet until the next time. */
+export async function loadTraffic(now = false) {
+  const device = here()
+  if (!device || !get().tunnel?.names.length || (!now && Date.now() - countedAt < 30_000)) return
+  countedAt = Date.now()
+  const ahead = -new Date().getTimezoneOffset()
+  const traffic = await onDevice(asRoot ? admin() : null, (on) => backend.tool(on, 'tunnel-traffic', [String(ahead + 1440)])).then((out) => readTraffic(out, ahead), () => null)
+  if (traffic && here()?.id === device.id) set({ traffic })
+}
+/** Tunnels from before do not count yet. */
+export async function startCounting() {
+  if ((await change('count', null, () => run('tunnel-count'))) !== null) await loadTraffic(true)
 }
 
 /** Without Stoker the names of the programs have to do. */

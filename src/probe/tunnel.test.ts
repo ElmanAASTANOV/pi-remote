@@ -1,3 +1,5 @@
+import { sayToday } from '../tunnelWords'
+import { readTraffic } from './traffic'
 import { expect, test } from 'vitest'
 import { fullName, isDomain, isLabel, labelFrom, mayBePublic, readLook, readTunnel, readVisit } from './tunnel'
 
@@ -56,4 +58,11 @@ test('reads what answers on the device and from outside', () => {
   expect(readLook('scheme https\nlogin yes\ntitle My page\n')).toEqual({ scheme: 'https', login: true, title: 'My page' })
   expect(readLook('scheme http\nlogin no\ntitle \n')).toEqual({ scheme: 'http', login: false, title: '' })
   expect(['yes 200\n', 'yes 401', 'yes 503', 'no name', 'no lock', 'no tunnel', 'no app', 'no answer', ''].map(readVisit)).toEqual(['works', 'works', 'error', 'name', 'lock', 'tunnel', 'app', 'answer', 'answer'])
+})
+
+test('of two addresses with one port, only the first says how much came', () => {
+  const traffic = readTraffic('now 1798891200\nd 20820 a.example.com 3 10 2000\n', 0)
+  const names = ['a', 'b'].map((n) => ({ name: `${n}.example.com`, scheme: 'http' as const, port: 80, on: true }))
+  expect(names.map((n) => sayToday(traffic, n, names))).toEqual(['3 requests today, 2.0 KB', ''])
+  expect(sayToday(traffic, { ...names[1]!, port: 81 }, names.slice(0, 1).concat({ ...names[1]!, port: 81 }))).toBe('Nobody today yet')
 })

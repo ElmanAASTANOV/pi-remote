@@ -2,14 +2,15 @@
 import { useEffect } from 'react'
 import { rich, say } from '../../src/language'
 import type { PublicName, Tunnel } from '../../src/probe/tunnel'
-import { checkName, closeTunnelSteps, forgetLeft, loadTitles, openCloudflare, openLink, openPublic, openTunnelSteps, setPaused, setTunnel, signOut, useTunnel, useTunnelSteps, type TunnelSteps } from '../../src/tunnel'
-import { DOING, isBad, sayBusy, sayName, sayTunnel, sayVisit, STEPS } from '../../src/tunnelWords'
+import { checkName, closeTunnelSteps, forgetLeft, loadTitles, openCloudflare, openLink, openPublic, openTunnelSteps, setPaused, setTunnel, signOut, startCounting, useTunnel, useTunnelSteps, type TunnelSteps } from '../../src/tunnel'
+import { DOING, isBad, sayBusy, sayName, sayToday, sayTunnel, sayVisit, STEPS } from '../../src/tunnelWords'
 import { Icon } from '../../src/ui/icons'
+import { TrafficCard } from '../../src/ui/Traffic'
 import { askToRemoveName, askToRemoveTunnel } from './careful'
-import { copy, Field, FormSheet, Group, Row, showActions, Switch } from './parts'
+import { copy, Field, FormSheet, Group, Row, Segments, showActions, Switch } from './parts'
 
 export function PublicAddresses() {
-  const { tunnel: t, problem, link, adding } = useTunnel()
+  const { tunnel: t, problem, link, adding, traffic, busy } = useTunnel()
   const some = !!t?.names.length
   useEffect(() => { if (some) void loadTitles() }, [some])
   if (!t) return problem && <p className="problem" role="alert">{problem}</p>
@@ -18,6 +19,8 @@ export function PublicAddresses() {
     <>
       <Group title={say('tunnel.publicAddresses')} note={say('tunnel.throughCloudflare')}>
         {problem && <p className="problem" role="alert">{problem}</p>}
+        {some && traffic?.counts && <div className="card tn-traffic"><TrafficCard traffic={traffic} names={t.names} Choice={Segments} /></div>}
+        {some && traffic && !traffic.counts && <div className="card list tn-traffic"><Row title={say('traffic.startTitle')} note={busy?.what === 'count' ? sayBusy('count') : say('traffic.startText')} lead={<span className="row-sign"><Icon name="gauge" size={22} /></span>} onClick={() => void startCounting()} /></div>}
         {t.fits && <div className="card list">{t.state ? <><Whole t={t} />{t.names.map((n) => <Line key={n.name} n={n} t={t} />)}</> : <Row title={say('tunnel.invite')} note={say('tunnel.inviteText')} lead={<span className="row-sign"><Icon name="cloud" size={22} /></span>} onClick={() => void openTunnelSteps()} />}</div>}
       </Group>
       {link && !adding && <section className="strip"><Icon name="cloud" size={24} /><span><span>{say('tunnel.signInThere')}. {say('tunnel.thenGoesOn')}</span><button className="soft" onClick={() => openLink(link)}>{say('vpn.openPageAgain')}</button></span></section>}
@@ -54,7 +57,8 @@ function Whole({ t }: { t: Tunnel }) {
 }
 
 function Line({ n, t }: { n: PublicName; t: Tunnel }) {
-  const { busy, visits, titles } = useTunnel()
+  const { busy, visits, titles, traffic } = useTunnel()
+  const today = sayToday(traffic, n, t.names)
   const doing = busy?.name === n.name ? busy.what : null
   const open = n.on && t.state !== 'off'
   const visit = open ? visits[n.name] : undefined
@@ -69,7 +73,7 @@ function Line({ n, t }: { n: PublicName; t: Tunnel }) {
   return (
     <button type="button" className="row" onClick={more}>
       <span className={`row-sign${visit && visit !== 'works' ? ' bad' : open && t.state === 'on' ? ' good' : ''}`}><Icon name={n.on ? 'network' : 'pause'} size={22} /></span>
-      <span className="row-text"><b className="whole">{n.name}</b><small>{sayName(n, t, titles[n.port] ?? t.ports.find((p) => p.port === n.port)?.program)}</small>{(doing || visit) && <small>{doing ? sayBusy(doing) : sayVisit(visit!)}</small>}</span>
+      <span className="row-text"><b className="whole">{n.name}</b><small>{sayName(n, t, titles[n.port] ?? t.ports.find((p) => p.port === n.port)?.program)}</small>{(doing || visit || today) && <small>{doing ? sayBusy(doing) : [visit && sayVisit(visit), today].filter(Boolean).join(', ')}</small>}</span>
       {doing ? <i className="spinner" /> : <span className="next"><Icon name="dots" size={20} /></span>}
     </button>
   )

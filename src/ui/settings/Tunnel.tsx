@@ -2,14 +2,16 @@ import { useEffect } from 'react'
 import { say } from '../../language'
 import type { PublicName, Tunnel } from '../../probe/tunnel'
 import { showMenu } from '../../store'
-import { askToRemoveName, askToRemoveTunnel, checkName, forgetLeft, loadTitles, openCloudflare, openLink, openPublic, openTunnelSteps, setPaused, setTunnel, signOut, useTunnel } from '../../tunnel'
-import { isBad, sayBusy, sayName, sayTunnel, sayVisit } from '../../tunnelWords'
+import { askToRemoveName, askToRemoveTunnel, checkName, forgetLeft, loadTitles, openCloudflare, openLink, openPublic, openTunnelSteps, setPaused, setTunnel, signOut, startCounting, useTunnel } from '../../tunnel'
+import { isBad, sayBusy, sayName, sayToday, sayTunnel, sayVisit } from '../../tunnelWords'
 import { Icon } from '../icons'
+import { Choice } from '../Monitor'
+import { TrafficCard } from '../Traffic'
 import { Copy, Switch } from './parts'
 
 /** The apps of the device that anybody on the internet can open, through Cloudflare. */
 export function PublicAddresses() {
-  const { tunnel: t, problem, link, adding } = useTunnel()
+  const { tunnel: t, problem, link, adding, traffic } = useTunnel()
   const some = !!t?.names.length
   useEffect(() => { if (some) void loadTitles() }, [some])
   if (!t) return problem && <p className="problem" role="alert">{problem}</p>
@@ -18,6 +20,7 @@ export function PublicAddresses() {
     <>
       <h3 className="over">{say('tunnel.publicAddresses')} <small>{say('tunnel.throughCloudflare')}</small></h3>
       {problem && <p className="problem" role="alert">{problem}</p>}
+      {some && traffic && (traffic.counts ? <div className="group tn-traffic"><TrafficCard traffic={traffic} names={t.names} Choice={Choice} /></div> : <StartCounting />)}
       {t.fits && (t.state ? <ul className="group nets vp-list"><Whole t={t} />{t.names.map((n) => <Line key={n.name} n={n} t={t} />)}</ul> : <Invite />)}
       {link && !adding && <SignIn link={link} />}
       {t.left.length > 0 && <Left names={t.left} />}
@@ -33,6 +36,18 @@ const Invite = () => (
     <button className="pill" onClick={() => void openTunnelSteps()}>{say('tunnel.setUp')}</button>
   </section>
 )
+
+/** A tunnel from before the app could count. */
+function StartCounting() {
+  const busy = useTunnel((s) => s.busy)
+  return (
+    <section className="bt-visible">
+      <span className="bt-eye"><Icon name="gauge" size={20} /></span>
+      <div><b>{say('traffic.startTitle')}</b><small>{say('traffic.startText')}</small></div>
+      {busy?.what === 'count' ? <span className="spinner" /> : <button className="pill" disabled={!!busy} onClick={() => void startCounting()}>{say('traffic.start')}</button>}
+    </section>
+  )
+}
 
 function Whole({ t }: { t: Tunnel }) {
   const busy = useTunnel((s) => s.busy)
@@ -60,7 +75,7 @@ function Whole({ t }: { t: Tunnel }) {
 }
 
 function Line({ n, t }: { n: PublicName; t: Tunnel }) {
-  const { busy, visits, titles } = useTunnel()
+  const { busy, visits, titles, traffic } = useTunnel()
   const doing = busy?.name === n.name ? busy.what : null
   const visit = n.on && t.state !== 'off' ? visits[n.name] : undefined
   return (
@@ -69,7 +84,7 @@ function Line({ n, t }: { n: PublicName; t: Tunnel }) {
       <span className="net-text">
         <b>{n.name}</b>
         <small>{sayName(n, t, titles[n.port] ?? t.ports.find((p) => p.port === n.port)?.program)}</small>
-        <small className={doing || !visit ? undefined : visit === 'works' ? 'vp-good' : 'vp-bad'}>{doing ? sayBusy(doing) : visit ? sayVisit(visit) : ''}</small>
+        <small className={doing || !visit ? undefined : visit === 'works' ? 'vp-good' : 'vp-bad'}>{doing ? sayBusy(doing) : [visit && sayVisit(visit), sayToday(traffic, n, t.names)].filter(Boolean).join(', ')}</small>
       </span>
       {doing && <span className="spinner" />}
       <button className="pill" disabled={!n.on || t.state === 'off'} onClick={() => openPublic(n.name)}>{say('tunnel.open')}</button>

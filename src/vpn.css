@@ -69,3 +69,4 @@
 .tn-steps .hint b { color: var(--text); overflow-wrap: anywhere; }
 .tn-ready h3 { display: flex; align-items: center; gap: 6px; overflow-wrap: anywhere; } .tn-ready p { margin: 0; line-height: 1.5; }
 .tn-ready.not { background: var(--hover); box-shadow: none; } .tn-ready.not .su-check { background: linear-gradient(#ef8d3a, #cf6415); box-shadow: none; }
+.group.tn-traffic { padding: 15px 18px; }

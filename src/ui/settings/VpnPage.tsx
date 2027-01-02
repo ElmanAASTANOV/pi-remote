@@ -6,7 +6,7 @@ import { askToRemove, connect, disconnect, loadVpns, openLink, setAuto, signIn, 
 import { canSwitch, factsOf, isOn, mainOf, missing as missingIn, sayState, sayWay, SIGNS, sorted } from '../../vpnWords'
 import { Icon } from '../icons'
 import { useSeen } from '../Monitor'
-import { loadTunnel, openTunnelSteps, useTunnel } from '../../tunnel'
+import { loadTraffic, loadTunnel, openTunnelSteps, useTunnel } from '../../tunnel'
 import { Copy, Page, Switch } from './parts'
 import { PublicAddresses } from './Tunnel'
 
@@ -16,11 +16,11 @@ export function VpnPage() {
   const seen = useSeen('settings')
   const signing = useTunnel((s) => s.link !== null && !s.adding)
   const fits = useTunnel((s) => s.tunnel?.fits)
-  useEffect(() => { if (seen) { void loadVpns(); void loadTunnel() } }, [seen])
+  useEffect(() => { if (seen) { void loadVpns(); void loadTunnel().then(() => loadTraffic()) } }, [seen])
   // Sooner while somebody signs in elsewhere.
   useEffect(() => {
     if (!seen) return
-    const timer = setInterval(() => { if (!useVpn.getState().busy) void loadVpns(); if (!useTunnel.getState().busy) void loadTunnel() }, link || signing ? 3000 : 10_000)
+    const timer = setInterval(() => { if (!useVpn.getState().busy) void loadVpns(); if (!useTunnel.getState().busy) void loadTunnel().then(() => loadTraffic()) }, link || signing ? 3000 : 10_000)
     return () => clearInterval(timer)
   }, [link, signing, seen])
   const on = connected(vpns)
